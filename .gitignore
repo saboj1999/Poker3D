@@ -1,0 +1,14 @@
+/out/
+/build/
+/CMakeUserPresets.json
+
+# Local-only optional assets and credentials
+/assets/models/room-cat/poker-cat-poses.bin
+/assets/textures/poker3d-big-lez-choomah-atlas.png
+/assets/audio/booth-*.wav
+*.m4a
+*.mp3
+*.flac
+tracks.tsv
+.env
+steam_appid.txt

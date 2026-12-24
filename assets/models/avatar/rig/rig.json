@@ -1,0 +1,235 @@
+{
+  "source": "../avatar.glb",
+  "coordinate_system": "Y-up, facing +Z; meters",
+  "joint_names": [
+    "root",
+    "hips",
+    "spine",
+    "neck",
+    "head",
+    "upper_arm_l",
+    "forearm_l",
+    "hand_l",
+    "thigh_l",
+    "shin_l",
+    "foot_l",
+    "upper_arm_r",
+    "forearm_r",
+    "hand_r",
+    "thigh_r",
+    "shin_r",
+    "foot_r",
+    "eye_l",
+    "eye_r"
+  ],
+  "joint_hierarchy": {
+    "root": null,
+    "hips": "root",
+    "spine": "hips",
+    "neck": "spine",
+    "head": "neck",
+    "upper_arm_l": "spine",
+    "forearm_l": "upper_arm_l",
+    "hand_l": "forearm_l",
+    "thigh_l": "hips",
+    "shin_l": "thigh_l",
+    "foot_l": "shin_l",
+    "upper_arm_r": "spine",
+    "forearm_r": "upper_arm_r",
+    "hand_r": "forearm_r",
+    "thigh_r": "hips",
+    "shin_r": "thigh_r",
+    "foot_r": "shin_r",
+    "eye_l": "head",
+    "eye_r": "head"
+  },
+  "joint_bind_positions": {
+    "root": [
+      0,
+      0,
+      0
+    ],
+    "hips": [
+      0,
+      0.704,
+      0
+    ],
+    "spine": [
+      0,
+      0.704,
+      0
+    ],
+    "neck": [
+      0,
+      1.217,
+      0
+    ],
+    "head": [
+      0,
+      1.36,
+      0
+    ],
+    "upper_arm_l": [
+      -0.1,
+      1.217,
+      0
+    ],
+    "forearm_l": [
+      -0.365,
+      1.217,
+      0
+    ],
+    "hand_l": [
+      -0.625,
+      1.217,
+      0
+    ],
+    "thigh_l": [
+      -0.083,
+      0.704,
+      0
+    ],
+    "shin_l": [
+      -0.083,
+      0.373,
+      0
+    ],
+    "foot_l": [
+      -0.083,
+      0.074,
+      0
+    ],
+    "upper_arm_r": [
+      0.1,
+      1.217,
+      0
+    ],
+    "forearm_r": [
+      0.365,
+      1.217,
+      0
+    ],
+    "hand_r": [
+      0.625,
+      1.217,
+      0
+    ],
+    "thigh_r": [
+      0.083,
+      0.704,
+      0
+    ],
+    "shin_r": [
+      0.083,
+      0.373,
+      0
+    ],
+    "foot_r": [
+      0.083,
+      0.074,
+      0
+    ],
+    "eye_l": [
+      -0.072,
+      1.464,
+      0.127
+    ],
+    "eye_r": [
+      0.072,
+      1.464,
+      0.127
+    ]
+  },
+  "eye_mounts": {
+    "left": [
+      -0.072,
+      1.464,
+      0.127
+    ],
+    "right": [
+      0.072,
+      1.464,
+      0.127
+    ]
+  },
+  "clips": {
+    "idle": {
+      "duration": 3.0,
+      "loop": true,
+      "in_place": true,
+      "frames": 91
+    },
+    "walk": {
+      "duration": 1.0,
+      "loop": true,
+      "in_place": true,
+      "frames": 31
+    },
+    "run": {
+      "duration": 0.6666666666666666,
+      "loop": true,
+      "in_place": true,
+      "frames": 21
+    },
+    "sit": {
+      "duration": 3.0,
+      "loop": true,
+      "in_place": true,
+      "frames": 91
+    },
+    "takeoff": {
+      "duration": 0.3,
+      "loop": false,
+      "in_place": true,
+      "frames": 10
+    },
+    "fall": {
+      "duration": 0.4666666666666667,
+      "loop": false,
+      "in_place": true,
+      "frames": 15
+    },
+    "land": {
+      "duration": 0.23333333333333334,
+      "loop": false,
+      "in_place": true,
+      "frames": 8
+    },
+    "throw_stand": {
+      "duration": 0.6,
+      "loop": false,
+      "in_place": true,
+      "frames": 19
+    },
+    "throw_sit": {
+      "duration": 0.5666666666666667,
+      "loop": false,
+      "in_place": true,
+      "frames": 18
+    },
+    "hit_stand": {
+      "duration": 0.4666666666666667,
+      "loop": false,
+      "in_place": true,
+      "frames": 15
+    },
+    "hit_sit": {
+      "duration": 0.43333333333333335,
+      "loop": false,
+      "in_place": true,
+      "frames": 14
+    },
+    "hold_stand": {
+      "duration": 1.6,
+      "loop": true,
+      "in_place": true,
+      "frames": 49
+    },
+    "hold_sit": {
+      "duration": 1.6,
+      "loop": true,
+      "in_place": true,
+      "frames": 49
+    }
+  }
+}

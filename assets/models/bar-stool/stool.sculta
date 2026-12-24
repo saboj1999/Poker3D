@@ -1,0 +1,13 @@
+# Poker3D swivel-style stool. Z up, metres, floor-centered.
+units("m")
+smooth(45)
+foot = cyl(0.217,0.028,segs=36,z0=0.002) | bevel(top_rim,0.008,3) | mat("Powder coat",color=(0.033,0.038,0.045),roughness=0.67)
+bottom_trim = cyl(0.204,0.008,segs=36,z0=0.029) | mat("Burnished brass",color=(0.57,0.35,0.12),metallic=0.70,roughness=0.32)
+stem = cyl(0.047,0.404,segs=28,z0=0.032) | mat("Powder coat",color=(0.033,0.038,0.045),roughness=0.67)
+lower_collar = cyl(0.070,0.052,segs=28,z0=0.036) | bevel(top_rim,0.009,3) | mat("Powder coat",color=(0.033,0.038,0.045),roughness=0.67)
+footring = torus(0.163,0.010,segs=36,rings=10) | move(0,0,0.153) | mat("Burnished brass",color=(0.57,0.35,0.12),metallic=0.70,roughness=0.32)
+brace_x = box(0.32,0.017,0.016,at=(0,0,0.151)) | mat("Powder coat",color=(0.033,0.038,0.045),roughness=0.67)
+brace_y = box(0.017,0.32,0.016,at=(0,0,0.151)) | mat("Powder coat",color=(0.033,0.038,0.045),roughness=0.67)
+seat_pan = cyl(0.197,0.033,segs=40,z0=0.409) | bevel(bottom_rim,0.009,3) | mat("Smoked walnut",color=(0.135,0.061,0.033),roughness=0.44)
+seat_piping = torus(0.192,0.005,segs=40,rings=8) | move(0,0,0.45) | mat("Burnished brass",color=(0.57,0.35,0.12),metallic=0.70,roughness=0.32)
+seat = cyl(0.199,0.068,segs=40,z0=0.44) | bevel(top_rim,0.024,4) | mat("Black leather",color=(0.022,0.026,0.031),roughness=0.49)

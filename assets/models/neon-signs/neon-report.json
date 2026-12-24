@@ -1,0 +1,132 @@
+[
+  {
+    "key": "love",
+    "input": "For-the-Love-of-the-Game-Neon-v002-Developer.zip",
+    "vertices": 6198,
+    "triangles": 5596,
+    "size": [
+      2.240000009536743,
+      0.8200000151991844,
+      0.12780001014471054
+    ],
+    "emissive": {
+      "Red neon emissive": [
+        1,
+        0.017999999225139618,
+        0.004000000189989805
+      ],
+      "Ruby border emissive": [
+        1,
+        0.009999999776482582,
+        0.0020000000949949026
+      ]
+    },
+    "material_triangles": {
+      "Satin champagne brass": 192,
+      "Dark casino enamel": 92,
+      "Red neon emissive": 3192,
+      "Dark mount bronze": 1936,
+      "Ruby border emissive": 184
+    },
+    "sha256": "18dc55e3dcfeb7f9cbacc42e19f395d5517fdf08835d56d9e211e49c29011909"
+  },
+  {
+    "key": "jackpot",
+    "input": "Jackpot-Neon-v002-Developer.zip",
+    "vertices": 5624,
+    "triangles": 6280,
+    "size": [
+      2.299999952316284,
+      0.8750000149011612,
+      0.13340573012828827
+    ],
+    "emissive": {
+      "Jackpot hue 0 emissive": [
+        1,
+        0.09000000357627869,
+        0.009999999776482582
+      ],
+      "Jackpot hue 1 emissive": [
+        1,
+        0.5400000214576721,
+        0.02500000037252903
+      ],
+      "Jackpot hue 2 emissive": [
+        0.019999999552965164,
+        0.5199999809265137,
+        1
+      ],
+      "Jackpot hue 3 emissive": [
+        1,
+        0.04395604170674424,
+        0.6703296667307908
+      ],
+      "Jackpot hue 4 emissive": [
+        0.11999999731779099,
+        1,
+        0.04500000178813934
+      ],
+      "Jackpot hue 5 emissive": [
+        0.3100000023841858,
+        0.07500000298023224,
+        1
+      ],
+      "Jackpot hue 6 emissive": [
+        1,
+        0.20000000298023224,
+        0.014999999664723873
+      ]
+    },
+    "material_triangles": {
+      "Satin champagne brass": 152,
+      "Dim bulb 0": 256,
+      "Dim bulb 1": 256,
+      "Dim bulb 2": 256,
+      "Dim bulb 3": 256,
+      "Dim bulb 4": 256,
+      "Dim bulb 5": 192,
+      "Dim bulb 6": 192,
+      "Jackpot hue 0 emissive": 440,
+      "Jackpot hue 1 emissive": 380,
+      "Jackpot hue 2 emissive": 492,
+      "Jackpot hue 3 emissive": 380,
+      "Jackpot hue 4 emissive": 468,
+      "Jackpot hue 5 emissive": 500,
+      "Jackpot hue 6 emissive": 232,
+      "Dark mount bronze": 1432,
+      "Dark casino enamel": 140
+    },
+    "sha256": "da4c24d466d9b2a9c71a05a76a27a50f05ae8b202d51b1b46237130756dfd831"
+  },
+  {
+    "key": "white-house",
+    "input": "White-House-Neon-v003-Developer.zip",
+    "vertices": 4670,
+    "triangles": 3692,
+    "size": [
+      2.259999990463257,
+      0.6000000052154064,
+      0.12719999998807907
+    ],
+    "emissive": {
+      "Ice blue neon emissive": [
+        0.05999999865889549,
+        0.5199999809265137,
+        1
+      ],
+      "White neon emissive": [
+        1,
+        0.8999999761581421,
+        0.7400000095367432
+      ]
+    },
+    "material_triangles": {
+      "Satin champagne brass": 176,
+      "Ice blue neon emissive": 328,
+      "Mounting dark bronze": 1432,
+      "Midnight jade enamel": 140,
+      "White neon emissive": 1616
+    },
+    "sha256": "68b6cee2eae2ac1dd6f8c12f71a278a7e26be804987b04c517421d3be5111455"
+  }
+]

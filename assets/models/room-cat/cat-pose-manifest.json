@@ -1,0 +1,289 @@
+{
+  "idle": {
+    "start": 0,
+    "count": 51,
+    "seconds": 5.0,
+    "clip": "Idle",
+    "source_range": [
+      0.0,
+      120.0
+    ],
+    "max_delta_m": 0.1103893369436264,
+    "end_delta_m": 0.0
+  },
+  "walk": {
+    "start": 51,
+    "count": 36,
+    "seconds": 1.25,
+    "clip": "Walk",
+    "source_range": [
+      0.0,
+      30.0
+    ],
+    "max_delta_m": 0.21406149864196777,
+    "end_delta_m": 0.0
+  },
+  "settle": {
+    "start": 87,
+    "count": 63,
+    "seconds": 4.125,
+    "clip": "Sit Lie Stand",
+    "source_range": [
+      0.0,
+      99.0
+    ],
+    "max_delta_m": 0.5484147667884827,
+    "end_delta_m": 0.5484145283699036
+  },
+  "rise": {
+    "start": 150,
+    "count": 52,
+    "seconds": 2.6666666666666665,
+    "clip": "Sit Lie Stand",
+    "source_range": [
+      99.0,
+      163.0
+    ],
+    "max_delta_m": 0.5484145283699036,
+    "end_delta_m": 0.5484145283699036
+  },
+  "hopUp": {
+    "start": 202,
+    "count": 57,
+    "seconds": 2.2083333333333335,
+    "clip": "Jump High",
+    "source_range": [
+      0.0,
+      53.0
+    ],
+    "max_delta_m": 0.18731893599033356,
+    "end_delta_m": 0.0
+  },
+  "hopDown": {
+    "start": 259,
+    "count": 38,
+    "seconds": 1.4583333333333333,
+    "clip": "Jump Low",
+    "source_range": [
+      0.0,
+      35.0
+    ],
+    "max_delta_m": 0.11621914058923721,
+    "end_delta_m": 0.0
+  },
+  "laugh": {
+    "start": 297,
+    "count": 54,
+    "seconds": 2.5,
+    "clip": "Laugh",
+    "source_range": [
+      0.0,
+      60.0
+    ],
+    "max_delta_m": 0.1527060568332672,
+    "end_delta_m": 0.0
+  },
+  "goofyWalk": {
+    "start": 351,
+    "count": 43,
+    "seconds": 1.5,
+    "clip": "Goofy Walk",
+    "source_range": [
+      0.0,
+      36.0
+    ],
+    "max_delta_m": 0.22006765007972717,
+    "end_delta_m": 0.0
+  },
+  "startle": {
+    "start": 394,
+    "count": 14,
+    "seconds": 1.8541666666666667,
+    "clip": "Jump",
+    "source_range": [
+      0.0,
+      44.5
+    ],
+    "max_delta_m": 0.13702571392059326,
+    "end_delta_m": 0.0
+  },
+  "hopMedium": {
+    "start": 408,
+    "count": 14,
+    "seconds": 1.8541666666666667,
+    "clip": "Jump Medium",
+    "source_range": [
+      0.0,
+      44.5
+    ],
+    "max_delta_m": 0.13702571392059326,
+    "end_delta_m": 0.0
+  },
+  "floorNap": {
+    "start": 422,
+    "count": 62,
+    "seconds": 3.2083333333333335,
+    "clip": "Lie Down",
+    "source_range": [
+      0.0,
+      77.0
+    ],
+    "max_delta_m": 0.5484147071838379,
+    "end_delta_m": 0.5484146475791931
+  },
+  "rollOver": {
+    "start": 484,
+    "count": 82,
+    "seconds": 5.395833333333333,
+    "clip": "Roll Over",
+    "source_range": [
+      0.0,
+      129.5
+    ],
+    "max_delta_m": 0.47186776995658875,
+    "end_delta_m": 0.0
+  },
+  "run": {
+    "start": 566,
+    "count": 25,
+    "seconds": 0.6458333333333334,
+    "clip": "Run",
+    "source_range": [
+      0.0,
+      15.5
+    ],
+    "max_delta_m": 0.18872565031051636,
+    "end_delta_m": 0.0
+  },
+  "stretch": {
+    "start": 591,
+    "count": 55,
+    "seconds": 3.7916666666666665,
+    "clip": "Forward Stretch",
+    "source_range": [
+      0.0,
+      91.0
+    ],
+    "max_delta_m": 0.2502107620239258,
+    "end_delta_m": 0.0
+  },
+  "sitDown": {
+    "start": 646,
+    "count": 39,
+    "seconds": 1.6458333333333333,
+    "clip": "Sit Down",
+    "source_range": [
+      0.0,
+      39.5
+    ],
+    "max_delta_m": 0.5567504167556763,
+    "end_delta_m": 0.5567504167556763
+  },
+  "seatedIdle": {
+    "start": 685,
+    "count": 60,
+    "seconds": 4.5,
+    "clip": "Seated Idle",
+    "source_range": [
+      0.0,
+      108.0
+    ],
+    "max_delta_m": 0.03170198202133179,
+    "end_delta_m": 0.0
+  },
+  "standUp": {
+    "start": 745,
+    "count": 34,
+    "seconds": 1.3958333333333333,
+    "clip": "Stand Up",
+    "source_range": [
+      0.0,
+      33.5
+    ],
+    "max_delta_m": 0.5571296811103821,
+    "end_delta_m": 0.5567504167556763
+  },
+  "mousePlay": {
+    "start": 779,
+    "count": 138,
+    "seconds": 7.604166666666667,
+    "clip": "Mouse Play",
+    "source_range": [
+      0.0,
+      182.5
+    ],
+    "max_delta_m": 0.2694318890571594,
+    "end_delta_m": 0.0
+  },
+  "mouseSwat": {
+    "start": 917,
+    "count": 41,
+    "seconds": 1.7916666666666667,
+    "clip": "Mouse Swat",
+    "source_range": [
+      0.0,
+      43.0
+    ],
+    "max_delta_m": 0.18336829543113708,
+    "end_delta_m": 0.0
+  },
+  "mouseLoop": {
+    "start": 958,
+    "count": 71,
+    "seconds": 3.5,
+    "clip": "Mouse Play Loop",
+    "source_range": [
+      0.0,
+      84.0
+    ],
+    "max_delta_m": 0.19417636096477509,
+    "end_delta_m": 0.0
+  },
+  "eat": {
+    "start": 1029,
+    "count": 78,
+    "seconds": 4.5,
+    "clip": "Eat",
+    "source_range": [
+      0.0,
+      108.0
+    ],
+    "max_delta_m": 0.44019436836242676,
+    "end_delta_m": 0.0
+  },
+  "drink": {
+    "start": 1107,
+    "count": 78,
+    "seconds": 4.5,
+    "clip": "Drink",
+    "source_range": [
+      0.0,
+      108.0
+    ],
+    "max_delta_m": 0.44040152430534363,
+    "end_delta_m": 0.0
+  },
+  "squat": {
+    "start": 1185,
+    "count": 91,
+    "seconds": 7.5,
+    "clip": "Squat",
+    "source_range": [
+      0.0,
+      180.0
+    ],
+    "max_delta_m": 0.2883985638618469,
+    "end_delta_m": 0.0
+  },
+  "facts": {
+    "vertices": 7429,
+    "triangles": 10537,
+    "frames": 1276,
+    "source": "Tuxedo Cat v021 portable GLB",
+    "stand_at_imported_frame": 99,
+    "atlas": "poker-cat-atlas.png",
+    "pose_sha256": "2f1d917d8154629a9c812c47df6ef771ada6c8f8480a9b7b28fe0998155c4d45",
+    "atlas_sha256": "a21a9a6c1774be07ff51866232d06dd09d7bb9f8e8918cb912bc2ad8575b177a",
+    "source_sha256": "a65a4fcf29107b47bf9f218c6616e9251eb9a877bd5319419ff9847beb8c2760"
+  }
+}

@@ -1,0 +1,31 @@
+POKER3D - PRIVATE WINDOWS PLAYTEST (PHASE 3)
+
+1. Everyone extracts the SAME ZIP and keeps the files together. Windows x64,
+   a Vulkan-capable graphics driver, and a signed-in Steam client are needed.
+   Each person uses a different Steam account. No SDK setup is needed.
+2. Double-click Poker3D.exe to open the title screen. Host selects Host and
+   enters the 17-digit SteamID64 of each of up to three invited friends.
+   Friends select Join and enter the host's SteamID64. Get your number from
+   Steam Account Details; a friend code or display name will not work.
+3. Everyone starts standing. WASD and mouse move/look; Shift runs; Space
+   jumps; V changes view. Press E near a free stool to sit.
+4. The host starts or advances a hand at the Dealer Board with E (or N).
+   At least two seated players need chips. C checks/calls, F folds, R raises,
+   up/down adjust the raise, and A goes all-in. Hold H for your cards or K for
+   the community cards. E will not let you stand during a hand.
+5. Esc opens Pause: resume, return to title, or exit without closing others'
+   games. If the host leaves, everyone returns to title.
+
+FOUR-PC CHECK
+- Host and three guests start standing and claim four distinct seats.
+- Start a hand, check that only you see your own cards and E warns mid-hand.
+- Finish it and compare the final result and balances on all four screens.
+- Start a second hand and confirm the dealer and blinds rotate.
+- Have a guest leave during the second hand; the rest should be able to finish.
+  Then have the host leave and confirm remaining guests return to title.
+
+Only share this test build privately with invited testers. It uses the
+Steam Spacewar development App ID 480 and is not a public Steam release.
+Poker chips are pretend. No real currency or redemption.
+Use the exact same ZIP for every PC. A different protocol/build is refused;
+if a room is full, wait for a seat in the room to become available and retry.

@@ -1,0 +1,280 @@
+#pragma once
+#include <array>
+#include <atomic>
+#include <algorithm>
+#include <bit>
+#include <chrono>
+#include <cstdint>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <memory>
+#include <string>
+#include <thread>
+#include <vector>
+#include "JukeboxRoom.h"
+#include "GameAudio.h" // Windows waveOut API and the existing winmm link dependency.
+
+namespace Poker3D::LocalMusic {
+struct Track { std::string title; std::filesystem::path file; std::string id{}; };
+using Catalog=std::vector<Track>;
+inline constexpr std::size_t maxTracks=4;
+enum class State { Idle, Loading, Playing, Unavailable };
+struct Status { State state{}; unsigned track{}; };
+struct Gain { unsigned percent=100; bool muted=false; };
+class Volume {
+    static constexpr unsigned muteBit=128;
+    std::atomic<unsigned> control_{100};
+public:
+    Gain get() const {
+        const auto bits=control_.load(std::memory_order_relaxed);
+        return {bits & (muteBit-1),(bits&muteBit)!=0};
+    }
+    // These commands have a single producer: the local menu/input thread.
+    void cycle() {
+        const auto v=get();
+        control_.store((v.percent==100 ? 25u : v.percent+25u) | (v.muted?muteBit:0u),std::memory_order_relaxed);
+    }
+    void toggleMute() {control_.fetch_xor(muteBit,std::memory_order_relaxed);}
+    unsigned effective() const {const auto v=get(); return v.muted?0:v.percent;}
+};
+inline constexpr std::int16_t scaledSample(std::int16_t sample,unsigned percent) {
+    return static_cast<std::int16_t>(static_cast<std::int32_t>(sample)*static_cast<int>(std::min(100u,percent))/100);
+}
+
+inline bool localAbsolute(const std::filesystem::path& p) {
+#ifdef _WIN32
+    const auto root=p.root_name().native();
+    return p.is_absolute() && root.size()==2 && root[1]==L':';
+#else
+    return p.is_absolute() && p.native().compare(0,2,"//")!=0;
+#endif
+}
+
+template<class Exists> Catalog readCatalog(std::istream& in,Exists exists) {
+    Catalog out;
+    std::array<char,4097> row{};
+    for(unsigned line=0;line<64 && out.size()<maxTracks && in.getline(row.data(),row.size());++line) {
+        std::string text(row.data());
+        if(!text.empty() && text.back()=='\r') text.pop_back();
+        const auto first=text.find('\t');
+        if(text.empty() || text[0]=='#' || first==0 || first==std::string::npos) continue;
+        const auto second=text.find('\t',first+1);
+        std::string id,title;
+        std::size_t pathAt;
+        if(second==std::string::npos) {
+            title=text.substr(0,first); pathAt=first+1;
+        } else {
+            id=text.substr(0,first); title=text.substr(first+1,second-first-1); pathAt=second+1;
+            if(!JukeboxRoom::validId(id) || text.find('\t',pathAt)!=std::string::npos ||
+               std::any_of(out.begin(),out.end(),[&](const Track& track){return track.id==id;})) continue;
+        }
+        if(title.empty() || title.size()>48) continue;
+        const std::u8string utf8(text.begin()+static_cast<std::ptrdiff_t>(pathAt),text.end());
+        const std::filesystem::path file(utf8);
+        if(!localAbsolute(file) || (file.extension()!=".wav" && file.extension()!=".WAV")) continue;
+        if(!exists(file)) continue;
+        out.push_back({std::move(title),file,std::move(id)});
+    }
+    return out;
+}
+
+#ifdef _WIN32
+// One private Windows device/stream; independent of the short game cues.
+class WaveStream {
+    static constexpr std::uint32_t bufferSize=16384;
+    std::ifstream file_;
+    HWAVEOUT out_{};
+    struct Block {WAVEHDR header{}; std::array<char,bufferSize> pcm{};};
+    std::array<Block,2> blocks_{};
+    unsigned next_{};
+    std::uint32_t left_{};
+    static std::uint32_t u(const char* p,unsigned n) {
+        std::uint32_t out=0;
+        for(unsigned i=0;i<n;++i) out|=std::uint32_t(static_cast<unsigned char>(p[i]))<<(8*i);
+        return out;
+    }
+public:
+    WaveStream()=default;
+    WaveStream(const WaveStream&)=delete;
+    WaveStream& operator=(const WaveStream&)=delete;
+    ~WaveStream(){stop();}
+    void stop() {
+        if(out_) {
+            waveOutReset(out_);
+            for(auto& b:blocks_) if(b.header.dwFlags&WHDR_PREPARED)
+                while(waveOutUnprepareHeader(out_,&b.header,sizeof(b.header))==WAVERR_STILLPLAYING)
+                    std::this_thread::sleep_for(std::chrono::milliseconds(2));
+            waveOutClose(out_);
+        }
+        out_=nullptr; for(auto& b:blocks_) b.header={}; next_=0; file_.close(); file_.clear(); left_=0;
+    }
+    bool open(const std::filesystem::path& path,std::uint32_t offsetMs) {
+        file_.open(path,std::ios::binary);
+        if(!file_) return false;
+        file_.seekg(0,std::ios::end);
+        const auto size=file_.tellg();
+        if(size<44 || size>128*1024*1024) return false;
+        file_.seekg(0);
+        std::array<char,16> block{};
+        if(!file_.read(block.data(),12) || std::string_view(block.data(),4)!="RIFF" ||
+           std::string_view(block.data()+8,4)!="WAVE" || u(block.data()+4,4)+8ULL!=static_cast<std::uint64_t>(size)) return false;
+        WAVEFORMATEX fmt{};
+        std::uint32_t dataPos=0;
+        // Bounds work even for oddly ordered chunks; skip unknown chunks without reading them.
+        for(std::uint32_t pos=12,count=0;pos+8ULL<=static_cast<std::uint64_t>(size) && count<128;++count) {
+            file_.seekg(pos);
+            if(!file_.read(block.data(),8)) return false;
+            const auto len=u(block.data()+4,4);
+            const auto next=pos+8ULL+len+(len&1u);
+            if(next>static_cast<std::uint64_t>(size)) return false;
+            const std::string_view tag(block.data(),4);
+            if(tag=="fmt ") {
+                if(fmt.wFormatTag || len<16 || !file_.read(block.data(),16) || u(block.data(),2)!=1) return false;
+                fmt.wFormatTag=WAVE_FORMAT_PCM;
+                fmt.nChannels=static_cast<WORD>(u(block.data()+2,2));
+                fmt.nSamplesPerSec=u(block.data()+4,4);
+                fmt.nAvgBytesPerSec=u(block.data()+8,4);
+                fmt.nBlockAlign=static_cast<WORD>(u(block.data()+12,2));
+                fmt.wBitsPerSample=static_cast<WORD>(u(block.data()+14,2));
+            } else if(tag=="data") {
+                if(dataPos || !len) return false;
+                left_=len; dataPos=pos+8;
+            }
+            pos=static_cast<std::uint32_t>(next);
+        }
+        if(!dataPos || !fmt.wFormatTag || (fmt.nChannels!=1 && fmt.nChannels!=2) ||
+           fmt.nSamplesPerSec<8000 || fmt.nSamplesPerSec>48000 || fmt.wBitsPerSample!=16 ||
+           fmt.nBlockAlign!=2*fmt.nChannels || fmt.nAvgBytesPerSec!=fmt.nBlockAlign*fmt.nSamplesPerSec ||
+           left_%fmt.nBlockAlign) return false;
+        const auto bytes=std::uint64_t(offsetMs)*fmt.nSamplesPerSec/1000u*fmt.nBlockAlign;
+        if(bytes>=left_) return false;
+        left_-=static_cast<std::uint32_t>(bytes);
+        file_.seekg(static_cast<std::streamoff>(dataPos+bytes));
+        return file_ && waveOutOpen(&out_,WAVE_MAPPER,&fmt,0,0,CALLBACK_NULL)==MMSYSERR_NOERROR;
+    }
+    // Positive: stream alive; zero: EOF; negative: I/O or output failure.
+    int pump(unsigned gain) {
+        for(unsigned count=0;count<blocks_.size();++count) {
+            auto& b=blocks_[next_];
+            auto& header=b.header;
+            if(header.dwFlags&WHDR_PREPARED) {
+                const auto done=waveOutUnprepareHeader(out_,&header,sizeof(header));
+                if(done==WAVERR_STILLPLAYING) return 1;
+                if(done!=MMSYSERR_NOERROR) return -1;
+                header={};
+            }
+            next_=(next_+1)%static_cast<unsigned>(blocks_.size());
+            if(!left_) continue;
+            const auto bytes=std::min(left_,bufferSize);
+            if(!file_.read(b.pcm.data(),bytes)) return -1;
+            if(gain!=100) for(std::uint32_t i=0;i+1<bytes;i+=2) {
+                const auto raw=static_cast<std::uint16_t>(u(b.pcm.data()+i,2));
+                const auto out=std::bit_cast<std::uint16_t>(scaledSample(std::bit_cast<std::int16_t>(raw),gain));
+                b.pcm[i]=std::bit_cast<char>(static_cast<unsigned char>(out&255u));
+                b.pcm[i+1]=std::bit_cast<char>(static_cast<unsigned char>(out>>8));
+            }
+            header.lpData=b.pcm.data(); header.dwBufferLength=bytes;
+            if(waveOutPrepareHeader(out_,&header,sizeof(header))!=MMSYSERR_NOERROR ||
+               waveOutWrite(out_,&header,sizeof(header))!=MMSYSERR_NOERROR) return -1;
+            left_-=bytes;
+        }
+        for(const auto& b:blocks_) if(b.header.dwFlags&WHDR_PREPARED) return 1;
+        return 0;
+    }
+};
+#else
+class WaveStream {
+public:
+    void stop() {}
+    bool open(const std::filesystem::path&,std::uint32_t){return false;}
+    int pump(unsigned){return -1;}
+};
+#endif
+
+template<class Backend=WaveStream> class Player {
+    std::atomic<std::shared_ptr<const Catalog>> catalog_{};
+    // A monotonically increasing command sequence lets the same track be replayed.
+    std::atomic<std::uint64_t> request_{};
+    std::atomic<unsigned> status_{};
+    std::atomic<std::uint64_t> finished_{};
+    Volume volume_;
+    std::jthread worker_;
+    void set(State s,unsigned n=0) { status_.store(static_cast<unsigned>(s)*256+n); }
+    template<class Load> void start(Load load) {
+        worker_=std::jthread([this,load=std::move(load)](std::stop_token token) {
+            try {
+                auto songs=std::make_shared<const Catalog>(load());
+                catalog_.store(songs);
+                Backend backend;
+                std::uint64_t applied=0;
+                bool running=false;
+                unsigned selected=0;
+                while(!token.stop_requested()) {
+                    const auto current=request_.load();
+                    if(current!=applied) {
+                        applied=current; backend.stop(); running=false;
+                        selected=static_cast<unsigned>(current&255u);
+                        if(selected && selected<=songs->size()) {
+                            set(State::Loading,selected);
+                            running=backend.open((*songs)[selected-1].file,static_cast<std::uint32_t>(current>>32));
+                            if(!running) {backend.stop(); set(State::Unavailable,selected); finished_.store(applied);}
+                        } else set(State::Idle);
+                    }
+                    if(running) {
+                        const int step=backend.pump(volume_.effective());
+                        if(step==1) set(State::Playing,selected);
+                        else {
+                            backend.stop(); running=false;
+                            if(step==0) set(State::Idle); else set(State::Unavailable,selected);
+                            finished_.store(applied);
+                        }
+                    }
+                    std::this_thread::sleep_for(std::chrono::milliseconds(3));
+                }
+                backend.stop();
+            } catch(...) {set(State::Unavailable);}
+        });
+    }
+public:
+    Player() {
+#ifdef _WIN32
+        std::array<wchar_t,32768> value{};
+        const auto len=GetEnvironmentVariableW(L"POKER3D_LOCAL_JUKEBOX",value.data(),static_cast<DWORD>(value.size()));
+        if(len && len<value.size()) {
+            const std::filesystem::path manifest(value.data());
+            if(localAbsolute(manifest)) start([manifest] {
+                const auto actualLocal=[](const std::filesystem::path& file) {
+                    const auto drive=GetDriveTypeW(file.root_path().c_str());
+                    std::error_code ec;
+                    return (drive==DRIVE_FIXED || drive==DRIVE_REMOVABLE) &&
+                           std::filesystem::is_regular_file(file,ec);
+                };
+                if(!actualLocal(manifest)) return Catalog{};
+                std::ifstream stream(manifest);
+                return readCatalog(stream,actualLocal);
+            });
+        }
+#endif
+    }
+    explicit Player(Catalog tracks) {start([tracks=std::move(tracks)]{return tracks;});}
+    auto catalog() const {return catalog_.load();}
+    Status status() const {
+        const unsigned s=status_.load();
+        return {static_cast<State>(s/256),s%256};
+    }
+    std::uint64_t request(unsigned n,std::uint32_t offsetMs=0) {
+        if(n>maxTracks || offsetMs>JukeboxRoom::maxAge) return 0;
+        const auto sequence=((request_.load()>>8)+1)&0xffffff;
+        const auto command=(std::uint64_t(offsetMs)<<32)|(sequence<<8)|n;
+        request_.store(command);
+        return command;
+    }
+    bool finished(std::uint64_t command) const {return command && finished_.load()==command;}
+    Gain gain() const {return volume_.get();}
+    void cycleVolume() {volume_.cycle();}
+    void toggleMute() {volume_.toggleMute();}
+    void stop() {request(0);}
+    ~Player() {if(worker_.joinable()) {worker_.request_stop(); worker_.join();}}
+};
+}

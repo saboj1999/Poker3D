@@ -1,0 +1,36 @@
+POKER3D - PRIVATE WINDOWS MULTIPLAYER PLAYTEST
+===============================================
+
+This is a private test of the room, synchronized avatar movement/jumps,
+and sitting/standing, NOT a playable poker game yet. Up to four people
+total: one host and up to three friends.
+
+1. All four people should extract the whole ZIP to a folder on a Windows
+   computer. Do not run from inside the ZIP. Everyone needs the same build,
+   a working Vulkan-capable graphics driver, and Steam running and signed
+   in to their own, different Steam accounts.
+2. Exchange your numeric SteamID64s (17-digit IDs, commonly beginning with
+   7656119) privately. You can find your SteamID in Steam Account Details.
+   A Steam display name, friend code or custom profile URL is not the ID.
+3. Host: double-click Host.cmd. Enter the SteamID64s of one, two, or three
+   friends, separated by spaces; do not include your own. Keep the host's
+   game open, and share your own SteamID64 with the other players.
+4. Friends: double-click Join.cmd. Enter the host's 17-digit SteamID64.
+   Don't run Host.cmd unless you intend to host a different session.
+
+Controls: WASD movement, Shift to run, Space to jump, mouse to look,
+V to switch first/third person, E to sit/stand near a seat. F1/F2 toggle
+local debug displays. Escape closes. Network debug draw is not yet active.
+
+This build uses Steam's public Spacewar test App ID 480 for private
+development testing only. It is not the game's registered Steam ID.
+Don't upload/share this build publicly or claim it as a Steam release.
+No Steamworks SDK headers, libraries, development tools, or credentials
+are included. The shipped Steamworks API DLL is the redistributable
+runtime. No router port forwarding or firewall changes are requested.
+
+If the game won't open, start Steam and check your graphics driver.
+The official Visual C++ x64 runtime may need installation if your machine
+doesn't already have it and it isn't staged beside the executable.
+Keep all DLLs and assets beside Poker3D.exe. SHA256SUMS.txt records the
+exact distributed files, so compare it if a connection fails.

@@ -1,0 +1,94 @@
+cmake_minimum_required(VERSION 3.22)
+project(Poker3D LANGUAGES CXX)
+
+set(POKER3D_CALDERA_SDK "" CACHE PATH "Installed Caldera SDK prefix")
+if(NOT IS_ABSOLUTE "${POKER3D_CALDERA_SDK}")
+  message(FATAL_ERROR "Pass -DPOKER3D_CALDERA_SDK=<absolute installed SDK prefix>")
+endif()
+# Use this exact install; never silently pick an engine checkout or other SDK.
+set(Caldera_DIR "${POKER3D_CALDERA_SDK}/lib/cmake/Caldera")
+find_package(Caldera CONFIG REQUIRED PATHS "${Caldera_DIR}" NO_DEFAULT_PATH)
+add_executable(Poker3D src/main.cpp)
+target_link_libraries(Poker3D PRIVATE Caldera::EngineSDK)
+file(STRINGS "${POKER3D_CALDERA_SDK}/include/Caldera/Engine/Engine.h" POKER3D_BODY_POSITION_API REGEX "getBodyPosition[(]")
+if(NOT POKER3D_BODY_POSITION_API)
+  message(FATAL_ERROR "Poker3D native inventory physics requires the Caldera SDK Engine::getBodyPosition() accessor (CAL-125).")
+endif()
+target_compile_features(Poker3D PRIVATE cxx_std_20)
+file(STRINGS "${POKER3D_CALDERA_SDK}/include/Caldera/Engine/Engine.h" POKER3D_HUD_API REGEX "screenHud[(]")
+if(POKER3D_HUD_API)
+  target_compile_definitions(Poker3D PRIVATE POKER3D_SCREEN_HUD=1)
+  file(STRINGS "${POKER3D_CALDERA_SDK}/include/Caldera/Engine/ScreenHud.h" POKER3D_HUD_SIZE_API REGEX "setGlyphPixels[(]")
+  if(POKER3D_HUD_SIZE_API)
+    target_compile_definitions(Poker3D PRIVATE POKER3D_HUD_SIZE=1)
+  endif()
+endif()
+file(STRINGS "${POKER3D_CALDERA_SDK}/include/Caldera/Engine/Engine.h" POKER3D_SPRITE_API REGEX "screenSprites[(]")
+if(POKER3D_HUD_API AND POKER3D_SPRITE_API)
+  target_compile_definitions(Poker3D PRIVATE POKER3D_SCREEN_SPRITES=1)
+  message(STATUS "Poker3D: retained wallet sprites and text")
+endif()
+if(WIN32)
+  target_compile_definitions(Poker3D PRIVATE NOMINMAX)
+endif()
+
+# Poker3D-only preview light shader. Keep the external SDK vertex interface.
+find_program(POKER3D_GLSLC NAMES glslc HINTS "$ENV{VULKAN_SDK}/Bin" REQUIRED)
+set(ROOM_SHADER "${CMAKE_CURRENT_SOURCE_DIR}/shaders/room.frag")
+file(STRINGS "${POKER3D_CALDERA_SDK}/include/Caldera/Engine/Engine.h" POKER3D_SPOTLIGHT_API REGEX "addSpotLight[(]")
+if(POKER3D_SPOTLIGHT_API)
+  set(ROOM_SHADER "${CMAKE_CURRENT_SOURCE_DIR}/shaders/room-native-spot.frag")
+  target_compile_definitions(Poker3D PRIVATE POKER3D_NATIVE_SPOTLIGHT=1)
+  message(STATUS "Poker3D: native shadow-casting pendant")
+else()
+  message(STATUS "Poker3D: legacy pendant without shadow map")
+endif()
+set(ROOM_FRAG "${CMAKE_CURRENT_BINARY_DIR}/poker3d-room.frag.spv")
+file(STRINGS "${POKER3D_CALDERA_SDK}/include/Caldera/Engine/Engine.h" POKER3D_NORMAL_DEBUG_API REGEX "setNormalDebugDraw[(]")
+if(POKER3D_NATIVE_SPOTLIGHT OR POKER3D_SPOTLIGHT_API)
+  if(POKER3D_NORMAL_DEBUG_API)
+    target_compile_definitions(Poker3D PRIVATE POKER3D_FELT_NORMAL=1)
+    set(ROOM_DEFINES -DPOKER3D_FELT_NORMAL=1)
+  endif()
+endif()
+add_custom_command(OUTPUT "${ROOM_FRAG}"
+  COMMAND "${POKER3D_GLSLC}" ${ROOM_DEFINES} -fshader-stage=frag "${ROOM_SHADER}" -o "${ROOM_FRAG}"
+  DEPENDS "${ROOM_SHADER}" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/diffuse-normal.glsl" "${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt"
+  VERBATIM)
+add_custom_target(Poker3DRoomShader DEPENDS "${ROOM_FRAG}")
+add_custom_target(Poker3DAssets ALL
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CALDERA_ASSET_DIR}" "$<TARGET_FILE_DIR:Poker3D>/assets"
+  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:Poker3D>/assets"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/caldera.toml" "$<TARGET_FILE_DIR:Poker3D>/caldera.toml"
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${ROOM_FRAG}" "$<TARGET_FILE_DIR:Poker3D>/assets/compiled_shaders/graphics/shaders/pipelines/basic.frag.spv"
+  COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:Poker3D>/logs"
+  VERBATIM)
+add_dependencies(Poker3DAssets Poker3D Poker3DRoomShader)
+set_property(TARGET Poker3D PROPERTY VS_DEBUGGER_WORKING_DIRECTORY "$<TARGET_FILE_DIR:Poker3D>")
+
+option(POKER3D_STEAM_PLAYTEST "Enable private Steam Spacewar playtest" OFF)
+set(POKER3D_STEAMWORKS_SDK "" CACHE PATH "External Steamworks sdk directory")
+if(POKER3D_STEAM_PLAYTEST)
+  if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
+    message(FATAL_ERROR "The private Steam package currently targets x64 Windows")
+  endif()
+  set(STEAM_WIN64 "${POKER3D_STEAMWORKS_SDK}/redistributable_bin/win64")
+  foreach(steamFile "${POKER3D_STEAMWORKS_SDK}/public/steam/steam_api.h" "${STEAM_WIN64}/steam_api64.lib" "${STEAM_WIN64}/steam_api64.dll")
+    if(NOT EXISTS "${steamFile}")
+      message(FATAL_ERROR "Missing external Steamworks file: ${steamFile}")
+    endif()
+  endforeach()
+  target_compile_definitions(Poker3D PRIVATE POKER3D_STEAM_PLAYTEST=1)
+  target_include_directories(Poker3D PRIVATE "${POKER3D_STEAMWORKS_SDK}/public")
+  target_link_libraries(Poker3D PRIVATE "${STEAM_WIN64}/steam_api64.lib")
+  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/steam_appid.txt" "480\n")
+  add_custom_command(TARGET Poker3D POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${STEAM_WIN64}/steam_api64.dll" "$<TARGET_FILE_DIR:Poker3D>"
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/steam_appid.txt" "$<TARGET_FILE_DIR:Poker3D>"
+    VERBATIM)
+endif()
+
+# Isolated native SDK fixture. Not part of normal app build / packaging.
+add_executable(ItemPhysicsNative EXCLUDE_FROM_ALL tests/ItemPhysicsSmoke.cpp)
+target_link_libraries(ItemPhysicsNative PRIVATE Caldera::EngineSDK)
+target_compile_features(ItemPhysicsNative PRIVATE cxx_std_20)

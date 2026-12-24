@@ -1,0 +1,94 @@
+{
+  "hold_arm_only_loop_and_seam_verified": true,
+  "item_clips_in_place": true,
+  "item_lower_body_matches_base_throughout": true,
+  "item_endpoints_match_base": true,
+  "skin_count": 1,
+  "joint_count": 19,
+  "clips": {
+    "fall": {
+      "seconds": 0.4666666666666667,
+      "channels": 57
+    },
+    "hit_sit": {
+      "seconds": 0.43333333333333335,
+      "channels": 57
+    },
+    "hit_stand": {
+      "seconds": 0.4666666666666667,
+      "channels": 57
+    },
+    "hold_sit": {
+      "seconds": 1.6,
+      "channels": 57
+    },
+    "hold_stand": {
+      "seconds": 1.6,
+      "channels": 57
+    },
+    "idle": {
+      "seconds": 3,
+      "channels": 57
+    },
+    "land": {
+      "seconds": 0.23333333333333334,
+      "channels": 57
+    },
+    "run": {
+      "seconds": 0.6666666666666666,
+      "channels": 57
+    },
+    "sit": {
+      "seconds": 3,
+      "channels": 57
+    },
+    "takeoff": {
+      "seconds": 0.3,
+      "channels": 57
+    },
+    "throw_sit": {
+      "seconds": 0.5666666666666667,
+      "channels": 57
+    },
+    "throw_stand": {
+      "seconds": 0.6,
+      "channels": 57
+    },
+    "walk": {
+      "seconds": 1,
+      "channels": 57
+    }
+  },
+  "rigid_preview_parts": 17,
+  "loop_samples_match": true,
+  "jump_phase_endpoints_match": true,
+  "constant_channels_normalized_to_linear": 614,
+  "caldera_gpu_playback": "not tested",
+  "legacy_runtime_pose_arrays_exact": [
+    "idle",
+    "walk",
+    "run",
+    "sit",
+    "takeoff",
+    "fall",
+    "land",
+    "throw_stand",
+    "throw_sit",
+    "hit_stand",
+    "hit_sit"
+  ],
+  "legacy_glb_key_values_exact": [
+    "idle",
+    "walk",
+    "run",
+    "sit",
+    "takeoff",
+    "fall",
+    "land",
+    "throw_stand",
+    "throw_sit",
+    "hit_stand",
+    "hit_sit"
+  ],
+  "skin_geometry_and_bind_matrices_exact": true
+}

@@ -1,0 +1,149 @@
+#pragma once
+#include "Holdem.h"
+#include "TableProps.h"
+#include "BankrollStacks.h"
+#include <glm/gtc/matrix_transform.hpp>
+
+namespace Poker3D {
+class HoldemTable {
+    static constexpr char atlasName[]="poker3d-holdem-atlas.png";
+    static constexpr char backName[]="poker3d-card-back.png";
+    Caldera::Engine::Engine& engine;
+    BankrollStacks bankroll;
+    unsigned atlas{},back{},backs{};
+    std::array<unsigned,52> faces{};
+    std::array<unsigned,3> marker{};
+    std::vector<Caldera::Engine::CalderaObject> objects;
+    struct ReturningCard { std::size_t object; unsigned seat; glm::vec3 from,to; float yaw; };
+    std::vector<ReturningCard> returning;
+    std::array<float,4> muckTime{};
+    static glm::mat4 muckPose(const ReturningCard& card,float t) {
+        const float u=glm::smoothstep(0.f,1.f,t);
+        auto pos=glm::mix(card.from,card.to,u);
+        pos.y+=.12f*4.f*t*(1.f-t);
+        return glm::rotate(glm::translate(glm::mat4(1.f),pos),
+                           glm::mix(card.yaw,.10f,u),glm::vec3(0,1,0));
+    }
+    static glm::vec4 tile(unsigned x,unsigned y,unsigned w,unsigned h) {
+        return {(x+1.5f)/2048.f,(y+1.5f)/1024.f,(w-3.f)/2048.f,(h-3.f)/1024.f};
+    }
+    unsigned store(const tableProps::Batch& b) {
+        const auto id=engine.addMesh(b.vertices,b.indices);
+        if(id==INVALID_ID) throw std::runtime_error("Could not create local card mesh");
+        return id;
+    }
+    void add(unsigned mesh,unsigned texture,glm::vec3 at,float rad) {
+        auto item=engine.addObject(mesh,texture);
+        item.setModelMatrix(glm::rotate(glm::translate(glm::mat4(1.f),at),rad,glm::vec3(0,1,0)));
+        objects.emplace_back(std::move(item));
+    }
+    void display(Card c,glm::vec3 at,bool visible,float angle) {
+        if(c.rank<2 || c.rank>14 || c.suit>=4) return;
+        add(visible ? faces[c.suit*13+c.rank-2] : backs,visible ? atlas : back,at,angle);
+    }
+public:
+    explicit HoldemTable(Caldera::Engine::Engine& e):engine(e),bankroll(e) {
+        atlas=engine.addTexture(atlasName); back=engine.addTexture(backName);
+        if(atlas==INVALID_ID || back==INVALID_ID) throw std::runtime_error("Hold'em card textures unavailable");
+        for(unsigned suit=0;suit<4;++suit) for(unsigned i=0;i<13;++i) {
+            tableProps::Batches b;
+            tableProps::card(b,glm::vec3(0),0.f,atlasName,false,tile(i*152,suit*212,152,212));
+            faces[suit*13+i]=store(b.at(atlasName));
+            if(suit==0 && i==0) {
+                tableProps::Batches backside;
+                tableProps::card(backside,glm::vec3(0),0.f,atlasName,true,tile(0,0,152,212));
+                backs=store(backside.at(backName));
+            }
+        }
+        for(unsigned i=0;i<3;++i) {
+            constexpr float r=.026f;
+            const auto uv=tile(i*128,864,128,128);
+            tableProps::Batch m;
+            for(unsigned n=0;n<32;++n) {
+                constexpr float tau=6.2831853f;
+                const float a=tau*n/32.f,b=tau*(n+1)/32.f;
+                const auto pos=[](float t){return glm::vec3(r*std::cos(t),.001f,r*std::sin(t));};
+                const auto tex=[&](float t){return glm::vec2(uv)+glm::vec2(uv.z,uv.w)*
+                    glm::vec2(.5f+.5f*std::cos(t),.5f+.5f*std::sin(t));};
+                m.tri({0,1,0},{{{0,.001f,0},pos(a),pos(b)}},
+                      {{glm::vec2(uv.x+uv.z*.5f,uv.y+uv.w*.5f),tex(a),tex(b)}});
+            }
+            marker[i]=store(m);
+        }
+    }
+    static constexpr float cardY=tableProps::feltY+.00038f;
+    static constexpr glm::vec3 ownCards{-.905f,cardY,.235f};
+    static constexpr glm::vec3 boardPoint{-.062f,cardY,-.092f};
+    static constexpr std::array<glm::vec3,4> cardAnchors{{
+        ownCards, {-.420f,cardY,.342f}, {.420f,cardY,.342f}, {.905f,cardY,.235f}
+    }};
+    struct CardVisibility {
+        std::array<bool,4> dealt{};
+        std::array<bool,4> faceUp{};
+    };
+    void resetMuck(){muckTime={};}
+    void tick(float dt) {
+        const auto old=muckTime;
+        for(const auto& card:returning) muckTime[card.seat]=glm::min(1.f,old[card.seat]+dt/.42f);
+        for(const auto& card:returning)
+            if(old[card.seat]<1.f) objects[card.object].setModelMatrix(muckPose(card,muckTime[card.seat]));
+    }
+    static constexpr std::array<float,4> seatYaws{.36f,.12f,-.12f,-.36f};
+    void refreshBankroll(const Holdem& game) {
+        constexpr float felt=tableProps::feltY;
+        constexpr std::array<glm::vec3,4> stackCenters{{
+            {-.925f,felt,.087f}, {-.555f,felt,.194f},
+            {.555f,felt,.194f}, {.925f,felt,.087f}
+        }};
+        std::array<int,4> amounts{};
+        if(game.street!=Street::Idle)
+            for(std::size_t i=0;i<amounts.size();++i) amounts[i]=game.players[i].stack;
+        bankroll.refresh(amounts,stackCenters,seatYaws);
+    }
+    void refresh(const Holdem& game,int smallBlind,int bigBlind,const std::array<glm::vec3,4>& seats, const CardVisibility* visibility=nullptr) {
+        for(auto& o:objects) o.destroy();
+        objects.clear();
+        returning.clear();
+
+        constexpr float y=tableProps::feltY+.00038f;
+        constexpr auto hands=cardAnchors;
+        constexpr auto yaw=seatYaws;
+        refreshBankroll(game);
+        if(game.street==Street::Idle) return;
+        const auto at=[&](unsigned seat,float side,float inward) {
+            const float c=std::cos(yaw[seat]),s=std::sin(yaw[seat]);
+            return hands[seat]+glm::vec3(c*side-s*inward,0,-s*side-c*inward);
+        };
+        for(unsigned i=0;i<4;++i) {
+            const auto& player=game.players[i];
+            if(visibility ? !visibility->dealt[i] : player.hole[0].rank<2) continue;
+            const bool reveal=visibility ? visibility->faceUp[i] : i==0 || game.showdown;
+            // Texture V increases toward local +Z (the bottom of the rank).
+            // Point that edge at the actual stool; spread the pair across the seat's view.
+            const auto delta=seats[i]-hands[i];
+            const auto towardSeat=glm::normalize(glm::vec3(delta.x,0.f,delta.z));
+            const auto seatRight=glm::vec3(towardSeat.z,0.f,-towardSeat.x);
+            const float cardYaw=std::atan2(towardSeat.x,towardSeat.z);
+            for(unsigned c=0;c<2;++c) {
+                const auto from=hands[i]+seatRight*(c ? .035f : -.035f);
+                const float angle=cardYaw+(c ? .035f : -.035f);
+                if(player.folded) {
+                    // Muck is on the dealer side, next to the deck, clear of board and pot.
+                    const glm::vec3 to{-.34f+.006f*(2*i+c), y+.003f*(2*i+c),-.366f-.003f*i};
+                    returning.push_back({objects.size(),i,from,to,angle});
+                    add(backs,back,from,angle);
+                    objects.back().setModelMatrix(muckPose(returning.back(),muckTime[i]));
+                } else if(reveal) display(player.hole[c],from,true,angle);
+                else add(backs,back,from,angle);
+            }
+        }
+        for(unsigned i=0;i<game.boardCount && i<5;++i)
+            display(game.board[i],{-.23f+.084f*i,y,-.092f},true,0.f);
+        // Roles sit in a short row above each hand. Dealer stays left when heads-up
+        // and also serving as SB; SB and BB never overlap cards or stacks.
+        if(game.dealer>=0 && game.dealer<4) add(marker[0],atlas,at(game.dealer,-.031f,.079f),yaw[game.dealer]);
+        if(smallBlind>=0 && smallBlind<4) add(marker[1],atlas,at(smallBlind,.031f,.079f),yaw[smallBlind]);
+        if(bigBlind>=0 && bigBlind<4) add(marker[2],atlas,at(bigBlind,.031f,.079f),yaw[bigBlind]);
+    }
+};
+} // namespace Poker3D

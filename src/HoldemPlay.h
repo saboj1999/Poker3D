@@ -1,0 +1,353 @@
+#pragma once
+#include "HoldemTable.h"
+#include "PokerTableHud.h"
+#include "LocalWallet.h"
+#include "CatBadBeat.h"
+#include "TurnCue.h"
+#include "PokerAudioEvent.h"
+#include "AvatarPreview.h"
+#include "BetChips.h"
+#include "SeatTriggers.h"
+#include <Caldera/Core/Window.h>
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <optional>
+#include <random>
+#include <sstream>
+#include <string>
+
+#include "SoloPrizes.h"
+
+namespace Poker3D {
+class HoldemPlay {
+public:
+    HoldemPlay(Caldera::Engine::Engine& e,Caldera::Core::Window& w,NeutralHud& hud,
+               const std::array<SeatTrigger,4>& seats,bool together,bool smoke)
+      :window(w),engine(e),hud_(hud),table(e),chips(e),anchors(seats),together_(together),smoke_(smoke),
+       token(std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())) {
+        window.setTitleFPSEnabled(false);
+        std::cout << "LOCAL PLAY-CHIP HOLD'EM | C check/call, R bet/raise, Up/Down size, F fold, A all-in, N next hand.\n"
+                  << (together_ ? "Seat 2 is reserved for Spot; seats 3 and 4 are bots.\n" : "Seats 2Ã¢â‚¬â€œ4 are bots.\n") << std::flush;
+        start();
+    }
+    void tick(float dt,const std::function<float(int)>& key,bool controlsEnabled,bool tableSeated) {
+        if(controlsEnabled_!=controlsEnabled || tableSeated_!=tableSeated) {
+            controlsEnabled_=controlsEnabled;
+            tableSeated_=tableSeated;
+            refreshHud();
+        }
+        chips.update(dt);
+        table.tick(dt);
+        const bool wasPaused=pause>0.f;
+        pause -= dt;
+        if(wasPaused && pause<=0.f) refreshHud();
+        const auto edge=[&](int k,bool& last){const bool pressed=key(k)!=0.f;const bool now=pressed&&!last;last=pressed;return now;};
+        const bool check=edge(GLFW_KEY_C,lastCheck), fold=edge(GLFW_KEY_F,lastFold);
+        const bool raise=edge(GLFW_KEY_R,lastRaise), all=edge(GLFW_KEY_A,lastAll);
+        const bool up=edge(GLFW_KEY_UP,lastUp), down=edge(GLFW_KEY_DOWN,lastDown), next=edge(GLFW_KEY_N,lastNext);
+        if(turnNotice_.observe(localActing(),static_cast<int>(game.street)) && !smoke_) playLocalTurnCue();
+        if(!game.inHand()) {
+            if(next && controlsEnabled && pause<=0.f) start();
+            return;
+        }
+        if(pause>0.f) return;
+        const int i=game.actor;
+        if(i<0) return;
+        if(smoke_) { makeMove(i,i==3 && game.street==Street::Preflop ? Action::Fold : game.toCall()>0 ? Action::Call : Action::Check); return; }
+        if(i==0) {
+            if(!controlsEnabled) return;
+            const int limit=game.players[0].bet+game.players[0].stack;
+            const int minimum=std::min(game.minRaiseTo(),limit);
+            if(up || down) {
+                raiseTo=std::clamp(raiseTo+(up?5:-5),minimum,limit);
+                title();
+            }
+            if(fold) makeMove(0,Action::Fold);
+            else if(check) makeMove(0,game.toCall()>0 ? Action::Call : Action::Check);
+            else if(raise || all) makeMove(0,Action::Raise,all ? limit : raiseTo);
+        } else if(together_ && i==1) {
+            bridgeAction();
+        } else {
+            bot(i);
+        }
+    }
+    const Net::Room& roster() const {return people;}
+    float hostYaw() const {return people[0].yaw;}
+    glm::vec3 hostPosition() const {return anchors[0].anchor;}
+    bool hasOwnCards() const {return game.players[0].hole[0].rank>=2 && !game.players[0].folded;}
+    bool hasBoardCards() const {return game.boardCount>0;}
+    bool handActive() const {return game.inHand();}
+    bool chipNear(glm::vec3 point) const {return chips.landingNear(point,.34f);}
+    bool takeCatLaugh() {
+        if(!complete() || pause>0.f || catChecked_)return false;
+        catChecked_=true;
+        return catBadBeat(game);
+    }
+    bool complete() const {return game.street==Street::Complete;}
+    bool isLocalTurn() const { return localActing(); }
+    bool showTurnNotice() const {return localActing() && turnNotice_.visible();}
+    SoloPrizes& soloPrizes() {return soloPrizes_;}
+    int localStack() const {return game.players[0].stack;}
+    ExchangeResult exchangeAtCashier(LocalWallet& wallet, CashierRequest request) {
+        auto& player=game.players[0];
+        const auto result=wallet.exchange(0,request,player.stack,!game.inHand() && !together_ && !smoke_,
+                                          game.inHand()?player.committed:0);
+        if(result==ExchangeResult::Applied) {
+            // A cashier exchange changes only the stack, not the board or muck.
+            table.refreshBankroll(game);
+            refreshHud();
+        }
+        return result;
+    }
+    bool smokePassed() const {return complete() && game.boardCount==5 &&
+        observedBoard==7u && paidPot>0 && game.showdown;}
+private:
+    SoloPrizes soloPrizes_;
+    std::uint64_t handNumber_ = 0;
+    Caldera::Core::Window& window;
+    Caldera::Engine::Engine& engine;
+    NeutralHud& hud_;
+    HoldemTable table;
+    BetChips chips;
+    LocalTurnNotice turnNotice_;
+    bool controlsEnabled_=true;
+    bool tableSeated_=true;
+    std::array<SeatTrigger,4> anchors;
+    Net::Room people{};
+    Holdem game;
+    bool together_,smoke_,catChecked_=false;
+    std::string token;
+    unsigned revision=0,observedBoard=0;
+    int sb=-1,bb=-1,raiseTo=0,lastPot=0,paidPot=0;
+    float pause=0.f;
+    std::array<int,4> priorCommitted{};
+    bool lastCheck=false,lastFold=false,lastRaise=false,lastAll=false,lastUp=false,lastDown=false,lastNext=false;
+    std::mt19937 bots{std::random_device{}()};
+    std::string notice;
+    bool localActing() const {return game.inHand() && pause<=0.f && game.actor==0;}
+    static constexpr const char* togetherState="holdem-seat2-state.txt";
+    static constexpr const char* togetherCommand="holdem-seat2-action.txt";
+
+    static const char* streetName(Street s) {
+        switch(s) {
+            case Street::Preflop: return "Pre-flop";
+            case Street::Flop: return "Flop";
+            case Street::Turn: return "Turn";
+            case Street::River: return "River";
+            case Street::Complete: return "Hand over";
+            default: return "Ready";
+        }
+    }
+    static std::string name(Card c) {
+        constexpr const char* ranks[]={"?","?","2","3","4","5","6","7","8","9","10","J","Q","K","A"};
+        constexpr char suits[]={'c','d','h','s'};
+        return c.rank>=2 && c.rank<=14 && c.suit<4 ? std::string(ranks[c.rank])+suits[c.suit] : "--";
+    }
+    static const char* actionName(Action a) {
+        switch(a) {case Action::Check:return "checks";case Action::Call:return "calls";
+          case Action::Fold:return "folds";case Action::Raise:return "bets/raises";}
+        return "";
+    }
+
+    void start() {
+        // A cashier cash-out must not mint a new stack on the next hand.
+        if(!together_ && !smoke_) {
+            if(game.players[0].stack<=0) return;
+            if(std::none_of(game.players.begin()+1,game.players.end(),[](const auto& p){return p.stack>0;}))
+                for(auto it=game.players.begin()+1;it!=game.players.end();++it) it->stack=1000;
+        }
+        if(game.players[0].stack<=0 || (together_ && game.players[1].stack<=0) ||
+           std::count_if(game.players.begin(),game.players.end(),[](auto p){return p.stack>0;})<2) {
+            game=Holdem{}; // Restart the play-money table when a human busts.
+        }
+        if(!(smoke_ ? game.startHand(4821u) : game.startHand())) return;
+        ++handNumber_;
+        catChecked_=false; chips.clear(); table.resetMuck(); priorCommitted={};observedBoard=0;paidPot=0;lastPot=0;
+        const auto find=[&](int after){
+            for(int n=1;n<=4;++n){const int i=(after+n)%4;if(game.players[i].hole[0].rank>=2)return i;}
+            return -1;
+        };
+        const auto count=std::count_if(game.players.begin(),game.players.end(),[](const auto& p){return p.hole[0].rank>=2;});
+        sb=count==2 ? game.dealer : find(game.dealer);
+        bb=find(sb);
+        for(std::size_t i=0;i<anchors.size();++i) {
+            const auto p=anchors[i].anchor;
+            people[i]={p.x,0.f,p.z,std::atan2(-p.x,-p.z),1.f,static_cast<std::uint8_t>(Motion::Sit),true};
+        }
+        if(!smoke_) playEffect("deal");
+        notice="Blinds posted";
+        std::cout << "New hand: D=P" << game.dealer+1 << " SB=P" << sb+1 << " BB=P" << bb+1 << "\n";
+        updateState();
+    }
+    void makeMove(int i,Action action,int total=0) {
+        const auto prev=game.street;
+        const auto boardBefore=game.boardCount;
+        const bool facingBet=std::any_of(game.players.begin(),game.players.end(),
+                                         [](const auto& p){return p.bet>0;});
+        if(!game.act(i,action,total)) {
+            if(i==0){notice="That bet isn't available"; title();}
+            else if(i==1 && together_){notice="Seat 2 move rejected"; bridge();}
+            return;
+        }
+        if(!smoke_) {
+            playEffect(clipName(tableSound(action,facingBet)));
+            if(game.boardCount>boardBefore) playEffect("deal");
+            if(game.street==Street::Complete && game.payouts[0]>game.players[0].committed)
+                playEffect("win");
+        }
+        notice="P"+std::to_string(i+1)+" "+actionName(action);
+        std::cout << notice << (action==Action::Raise ? " to "+std::to_string(total) : "") << "\n";
+        if(game.street!=prev) std::cout << streetName(game.street) << " | board cards " << game.boardCount << "\n";
+        updateState();
+    }
+    void updateState() {
+        if(game.boardCount==3) observedBoard|=1;
+        if(game.boardCount==4) observedBoard|=2;
+        if(game.boardCount==5) observedBoard|=4;
+        for(std::size_t i=0;i<anchors.size();++i) {
+            const auto committed=game.players[i].committed;
+            if(committed>priorCommitted[i]) chips.launch(anchors[i].anchor,committed-priorCommitted[i]);
+            priorCommitted[i]=committed;
+        }
+        lastPot=game.pot();
+        if(game.street==Street::Complete) {
+            if(!together_ && !smoke_) {
+                const auto& local=game.players[0];
+                soloPrizes_.settleCompletedHand(handNumber_,local.hole[0].rank>=2,game.payouts[0]>local.committed);
+            }
+            paidPot=0;
+            notice.clear();
+            for(int i=0;i<4;++i) if(game.payouts[i]>0) {
+                paidPot+=game.payouts[i];
+                if(!notice.empty()) notice+=" / ";
+                notice+="P"+std::to_string(i+1)+" wins "+std::to_string(game.payouts[i]);
+            }
+            if(notice.empty()) notice="No chips awarded";
+            std::cout << notice << "\n";
+        }
+        if(game.actor>=0) raiseTo=std::min(game.minRaiseTo(),game.players[game.actor].bet+game.players[game.actor].stack);
+        pause=smoke_ ? .065f : game.street==Street::Complete ? .75f : .48f;
+        ++revision;
+        std::array<glm::vec3,4> seatPositions{};
+        for(std::size_t i=0;i<anchors.size();++i) seatPositions[i]=anchors[i].anchor;
+        table.refresh(game,sb,bb,seatPositions);
+        title();
+        if(together_) bridge();
+        std::cout << std::flush;
+    }
+    void refreshHud() const {
+#ifdef POKER3D_SCREEN_HUD
+        // Carry forward CAL-117's pot/turn/actions/views, including pause expiry.
+        using Caldera::Engine::HudAnchor;
+        const bool done=complete();
+        std::string turn=streetName(game.street);
+        if(done) turn+="  "+notice;
+        else if(game.actor>=0) {
+            turn+="  Turn: P"+std::to_string(game.actor+1);
+            if(smoke_) turn+=" (auto)";
+            else if(game.actor==0) turn+=" (you)";
+            else if(together_ && game.actor==1) turn+=" (Spot)";
+            else turn+=" (bot)";
+        }
+        setPokerTableStatus(hud_,"holdem",tableSeated_,done,done ? paidPot : lastPot,std::move(turn));
+        std::string keys;
+        if(controlsEnabled_ && !smoke_ && pause<=0.f) {
+            if(done) keys="N next hand";
+            else if(game.inHand() && game.actor==0) {
+                const auto& me=game.players[0];
+                const int call=game.toCall();
+                keys=call ? "C call "+std::to_string(call) : "C check";
+                keys+="   F fold";
+                if(game.canRaise()) {
+                    keys+=(me.bet+call>0 ? "   R raise to " : "   R bet ");
+                    keys+=std::to_string(raiseTo);
+                    keys+="\n";
+                    if(raiseTo<me.bet+me.stack) keys+="Up increase   ";
+                    if(raiseTo>game.minRaiseTo()) keys+="Down decrease   ";
+                    keys+="A all-in";
+                }
+            }
+        }
+        hud_.set("holdem.actions",keys,HudAnchor::BottomLeft,24.f,-72.f);
+        std::string views;
+        if(controlsEnabled_ && !smoke_ && hasOwnCards()) views="Hold H: Your cards";
+        if(controlsEnabled_ && !smoke_ && hasBoardCards()) {
+            if(!views.empty()) views+="   ";
+            views+="Hold K: Community cards";
+        }
+        hud_.set("holdem.views",views,HudAnchor::BottomRight,-24.f,-24.f,NeutralHud::Tone::Muted);
+#endif
+    }
+    void title() {
+        refreshHud();
+        std::ostringstream t;
+        t << "Hold'em | " << streetName(game.street) << " | ";
+        if(game.street==Street::Complete) {
+            t << notice << " | N next hand";
+        } else {
+            t << "Pot " << lastPot << " | You " << name(game.players[0].hole[0]) << ' '
+              << name(game.players[0].hole[1]) << " (" << game.players[0].stack << ") | ";
+            if(game.actor==0) {
+                if(game.toCall()) t << "C call " << game.toCall();
+                else t << "C check";
+                if(game.canRaise()) t << ", R " << raiseTo;
+                t << ", F fold";
+            } else if(game.actor>=0) {
+                if(together_ && game.actor==1) t << "Waiting for Spot (P2)"; else t << "P" << game.actor+1 << " to act";
+            }
+        }
+        if(hasOwnCards()) t << " | Hold H: hand";
+        if(hasBoardCards()) t << " | Hold K: board";
+        window.setTitle(t.str().c_str());
+    }
+
+    void bot(int i) {
+        const auto& p=game.players[i];
+        const auto a=p.hole[0], b=p.hole[1];
+        bool strong = a.rank==b.rank || (a.rank>=12 && b.rank>=12);
+        if(game.boardCount>=3) {
+            for(unsigned k=0;k<game.boardCount;++k)
+                if(game.board[k].rank==a.rank || game.board[k].rank==b.rank) strong=true;
+        }
+        const int call=game.toCall();
+        const auto luck=bots()%100;
+        if(strong && luck<25 && game.canRaise() && call<game.pot()+10) {
+            const int target=std::min(game.minRaiseTo(),p.bet+p.stack);
+            makeMove(i,Action::Raise,target);
+        } else if(call>15 && !strong && luck<59) makeMove(i,Action::Fold);
+        else makeMove(i,call ? Action::Call : Action::Check);
+    }
+
+    void bridge() const {
+        std::ofstream out(togetherState,std::ios::trunc);
+        out<<"Session "<<token<<" revision "<<revision<<" | "<<streetName(game.street)<<'\n'
+           <<"Turn "<<(game.actor+1)<<" | pot "<<game.pot()<<" | Seat 2 stack "<<game.players[1].stack<<'\n'
+           <<"Seat 2 hole "<<name(game.players[1].hole[0])<<" "<<name(game.players[1].hole[1])<<" | board";
+        for(unsigned i=0;i<game.boardCount;++i) out<<' '<<name(game.board[i]);
+        out<<"\nLast action: "<<notice<<"\n";
+        if(game.actor==1) out<<"Use: "<<token<<' '<<revision<<" check|call|fold|raise [street total] | call="
+                             <<game.toCall()<<" min raise to="<<game.minRaiseTo()<<" max="
+                             <<game.players[1].bet+game.players[1].stack<<" canRaise="<<game.canRaise()<<"\n";
+    }
+    void bridgeAction() {
+        std::error_code ec;
+        const auto size=std::filesystem::file_size(togetherCommand,ec);
+        if(ec || size==0 || size>120) return;
+        std::ifstream in(togetherCommand);
+        std::string session, action, extra;
+        unsigned rev=0; int amount=0;
+        if(!(in>>session>>rev>>action) || session!=token || rev!=revision) return;
+        if(action=="raise" && !(in>>amount)) return;
+        if(in>>extra) return;
+        in.close();
+        if(!std::filesystem::remove(togetherCommand,ec) || ec) return;
+        if(action=="check")makeMove(1,Action::Check);
+        else if(action=="call")makeMove(1,Action::Call);
+        else if(action=="fold")makeMove(1,Action::Fold);
+        else if(action=="raise")makeMove(1,Action::Raise,amount);
+    }
+};
+} // namespace Poker3D

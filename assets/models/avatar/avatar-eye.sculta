@@ -1,0 +1,5 @@
+# Reusable eye module, one copy per eye mount. No mouth.
+units("m")
+smooth(60)
+white = sphere(1,segs=22,rings=14) | scale(.067,.042,.078) | mat("Eye white",color=(.96,.96,.94),roughness=.55)
+pupil = sphere(1,segs=18,rings=12) | scale(.030,.013,.038) | move(.006,-.037,0) | mat("Eye pupil",color=(.022,.025,.037),roughness=.5)
