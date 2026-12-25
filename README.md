@@ -1,6 +1,6 @@
 # Poker3D
 
-A play-chip Texas Hold'em room built with Caldera, with local bots and an optional private Steam playtest for up to four players. The game lives on main; playtest ZIPs are local build artifacts, not formal releases. See [ROADMAP.md](ROADMAP.md) for direction. A fresh public clone can run without the optional v21 cat pose cache. If you already have an authorized local copy, place it at assets/models/room-cat/poker-cat-poses.bin before building to enable the cat and its focused demos. The local jukebox catalog and optional wall-art image are not part of this source snapshot.
+A play-chip Texas Hold'em room built with Caldera, with local bots and an optional private Steam playtest for up to four players. The game lives on main; playtest ZIPs are local build artifacts, not formal releases. See [ROADMAP.md](ROADMAP.md) for direction. Install Git LFS before cloning or checking out the project to retrieve the v21 cat pose cache.
 
 ## Build the Windows preview
 
@@ -33,18 +33,21 @@ Poker3D compiles a game-local fragment shader with Vulkan glslc. With the native
 
 Use the same ZIP on every Windows machine and sign into Steam with a different account on each. This development build uses **Spacewar (480)**, not a production App ID. Do not publish it as a release.
 
-1. Extract the ZIP. The host opens `Host.cmd` and enters the SteamID64s of up to three invited friends. Copy the host's SteamID64 from the console.
-2. Friends open `Join.cmd` and enter the host's SteamID64. A friend code is not a SteamID64. No port forwarding is needed.
-3. Once in the room, try walking, running, jumping, and sitting. The host is red; invite slots are blue, yellow, and purple. This is a shared movement/pose test only: no poker rules, shared seat reservation, or authoritative gameplay validation yet.
+1. Extract the same ZIP on every PC and launch `Poker3D.exe`. Keep the Steam desktop client signed in and use Steam accounts that are friends with the host. The host selects **Host**; guests select **Join** to find a compatible friend's room or accept the host's Steam Overlay invite.
+2. Everyone starts standing. Use **E** to sit. Two eligible seated players with chips start the automatic countdown; leaving below the minimum cancels it. You can stand mid-hand, but you must sit again before acting.
+3. Try the cashier, prize booth, inventory/throw/pickup, synchronized table and reconnect. No money or items have real-world value.
 
-To rebuild the playtest, use the build command above with `-DPOKER3D_STEAM_PLAYTEST=ON` and `-DPOKER3D_STEAMWORKS_SDK=C:/path/to/Steamworks/sdk` in a fresh output directory. After Release builds, run:
+After approval of all four pre-playtest workstreams, produce one new Windows x64 Release from the exact agreed Poker3D revision and pinned installed SDK, with `-DPOKER3D_STEAM_PLAYTEST=ON` and the external `-DPOKER3D_STEAMWORKS_SDK=C:/path/to/Steamworks/sdk`. First inventory that clean Release using `-InventoryOnly`; it does not package or open anything. Then, only once authorized:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/New-PlaytestZip.ps1 -ReleaseDir out/win-steam-playtest/Release
+powershell -NoProfile -File tools/New-PlaytestZip.ps1 -TitleMenu -ReleaseDir out/win-steam-playtest/Release -SkipRuntimeCheck
 ```
 
-Only the Steam runtime DLL and private development App ID file are staged. The Steamworks SDK and link libraries are not shipped.
+This path verifies the archive inventory and SHA-256 manifest without launching the game or Steam. Do not share optional uncleared artwork, source media, local music catalogs, songs, the Steamworks SDK, or link libraries. Only the runtime Steam DLL and development App ID file are staged, alongside the reviewed game assets, official app-local CRT, and notices. The title-menu ZIP remains private. Before delivery, extract it to a fresh directory and check SHA256SUMS.txt against every extracted file. For the later authorized startup smoke, keep Steam closed, clear POKER3D_LOCAL_JUKEBOX and set POKER3D_MUTE_SFX=1 for that process, then run Poker3D.exe --frames 30 from the extracted Poker3D directory. Require exit 0, a first draw and all 30 draw iterations. This is an offline startup check, not multiplayer acceptance. See `tools/PlaytestTitleInstructions.txt` for the test sequence.
+
 ## Tabletop asset preview
 
 The poker-size cards and 39 mm beveled chips are game-side meshes from `src/TableProps.h`. Their original PNG designs are in `assets/textures` and regenerate using the card and chip scripts under `tools`. No stock textures, external artwork, or gameplay rules are needed for this scene. Run `Poker3D.exe --table-asset-preview` from the Release directory for the tabletop close-up.
 During local Hold'em, hold **K** to inspect the community cards or **H** to inspect your hand. Release to return to the player view. Folded hands slide face-down into the muck by the dealer.
+
+For the optional White House casino preview, see [local casino assets](LOCAL-CASINO-ASSETS.md).

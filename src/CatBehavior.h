@@ -5,9 +5,11 @@
 #include <cstdint>
 #include <glm/glm.hpp>
 #include "WalkController.h"
+#include "CasinoGameplayLayout.h"
 namespace Poker3D {
 enum class CatMotion { Idle,Walk,Settle,Rise,HopUp,HopDown,Laugh,GoofyWalk,Startle,HopMedium,FloorNap,RollOver,
-                       Run,Stretch,SitDown,SeatedIdle,StandUp,MousePlay,MouseSwat,MouseLoop,Eat,Drink,Squat,Count };
+                       Run,Stretch,SitDown,SeatedIdle,StandUp,MousePlay,MouseSwat,MouseLoop,Eat,Drink,Squat,
+                       GoToSleep,Sleep,WakeUp,Dance,TurnLeft,TurnRight,LandSoft,LandHeavy,LickPaw,WashFace,GroomBody,ArchBack,Count };
 struct CatClip { unsigned first,count; float seconds; };
 inline constexpr CatClip catClips[]={
 #include "../assets/models/room-cat/CatClips.inl"
@@ -15,12 +17,32 @@ inline constexpr CatClip catClips[]={
 static_assert(std::size(catClips)==static_cast<unsigned>(CatMotion::Count));
 inline constexpr bool loopedCatMotion(CatMotion m) {
     return m==CatMotion::Idle || m==CatMotion::Walk || m==CatMotion::GoofyWalk ||
-           m==CatMotion::Run || m==CatMotion::SeatedIdle;
+           m==CatMotion::Run || m==CatMotion::SeatedIdle || m==CatMotion::Sleep;
 }
 inline constexpr auto catClip(CatMotion m) {return catClips[static_cast<unsigned>(m)];}
+inline constexpr bool playableCatMotion(CatMotion motion) {
+    return static_cast<unsigned>(motion)<std::size(catClips) && catClip(motion).count!=0;
+}
+struct CatVariety {
+    static constexpr float rareChance=.08f, rareCooldownSeconds=150.f;
+    static constexpr std::array rare{CatMotion::Dance,CatMotion::ArchBack,CatMotion::RollOver};
+    static constexpr std::array grooming{CatMotion::LickPaw,CatMotion::WashFace,CatMotion::GroomBody};
+    static constexpr std::array napSpots{2u,4u,5u,7u,8u,12u};
+    static constexpr bool rareSpot(unsigned spot) {
+        return spot==4 || spot==5 || spot==7 || spot==8 || spot==12;
+    }
+    static CatMotion pickRare(bool hand,unsigned spot,float cooldown,float roll,unsigned pick,CatMotion last) {
+        if(hand || !rareSpot(spot) || cooldown>0.f || roll>=rareChance) return CatMotion::Idle;
+        for(auto i=0u;i<rare.size();++i) {
+            const auto selected=rare[(pick%rare.size()+i)%rare.size()];
+            if(selected!=last) return selected;
+        }
+        return CatMotion::Idle;
+    }
+};
 class CatBehavior {
 public:
-    enum class State { Idle, Roam, Up, Settle, Nap, Rise, Down, FloorSettle, FloorNap, Roll, Laugh, Turn, Activity, Seated, StandUp };
+    enum class State { Idle, Roam, Up, Settle, Nap, Rise, Down, FloorSettle, FloorNap, Roll, Laugh, Turn, Activity, Seated, StandUp, Wake };
     static constexpr glm::vec3 foodRoot{-3.10f,0.f,2.10f}, waterRoot{3.05f,0.f,2.39f};
     static constexpr glm::vec3 mouseFar{-1.02f,0.f,3.12f}, mouseClose{-1.02f,0.f,3.275f};
     static constexpr glm::vec3 foodProp=foodRoot+glm::vec3(-.275f,0,0);
@@ -31,23 +53,25 @@ public:
     glm::vec3 position;
     State state;
     float yaw=-1.57f;
+    unsigned patrolGoal() const { return lastGoal; }
     bool table() const { return state==State::Settle || state==State::Nap || (state==State::Rise && !floorRise); }
-    bool canPet() const {
-        return petCooldown<=0.f && (state==State::Idle || state==State::Roam ||
-            state==State::Nap || state==State::FloorNap || state==State::Seated);
-    }
-    glm::vec3 petPoint() const {return position+glm::vec3(0.f,state==State::Nap||state==State::FloorNap?.24f:.38f,0.f);}
+    // Interactability follows the pet cooldown, not the current animation.
+    // A pet can play the avatar gesture without interrupting Gunther's clip.
+    bool canPet() const { return petCooldown<=0.f; }
+    glm::vec3 petPoint() const {return position+glm::vec3(0.f,state==State::Nap||state==State::FloorNap||state==State::FloorSettle||state==State::Roll||state==State::Wake?.24f:.38f,0.f);}
     bool pet() {
         if(!canPet()) return false;
         petCooldown=1.4f;
         if(state==State::Idle) {
-            if(++pets%3==0) { rollAfterLying=true; change(State::FloorSettle); }
-            else { wait=std::max(wait,1.75f); goofy=true; }
+            wait=std::max(wait,1.75f); goofy=true;
         } else if(state==State::Roam) {
             // Pause the cat, not the player. Keep its waypoint itinerary so it
             // can pick back up once the avatar finishes the short gesture.
             roamingPetPause=.86f;
-        } else wait=std::max(wait,3.f);
+        } else if(state==State::Nap || state==State::FloorNap || state==State::Seated) {
+            wait=std::max(wait,3.f);
+        }
+        // Transitional and activity clips stay on their original timeline.
         return true;
     }
     void laugh() { laughQueued=true; }
@@ -62,14 +86,16 @@ public:
         case State::Settle: case State::Nap: return CatMotion::Settle;
         case State::Rise: return CatMotion::Rise;
         case State::Down: return CatMotion::HopDown;
-        case State::FloorSettle: case State::FloorNap: return CatMotion::FloorNap;
+        case State::FloorSettle: return legacyFloorRest ? CatMotion::FloorNap : CatMotion::GoToSleep;
+        case State::FloorNap: return legacyFloorRest ? CatMotion::FloorNap : CatMotion::Sleep;
+        case State::Wake: return CatMotion::WakeUp;
         case State::Roll: return CatMotion::RollOver;
         case State::Laugh: return CatMotion::Laugh;
         default:return CatMotion::Idle;
         }
     }
     float phase() const {
-        if(state==State::Nap || state==State::FloorNap) return 1.f;
+        if(state==State::Nap || (state==State::FloorNap && legacyFloorRest)) return 1.f;
         const auto seconds=catClip(motion()).seconds;
         if(loopedCatMotion(motion())) {
             const float rate=state==State::Roam && roamingPetPause<=0.f && !running ?
@@ -80,6 +106,7 @@ public:
     }
     void tick(float dt,bool hand,bool disturbance) {
         dt=std::clamp(dt,0.f,.12f); elapsed+=dt; petCooldown=std::max(0.f,petCooldown-dt);
+        rareCooldown=std::max(0.f,rareCooldown-dt);
         if(laughQueued && (state==State::Idle || state==State::Roam)) {
             laughQueued=false;
             change(State::Laugh);
@@ -88,29 +115,38 @@ public:
         case State::Idle:
             if((wait-=dt)>0.f) break;
             ++visits;
-            wantsPerch=!hand && visits%4==0;
+            chainRemaining=2;
+            napAtGoal=visits%3==0;
             running=false;
             activity=CatMotion::Idle;
             {
-                unsigned goal=wantsPerch?0u:1u+static_cast<unsigned>(random()*float(count-1));
-                if(!wantsPerch && visits%2==1) {
-                    // Alternate ordinary roaming with distinct, repeatable visits.
-                    switch(interest++%9u) {
+                unsigned goal=ordinaryGoal();
+                if(napAtGoal) {
+                    const auto first=static_cast<unsigned>(random()*float(CatVariety::napSpots.size()));
+                    bool picked=false;
+                    for(unsigned i=0;i<CatVariety::napSpots.size();++i) {
+                        const auto candidate=CatVariety::napSpots[(first+i)%CatVariety::napSpots.size()];
+                        if(candidate!=lastNap && candidate!=lastGoal && plan(candidate)) {
+                            goal=candidate; picked=true; break;
+                        }
+                    }
+                    if(!picked) napAtGoal=false;
+                }
+                if(!napAtGoal && visits%2==1) {
+                    switch(interest++%8u) {
                     case 0: activity=CatMotion::Stretch; break;
                     case 1: activity=CatMotion::Eat; goal=10; break;
                     case 2: activity=CatMotion::SitDown; break;
                     case 3: activity=CatMotion::MousePlay; goal=11; break;
                     case 4: activity=CatMotion::Drink; goal=13; break;
-                    case 5: activity=CatMotion::Squat; goal=14; break;
+                    case 5: activity=CatMotion::MouseLoop; goal=15; break;
                     case 6: activity=CatMotion::MouseSwat; goal=15; break;
                     case 7: activity=CatMotion::SitDown; break;
-                    case 8: activity=CatMotion::MouseLoop; goal=15; break;
                     }
-                } else if(!wantsPerch && visits%4==2 && !goofy) {
+                } else if(!napAtGoal && visits%4==2 && !goofy) {
                     running=true;
                 }
-                if(goal==lastGoal && goal!=0 && activity==CatMotion::Idle) goal=goal%(count-1)+1;
-                if(!plan(goal)){idle(1.25f);break;}
+                if(!napAtGoal && !plan(goal)){idle(1.25f);break;}
                 lastGoal=goal;
             }
             change(State::Roam); break;
@@ -127,14 +163,46 @@ public:
             position=destination;
             if(length) {destination=sites[path[--length]];break;}
             goofy=false; running=false;
-            if(wantsPerch && !hand) {yaw=std::atan2(perch.x-approach.x,perch.z-approach.z);change(State::Up);}
-            else if(activity!=CatMotion::Idle) {
+            if(napAtGoal) {
+                lastNap=lastGoal;
+                napAtGoal=false;
+                legacyFloorRest=false;
+                change(State::FloorSettle);
+            } else if(activity!=CatMotion::Idle) {
                 if(activity==CatMotion::Eat || activity==CatMotion::Drink ||
                    activity==CatMotion::MousePlay || activity==CatMotion::MouseSwat || activity==CatMotion::MouseLoop)
                     change(State::Turn);
                 else change(State::Activity);
-            } else if(random()<.29f) change(State::FloorSettle);
-            else idle(2.5f+random()*5.f);
+            } else {
+                // Only an ordinary, completed floor route can roll for a showy clip.
+                // Replicas consume the authoritative motion/phase, never reroll.
+                const auto rare=(!hand && rareCooldown<=0.f && CatVariety::rareSpot(lastGoal)) ?
+                    CatVariety::pickRare(false,lastGoal,rareCooldown,random(),
+                        static_cast<unsigned>(random()*float(CatVariety::rare.size())),lastRare) : CatMotion::Idle;
+                if(rare!=CatMotion::Idle) {
+                    lastRare=rare;
+                    rareCooldown=CatVariety::rareCooldownSeconds;
+                    if(rare==CatMotion::RollOver) {
+                        legacyFloorRest=true;
+                        rollAfterLying=true;
+                        change(State::FloorSettle);
+                    } else {
+                        activity=rare;
+                        change(State::Activity);
+                    }
+                } else if(CatVariety::rareSpot(lastGoal) && random()<.14f) {
+                    activity=CatVariety::grooming[static_cast<unsigned>(random()*float(CatVariety::grooming.size()))];
+                    change(State::Activity);
+                } else if(chainRemaining && random()<.30f) {
+                    const auto goal=ordinaryGoal();
+                    if(plan(goal)) {
+                        lastGoal=goal;
+                        --chainRemaining;
+                        running=random()<.24f;
+                        // Keep locomotion phase when chaining; don't snap through Idle.
+                    } else idle(2.5f);
+                } else idle(2.5f+random()*5.f);
+            }
             break;
         }
         case State::Turn: {
@@ -177,13 +245,24 @@ public:
             if(phase()>=1.f) {if(floorRise){floorRise=false;idle(2.5f);} else {yaw=std::atan2(approach.x-perch.x,approach.z-perch.z);change(State::Down);}}
             break;
         case State::FloorSettle:
-            if(phase()>=1.f) {wait=5.f+random()*8.f;change(rollAfterLying ? State::Roll : State::FloorNap);rollAfterLying=false;}
+            if(phase()>=1.f) {
+                wait=16.f+random()*16.f;
+                if(rollAfterLying) {rareCooldown=CatVariety::rareCooldownSeconds; change(State::Roll);}
+                else change(disturbance ? State::Wake : State::FloorNap);
+                rollAfterLying=false;
+            }
             break;
         case State::FloorNap:
-            if(disturbance || (wait-=dt)<=0.f) {change(State::Rise); floorRise=true;}
+            if(disturbance || (wait-=dt)<=0.f) {
+                if(legacyFloorRest) {change(State::Rise); floorRise=true;}
+                else change(State::Wake);
+            }
+            break;
+        case State::Wake:
+            if(phase()>=1.f) idle(1.8f);
             break;
         case State::Roll:
-            if(phase()>=1.f) {wait=2.5f;change(State::FloorNap);}
+            if(phase()>=1.f) {wait=4.f;change(State::FloorNap);}
             break;
         case State::Laugh:
             if(phase()>=1.f) idle(2.2f);
@@ -214,12 +293,19 @@ private:
         }
         return result;
     }
+public:
     static bool usable(glm::vec3 p) {
+        if(!CasinoGameplayLayout::permitsFeet(p)) return false;
         constexpr WalkController walk{{},4.5f,4.f};
         if(!walk.usable(p)) return false;
         constexpr glm::vec2 stools[]={{-1.46f,.53f},{-.43f,.91f},{.43f,.91f},{1.46f,.53f}};
         for(auto s:stools) if(glm::length(glm::vec2(p.x,p.z)-s)<.44f) return false;
         return true;
+    }
+private:
+    unsigned ordinaryGoal() {
+        const auto goal=1u+static_cast<unsigned>(random()*float(count-1));
+        return goal==lastGoal ? goal%(count-1)+1 : goal;
     }
     bool plan(unsigned goal) {
         static const auto graph=links();
@@ -257,12 +343,13 @@ private:
     std::array<unsigned,count> path{};
     unsigned length=0,lastGoal=0,visits=0,interest=0;
     float elapsed=0.f,wait=0.f,petCooldown=0.f,roamingPetPause=0.f;
-    unsigned pets=0;
+    unsigned lastNap=count,chainRemaining=0;
+    float rareCooldown=0.f;
     glm::vec3 destination=approach;
 
     std::uint32_t seed=0xb7419a2du;
-    CatMotion activity=CatMotion::Idle;
-    bool wantsPerch=false,goofy=false,floorRise=false,laughQueued=false,running=false,rollAfterLying=false;
+    CatMotion activity=CatMotion::Idle,lastRare=CatMotion::Idle;
+    bool goofy=false,floorRise=false,laughQueued=false,running=false,rollAfterLying=false,napAtGoal=false,legacyFloorRest=false;
     void change(State s) {state=s;elapsed=0.f;roamingPetPause=0.f;}
     void idle(float seconds) {change(State::Idle);wait=seconds;}
     float random() {seed=seed*1664525u+1013904223u;return float(seed>>16)/65536.f;}

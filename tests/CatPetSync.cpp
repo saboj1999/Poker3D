@@ -25,6 +25,41 @@ int main() {
         check(!tryPet(host,distant) && tryPet(host,player) && !tryPet(host,player),
               "host range and duplicate cooldown");
 
+        // All AI states accept a nearby pet without interrupting one-shot
+        // clips. The host still rejects duplicates, and guests receive the
+        // same pettable flag through the existing snapshot format.
+        using State=CatBehavior::State;
+        constexpr State allStates[]={State::Idle,State::Roam,State::Up,State::Settle,
+            State::Nap,State::Rise,State::Down,State::FloorSettle,State::FloorNap,
+            State::Roll,State::Laugh,State::Turn,State::Activity,State::Seated,State::StandUp,State::Wake};
+        for(const auto state:allStates) {
+            CatBehavior cat(false);
+            cat.state=state;
+            const auto motion=cat.motion();
+            const auto phase=cat.phase();
+            CatFrame wire;
+            check(decodeCat(encodeCat(catFrame(cat)),wire) && wire.pettable,
+                  "guest prompt enabled in every AI state");
+            check(tryPet(cat,player) && !tryPet(cat,player),"host accepts every clip once");
+            check(cat.state==state && (state==State::Roam ||
+                  (cat.motion()==motion && cat.phase()==phase)),"pet preserves the active clip");
+            check(decodeCat(encodeCat(catFrame(cat,0,1)),wire) && !wire.pettable &&
+                  wire.petter==0 && wire.petEvent==1,"guest receives pet and respects cooldown");
+        }
+        for(const auto jump:{State::Up,State::Down}) {
+            CatBehavior baseline(false), petted(false);
+            baseline.state=petted.state=jump;
+            check(tryPet(petted,player),"pet during hop");
+            for(unsigned i=0;i<24;++i) {
+                baseline.tick(.05f,false,false);
+                petted.tick(.05f,false,false);
+                check(petted.state==baseline.state && petted.motion()==baseline.motion() &&
+                      petted.position==baseline.position && petted.phase()==baseline.phase(),
+                      "pet does not alter jump or landing trajectory");
+            }
+        }
+
+
         // Both actor and cat are moving. The pet request briefly parks the
         // cat on its route without parking the walking avatar or reusing E.
         CatBehavior roaming(false);
@@ -73,6 +108,6 @@ int main() {
             push(*r,hostPet);
             check(r->takePet().value_or(CatFrame{}).petter==0 && !r->takePet(),"host event not delivered once");
         }
-        std::cout<<"Cat pet PASS: moving actor/cat, focus/edge, authority, two replicas, wrap, late join.\n";
+        std::cout<<"Cat pet PASS: all AI states, unchanged hops, moving actor/cat, focus/edge, authority, two replicas, wrap, late join.\n";
     } catch(const std::exception& e) { std::cerr<<e.what()<<'\n'; return 1; }
 }

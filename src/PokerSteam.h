@@ -3,6 +3,8 @@
 #include "LobbyPolicy.h"
 #include "PokerWire.h"
 #include "PokerPhase2.h"
+#include "RouletteWire.h"
+#include "TableSeatWire.h"
 #include <steam/steam_api.h>
 #include <steam/isteamnetworkingsockets.h>
 #include <steam/isteamnetworkingutils.h>
@@ -74,7 +76,7 @@ public:
     const char* joinIssue() const { return failure; }
     bool connecting() const { return !hosting && !disconnected && localSlot>=capacity; }
     std::uint64_t ownSteamId() const { return self; }
-    const SeatMap& seats() const { return seatState.seats; }
+    SeatMap seats() const { return TableSeatWire::primaryProjection(seatState.keys); }
     bool isHost() const { return hosting; }
     bool peerReady(unsigned slot) const {
         return hosting && slot<capacity && (slot==0 || ready[slot]);
@@ -99,15 +101,34 @@ public:
     }
     bool sendTableState(unsigned slot,const std::string& payload) {
         return slot>0 && peerReady(slot) && !payload.empty() &&
-            payload.size()<=MaxTablePacket &&
+            (payload.size()<=MaxTablePacket || isExtendedTableState(payload)) &&
             send(peers[slot],payload,k_nSteamNetworkingSend_ReliableNoNagle);
     }
     unsigned seatFor(unsigned slot) const { return slot<capacity ? seats()[slot] : capacity; }
-    void setSeatClaimCheck(std::function<bool(unsigned,unsigned,const Pose&)> check) {
+    unsigned seatTagFor(unsigned slot) const {
+        return slot<capacity ? seatState.keys[slot] : TableSeatWire::noSeat;
+    }
+    void setPoseAdmission(std::function<bool(unsigned,Pose,Pose)> check) {poseAdmission_=std::move(check);}
+    void setTableSeatClaimCheck(unsigned count,std::function<bool(unsigned,unsigned,unsigned,const Pose&)> check) {
+        configuredTables=std::clamp(count,1u,TableSeatWire::tableLimit);
         seatClaimCheck=std::move(check);
     }
-    bool requestSeat(unsigned stool) { return stool<capacity && sendSeatRequest(stool); }
-    bool releaseSeat() { return sendSeatRequest(capacity); }
+    bool requestSeat(unsigned stool) {return requestSeat(0,stool);}
+    bool requestSeat(unsigned table,unsigned stool) {
+        return table<TableSeatWire::tableLimit && stool<capacity &&
+               sendSeatRequest(TableSeatWire::tag(table,stool));
+    }
+    bool releaseSeat() { return sendSeatRequest(TableSeatWire::noSeat); }
+    // Loopback exercises the real tagged wire through the primary-table view.
+    static std::string encodeSeatRequest(unsigned stool) {
+        return TableSeatWire::encodeRequest(stool<capacity ? TableSeatWire::tag(0,stool) : TableSeatWire::noSeat);
+    }
+    static bool decodeSeats(std::string_view payload,SeatMap& out) {
+        TableSeatWire::Map tagged;
+        if(!TableSeatWire::decodeState(payload,tagged)) return false;
+        out=TableSeatWire::primaryProjection(tagged);
+        return true;
+    }
 
     static bool validId(std::uint64_t id) {
         const CSteamID steam(id);
@@ -257,7 +278,7 @@ public:
 
         // Verify the real reliable send/receive path with three local socket
         // peers. These are in-process pairs: no remote accounts or room.
-        host.seatState.seats=standingSeats;
+        host.seatState.keys=TableSeatWire::standing;
         for(unsigned i=0;i<capacity;++i) if(!host.applySeatRequest(i,i)) return false;
         Phase2::HostTable table;
         table.sync({true,true,true,true},{0,1,2,3});
@@ -334,7 +355,85 @@ public:
             }
             if(table.active() || table.snapshot(0).street!=Street::Complete || !snapshots(false)) return false;
         }
-        return launches>=8;
+        if(launches<8) return false;
+
+        // Roulette commands use the same builder and Steam reliable packet route as the room.
+        namespace RW=Poker3D::RouletteWire;
+        namespace RR=Poker3D::RouletteRound;
+        RR::Table wheelTable;
+        RW::HostGate gate;
+        RR::ClockMs time=100;
+        std::array<RR::Wallet,RR::SeatCount> wallets{};
+        for(auto& w:wallets) w.chips=1000;
+        host.setTableHandlers([&](unsigned i,std::string_view bytes) {
+            if(const auto cmd=RW::decodeCommand(bytes))
+                gate.apply(i,*cmd,{true,true,true,false},time,wheelTable,wallets[i]);
+        },{});
+        const auto transmit=[&](unsigned peer,unsigned seq,RW::Action action,
+                                unsigned seat=RW::noSeat,unsigned zone=RW::noSeat,unsigned chip=0) {
+            const auto cmd=RW::command(seq,wheelTable.snapshot(time).roundId,action,seat,zone,chip);
+            const auto encoded=RW::encode(cmd);
+            if(encoded.empty() || !host.send(guests.handles[peer],encoded,reliable)) return false;
+            for(unsigned tries=0;tries<60;++tries) {
+                host.tick(.05f,{0,0,2,0,0,0,true});
+                if(gate.acknowledged(peer)==seq) return true;
+                std::this_thread::sleep_for(std::chrono::milliseconds(5));
+            }
+            return false;
+        };
+        if(!transmit(1,1,RW::Action::Sit,0) || !wheelTable.open(time)) return false;
+        if(!transmit(2,1,RW::Action::Sit,1) || gate.occupied()[1]!=0 || gate.occupied()[2]!=1)
+            return false;
+        if(!transmit(1,2,RW::Action::Place,RW::noSeat,0,2) ||
+           !transmit(2,2,RW::Action::Place,RW::noSeat,1,1) ||
+           wallets[1].chips!=990 || wallets[2].chips!=995) return false;
+        unsigned serial=0;
+        std::array<RW::Replica,capacity> replicas{};
+        const auto publishRouletteTest=[&](RW::WheelFrame wheel) {
+            const auto view=wheelTable.snapshot(time);
+            for(unsigned i=1;i<=2;++i) {
+                const auto packet=RW::makeState(++serial,i,view,wheelTable,gate,wallets[i],wheel);
+                if(!host.sendTableState(i,RW::encode(packet))) return false;
+                bool seen=false;
+                for(unsigned n=0;!seen && n<60;++n) {
+                    host.tick(.05f,{0,0,2,0,0,0,true});
+                    SteamNetworkingMessage_t* messages[16]{};
+                    const int count=host.sockets->ReceiveMessagesOnConnection(guests.handles[i],messages,16);
+                    for(int k=0;k<count;++k) {
+                        auto* msg=messages[k];
+                        if(replicas[i].accept({static_cast<const char*>(msg->m_pData),
+                                             static_cast<std::size_t>(msg->m_cbSize)},i))
+                            seen=replicas[i].current()->serial==packet.serial;
+                        msg->Release();
+                    }
+                    if(!seen) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+                }
+                if(!seen) return false;
+                const auto& delivered=*replicas[i].current();
+                if(delivered.phase!=packet.phase || delivered.ms!=packet.ms ||
+                   delivered.wallet.chips!=packet.wallet.chips ||
+                   delivered.pocket!=packet.pocket || delivered.pile!=packet.pile ||
+                   delivered.own!=packet.own || delivered.award.chips!=packet.award.chips ||
+                   delivered.wheel.x!=wheel.x ||
+                   delivered.wheel.y!=wheel.y || delivered.wheel.z!=wheel.z ||
+                   delivered.wheel.yaw!=wheel.yaw || delivered.seat!=packet.seat) return false;
+            }
+            return true;
+        };
+        if(!publishRouletteTest({}) || replicas[1].current()->ms!=15000 ||
+           replicas[2].current()->ms!=15000 || replicas[1].current()->shownChips(0,1)!=1 ||
+           replicas[1].current()->shownChips(1,2)!=1 || replicas[1].current()->own[1] ||
+           replicas[2].current()->own[0]) return false;
+        time+=RR::BettingMs;
+        if(!wheelTable.tick(time) || !publishRouletteTest({.4f,.2f,0.f,.1f}) ||
+           !publishRouletteTest({0.f,.1f,-.4f,1.f})) return false;
+        if(!transmit(2,3,RW::Action::Stand) || gate.occupied()[2]!=RW::noSeat) return false;
+        if(!wheelTable.settle("00",wallets) || wheelTable.settle("00",wallets) ||
+           wallets[1].chips!=1350 || wallets[2].chips!=995 ||
+           !publishRouletteTest({.1f,.03f,-.1f,1.5f})) return false;
+        std::cout<<"Roulette Steam socket pairs: two seats, debits, synchronized countdown/wheel/result, and standing during the spin passed.\n";
+
+        return true;
     }
 private:
     SteamRoom() = default;
@@ -348,13 +447,15 @@ private:
     void admit(unsigned i) {
         ready[i]=true;
         send(peers[i],assign(i),k_nSteamNetworkingSend_Reliable);
-        send(peers[i],encodeSeats(seats()),k_nSteamNetworkingSend_Reliable);
+        send(peers[i],TableSeatWire::encodeState(seatState.keys),k_nSteamNetworkingSend_Reliable);
     }
     Slots slots;
     std::uint64_t self{};
     std::chrono::steady_clock::time_point joinDeadline{};
-    SeatAuthority seatState;
-    std::function<bool(unsigned,unsigned,const Pose&)> seatClaimCheck;
+    TableSeatWire::Authority seatState;
+    unsigned configuredTables=1;
+    std::function<bool(unsigned,unsigned,unsigned,const Pose&)> seatClaimCheck;
+    std::function<bool(unsigned,Pose,Pose)> poseAdmission_;
     static constexpr std::size_t MaxTablePacket=512;
     PlayerPayload playerPayload;
     HostPayload hostPayload;
@@ -451,7 +552,7 @@ private:
             for(unsigned i=1;i<capacity;++i) if(peers[i]==connection) {
                 const bool admitted=ready[i];
                 ready[i]=false;peers[i]=0;room[i]={};receivedSeq[i]=0;helloDeadline[i]={};
-                if(seatState.change(i,capacity)) publishSeats();
+                if(seatState.change(i,TableSeatWire::noSeat)) {if(seatsChanged) seatsChanged(); publishSeats();}
                 if(admitted && peerDeparture) peerDeparture(i);
                 if(lobbyAdmission) slots.allowed[i-1]=0;
                 std::cout << "Player " << i+1 << " disconnected.\n" << std::flush;
@@ -467,7 +568,7 @@ private:
                     case RejectedDuplicate: failure="This Steam account is already in the room."; break;
                 }
             }
-            room={}; seatState.seats=standingSeats; disconnected=true; upstream=0;
+            room={}; seatState.keys=TableSeatWire::standing; disconnected=true; upstream=0;
             std::cerr << "Steam host disconnected. Reopen Join to reconnect.\n" << std::flush;
         }
         sockets->CloseConnection(connection,0,nullptr,false);
@@ -483,7 +584,9 @@ private:
                                   sockets->ReceiveMessagesOnConnection(upstream,received,32);
         for(int j=0;j<count;++j) {
             auto* msg=received[j];
-            if(msg->m_cbSize>=5 && static_cast<std::size_t>(msg->m_cbSize)<=MaxTablePacket) {
+            if(msg->m_cbSize>=5 && (static_cast<std::size_t>(msg->m_cbSize)<=MaxTablePacket ||
+                (!hosting && msg->m_conn==upstream && static_cast<std::size_t>(msg->m_cbSize)<=maxRouletteStatePacket &&
+                 isExtendedTableState({static_cast<const char*>(msg->m_pData),static_cast<std::size_t>(msg->m_cbSize)})))) {
                 const std::string_view payload(static_cast<const char*>(msg->m_pData),static_cast<std::size_t>(msg->m_cbSize));
                 if(hosting) {
                     // The transport binding, not the network packet, owns the player slot.
@@ -499,13 +602,18 @@ private:
                         }
                         Pose incoming{};
                         if(msg->m_nMessageNumber>receivedSeq[i] && decodePose(payload,incoming)) {
-                            room[i]=incoming;
+                            if(poseAdmission_ ? poseAdmission_(i,room[i],incoming) :
+                               incoming.scene==PoseScene::Legacy) {
+                                if(!room[i].active || incoming.scene==room[i].scene ||
+                                   seatFor(i)>=capacity)
+                                    room[i]=incoming;
+                            }
                             receivedSeq[i]=msg->m_nMessageNumber;
                         } else {
-                            unsigned stool=capacity;
-                            if(decodeSeatRequest(payload,stool)) {
-                                if(!applySeatRequest(i,stool))
-                                    send(peers[i],encodeSeats(seats()),k_nSteamNetworkingSend_Reliable);
+                            unsigned key=TableSeatWire::noSeat;
+                            if(TableSeatWire::decodeRequest(payload,key)) {
+                                if(!applySeatRequest(i,key))
+                                    send(peers[i],TableSeatWire::encodeState(seatState.keys),k_nSteamNetworkingSend_Reliable);
                             } else if(playerPayload) playerPayload(i,payload);
                         }
                         break;
@@ -521,7 +629,7 @@ private:
                         localSlot=assigned;
                         std::cout << "Admitted as player " << localSlot+1 << ".\n" << std::flush;
                     } else if(localSlot<capacity) {
-                        if(!decodeSeats(payload,seatState.seats)) {
+                        if(!TableSeatWire::decodeState(payload,seatState.keys)) {
                             if(msg->m_nMessageNumber>receivedSeq[0] && decodeRoom(payload,room))
                                 receivedSeq[0]=msg->m_nMessageNumber;
                             else if(hostPayload) hostPayload(payload);
@@ -550,24 +658,27 @@ private:
         helloDeadline[i]={};
         if(lobbyAdmission) slots.allowed[i-1]=0;
     }
-    bool sendSeatRequest(unsigned stool) {
-        if(localSlot>=capacity || disconnected || stool>capacity) return false;
+    bool sendSeatRequest(unsigned key) {
+        if(localSlot>=capacity || disconnected || key>TableSeatWire::noSeat) return false;
         // Use the same connection ordering as the request; the host proximity
         // policy works against the last pose sent in the normal tick.
-        if(hosting) return applySeatRequest(localSlot,stool);
-        return send(upstream,encodeSeatRequest(stool),k_nSteamNetworkingSend_ReliableNoNagle);
+        if(hosting) return applySeatRequest(localSlot,key);
+        return send(upstream,TableSeatWire::encodeRequest(key),k_nSteamNetworkingSend_ReliableNoNagle);
     }
-    bool applySeatRequest(unsigned player,unsigned stool) {
-        if(player>=capacity || stool>capacity || (seatsLocked && seatsLocked())) return false;
-        if(stool<capacity && (!room[player].active ||
-           (seatClaimCheck && !seatClaimCheck(player,stool,room[player])))) return false;
-        if(!seatState.change(player,stool)) return false;
+    bool applySeatRequest(unsigned player,unsigned key) {
+        if(player>=capacity || key>TableSeatWire::noSeat || (seatsLocked && seatsLocked())) return false;
+        if(key<TableSeatWire::noSeat) {
+            const auto table=TableSeatWire::table(key), stool=TableSeatWire::stool(key);
+            if(table>=configuredTables || !room[player].active ||
+               (seatClaimCheck && !seatClaimCheck(player,table,stool,room[player]))) return false;
+        }
+        if(!seatState.change(player,key)) return false;
         if(seatsChanged) seatsChanged();
         publishSeats();
         return true;
     }
     void publishSeats() {
-        const auto packet=encodeSeats(seats());
+        const auto packet=TableSeatWire::encodeState(seatState.keys);
         for(unsigned i=1;i<capacity;++i)
             if(ready[i]) send(peers[i],packet,k_nSteamNetworkingSend_Reliable);
     }

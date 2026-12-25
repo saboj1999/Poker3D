@@ -1,5 +1,6 @@
 #pragma once
 #include "TableProps.h"
+#include "TableVisualAnchor.h"
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
 #include <algorithm>
@@ -78,6 +79,7 @@ class BetChips {
         bool active{};
     };
     Caldera::Engine::Engine& engine_;
+    const TableVisualAnchor layout_;
     std::vector<Visual> pool_;
     std::array<std::array<std::uint32_t,2>,6> textureIds_{};
     std::array<std::uint32_t,2> meshIds_{};
@@ -114,7 +116,7 @@ class BetChips {
         return {.36f+(roll()-.5f)*.16f,chipPhysics::floor,-.02f+(roll()-.5f)*.24f};
     }
 public:
-    explicit BetChips(Caldera::Engine::Engine& engine):engine_(engine) {
+    explicit BetChips(Caldera::Engine::Engine& engine,TableVisualAnchor layout={}):engine_(engine),layout_(layout) {
         pool_.reserve(poolCap);
         tableProps::Batches meshes;
         tableProps::chip(meshes,{0,-tableProps::chipT*.5f,0},0.f,colors[0]);
@@ -131,6 +133,7 @@ public:
             }
         }
     }
+    // Seat, pot, rail bounds and simulation remain in table-local coordinates.
     void launch(glm::vec3 seat,std::int64_t amount) {
         if(amount<=0 || !std::isfinite(seat.x) || !std::isfinite(seat.z)) return;
         // A dramatic handful for bigger bets, capped independently of rules.
@@ -149,10 +152,11 @@ public:
             v.chip={start,v0,axis,glm::angleAxis(1.f+roll()*2.f,axis),
                     (i%2?-1.f:1.f)*(13.f+roll()*13.f),0.f,static_cast<float>(i)*.026f,0,false};
             v.active=true;v.used=++serial_;
-            move(v,v.chip.delay>0.f ? hidden() : glm::translate(glm::mat4(1.f),start)*glm::mat4_cast(v.chip.rotation));
+            move(v,v.chip.delay>0.f ? hidden() : glm::translate(glm::mat4(1.f),layout_.world(start))*glm::mat4_cast(v.chip.rotation));
         }
     }
     bool landingNear(glm::vec3 point,float radius) const {
+        point=layout_.local(point);
         return std::any_of(pool_.begin(),pool_.end(),[&](const auto& v) {
             const auto& c=v.chip;
             const auto d=glm::vec2(c.pos.x-point.x,c.pos.z-point.z);
@@ -173,7 +177,7 @@ public:
             if(!v.active || v.chip.stopped) continue;
             for(int i=0;i<ticks;++i) chipPhysics::step(v.chip,chipPhysics::tick);
             if(v.chip.delay<=0.f)
-                move(v,glm::translate(glm::mat4(1.f),v.chip.pos)*glm::mat4_cast(v.chip.rotation));
+                move(v,glm::translate(glm::mat4(1.f),layout_.world(v.chip.pos))*glm::mat4_cast(v.chip.rotation));
         }
     }
 };

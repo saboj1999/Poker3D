@@ -1,0 +1,817 @@
+[
+  {
+    "path": "assets/models/casino-exterior/white-house-25k-caldera.glb",
+    "sha256": "2ba3f21c349f606adedaea159136cfac568de5ef72b36d4a6f20f2e660c697a6",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/centerpiece-bar/grand-bar-backbar-caldera.glb",
+    "sha256": "18dde344759eeb2ea9e89e2538d1c281c300250aee0691799778fbec06702b2e",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/centerpiece-bar/grand-bar-counter-caldera.glb",
+    "sha256": "7c43fa55da03fad58c8738ef931427761c4a1fe606b1aaf0077748b62741c5f0",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/centerpiece-bar/grand-bar-tap-bank-caldera.glb",
+    "sha256": "02e3a2d59f676f1e97984da912a172937dbbf61f199915ce5f29e3527aa65464",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/high-roller-bar/high-roller-bar-caldera.glb",
+    "sha256": "a39b159e7fe904b731e56f445a8c11e7ff0be9af460c0a59795265955e3dcef1",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/high-roller-stool/high-roller-swivel-stool-v006-caldera.glb",
+    "sha256": "7efc12ee7602ebe45adb0eeb60c8b3b101cabb8353abfec5a401cf84a71bde39",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/room-cat/poker-cat-poses.bin",
+    "sha256": "b2b041e8dda6c9195f60df80710342778480751791d2acf3c35852500d1e146a",
+    "group": "gunther"
+  },
+  {
+    "path": "assets/models/roulette/roulette-ball-caldera.glb",
+    "sha256": "9e443cf196e25031dd2718421b0c684728a42202c919006735a2e44bef117130",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/roulette/roulette-bowl-caldera.glb",
+    "sha256": "0a21a1b23cee22ff7a5c248833a07a526761a392917e0128e0098447c49a9409",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/roulette/roulette-payout-placard-caldera.glb",
+    "sha256": "05bcb00dd40d5f3297970f544e6de9ff719c5f12b841f3cceb9bd700576a042f",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/roulette/roulette-rotor-caldera.glb",
+    "sha256": "20534d75e581b50616d186763ef1c4249da83c153af3f0f0172592b0b0c18c89",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/roulette/roulette-table-body-caldera.glb",
+    "sha256": "43282bd9a8b2feba314facd4d78a7ab273608960a3fa7857f9eb6ef146c61ae4",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-balcony-deck-caldera.glb",
+    "sha256": "608eb181b3e14131a37330c5e5f7714a90a3d5011abb67a9cc1b8a73e6c5295b",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-balcony-railing-01-caldera.glb",
+    "sha256": "cf241475d0b1d041a76364485f2de4571d9d2ff07f22b8cf133c7985c32d4997",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-balcony-railing-02-caldera.glb",
+    "sha256": "0ec654cab7f65df6c249a8349c2c38705d0bed339628656dc5ae507782deaea2",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-balcony-railing-03-caldera.glb",
+    "sha256": "f362ed125adc011d5fa1bfad7fac12ed4f39f92d059dc2f2e0671fd416e992db",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-balcony-railing-04-caldera.glb",
+    "sha256": "0adac514111a879fc374d86b5b7b8d4b295d369b92b49a929b4bcc2f1761f1d4",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-balcony-railing-05-caldera.glb",
+    "sha256": "2baf7259d2f4fea66c7838cdcb3ae315f007bea86893cdeefeabee1781b11b1c",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-balcony-railing-06-caldera.glb",
+    "sha256": "ce566a13ecf6d1b75a11d5cdcef7f603c7f1566fd4c7ab61549deab8226e4e8f",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-balcony-railing-07-caldera.glb",
+    "sha256": "aaf657e17be42615aff3bbf6f03a88a32e865b1651d61cc088f2dd5ff7ef1900",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-balcony-railing-08-caldera.glb",
+    "sha256": "a15ab67fe931f5e486f844058651bd36150aa52932fa4e49708a3e4482afc37c",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-dome-panels-caldera.glb",
+    "sha256": "71574be68e2871890fbc7b4b86ded2b88a4629836c452a924451bb4f658ac2d3",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-grand-stair-caldera.glb",
+    "sha256": "ced4add6e00198480076226dd94667355d278275da28c3113172f5cbbfaa38b6",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-grand-stair-rail-01-caldera.glb",
+    "sha256": "999c827011dd560b5df0a38a1acaf770648c732b086d60b2ee8f77180cc48421",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-grand-stair-rail-02-caldera.glb",
+    "sha256": "907fc5256c0efec4685c7b4d10c7979b25f488246c7ca601466715005a4a1625",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-grand-stair-rail-03-caldera.glb",
+    "sha256": "245c336bf958f252dd125e08bd70e2f4bd90d2124f0fea293033e82f934d3b24",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-grand-stair-rail-04-caldera.glb",
+    "sha256": "e4b84d8cce856ca7cb26a55289ba061725211f2e46a4ca690e03ee8517dde128",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-interior-caldera.glb",
+    "sha256": "964fede6f8bcad19321a5beffcd449f266b41f22cab4a701008d1f806390532c",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-lower-shell-caldera.glb",
+    "sha256": "394476b76e3c7c071b27d74d57a5f553c83cf0f07db89e68fa2957f941450608",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-secondary-rail-01-caldera.glb",
+    "sha256": "44d1857ee49314ea55a8aafd82a9033976b9ae250637b950dca672af2b2421c2",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-secondary-rail-02-caldera.glb",
+    "sha256": "0faddc0b9d6857414271843d66944a344f4c9337dc34382be391e216862cbfd4",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-secondary-rail-03-caldera.glb",
+    "sha256": "fc6a32c1162e9446fd8688330040ad90738de0352b37ed29400d1f5fa754d52e",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-secondary-rail-04-caldera.glb",
+    "sha256": "9c1147cf46bb1ec513a58679bd54e931d4ebd4465ddcf1b392384aa7e6cf5573",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-secondary-stair-caldera.glb",
+    "sha256": "3721a1fedda2d6e65a60fdcb9615f06ff26ba9b20423d1989e69160b583b9621",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-upper-east-caldera.glb",
+    "sha256": "c93da56195c7e47f1a1aaac0fbe695c581ded85eee3ab3f43309fc790593cdd6",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/white-house-interior/white-house-upper-west-caldera.glb",
+    "sha256": "6f3475efd1449f9ed8385a0c4918ec235b29b58c6b9aa1e2000a90a9d99a9a03",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-00-street-and-sidewalks-baked.png",
+    "sha256": "3c0b334f4c546ed3a89de91e04f57fe2a01a589bc8367b512f70872d577a52c4",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-01-street-markings-baked.png",
+    "sha256": "837064a98a0bcde5d12a7104d1e443c0209d9c98a60dbb9f651db67c56e3e538",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-02-south-skyline-baked.jpg",
+    "sha256": "3b0cf92125a3a9f2f9881177b2ed12f91b7fa7bdff0e66cbe38053cc16a8daa7",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-03-west-skyline-baked.jpg",
+    "sha256": "0311c7aa3621b7caf41f0ab2c1b59c49ab97a3f1f6414f8ed3d644cf1afa6f39",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-04-east-skyline-baked.jpg",
+    "sha256": "94b66e25d25cda0751f31077ed982764a646ec01b7c42ece8c545b9d1fdf4774",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-05-rear-skyline-baked.jpg",
+    "sha256": "b5b4a3837325936de046640833906fb4d7ebf9a40cd99c45370f5a6243c7bc92",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-06-distant-skyline-closure-baked.jpg",
+    "sha256": "664d7b267b68fe97bcdcbf8d59695df2029612fcaef9c8d902cb95422c92f481",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-07-sports-car-0-wedge-red-baked.png",
+    "sha256": "e782e6d191e025868c9bd22dd85d72d4a1ff60eb889dc635ad71b8bd498da049",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-08-sports-car-1-coupe-silver-baked.png",
+    "sha256": "1f18b1b7c9a89fdfca6ca24cca5e798a658de91ca13fe3ad7d964f11160610e5",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-09-sports-car-2-wedge-blue-baked.png",
+    "sha256": "b6b1f57a2a9b00bc9a16eda2ca78763f239fcf148a027edc895d9e4e48402d5e",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-10-sports-car-3-wedge-orange-baked.png",
+    "sha256": "57384f74d7bc589f4f516da8ee56a690220f488e5d6bb0707baf859fb413fdfc",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-11-sports-car-4-coupe-white-baked.png",
+    "sha256": "c17475bec4d1487e609733270438b1ed8e19df1c9b531e557763e3200165fd0b",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-12-sports-car-5-coupe-black-baked.png",
+    "sha256": "d56a6db9116235bca4e0de24006a77d9da790fe362b7bca18b44f898cbca991d",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-13-street-fixtures-baked.png",
+    "sha256": "2eb1b34bc4b83f439ad32022b6d5440492394fd39b701d197783df0d3d2e963b",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-14-pier-advertising-atlas-compact.jpg",
+    "sha256": "f259b2ddd2792ad1e5af08d3941f5020fb569cef3b72800d7b12a6bf3cc5ab57",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-15-monorail-elevated-guideway-and-median-piers-baked.jpg",
+    "sha256": "e73fc13decbb16a909fd9c74cbac148c8657e5eb5216461974317855553ae44c",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-16-billboards-steel-frames-and-grounded-supports-baked.png",
+    "sha256": "d2b7b1ea1d05a5c8a492b9323706dff14637e18b09a5dd97e58376a230b2a47a",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-17-east-buildings.jpg",
+    "sha256": "bf78ce274b83535c29ae2f8126ac781fbfb876e81c5bcd2782ead60431f56de8",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-18-east-streets-and-elevated-line.jpg",
+    "sha256": "da214e65d6e20ff3b7d28e1ad8af638e5666083f6009f336338d80dd0bb132c2",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-19-west-buildings.jpg",
+    "sha256": "4cc84112ed6020ca7f853ce0566ab4eed89f69c1c80d957465b0bf8739af9f9a",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-20-west-streets-and-elevated-line.jpg",
+    "sha256": "48d5f7a88833a528eda9b77eda7b294d6772e4a1464652e70a81ea39c743e96c",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-21-window-occupied-ivory-emissive.png",
+    "sha256": "777fa81fcf7aa28178959273465d028ba8f3a8834a246f22c16ef49f1101e619",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-22-window-occupied-honey-emissive.png",
+    "sha256": "e6298e2fb07d05c81162380a23bb2c718d1a1dbf74f28436ce9ba81acae49080",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-23-window-occupied-amber-emissive.png",
+    "sha256": "e555b11f0a51eff25822e0ae4aee81ba1d1a76a0507e0e78a8cd016e392323ee",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-24-windows-emission-1024.png",
+    "sha256": "5240dca7f5c1af4e371b6b6d5e1ae0b99515a5b575f23d17b1422a77620d360c",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-25-windows-albedo-1024.png",
+    "sha256": "fa947d6a4efc8662a47131be6c029ec0892ef956756eb1a928d3afb123b94515",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-26-the-white-house-sign-emission.png",
+    "sha256": "1980730f1341db24bd1208dd5560f566d723cb87793e443f69e3673db5da55d8",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-27-the-white-house-sign-albedo.png",
+    "sha256": "1613b838e36528eae686b7e227f4da9d4ad054bd9f97d6f1ca383ccd668e3af7",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-28-median-central-baked.jpg",
+    "sha256": "26c4a2569d83f3b5ab7a130efc3995562e96ab795252b7a0d0e4c3573c6a482b",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-29-median-east-baked.jpg",
+    "sha256": "ada94503cb8564d67f4d00cde3e45870071cd4b122f644600dabc0f6c8ebc0d8",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-30-median-west-baked.jpg",
+    "sha256": "07f4a5378028af15fb89c1789dd62ba75a9c8572d97231df4184e6d05d804079",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-31-chicago-l-weathered-ochre-rivets.png",
+    "sha256": "818264ef44d62a17ffd9e4c224376fe32b546fd6438d9b4f9d3937064cb221e7",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-32-chicago-l-riveted-cross-girder.png",
+    "sha256": "57ce9398236afc8125b6034657304ae0161903bcb45f191be24e749ac3416e0d",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-33-chicago-l-open-riveted-diagonal-steel-lattice.png",
+    "sha256": "42b852deeccf415a147088ba5cd20facda6b2c99f58b5fcea259e4d9ffbc627b",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-34-chicago-l-exposed-dark-timber-sleepers.png",
+    "sha256": "cbecf15d7da3ab2d5bd82f7d59ed83a28446e2a1cc66a6c31d8e2f77a40c1173",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-35-omnicare-retention-billboard-human.png",
+    "sha256": "ef5c95d2f30d0058feb4e39193a8ff1208acdbf1edb371b3a28520f1e36f9894",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-36-crisis-care-plus-poster.png",
+    "sha256": "39b707c412c20c82acd5f630a0a7b4d82b50763a9d0de66e15b02d309624f019",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-map-37-corporate-wellness-poster.png",
+    "sha256": "8809975938e49c750592b13d0e23d1bf21955d70ad265bf0f7834718db541831",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-22.png",
+    "sha256": "082e31030f2b9c068dc3493797ea276e6c94b5ba27790d1bc61bdc33441ae423",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-23.png",
+    "sha256": "0d14ff564b56fc4bd98d130b58f0d42151fa2ccd2d901ea05201a7e4a5f347ad",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-24.png",
+    "sha256": "a3cb3014f8650f8c4cf953a377eedde8a2bd5a113fc5c1a2486f6410087effb5",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-25.png",
+    "sha256": "55e90a7a0a074b877eff99770011d8517cc9af8249522f97401f850e5fe4a7a7",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-27.png",
+    "sha256": "5b3adc1f87a675eac3999f14f949eb00166610c027b9e687c73609815540c811",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-29.png",
+    "sha256": "b694aea835640f5cf5ccece00edf5fbbd3e30b3368c30e508fe1f047b25501ab",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-30.png",
+    "sha256": "19bbdcaecef0813ee0b9697b033e46510a085435d09725f7d3649bf06df0fbb7",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-31.png",
+    "sha256": "a20b5fb3a15fe0f10ea962e96ab4f5eb8bc4ce2d85dd2f0082f97cfff95f1d2a",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-32.png",
+    "sha256": "f1548ea86736334549afdf7ef5dbaa140219092b84d0f713d5820d99829b71b0",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-33.png",
+    "sha256": "7bb336578090583a473d0255db40735955b7ea400fae984e2974cd2ab9290ff8",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-34.png",
+    "sha256": "c7c4addb431e2f444342a31addcd8aba5fcddac90bf73114ab54b60013ae0eea",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-35.png",
+    "sha256": "24c92655c1578b4e420ca8f7bd785219b937a6010c0b903a68d34606706596cb",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-36.png",
+    "sha256": "2bb0bc8191574ad0dc55f89285244e00e7c8abed92789007baba15bac85e5189",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-37.png",
+    "sha256": "5fd558d8fa0d463ad029a84045705d58eea25ff7005773cc392147344bcbe81c",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-38.png",
+    "sha256": "e4da623d7c9a35911f99ecf76a9684f88abac5f48a714e35396e434381b82f38",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-41.png",
+    "sha256": "bdc56a9351248f48557b0e5b65b475657b5ee145bce4c84f1f99a5f2b8ff77fc",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-42.png",
+    "sha256": "e73f7cf68e4672796a5770cb69031f049dbc7821bc2b1ab2a1da413017a77c24",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-43.png",
+    "sha256": "76a644b47c5f04b637d9917586a289235552962a44029f81854e10a202f9f59c",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-44.png",
+    "sha256": "c44265f1f08f1afa2549540c2a3873b919db76006f4447196c7024e455f12189",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-45.png",
+    "sha256": "cfb92371e9203ee335090e0174cf0546f3aa8b03d48ff3ea6c4c66f286e27442",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-46.png",
+    "sha256": "6e65fc09c4b5baf575fd2106d114e2640fc7bd4d109c098c957c52b06b6ac0ac",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-47.png",
+    "sha256": "6737a6d51f2b5d1bb866db0064c2c9f78dffe1ec94b11670e953f950e06e6438",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-48.png",
+    "sha256": "840631ac267eebdc9c8b4f3dfcc6042ccca650494a88ef9dde65b404da341d79",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-56.png",
+    "sha256": "f71fc93d507c478979591d8053d2a8a8a47cf9f93539c5158d47c6f93f4fc44f",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-57.png",
+    "sha256": "4a326b6ed31bcb9bbdb55b03137e06f3ce63cfd2ba3d1ccb1c0845dea2e94d7f",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-58.png",
+    "sha256": "be78e7f5057f260dcac2396201d67e8ce50e6e0d0a70f55b475e9e6f91c46be0",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-60.png",
+    "sha256": "49482f6f2353ffeccde9369949ff96b149c29dd7058b708a75bd783e46e3aa67",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/casino-ext25k-swatch-61.png",
+    "sha256": "78aee87b4dddd5005c905c3da90731eb55f4560bd4ed28abe4e237f153296f40",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/high-roller-v006-black-leather.png",
+    "sha256": "de88d9d8a944114eef6ecb04c3f14b222288520ccb5dfb96a13c36277d0eb8ba",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/high-roller-v006-swatch-0.png",
+    "sha256": "927e67e7fb9685cd279530dbe82704ec55c584fd4065b91af705d5338655bd0d",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/high-roller-v006-swatch-1.png",
+    "sha256": "3e43f64945ae240e2a154c1cc6791e21a42d794121820202ee031d366af5cede",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/high-roller-v006-swatch-3.png",
+    "sha256": "0d0cedf4d4a67fc57517d68f959403d9d55f3821db6cf224ca9276c1dd7a0878",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/poker-cat-atlas.png",
+    "sha256": "a477fc5400b37832dd0f5fcfa667a683961ded1f1928bcc390fe74154d923db1",
+    "group": "gunther"
+  },
+  {
+    "path": "assets/textures/wh-centerpiece-bar-antique-gold-detail-fc8d30b441.png",
+    "sha256": "6533a6ad67da30005c95001bcd8fae40026c61eca4dfccb41e0837ea65fd0576",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-centerpiece-bar-black-rubber-prep-mat-3e86adeedd.png",
+    "sha256": "410e3d3daad81f5039059ce398b6cec098a0651e8fac7deb430cef75cf5ac8ce",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-centerpiece-bar-brushed-stainless-steel-719968dcd5.png",
+    "sha256": "b3a67624a939bb8047b86bb409426e6b31674a4cda6712cb55a2920d95c36661",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-centerpiece-bar-dark-recessed-trim-d9fc0d8d3f.png",
+    "sha256": "92d7302f12365aec675151e97c8134dc5e94702f0717ee15d556d8c144f755a8",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-centerpiece-bar-dark-steel-screw-a89cb2ece9.png",
+    "sha256": "82e7703892b0badecb5be7923aac44141a5a336819af7d517eac866ffc4789e6",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-centerpiece-bar-deep-walnut-grain-32a28b86ba.png",
+    "sha256": "76bb5689526df6af6f625dd49584946732d73ea76c2b483912c2d47cd8515df3",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-centerpiece-bar-molded-rubber-studs-030f86a7ca.png",
+    "sha256": "cc82979a753e277bd1deca50d26108f919f9b9c6735b695cdc13b5d56f3715f3",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-centerpiece-bar-opaque-warm-lamp-diffuser-eaf7724f23.png",
+    "sha256": "54fae7786cc6741287548dbe91b8ef672ed52f9dd336945fda3497026a1369b3",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-centerpiece-bar-perforated-brushed-stainless-a4b4e310c4.png",
+    "sha256": "dbfcf529918e12ae714bc3d56f0ce4a272567b0f54d50b1d043bd7c0eb48903d",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-centerpiece-bar-stained-warm-walnut-eb228be9b6.png",
+    "sha256": "c2405bbc73b2f67ba4d748031cf563f273c24cef0d8ace431916ea1747c14ac5",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-centerpiece-bar-warm-polished-brass-5866564ce4.png",
+    "sha256": "ea858a56c42930a6e8283fb6b08e86f3ffa7e7119849a855837ab35f5052fb5a",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-centerpiece-bar-white-house-plaque-print-7ba138a939.png",
+    "sha256": "7c2642630172efec63e8392ced17c071cab916d3e893acfeaf501ccada84ac15",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-high-roller-v004-brushed-stainless-steel.png",
+    "sha256": "5d7c517513a75d22c13d6643150c33af0167be5cda1eed2d0819ad15299ba2c7",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-high-roller-v004-chevron-walnut-veneer.png",
+    "sha256": "eee3d9f24b5b4ff4ee7d68dfc3628e0c5b86d6b32f09386386644ac99f104026",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-high-roller-v004-emerald-stone.png",
+    "sha256": "d61ed86b8984ff925cfec407274a3bae6ecf05a33573297fa87f2532c30b6528",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-high-roller-v004-recessed-shadow.png",
+    "sha256": "e8cdf9d3c39293c013c4cb80e984aa83e318b7d4bfbb8dac1efda9292b07891b",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-high-roller-v004-warm-satin-brass.png",
+    "sha256": "d514494356da4c9a1de66d2d78263b733fadd5f316b06d4fba5b331a036b78e0",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-high-roller-v004-warm-walnut.png",
+    "sha256": "c162aae038f19e169e792e2637228371230e3b0ab3b691dd56e70c1b07610378",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-antique-champagne-gold-29b9bf8e35.png",
+    "sha256": "25ffd59258e84cb4a1120137b34d523ecf7f003c454468c1b168a0f1cd98dc1e",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-black-leather-padded-rail-02c37b6f60.png",
+    "sha256": "f05c2051311b141b273d65ae5ecd22449504a266c3ba098f5e9161a4b48bf539",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-black-rubber-coaster-edge-fc9059426d.png",
+    "sha256": "534b4cc54d465d3afb6a6bd1e0d395a41455f09f0a58d3d6fa361a6b7220df90",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-blackened-bronze-enamel-c22ed5e3ed.png",
+    "sha256": "452d69fbf0fefaf39551ebb0852092c55cba751a930a0f425115a6e659507c15",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-blackened-bronze-with-gold-art-deco-inlay-9c603c4e9b.png",
+    "sha256": "e0cd34fe7b8d4b3cad57d7f97dee3dd16c2b57c7ca0bcdcbb525ec031b7c3895",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-brushed-rich-gold-cone-470a15e78a.png",
+    "sha256": "d18da2175b68c002bebab3706377f85d02747cd8deac3326010f4255eccdc2ba",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-dark-bronze-67fcb1b74a.png",
+    "sha256": "6ad770e87e48483b3dce74641b9d49f6fda355666feae11437bcfdba6a8e9d1f",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-dark-recessed-metal-71bc75acaa.png",
+    "sha256": "4f3f9413ed6c6457a1dcb49f00f7c8fb10adbabc24fd4e968e0d692f98b9e915",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-emerald-zero-pocket-a387aaeb16.png",
+    "sha256": "ee38073c8dc0df4c20a38ff521c4b43acb033fd9771b3f4c80d50e619f1a57f8",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-faceted-black-onyx-stone-49bfc5d898.png",
+    "sha256": "a283a85cf2d18ee868c1a0baac9d314edf1acc8e126cb314944cf3523bf7f2c3",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-faceted-ruby-red-stone-0e6ef53854.png",
+    "sha256": "0ef0351adf2f4c61a4e20a448f547f2fc41569c23af37edb4db85f2a6678bc92",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-graphite-pocket-0cd89f07ef.png",
+    "sha256": "09618d1604e521a7bd8d542d33a2272aeccfcf1f4e362bb9ad3da8f95d362a88",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-ivory-resin-807dd6922d.png",
+    "sha256": "65ca7fa10f880e93abc70388941a8e6bb360cf65cd836817b581d7338238e647",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-number-ring-print-d020433424.png",
+    "sha256": "27f49225a0ea97a8237933873f88c4aa3205230ba65d8636bc7293e7f2b07d11",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-oxblood-pocket-ad7444bb11.png",
+    "sha256": "6ebf759ee34913f16b44deb1410cde4b4153dd1d48a865228049cd3287255aaf",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-plaque-brushed-brass-ff80d31eaf.png",
+    "sha256": "8ca838c9743497e7bb3cfd9433041d9db24f30306c7c51842975e1e3c9e27e3a",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-plaque-midnight-enamel-b02e47e2d7.png",
+    "sha256": "11f8af45f77a20388dfa66e7dad2ef1f30c50a1c80cb211cd35c9b861bb1c0bc",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-polished-warm-brass-fa91a59348.png",
+    "sha256": "fc183c89148e71e1dbaa7ef94c76b804830ecfe14673501654f9584e1e95974d",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-satin-black-engineered-stone-track-35f84dd782.png",
+    "sha256": "da23ef0c82a6992d384e34c642c2e977b86df2de53a0fbc9b04bcd2dd3d8520f",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-shared-stained-walnut-99c937292e.png",
+    "sha256": "01f4b09d25b7cf49b77cab9a2afad52a188691f7175e1c8b8c3680b3f30493dc",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-warm-brushed-brass-43ee883839.png",
+    "sha256": "d8dc9c12cfc6f798b366236ccad4938cd76b4ea4f028958a1549ce82faed5bfc",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-white-house-american-0-00-printed-green-baize-169dbdb2f6.png",
+    "sha256": "991e0e3d68ff6aff7731f019397b0360db108672d89d4b79cc484da220e52066",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-white-house-american-payout-print-eb23f47b57.png",
+    "sha256": "6d2769df4aacf46bb148965a64cde72c9940c07043d47d2be7b99843240eed3d",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-roulette-white-wh-monogram-black-rubber-d678cd3272.png",
+    "sha256": "d0e9a81af50693918592d6d91491e555313c4abaf3da81a7ee45a78b040b9056",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-v021-wh-antique-brass-inlay.png",
+    "sha256": "91272c1065215457d2c4c9c75777b352f152b24289bab5e71d6833b39a2fe27d",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-v021-wh-bordeaux-ivory-marble.png",
+    "sha256": "7da5952e535402595f9aa39f93bff911cf9abae1c7f9883c0cb2994eb3b61118",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-v021-wh-bordeaux-woven-carpet.png",
+    "sha256": "7bc9843d314c8b548c36fd7c56aa9a3ec0b2404303a5e02aa6cb73fa2c54e0ef",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-v021-wh-burgundy-stair-runner.png",
+    "sha256": "14ac08366390cf77804888690fcb9ad416e8aa3700f668b3183db7afa295e51a",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-v021-wh-dark-walnut-handrail.png",
+    "sha256": "40eb1dd065c2294b25068fc13316039d7f5c12102ad9e3cac62966a9c98405df",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-v021-wh-dome-coffer-limestone.png",
+    "sha256": "06152ee25904d7437404a638eaf86fafd79fafdf56a5ba5804e9a2f66a20278f",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-v021-wh-dome-exterior-deep-teal.png",
+    "sha256": "6dfb2327731c3942648289d71ede24ed69a57ef30a18278f8f1b5b1f7f0d6cec",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-v021-wh-dome-ivory-plaster.png",
+    "sha256": "185a802ac97134852af7e693711b05d9f848d1341f548789e311d55871283925",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-v021-wh-ivory-gold-flat-ceiling.png",
+    "sha256": "dc273949a6d963ded5f2108980ca74ae8bc50e1b27bea51151c9983a4167293e",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-v021-wh-staff-charcoal-stone.png",
+    "sha256": "3c401c0270d21c8ae07642972d7aabac35f8c8529ee7217b3c64df3b0c4d5804",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-v021-wh-walnut-art-deco-wainscot.png",
+    "sha256": "0df9a6bfedb80eb1ba8db30a2ffbb173c0dc6bced77cf9d4e03288190040d728",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-v021-wh-warm-brass-architectural-trim.png",
+    "sha256": "225857ff7d6a8fcf2d0f5e53e5d99ff519d26607ebbd072712b90b56d9730fc4",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-v021-wh-warm-ivory-deco-wall.png",
+    "sha256": "a9249522f82b4cd2b7fa512b24192f54aef8993f7fc89f387f71f761b9d90341",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-v021-wh-warm-limestone-stair.png",
+    "sha256": "fe51b31e8599e87f90367239b8b95c781caecfcc366b57d2b78a9cf4d0b3594b",
+    "group": "casino"
+  }
+]

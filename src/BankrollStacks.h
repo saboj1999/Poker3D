@@ -1,5 +1,6 @@
 #pragma once
 #include "TableProps.h"
+#include "TableVisualAnchor.h"
 #include <glm/gtc/matrix_transform.hpp>
 #include <algorithm>
 #include <array>
@@ -58,6 +59,7 @@ class BankrollStacks {
     using Object=Caldera::Engine::CalderaObject;
     struct Display { Object face, side; unsigned color; bool visible; };
     Caldera::Engine::Engine& engine_;
+    const TableVisualAnchor layout_;
     std::vector<Display> pool_;
     std::array<std::uint32_t,2> meshIds_{};
     std::array<std::array<std::uint32_t,2>,6> textures_{};
@@ -76,7 +78,7 @@ class BankrollStacks {
         d.side.setPosition(p);
     }
 public:
-    explicit BankrollStacks(Caldera::Engine::Engine& engine):engine_(engine) {
+    explicit BankrollStacks(Caldera::Engine::Engine& engine,TableVisualAnchor layout={}):engine_(engine),layout_(layout) {
         using namespace bankrollGeometry;
         pool_.reserve(4*perSeatCap);
         tableProps::Batches m;
@@ -112,7 +114,7 @@ public:
                     instance.side.setTexture(textures_[color][1]);
                     instance.color=color;
                 }
-                move(instance,position(chip++,size,stackCenters[seat],seatYaws[seat]));
+                move(instance,layout_.world(position(chip++,size,stackCenters[seat],seatYaws[seat])));
                 instance.visible=true;
             }
         }

@@ -1,0 +1,197 @@
+#pragma once
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <string_view>
+
+namespace Poker3D::RouletteRound {
+using ClockMs=std::uint64_t;
+inline constexpr ClockMs BettingMs=15'000;
+inline constexpr std::size_t SeatCount=4, MaxActions=128;
+inline constexpr unsigned maxShownChips=12;
+inline constexpr std::array<unsigned,6> chipAmounts{1,5,10,25,50,100};
+using ChipStack=std::uint64_t;
+inline constexpr unsigned chipAt(ChipStack s,unsigned i) {
+    return i<maxShownChips ? static_cast<unsigned>((s>>(3*i))&7u) : 0u;
+}
+inline constexpr unsigned chipLayers(ChipStack s) {
+    unsigned i=0;
+    while(i<maxShownChips && chipAt(s,i)) ++i;
+    return i;
+}
+inline constexpr bool validChipStack(ChipStack s) {
+    if(s>>(3*maxShownChips)) return false;
+    bool ended=false;
+    for(unsigned i=0;i<maxShownChips;++i) {
+        const auto code=chipAt(s,i);
+        if(code>chipAmounts.size() || (code&&ended)) return false;
+        ended|=!code;
+    }
+    return true;
+}
+template<class History>
+inline constexpr ChipStack shownStack(const History& history,std::size_t used,std::size_t zone) {
+    ChipStack result=0;
+    unsigned layer=0;
+    for(std::size_t i=0;i<used && layer<maxShownChips;++i) {
+        const auto& [betZone,amount]=history[i];
+        if(betZone!=zone) continue;
+        const auto code=std::find(chipAmounts.begin(),chipAmounts.end(),amount)-chipAmounts.begin()+1;
+        if(code<=static_cast<std::ptrdiff_t>(chipAmounts.size())) result|=ChipStack(code)<<(3*layer++);
+    }
+    return result;
+}
+
+enum class Phase : std::uint8_t { Idle,Betting,Spinning,Result,Waiting };
+
+inline constexpr std::uint8_t noPocket=0xff;
+inline std::uint8_t pocketIndex(std::string_view s) noexcept {
+    if(s=="00") return 37;
+    if(s=="0") return 0;
+    if(s.empty() || s.size()>2 || s.front()<'1' || s.front()>'9') return noPocket;
+    unsigned n=0;
+    for(char c:s) {
+        if(c<'0' || c>'9') return noPocket;
+        n=n*10+static_cast<unsigned>(c-'0');
+    }
+    return n<=36?static_cast<std::uint8_t>(n):noPocket;
+}
+struct ZoneRule { std::uint64_t coverage; std::uint8_t netOdds; };
+#include "RouletteV022Rules.inl"
+
+struct Wallet { std::uint32_t chips{}, tickets{}; };
+struct Reward { std::uint32_t participation{1}, winBonus{2}; };
+struct Award { std::uint32_t chips{},tickets{}; };
+struct Snapshot {
+    Phase phase{Phase::Idle};
+    std::uint64_t roundId{},revision{};
+    ClockMs remainingMs{};
+    std::uint8_t pocket{noPocket};
+    std::array<std::uint32_t,SeatCount> staked{};
+    std::array<Award,SeatCount> awards{};
+};
+
+class Table {
+    struct Bet { std::uint8_t zone{};std::uint32_t amount{}; };
+    struct Seat {
+        std::array<Bet,MaxActions> history{};
+        std::array<std::uint32_t,rules.size()> byZone{};
+        std::array<std::uint8_t,rules.size()> counts{};
+        std::size_t used{};
+        std::uint32_t total{};
+    };
+    std::array<Seat,SeatCount> seats_{};
+    std::array<Award,SeatCount> awards_{};
+    Reward reward_{};
+    Phase phase_{Phase::Idle};
+    ClockMs opened_{}, observed_{};
+    std::uint64_t round_{},revision_{};
+    std::uint8_t pocket_{noPocket};
+
+    static constexpr std::uint32_t cap=std::numeric_limits<std::uint32_t>::max();
+    bool allowed(ClockMs now) const noexcept {
+        return phase_==Phase::Betting && now>=observed_ && now>=opened_ && now-opened_<BettingMs;
+    }
+    void clearRound() noexcept { seats_={};awards_={};pocket_=noPocket; }
+public:
+    explicit Table(Reward reward={}):reward_(reward) {}
+    bool open(ClockMs now) noexcept {
+        if(phase_!=Phase::Idle || now<observed_ || round_==std::numeric_limits<std::uint64_t>::max())
+            return false;
+        clearRound();
+        phase_=Phase::Waiting;observed_=now;++round_;++revision_;
+        return true;
+    }
+    bool place(ClockMs now,std::size_t seat,std::size_t zone,std::uint32_t amount, Wallet& wallet) noexcept {
+        const bool first=phase_==Phase::Waiting && now>=observed_;
+        if((!first && !allowed(now)) || seat>=SeatCount || zone>=rules.size() || !amount || wallet.chips<amount)
+            return false;
+        auto& s=seats_[seat];
+        if(s.used==MaxActions || amount>cap-s.total) return false;
+        wallet.chips-=amount;
+        s.total+=amount;s.byZone[zone]+=amount;++s.counts[zone];
+        s.history[s.used++]={static_cast<std::uint8_t>(zone),amount};
+        if(first) {phase_=Phase::Betting;opened_=now;}
+        observed_=now;++revision_;return true;
+    }
+    bool undo(ClockMs now,std::size_t seat,Wallet& wallet) noexcept {
+        if(!allowed(now) || seat>=SeatCount || !seats_[seat].used) return false;
+        auto& s=seats_[seat];const auto bet=s.history[s.used-1];
+        if(bet.amount>cap-wallet.chips) return false;
+        --s.used;s.total-=bet.amount;s.byZone[bet.zone]-=bet.amount;--s.counts[bet.zone];wallet.chips+=bet.amount;
+        if(!s.total) {
+            bool any=false;
+            for(const auto& seat:seats_) if(seat.total) {any=true;break;}
+            if(!any) {phase_=Phase::Waiting;opened_=0;}
+        }
+        observed_=now;++revision_;return true;
+    }
+    bool tick(ClockMs now) noexcept {
+        if(phase_==Phase::Waiting) {
+            if(now>=observed_) observed_=now;
+            return false;
+        }
+        if(phase_!=Phase::Betting || now<observed_ || now<opened_) return false;
+        observed_=now;
+        if(now-opened_<BettingMs) return false;
+        for(const auto& s:seats_) {
+            if(s.total) {phase_=Phase::Spinning;++revision_;return true;}
+        }
+        phase_=Phase::Waiting;opened_=0;++revision_;
+        return false;
+    }
+    bool settle(std::string_view result,std::array<Wallet,SeatCount>& wallets) noexcept {
+        const auto pocket=pocketIndex(result);
+        if(phase_!=Phase::Spinning || pocket==noPocket) return false;
+        const std::uint64_t bit=std::uint64_t{1}<<pocket;
+        std::array<Award,SeatCount> next{};
+        for(std::size_t i=0;i<SeatCount;++i) {
+            const auto& s=seats_[i];
+            if(!s.total) continue;
+            std::uint64_t payout=0;
+            for(std::size_t zone=0;zone<rules.size();++zone) {
+                if(rules[zone].coverage & bit)
+                    payout+=std::uint64_t{s.byZone[zone]}*(static_cast<unsigned>(rules[zone].netOdds)+1u);
+            }
+            const auto tickets=std::uint64_t{reward_.participation}+(payout?reward_.winBonus:0u);
+            if(payout>cap-wallets[i].chips || tickets>cap-wallets[i].tickets) return false;
+            next[i]={static_cast<std::uint32_t>(payout),static_cast<std::uint32_t>(tickets)};
+        }
+        for(std::size_t i=0;i<SeatCount;++i) {
+            wallets[i].chips+=next[i].chips;wallets[i].tickets+=next[i].tickets;
+        }
+        awards_=next;pocket_=pocket;phase_=Phase::Result;++revision_;return true;
+    }
+    bool cancel(std::array<Wallet,SeatCount>& wallets) noexcept {
+        if(phase_!=Phase::Waiting && phase_!=Phase::Betting && phase_!=Phase::Spinning) return false;
+        for(std::size_t i=0;i<SeatCount;++i) if(seats_[i].total>cap-wallets[i].chips) return false;
+        for(std::size_t i=0;i<SeatCount;++i) wallets[i].chips+=seats_[i].total;
+        clearRound();phase_=Phase::Idle;++revision_;return true;
+    }
+    bool resetResult() noexcept {
+        if(phase_!=Phase::Result) return false;
+        clearRound();phase_=Phase::Idle;++revision_;return true;
+    }
+    std::uint32_t zoneStaked(std::size_t seat,std::size_t zone) const noexcept {
+        return seat<SeatCount && zone<rules.size()?seats_[seat].byZone[zone]:0;
+    }
+    unsigned zoneChipCount(std::size_t seat,std::size_t zone) const noexcept {
+        return seat<SeatCount && zone<rules.size()?seats_[seat].counts[zone]:0;
+    }
+    ChipStack zoneChipStack(std::size_t seat,std::size_t zone) const noexcept {
+        return seat<SeatCount && zone<rules.size()?shownStack(seats_[seat].history,seats_[seat].used,zone):0;
+    }
+    Snapshot snapshot(ClockMs now) const noexcept {
+        Snapshot s{phase_,round_,revision_,0,pocket_,{},awards_};
+        if(phase_==Phase::Betting) {
+            const ClockMs effective=now<observed_?observed_:now;
+            const ClockMs elapsed=effective>=opened_?effective-opened_:0;
+            s.remainingMs=elapsed<BettingMs?BettingMs-elapsed:0;
+        }
+        for(std::size_t i=0;i<SeatCount;++i) s.staked[i]=seats_[i].total;
+        return s;
+    }
+};
+}

@@ -63,7 +63,12 @@ public:
     }
     bool updateAutoStart(Clock::time_point now,std::optional<std::uint32_t> seed={}) {
         bool dealt=false;
-        for(unsigned i=0;i<count_;++i) dealt=tables_[i].updateAutoStart(now,seed)||dealt;
+        for(unsigned i=0;i<count_;++i) {
+            bool everyoneSeated=true;
+            for(int p=0;p<capacity;++p)
+                if(connected_[p] && (!physical_[p] || physical_[p]->table!=i)) everyoneSeated=false;
+            dealt=tables_[i].updateAutoStart(now,seed,everyoneSeated)||dealt;
+        }
         return dealt;
     }
     bool active(unsigned table=0) const {return valid(table)&&tables_[table].active();}
@@ -79,8 +84,21 @@ public:
                physical_[peer] && physical_[peer]->table==table && tables_[table].submit(peer,action);
     }
     const Holdem& completedGame() const {return tables_[0].completedGame();}
-    std::optional<bool> prizeWin(int peer) const {return tables_[0].prizeWin(peer);}
+    std::optional<bool> prizeWin(int peer,unsigned table=0) const {return valid(table)?tables_[table].prizeWin(peer):std::nullopt;}
     std::optional<CashierWire::State> cashierState(int peer) const {return tables_[0].cashierState(peer);}
+    bool setRouletteChips(unsigned peer,int chips) {
+        if(peer>=capacity || !connected_[peer] || chips<0) return false;
+        const int prior=bankroll_.chips[peer];
+        if(chips==prior) return true;
+        // Standing does not release the dealt seat. A wager may reduce only
+        // spendable chips, but a pending win or refund must pay even reseated.
+        if(chips<prior && physical_[peer]) return false;
+        if(const auto table=activeTable(peer); table && !tables_[*table].applyExternalStackChange(peer,chips))
+            return false;
+        bankroll_.chips[peer]=chips;
+        for(unsigned i=0;i<count_;++i) tables_[i].externalBalanceChanged(peer);
+        return true;
+    }
     ExchangeResult submitCashier(int peer,CashierRequest request,bool reachedCounter) {
         if(!validPeer(peer)) return ExchangeResult::InvalidRequest;
         bool anyActive=false;

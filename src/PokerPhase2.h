@@ -111,7 +111,7 @@ public:
             const int s=stools[i];
             if(validPeer(s)&&!claimed[s]) { nextStools[i]=s; claimed[s]=true; }
         }
-        physicalStools_=nextStools;
+        if(physicalStools_!=nextStools) {physicalStools_=nextStools; changed=true;}
         if(!active() && stools_!=nextStools) { stools_=nextStools; changed=true; }
         if(changed) bump();
         if(!canStart(0)) return cancelCountdown() || changed;
@@ -126,8 +126,13 @@ public:
         return true;
     }
     // Host steady clock only; clients receive whole remaining seconds.
-    bool updateAutoStart(Clock::time_point now,std::optional<std::uint32_t> seed={}) {
+    bool updateAutoStart(Clock::time_point now,std::optional<std::uint32_t> seed={},bool everyoneSeated=false) {
         if(!canStart(0)) {cancelCountdown(); return false;}
+        if(everyoneSeated) {
+            const bool dealt=seed ? start(0,*seed) : start(0);
+            if(!dealt) cancelCountdown();
+            return dealt;
+        }
         if(!deadline_) {
             deadline_=now+std::chrono::seconds(startDelaySeconds);
             setCountdown(startDelaySeconds);
@@ -145,11 +150,12 @@ public:
     bool start(int peer,std::uint32_t seed) {
         if(!canStart(peer)) return false;
         handPeers_.fill(-1); handSeat_.fill(-1); handConnection_.fill(false);
+        recordedStacks_.fill(0);
         for(int s=0;s<capacity;++s) game_.players[s].stack=0;
         for(int p=0;p<capacity;++p) {
             if(!eligible(p)) continue;
             const int s=stools_[p];
-            game_.players[s].stack=ledger().chips[p];
+            recordedStacks_[p]=game_.players[s].stack=ledger().chips[p];
             handPeers_[s]=p; handSeat_[p]=s; handConnection_[p]=true;
         }
         if(!game_.startHand(seed)) return false;
@@ -196,6 +202,31 @@ public:
         const int s=handSeat_[peer];
         if(!validPeer(s)) return {};
         return game_.payouts[s]>game_.players[s].committed;
+    }
+    // Update how much a dealt player can still put into this hand. The room
+    // books the actual wallet delta separately after this check succeeds.
+    bool applyExternalStackChange(int peer,int chips) {
+        if(!participates(peer)) return true;
+        auto& player=game_.players[handSeat_[peer]];
+        if(player.folded || player.stack==0) return true; // never re-enter a hand or revoke an all-in
+        const int delta=chips-ledger().chips[peer];
+        if(delta<0) {
+            // Any off-table excess is spendable first, but never manufacture
+            // a poker all-in in the middle of a turn via a roulette bet.
+            if(chips<=0) return false;
+            player.stack=std::min(player.stack,chips);
+        } else {
+            // A hand starts with at most half the wire limit. Keep that bound
+            // for the playable pot; excess credits remain spendable in the wallet.
+            int activeTotal=game_.pot();
+            for(const auto& p:game_.players) activeTotal+=p.stack;
+            player.stack+=std::min(delta,std::max(0,maxChips/2-activeTotal));
+        }
+        recordedStacks_[peer]=player.stack; // already booked externally
+        return true;
+    }
+    void externalBalanceChanged(int peer) {
+        if(validPeer(peer) && (participates(peer) || validPeer(stools_[peer]))) bump();
     }
     std::optional<CashierWire::State> cashierState(int peer) const {
         if(!validPeer(peer)||!connected_[peer]) return {};
@@ -245,7 +276,7 @@ public:
             out.inHand=true; out.folded=game_.players[s].folded;
             out.payout=game_.payouts[s];
             if(r.showdown && !out.folded) out.revealed=game_.players[s].hole;
-            if(out.connected && p==recipientPeer) r.ownHole=game_.players[s].hole;
+            if(out.connected && p==recipientPeer && physicalStools_[p]==s) r.ownHole=game_.players[s].hole;
         }
         return r;
     }
@@ -263,6 +294,7 @@ private:
     std::array<bool,capacity> connected_{},handConnection_{};
     std::array<int,capacity> stools_{-1,-1,-1,-1},handPeers_{-1,-1,-1,-1},handSeat_{-1,-1,-1,-1};
     std::array<int,capacity> physicalStools_{-1,-1,-1,-1};
+    std::array<int,capacity> recordedStacks_{};
     int sb_=-1,bb_=-1;
 
     void bump() { if(revision_!=maxRevision) ++revision_; }
@@ -285,8 +317,14 @@ private:
     }
     int peerOf(int stool) const { return validPeer(stool) ? handPeers_[stool] : noPeer; }
     void recordBalances() {
-        for(int p=0;p<capacity;++p)
-            if(handConnection_[p]) ledger().chips[p]=game_.players[handSeat_[p]].stack;
+        for(int p=0;p<capacity;++p) if(handConnection_[p]) {
+            const int stack=game_.players[handSeat_[p]].stack;
+            // Posting blinds, calling, raising or paying out changes only
+            // the poker stack; never overwrite off-table chips (e.g. a
+            // roulette win credited after this player went all-in).
+            ledger().chips[p]+=stack-recordedStacks_[p];
+            recordedStacks_[p]=stack;
+        }
     }
     bool disconnect(const std::array<bool,capacity>& departed) {
         bool changed=false;

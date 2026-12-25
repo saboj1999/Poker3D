@@ -35,8 +35,7 @@ inline bool decodeCat(std::string_view s,CatFrame& f) {
     const auto b=[&](unsigned i){return static_cast<unsigned char>(s[i]);};
     if(!(std::abs(t.pos.x)<=4.5f && std::abs(t.pos.z)<=4.f && t.pos.y>=0.f && t.pos.y<=1.5f &&
          std::abs(t.yaw)<=3.15f && t.phase>=0.f && t.phase<=1.f &&
-         b(0)<static_cast<unsigned>(CatMotion::Count) && b(0)!=static_cast<unsigned>(CatMotion::Startle) &&
-         b(0)!=static_cast<unsigned>(CatMotion::HopMedium) && b(1)<=1 && b(2)<=1 && b(3)<=capacity))
+         playableCatMotion(static_cast<CatMotion>(b(0))) && b(1)<=1 && b(2)<=1 && b(3)<=capacity))
         return false;
     t.motion=static_cast<CatMotion>(b(0)); t.pettable=b(1)!=0; t.lowPet=b(2)!=0;
     t.petter=b(3); t.petEvent=b(4); f=t; return true;

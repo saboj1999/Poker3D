@@ -1,5 +1,6 @@
 #pragma once
 #include <string_view>
+#include "ItemAudioSpatial.h"
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -84,6 +85,7 @@ inline Clip readMonoWav(std::string_view name) {
 
 struct CueRequest {
     unsigned index{};
+    float gain{1.f},rightGain{1.f};
     std::chrono::steady_clock::time_point queued{};
 };
 class CueQueue {
@@ -114,6 +116,8 @@ inline constexpr auto names=std::to_array<std::string_view>({
     "check","bet","raise","call","fold","deal","win","booth-open","booth-ok","booth-denied",
     "step-1","step-2","sit","stand","land","turn","duck-squeak"});
 inline constexpr unsigned firstMotion=10, turnIndex=15;
+inline constexpr unsigned firstMotionVoice=3, turnVoice=7;
+inline constexpr unsigned firstItemVoice=8, voiceCount=10, duckIndex=16;
 inline Clip makeTurnClip() {
     Clip clip{outputRate,std::vector<std::int16_t>(outputRate*16/100)};
     constexpr double pi=3.141592653589793;
@@ -131,7 +135,11 @@ inline Clip makeTurnClip() {
 }
 
 class Player {
-    struct Voice { HWAVEOUT output{}; WAVEHDR header{}; };
+    struct Voice {
+        HWAVEOUT output{};
+        WAVEHDR header{};
+        std::vector<std::int16_t> adjusted;
+    };
     CueQueue queue_;
     std::jthread thread_;
     bool muteTurn_{};
@@ -142,31 +150,51 @@ class Player {
         v.header={};
         return true;
     }
-    static void open(Voice& v) noexcept {
-        WAVEFORMATEX fmt{WAVE_FORMAT_PCM,1,outputRate,outputRate*2,2,16,0};
+    static void open(Voice& v,WORD channels=1) noexcept {
+        WAVEFORMATEX fmt{WAVE_FORMAT_PCM,channels,outputRate,outputRate*channels*2u,
+            static_cast<WORD>(channels*2u),16,0};
         if(waveOutOpen(&v.output,WAVE_MAPPER,&fmt,0,0,CALLBACK_NULL)!=MMSYSERR_NOERROR)
             v.output=nullptr;
     }
-    static void submit(Voice& v,Clip& clip) noexcept {
-        if(!v.output) open(v);
+    static void submit(Voice& v,Clip& clip,float gain,float rightGain,bool spatial) noexcept {
+        if(!v.output) open(v,spatial ? 2 : 1);
         if(!v.output) return;
-        v.header.lpData=reinterpret_cast<LPSTR>(clip.pcm.data());
-        v.header.dwBufferLength=static_cast<DWORD>(clip.pcm.size()*sizeof(std::int16_t));
+        auto* samples=clip.pcm.data();
+        const auto length=clip.pcm.size()*(spatial ? 2u : 1u);
+        if(spatial) {
+            if(v.adjusted.size()<length) return;
+            for(std::size_t i=0;i<clip.pcm.size();++i) {
+                v.adjusted[2*i]=static_cast<std::int16_t>(clip.pcm[i]*gain);
+                v.adjusted[2*i+1]=static_cast<std::int16_t>(clip.pcm[i]*rightGain);
+            }
+            samples=v.adjusted.data();
+        } else if(gain<1.f) {
+            if(v.adjusted.size()<clip.pcm.size()) return;
+            std::transform(clip.pcm.begin(),clip.pcm.end(),v.adjusted.begin(),
+                [gain](std::int16_t sample){return static_cast<std::int16_t>(sample*gain);});
+            samples=v.adjusted.data();
+        }
+        v.header.lpData=reinterpret_cast<LPSTR>(samples);
+        v.header.dwBufferLength=static_cast<DWORD>(length*sizeof(std::int16_t));
         if(waveOutPrepareHeader(v.output,&v.header,sizeof(v.header))==MMSYSERR_NOERROR)
             if(waveOutWrite(v.output,&v.header,sizeof(v.header))!=MMSYSERR_NOERROR)
                 static_cast<void>(reclaim(v));
     }
     void run(std::stop_token stop) noexcept {
         std::array<Clip,names.size()> clips;
+        std::array<Voice,voiceCount> voices{};
         try {
             for(unsigned i=0;i<names.size();++i)
                 if(i!=turnIndex) clips[i]=readMonoWav(names[i]);
             clips[turnIndex]=makeTurnClip();
+            const auto stepCapacity=std::max(clips[firstMotion].pcm.size(),clips[firstMotion+1].pcm.size());
+            for(unsigned i=firstMotionVoice;i<turnVoice;++i) voices[i].adjusted.resize(stepCapacity);
+            for(unsigned i=firstItemVoice;i<voiceCount;++i)
+                voices[i].adjusted.resize(clips[duckIndex].pcm.size()*2u);
         } catch (...) { return; }
-        std::array<Voice,6> voices{};
         // Pre-open one voice from each lane; additional voices open only once.
         // Every driver operation is here, never on the render/input thread.
-        open(voices[0]);open(voices[3]);open(voices[5]);
+        open(voices[0]);open(voices[firstMotionVoice]);open(voices[turnVoice]);open(voices[firstItemVoice],2);
         if(std::none_of(voices.begin(),voices.end(),[](const Voice& v){return v.output!=nullptr;}))
             return;
         using namespace std::chrono;
@@ -177,11 +205,13 @@ class Player {
             auto& clip=clips[r.index];
             if(clip.pcm.empty() || clip.rate!=outputRate) continue;
             const bool movement=r.index>=firstMotion && r.index<turnIndex;
-            const unsigned first=r.index==turnIndex ? 5u : movement ? 3u : 0u;
-            const unsigned end=r.index==turnIndex ? 6u : movement ? 5u : 3u;
+            const bool spatial=r.index>=duckIndex;
+            const unsigned first=spatial ? firstItemVoice : r.index==turnIndex ? turnVoice : movement ? firstMotionVoice : 0u;
+            const unsigned end=spatial ? voiceCount : r.index==turnIndex ? turnVoice+1 : movement ? turnVoice : firstMotionVoice;
             for(unsigned i=first;i<end;++i){
                 if(!reclaim(voices[i])) continue;
-                submit(voices[i],clip);
+                const bool footsteps=r.index==firstMotion || r.index==firstMotion+1;
+                submit(voices[i],clip,spatial || footsteps ? r.gain : 1.f,r.rightGain,spatial);
                 break;
             }
         }
@@ -198,11 +228,12 @@ public:
         muteTurn_=GetEnvironmentVariableA("POKER3D_MUTE_TURN_CUE",mute,2)==1 && mute[0]=='1';
         thread_=std::jthread([this](std::stop_token stop){run(stop);});
     }
-    void enqueue(std::string_view name) noexcept {
-        if(name.empty() || !thread_.joinable()) return;
+    void enqueue(std::string_view name,float gain,float rightGain=1.f) noexcept {
+        if(name.empty() || !thread_.joinable() || !std::isfinite(gain) || !std::isfinite(rightGain) ||
+           (gain<=0.f && rightGain<=0.f)) return;
         for(unsigned i=0;i<names.size();++i) if(names[i]==name){
-            if(i!=turnIndex || !muteTurn_)
-                static_cast<void>(queue_.push({i,std::chrono::steady_clock::now()}));
+            if((i!=turnIndex || !muteTurn_) && (i>=duckIndex || gain>0.f))
+                static_cast<void>(queue_.push({i,std::clamp(gain,0.f,1.f),std::clamp(rightGain,0.f,1.f),std::chrono::steady_clock::now()}));
             return;
         }
     }
@@ -219,12 +250,20 @@ inline void warmGameAudio() noexcept {
     try {AudioDetail::player().start();} catch (...) {}
 #endif
 }
-inline void playEffect(std::string_view name, bool movement=false) noexcept {
+inline void playItemEffect(std::string_view name,ItemAudio::StereoGains gains) noexcept {
+#ifdef _WIN32
+    if(gains.left>0.f || gains.right>0.f) AudioDetail::player().enqueue(name,gains.left,gains.right);
+#else
+    static_cast<void>(name); static_cast<void>(gains);
+#endif
+}
+inline void playEffect(std::string_view name, bool movement=false,float stepGain=1.f) noexcept {
     static_cast<void>(movement); // The known name selects the appropriate audio lane.
 #ifdef _WIN32
-    AudioDetail::player().enqueue(name);
+    AudioDetail::player().enqueue(name,stepGain);
 #else
     static_cast<void>(name);
+    static_cast<void>(stepGain);
 #endif
 }
 }

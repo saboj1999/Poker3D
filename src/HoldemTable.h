@@ -2,6 +2,7 @@
 #include "Holdem.h"
 #include "TableProps.h"
 #include "BankrollStacks.h"
+#include "TableVisualAnchor.h"
 #include <glm/gtc/matrix_transform.hpp>
 
 namespace Poker3D {
@@ -9,6 +10,7 @@ class HoldemTable {
     static constexpr char atlasName[]="poker3d-holdem-atlas.png";
     static constexpr char backName[]="poker3d-card-back.png";
     Caldera::Engine::Engine& engine;
+    const TableVisualAnchor layout_;
     BankrollStacks bankroll;
     unsigned atlas{},back{},backs{};
     std::array<unsigned,52> faces{};
@@ -17,11 +19,11 @@ class HoldemTable {
     struct ReturningCard { std::size_t object; unsigned seat; glm::vec3 from,to; float yaw; };
     std::vector<ReturningCard> returning;
     std::array<float,4> muckTime{};
-    static glm::mat4 muckPose(const ReturningCard& card,float t) {
+    glm::mat4 muckPose(const ReturningCard& card,float t) const {
         const float u=glm::smoothstep(0.f,1.f,t);
         auto pos=glm::mix(card.from,card.to,u);
         pos.y+=.12f*4.f*t*(1.f-t);
-        return glm::rotate(glm::translate(glm::mat4(1.f),pos),
+        return glm::rotate(glm::translate(glm::mat4(1.f),layout_.world(pos)),
                            glm::mix(card.yaw,.10f,u),glm::vec3(0,1,0));
     }
     static glm::vec4 tile(unsigned x,unsigned y,unsigned w,unsigned h) {
@@ -34,7 +36,7 @@ class HoldemTable {
     }
     void add(unsigned mesh,unsigned texture,glm::vec3 at,float rad) {
         auto item=engine.addObject(mesh,texture);
-        item.setModelMatrix(glm::rotate(glm::translate(glm::mat4(1.f),at),rad,glm::vec3(0,1,0)));
+        item.setModelMatrix(glm::rotate(glm::translate(glm::mat4(1.f),layout_.world(at)),rad,glm::vec3(0,1,0)));
         objects.emplace_back(std::move(item));
     }
     void display(Card c,glm::vec3 at,bool visible,float angle) {
@@ -42,7 +44,7 @@ class HoldemTable {
         add(visible ? faces[c.suit*13+c.rank-2] : backs,visible ? atlas : back,at,angle);
     }
 public:
-    explicit HoldemTable(Caldera::Engine::Engine& e):engine(e),bankroll(e) {
+    explicit HoldemTable(Caldera::Engine::Engine& e,TableVisualAnchor layout={}):engine(e),layout_(layout),bankroll(e,layout) {
         atlas=engine.addTexture(atlasName); back=engine.addTexture(backName);
         if(atlas==INVALID_ID || back==INVALID_ID) throw std::runtime_error("Hold'em card textures unavailable");
         for(unsigned suit=0;suit<4;++suit) for(unsigned i=0;i<13;++i) {
@@ -77,6 +79,10 @@ public:
     static constexpr std::array<glm::vec3,4> cardAnchors{{
         ownCards, {-.420f,cardY,.342f}, {.420f,cardY,.342f}, {.905f,cardY,.235f}
     }};
+    glm::vec3 boardCardsPoint() const { return layout_.world(boardPoint); }
+    glm::vec3 cardAnchor(unsigned stool) const {
+        return layout_.world(stool<cardAnchors.size() ? cardAnchors[stool] : ownCards);
+    }
     struct CardVisibility {
         std::array<bool,4> dealt{};
         std::array<bool,4> faceUp{};
@@ -100,6 +106,7 @@ public:
             for(std::size_t i=0;i<amounts.size();++i) amounts[i]=game.players[i].stack;
         bankroll.refresh(amounts,stackCenters,seatYaws);
     }
+    // Seat anchors here are table-local (same template for each translated table).
     void refresh(const Holdem& game,int smallBlind,int bigBlind,const std::array<glm::vec3,4>& seats, const CardVisibility* visibility=nullptr) {
         for(auto& o:objects) o.destroy();
         objects.clear();

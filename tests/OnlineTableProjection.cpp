@@ -3,6 +3,8 @@
 #include <cassert>
 int main() {
     using namespace Poker3D;
+    assert(std::string_view(OnlineVisual::streetName(Street::Idle)).empty());
+    assert(std::string_view(OnlineVisual::streetName(Street::Flop))=="Flop");
     Phase2::Snapshot s;
     s.recipient=2; s.street=Street::Flop; s.actor=2;
     s.dealer=0; s.smallBlind=1; s.bigBlind=2;

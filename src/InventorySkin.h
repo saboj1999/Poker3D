@@ -38,6 +38,10 @@ struct InventoryTileLayout {
     }
 };
 
+struct InventoryTileUv {float u,v,u1,v1;};
+constexpr InventoryTileUv inventoryTileUv(int cell) {
+    return {(cell*64.f+.5f)/640.f,.5f/64.f,(cell*64.f+63.5f)/640.f,63.5f/64.f};
+}
 class InventorySkin {
     using Rect=InventoryTileLayout::Rect;
     struct Stamp { Rect rect; int cell; bool operator==(const Stamp&) const=default; };
@@ -52,8 +56,9 @@ class InventorySkin {
         drawn_[slot]=stamp;
         if(!stamp) {engine_.screenSprites().remove(key);return;}
         const auto [r,cell]=*stamp;
+        const auto uv=inventoryTileUv(cell);
         engine_.screenSprites().set(key,{atlas_,HudAnchor::TopLeft,r.x,r.y,r.side,r.side,
-            (cell*64.f+.5f)/640.f,.5f/64.f,(cell*64.f+63.5f)/640.f,63.5f/64.f});
+            uv.u,uv.v,uv.u1,uv.v1});
     }
     static int icon(std::string_view sku) {return sku=="rubber-duck"?4:3;}
 public:

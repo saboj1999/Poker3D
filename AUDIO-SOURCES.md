@@ -21,8 +21,8 @@ clips are all 24 kHz mono PCM WAV; the new peaks range from 13–31% full scale.
 - [Tile steps](https://bigsoundbank.com/steps-slipper-on-tiling-s0179.html) and
   [chair movement](https://bigsoundbank.com/chaise-s0666.html), by Joseph Sardin,
   BigSoundBank, CC0.
-- The existing short turn chime is unchanged. Three original synthetic
-  booth sounds are unwired and not distributed here; no music is included.
+- The existing short turn chime is unchanged. The three original synthetic
+  booth sounds are still staged and unwired; no music has been included.
 - `Build-Poker-SFX.py` generates the earlier original synthetic set. Do not
   run it over the current Foley files. `Prepare-Poker-Foley.py` produces this
   revision given the exact sources above in a scratch folder.

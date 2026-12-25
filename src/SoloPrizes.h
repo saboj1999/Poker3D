@@ -30,6 +30,7 @@ public:
                                                          : static_cast<int>(next);
     }
     int tickets() const { return tickets_; }
+    void applyRouletteTickets(int value) { tickets_=value; }
     const PrizeSession& inventory() const { return inventory_; }
     PrizeSession& itemAuthority() { return inventory_; }
     PrizeResult buy(PrizeRequest request, bool allowed) {

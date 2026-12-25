@@ -37,8 +37,6 @@ public:
         std::vector<std::int16_t> pose(6*header[1]);
         for(unsigned i=0;i<header[3];++i) {
             if(!take(f,pose.data(),pose.size())) throw std::runtime_error("Truncated room cat pose");
-            // Keep every source clip in the cache, but don't allocate the two unused jumps.
-            if(i>=catClip(CatMotion::Startle).first && i<catClip(CatMotion::FloorNap).first) continue;
             std::vector<Caldera::Core::Vertex> vertices;
             vertices.reserve(header[1]);
             for(unsigned j=0;j<header[1];++j) {
@@ -59,7 +57,7 @@ public:
         if(visual_) visual_->setModelMatrix(glm::translate(glm::mat4(1.f),glm::vec3(0,-100,0)));
     }
     void drawPose(glm::vec3 position,float yaw,CatMotion motion,float phase) {
-        const auto c=catClip(motion);
+        const auto c=catClip(playableCatMotion(motion)?motion:CatMotion::Idle);
         const auto frame=c.first+std::min(c.count-1,static_cast<unsigned>(phase*float(c.count-1)+.5f));
         if(!visual_) visual_=std::make_unique<Caldera::Engine::CalderaObject>(engine_.addObject(meshes_.at(frame),texture_));
         else if(last_!=frame) visual_->setMesh(meshes_.at(frame),texture_);

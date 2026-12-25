@@ -1,4 +1,5 @@
 #pragma once
+#include "CasinoExteriorBounds.h"
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -10,11 +11,12 @@
 
 namespace Poker3D::Net {
 constexpr unsigned capacity = 4;
-constexpr std::string_view magic("P3D\x0e",4);
-enum class Msg : std::uint8_t { Assign=1, Pose=2, Snapshot=3, SeatRequest=4, SeatSnapshot=5, Hello=8 };
+constexpr std::string_view magic("P3D\x17",4);
+enum class Msg : std::uint8_t { Assign=1, Pose=2, Snapshot=3, SeatRequest=4, SeatSnapshot=5, Hello=8, RouletteState=24 };
 // Signed [-127,127] axes relative to the seated torso. -128 is reserved.
 struct SeatLook { std::int8_t yaw{},pitch{}; };
 inline constexpr std::uint8_t seatedPoseMotion=3;
+enum class PoseScene : std::uint8_t { Legacy, Exterior, Interior };
 enum class EquippedVisual : std::uint8_t { Empty, TestCube, RubberDuck };
 struct Pose {
     float x{},y{},z{},yaw{},phase{};
@@ -23,6 +25,7 @@ struct Pose {
     SeatLook gaze{};
     EquippedVisual equipped{};
     std::uint8_t eyeZoom{}; // 0..100 cosmetic strength; no camera or inventory data
+    PoseScene scene=PoseScene::Legacy;
 };
 using Room=std::array<Pose,capacity>;
 template<class Lookup> void refreshEquipped(Room& room,Lookup lookup) {
@@ -47,7 +50,7 @@ inline float nextFloat(std::string_view& s) {
     for(unsigned i=0;i<4;++i) v|=std::uint32_t(static_cast<unsigned char>(s[i]))<<(8*i);
     s.remove_prefix(4); return std::bit_cast<float>(v);
 }
-constexpr unsigned poseBytes=25;
+constexpr unsigned poseBytes=26;
 inline constexpr std::uint8_t maxEyeZoom=100;
 inline std::uint8_t packEyeZoom(float intensity) {
     if(!std::isfinite(intensity)) return 0;
@@ -57,9 +60,20 @@ inline constexpr float unpackEyeZoom(std::uint8_t value) {
     return static_cast<float>(std::min(value,maxEyeZoom))/maxEyeZoom;
 }
 inline bool valid(Pose p) {
+    bool fit=false;
+    switch(p.scene) {
+    case PoseScene::Legacy: fit=std::abs(p.x)<=4.51f && std::abs(p.z)<=4.01f && p.y<=.85f; break;
+    case PoseScene::Exterior: {
+        using namespace Poker3D::CasinoExteriorBounds;
+        fit=p.active && p.x>=minX && p.x<maxX && p.z>=minZ && p.z<maxZ &&
+            p.y<=maxPoseY && p.motion!=seatedPoseMotion;
+        break;
+    }
+    case PoseScene::Interior: fit=p.active && p.x>=-45.1f && p.x<=53.1f && p.z>=-37.1f && p.z<=26.1f && p.y<=6.30f; // Host verifies actual stair support and step transitions. break;
+    }
+    if(!fit) return false;
     return std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z) &&
-           std::isfinite(p.yaw) && std::isfinite(p.phase) && std::abs(p.x)<=4.51f &&
-           p.y>=0.f && p.y<=.85f && std::abs(p.z)<=4.01f &&
+           std::isfinite(p.yaw) && std::isfinite(p.phase) && p.y>=0.f &&
            std::abs(p.yaw)<=3.15f && p.phase>=0.f && p.phase<=1.f && p.motion<=6 &&
            p.gaze.yaw>=-127 && p.gaze.pitch>=-127 &&
            (p.motion==seatedPoseMotion || (p.gaze.yaw==0 && p.gaze.pitch==0));
@@ -70,6 +84,7 @@ inline void appendPose(std::string& s,Pose p) {
     s.push_back(std::bit_cast<char>(p.gaze.yaw));
     s.push_back(std::bit_cast<char>(p.gaze.pitch));
     s.push_back(static_cast<char>(p.active ? std::min(p.eyeZoom,maxEyeZoom) : 0));
+    s.push_back(static_cast<char>(p.scene));
 }
 inline bool takePose(std::string_view& s,Pose& p) {
     if(s.size()<poseBytes) return false;
@@ -83,7 +98,8 @@ inline bool takePose(std::string_view& s,Pose& p) {
     const auto zoom=static_cast<std::uint8_t>(s[4]);
     if(zoom>maxEyeZoom || (!out.active && zoom)) return false;
     out.eyeZoom=zoom;
-    s.remove_prefix(5);
+    out.scene=static_cast<PoseScene>(static_cast<std::uint8_t>(s[5]));
+    s.remove_prefix(6);
     if(!valid(out)) return false;
     p=out; return true;
 }
@@ -112,6 +128,10 @@ inline bool decodeRoom(std::string_view s,Room& r) {
         s.remove_prefix(1);
     }
     r=out; return true;
+}
+inline constexpr std::size_t maxRouletteStatePacket=1536;
+inline bool isExtendedTableState(std::string_view payload) {
+    return payload.size()<=maxRouletteStatePacket && type(payload,Msg::RouletteState);
 }
 inline std::string assign(unsigned slot) { auto s=begin(Msg::Assign); s.push_back(static_cast<char>(slot)); return s; }
 inline bool decodeAssign(std::string_view s,unsigned& slot) {

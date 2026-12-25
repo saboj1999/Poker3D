@@ -2,13 +2,18 @@
 /build/
 /CMakeUserPresets.json
 
-# Local-only optional assets and credentials
-/assets/models/room-cat/poker-cat-poses.bin
-/assets/textures/poker3d-big-lez-choomah-atlas.png
-/assets/audio/booth-*.wav
-*.m4a
-*.mp3
-*.flac
-tracks.tsv
-.env
-steam_appid.txt
+# Local artist runtime assets (see LOCAL-CASINO-ASSETS.md)
+/assets/music/
+/assets/models/casino-interior/*.glb
+/assets/models/casino-exterior/*.glb
+/assets/models/white-house-interior/*.glb
+/assets/models/centerpiece-bar/*.glb
+/assets/models/high-roller-bar/*.glb
+/assets/models/high-roller-stool/*.glb
+/assets/models/roulette/*.glb
+/assets/textures/casino-ext25k-*
+/assets/textures/wh-v021-*
+/assets/textures/wh-centerpiece-bar-*
+/assets/textures/wh-high-roller-v004-*
+/assets/textures/high-roller-v006-*
+/assets/textures/wh-roulette-*

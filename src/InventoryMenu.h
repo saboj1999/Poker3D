@@ -64,7 +64,8 @@ public:
     }
 
     template<class Model>
-    Result tick(GLFWwindow* window,Model* prizes,bool allowed,Clock::time_point now=Clock::now()) {
+    Result tick(GLFWwindow* window,Model* prizes,bool allowed,Clock::time_point now=Clock::now(),
+                bool allowClosedGameplay=true) {
         const HudViewport vp(window);
         const std::array<int,4> size{vp.width,vp.height,vp.logicalWidth,vp.logicalHeight};
         const bool resized=previousSize_!=size;
@@ -127,7 +128,7 @@ public:
             const bool held=key(GLFW_KEY_1+static_cast<int>(i));
             if(eligible&&held&&!wasSlot_[i]) {
                 if(active()) prizes->assign(i,selectedCell_);
-                else if(!update.consumeGameplay) prizes->selectSlot(i);
+                else if(allowClosedGameplay&&!update.consumeGameplay) prizes->selectSlot(i);
             }
             wasSlot_[i]=held;
         }
@@ -164,7 +165,7 @@ public:
         skin_.draw(vp,prizes?&prizes->inventory():nullptr,local,eligible&&active(),selectedCell_,hover,ghost,mouse);
         bar_.draw(vp.width,vp.height,prizes!=nullptr);
         panel_.draw(vp.width,vp.height,eligible&&active());
-        return {update.consumeGameplay,eligible&&!update.consumeGameplay&&pressed
+        return {update.consumeGameplay,eligible&&allowClosedGameplay&&!update.consumeGameplay&&pressed
                 ? prizes->inventory().heldAction(local):ItemAction::None};
     }
 };

@@ -227,7 +227,6 @@ public:
         auto result=R::Applied;
         if(cost<=0||tickets<0) result=R::InvalidRequest;
         else if(!allowed) result=R::Unavailable;
-        else if(owns(id,request.sku)) result=R::AlreadyOwned;
         else if(tickets<cost) result=R::InsufficientTickets;
         else if(!insert(p,item)) result=R::InventoryFull;
         else tickets-=cost;

@@ -116,6 +116,8 @@ class OnlineItemRoom {
         };
         const auto sel=authority_->selectedSlot(player);
         const auto pose=room.poses()[slot];
+        if(pose.scene==Net::PoseScene::Exterior &&
+           r.operation!=O::Select && r.operation!=O::Move) return;
         const glm::vec3 hand{pose.x,pose.y+1.12f,pose.z};
         D changed;
         std::optional<E> effect;
@@ -260,15 +262,17 @@ public:
     }
     bool equip(std::string_view sku) {return sku=="rubber-duck" && queue(O::Equip);}
     void unequip() {queue(O::Unequip);}
+    unsigned hostTickets(unsigned peer) const { return peer<peers_.size()?static_cast<unsigned>(peers_[peer].tickets):0; }
     unsigned tickets() const {return local_.tickets;}
     std::optional<unsigned> syncedTickets() const {
         if(!local_.stamp.epoch || !local_.stamp.revision) return {};
         return local_.tickets;
     }
     PrizeResult buy(PrizeRequest request,bool allowed) {
-        if(allowed && request.sku=="rubber-duck" && queue(O::Buy)) outstandingPurchase_=sequence_;
+        if(allowed && !outstandingPurchase_ && request.sku=="rubber-duck" && queue(O::Buy)) outstandingPurchase_=sequence_;
         return PrizeResult::Unavailable;
     }
+    bool purchasePending() const {return outstandingPurchase_!=0;}
     std::optional<PrizeResult> takePurchaseResult() {
         if(!outstandingPurchase_ || local_.boothSequence!=outstandingPurchase_) return {};
         outstandingPurchase_=0; return local_.boothResult;
@@ -327,7 +331,7 @@ public:
     // Host-only cosmetic contact, seeded by a verified throw and sampled from the actual body.
     template<class Room,class World,class Cue>
     void stepDuckImpacts(Room& room,World& world,std::array<SoloDuckImpact::AvatarTarget,4> targets,
-                         float itemHalf,Cue cue,float halfWidth=4.5f,float halfDepth=4.f) {
+                         float itemHalf,Cue cue,float halfWidth=4.5f,float halfDepth=4.f,std::optional<glm::vec3> secondTable={}) {
         if(!authority_) return;
         for(unsigned i=0;i<targets.size();++i) targets[i].active=targets[i].active && bind(room,i);
         for(unsigned i=0;i<world.items().size() && i<duckFlights_.size();++i) {
@@ -343,6 +347,7 @@ public:
                         const glm::vec2 flat(strike.x,strike.z);
                         if(glm::length(flat)>.002f) {
                             WalkController collision{targets[target].feet,halfWidth,halfDepth};
+                            collision.secondTable=secondTable;
                             displacement=collision.shove(glm::normalize(flat)*.30f);
                         }
                     }

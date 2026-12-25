@@ -1,23 +1,67 @@
 #pragma once
 #include <glm/glm.hpp>
 #include "RoomProps.h"
+#include "PlayerColliderDebug.h"
+#include "ChairCollisions.h"
 #include <cmath>
 #include <algorithm>
+#include <optional>
 
 namespace Poker3D {
 struct WalkController {
     glm::vec3 eye;
     float halfWidth, halfDepth;
     glm::vec3 velocity{0.f};
+    std::optional<glm::vec3> secondTable;
+    bool (*roomNavigation)(glm::vec3)=nullptr;
+    glm::vec3 (*roomTravel)(glm::vec3 eye, glm::vec3 delta)=nullptr;
+    std::optional<glm::vec3> (*roomSupport)(glm::vec3 eye, glm::vec3 candidate)=nullptr;
+    std::span<const ChairCollisions::Box> chairs{};
 
     bool usable(glm::vec3 p) const {
+        constexpr float radius = PlayerColliderDebug::controllerRadius;
+        if(roomNavigation) {
+            if(!roomNavigation(p)) return false;
+        } else if (std::abs(p.x) > halfWidth-radius || std::abs(p.z) > halfDepth-radius) return false;
+        return clearGroundProps(p);
+    }
+
+    bool clearGroundProps(glm::vec3 p) const {
         constexpr float radius = .20f;
-        if (std::abs(p.x) > halfWidth-radius || std::abs(p.z) > halfDepth-radius) return false;
         for (const auto& prop : roomProps) if (prop.blocksWalk(p,radius)) return false;
+        if(ChairCollisions::blocks(chairs,p)) return false;
         // Match the table's capsule silhouette. This is controller-only
         // clearance, not a general rigid body or chair collider.
-        const float dx = p.x - std::clamp(p.x, -.67f, .67f);
-        return dx*dx + p.z*p.z >= (.58f+radius)*(.58f+radius);
+        const auto clearOfTable=[&](glm::vec3 local) {
+            const float dx=local.x-std::clamp(local.x,-.67f,.67f);
+            return dx*dx+local.z*local.z >= (.58f+radius)*(.58f+radius);
+        };
+        return clearOfTable(p) && (!secondTable || clearOfTable(p-*secondTable));
+    }
+
+    std::optional<glm::vec3> chairEgress(glm::vec3 anchor,glm::vec3 approach) const {
+        // Return to the valid approach if available. The aisle is behind
+        // every current chair (+Z); check other offsets if it is obstructed.
+        const auto delta=glm::vec2(approach.x-anchor.x,approach.z-anchor.z);
+        if(glm::dot(delta,delta)<=1.5f*1.5f && usable(approach)) return approach;
+        for(const float z : {.54f,.64f,.80f,.98f})
+            for(const float x : {0.f,-.34f,.34f,-.60f,.60f}) {
+                const auto candidate=anchor+glm::vec3(x,0,z);
+                if(usable(candidate)) return candidate;
+            }
+        return {};
+    }
+
+    bool supportedStep(glm::vec3 candidate) {
+        if(roomSupport && !roomTravel) {
+            const auto supported=roomSupport(eye,candidate);
+            if(!supported || (supported->y<=1.49f && !clearGroundProps(*supported))) return false;
+            eye=*supported;
+            return true;
+        }
+        if(!usable(candidate)) return false;
+        eye=candidate;
+        return true;
     }
 
     // A brief positional reaction, independent of input velocity or jump.
@@ -30,10 +74,14 @@ struct WalkController {
         const auto step=displacement/static_cast<float>(steps);
         const auto before=eye;
         for(unsigned i=0;i<steps;++i) {
+            if(roomTravel) {
+                eye=roomTravel(eye,glm::vec3(step.x,0.f,step.y));
+                continue;
+            }
             const auto x=eye+glm::vec3(step.x,0,0);
-            if(usable(x)) eye=x;
+            supportedStep(x);
             const auto z=eye+glm::vec3(0,0,step.y);
-            if(usable(z)) eye=z;
+            supportedStep(z);
         }
         return {eye.x-before.x,eye.z-before.z};
     }
@@ -64,12 +112,17 @@ struct WalkController {
         }
 
         const auto d = velocity*dt;
+        if(roomTravel) {
+            const auto next=roomTravel(eye,d);
+            if(std::abs(next.x-eye.x)<.00001f) velocity.x=0.f;
+            if(std::abs(next.z-eye.z)<.00001f) velocity.z=0.f;
+            eye=next;
+            return;
+        }
         const glm::vec3 xNext = eye + glm::vec3(d.x,0,0);
-        if (usable(xNext)) eye = xNext;
-        else velocity.x = 0.f;
+        if (!supportedStep(xNext)) velocity.x = 0.f;
         const glm::vec3 zNext = eye + glm::vec3(0,0,d.z);
-        if (usable(zNext)) eye = zNext;
-        else velocity.z = 0.f;
+        if (!supportedStep(zNext)) velocity.z = 0.f;
     }
 };
 }

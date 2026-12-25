@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <bit>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -22,6 +23,20 @@ inline constexpr std::size_t maxTracks=4;
 enum class State { Idle, Loading, Playing, Unavailable };
 struct Status { State state{}; unsigned track{}; };
 struct Gain { unsigned percent=100; bool muted=false; };
+// Smooth distance falloff on the listener's horizontal world position, in metres.
+inline unsigned proximityPercent(float dx,float dz,bool sameInterior,unsigned sourcePercent=100,bool boostedMax=true) noexcept {
+    if(!sameInterior || !sourcePercent || !std::isfinite(dx) || !std::isfinite(dz)) return 0;
+    constexpr float nearMetres=2.f;
+    // Solo source steps are 8/10/12/18 m. Retain the prior online range.
+    const float power=static_cast<float>(std::min(100u,sourcePercent));
+    const float farMetres=6.f+.08f*power+
+        (boostedMax ? .16f*std::max(0.f,power-75.f) : 0.f);
+    const float squared=dx*dx+dz*dz;
+    if(squared>=farMetres*farMetres) return 0;
+    if(squared<=nearMetres*nearMetres) return 100;
+    const float t=(std::sqrt(squared)-nearMetres)/(farMetres-nearMetres);
+    return static_cast<unsigned>(100.f*(1.f-t*t*(3.f-2.f*t))+.5f);
+}
 class Volume {
     static constexpr unsigned muteBit=128;
     std::atomic<unsigned> control_{100};
@@ -88,7 +103,9 @@ class WaveStream {
     struct Block {WAVEHDR header{}; std::array<char,bufferSize> pcm{};};
     std::array<Block,2> blocks_{};
     unsigned next_{};
-    std::uint32_t left_{};
+    std::uint32_t left_{},chunkBytes_{},blockAlign_{};
+    unsigned previousGain_=100;
+    bool haveGain_{};
     static std::uint32_t u(const char* p,unsigned n) {
         std::uint32_t out=0;
         for(unsigned i=0;i<n;++i) out|=std::uint32_t(static_cast<unsigned char>(p[i]))<<(8*i);
@@ -107,7 +124,7 @@ public:
                     std::this_thread::sleep_for(std::chrono::milliseconds(2));
             waveOutClose(out_);
         }
-        out_=nullptr; for(auto& b:blocks_) b.header={}; next_=0; file_.close(); file_.clear(); left_=0;
+        out_=nullptr; for(auto& b:blocks_) b.header={}; next_=0; file_.close(); file_.clear(); left_=0; haveGain_=false;
     }
     bool open(const std::filesystem::path& path,std::uint32_t offsetMs) {
         file_.open(path,std::ios::binary);
@@ -147,6 +164,9 @@ public:
            fmt.nSamplesPerSec<8000 || fmt.nSamplesPerSec>48000 || fmt.wBitsPerSample!=16 ||
            fmt.nBlockAlign!=2*fmt.nChannels || fmt.nAvgBytesPerSec!=fmt.nBlockAlign*fmt.nSamplesPerSec ||
            left_%fmt.nBlockAlign) return false;
+        // Keep at most about 50 ms queued, even for 8 kHz mono.
+        blockAlign_=fmt.nBlockAlign;
+        chunkBytes_=std::min(bufferSize,blockAlign_*static_cast<std::uint32_t>(fmt.nSamplesPerSec/40u));
         const auto bytes=std::uint64_t(offsetMs)*fmt.nSamplesPerSec/1000u*fmt.nBlockAlign;
         if(bytes>=left_) return false;
         left_-=static_cast<std::uint32_t>(bytes);
@@ -166,14 +186,25 @@ public:
             }
             next_=(next_+1)%static_cast<unsigned>(blocks_.size());
             if(!left_) continue;
-            const auto bytes=std::min(left_,bufferSize);
+            const auto bytes=std::min(left_,chunkBytes_);
             if(!file_.read(b.pcm.data(),bytes)) return -1;
-            if(gain!=100) for(std::uint32_t i=0;i+1<bytes;i+=2) {
-                const auto raw=static_cast<std::uint16_t>(u(b.pcm.data()+i,2));
-                const auto out=std::bit_cast<std::uint16_t>(scaledSample(std::bit_cast<std::int16_t>(raw),gain));
-                b.pcm[i]=std::bit_cast<char>(static_cast<unsigned char>(out&255u));
-                b.pcm[i+1]=std::bit_cast<char>(static_cast<unsigned char>(out>>8));
+            if(!haveGain_) {previousGain_=gain;haveGain_=true;}
+            if(gain!=100 || previousGain_!=100) {
+                const auto frames=static_cast<int>(bytes/blockAlign_);
+                for(int frame=0;frame<frames;++frame) {
+                    const int level=static_cast<int>(previousGain_)*(frames-frame-1)+static_cast<int>(gain)*(frame+1);
+                    for(std::uint32_t i=static_cast<std::uint32_t>(frame)*blockAlign_,
+                        end=i+blockAlign_;i<end;i+=2) {
+                        const auto raw=static_cast<std::uint16_t>(u(b.pcm.data()+i,2));
+                        const auto sample=std::bit_cast<std::int16_t>(raw);
+                        const auto scaled=static_cast<std::int16_t>(static_cast<std::int64_t>(sample)*level/(frames*100));
+                        const auto out=std::bit_cast<std::uint16_t>(scaled);
+                        b.pcm[i]=std::bit_cast<char>(static_cast<unsigned char>(out&255u));
+                        b.pcm[i+1]=std::bit_cast<char>(static_cast<unsigned char>(out>>8));
+                    }
+                }
             }
+            previousGain_=gain;
             header.lpData=b.pcm.data(); header.dwBufferLength=bytes;
             if(waveOutPrepareHeader(out_,&header,sizeof(header))!=MMSYSERR_NOERROR ||
                waveOutWrite(out_,&header,sizeof(header))!=MMSYSERR_NOERROR) return -1;
@@ -199,6 +230,8 @@ template<class Backend=WaveStream> class Player {
     std::atomic<unsigned> status_{};
     std::atomic<std::uint64_t> finished_{};
     Volume volume_;
+    static_assert(std::atomic<unsigned>::is_always_lock_free);
+    std::atomic<unsigned> proximity_{100};
     std::jthread worker_;
     void set(State s,unsigned n=0) { status_.store(static_cast<unsigned>(s)*256+n); }
     template<class Load> void start(Load load) {
@@ -222,7 +255,8 @@ template<class Backend=WaveStream> class Player {
                         } else set(State::Idle);
                     }
                     if(running) {
-                        const int step=backend.pump(volume_.effective());
+                        const auto spatial=proximity_.load(std::memory_order_relaxed);
+                        const int step=backend.pump((volume_.effective()*spatial+50)/100);
                         if(step==1) set(State::Playing,selected);
                         else {
                             backend.stop(); running=false;
@@ -272,6 +306,9 @@ public:
     }
     bool finished(std::uint64_t command) const {return command && finished_.load()==command;}
     Gain gain() const {return volume_.get();}
+    void setProximity(unsigned percent) noexcept {
+        proximity_.store(std::min(100u,percent),std::memory_order_relaxed);
+    }
     void cycleVolume() {volume_.cycle();}
     void toggleMute() {volume_.toggleMute();}
     void stop() {request(0);}

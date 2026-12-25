@@ -57,6 +57,13 @@ public:
         return true;
     }
     bool active() const {return menu_.panel()!=nullptr;}
+    void setListener(glm::vec3 player,bool inside) noexcept {
+        const auto source=Jukebox::bounds.center;
+        // In solo the booth volume represents source power. Network volume remains the
+        // existing local listening control until the host protocol carries a source setting.
+        const unsigned power=mode_==Jukebox::Mode::Solo ? music_.gain().percent : 100u;
+        music_.setProximity(LocalMusic::proximityPercent(player.x-source.x,player.z-source.z,inside,power,mode_==Jukebox::Mode::Solo));
+    }
     void hide(GLFWwindow* w) {
         music_.stop();
         cursor(w,menu_.close(input(w)).cursor);

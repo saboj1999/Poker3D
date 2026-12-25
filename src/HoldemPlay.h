@@ -25,8 +25,8 @@ namespace Poker3D {
 class HoldemPlay {
 public:
     HoldemPlay(Caldera::Engine::Engine& e,Caldera::Core::Window& w,NeutralHud& hud,
-               const std::array<SeatTrigger,4>& seats,bool together,bool smoke)
-      :window(w),engine(e),hud_(hud),table(e),chips(e),anchors(seats),together_(together),smoke_(smoke),
+               const std::array<SeatTrigger,4>& seats,bool together,bool smoke,TableVisualAnchor layout={})
+      :window(w),engine(e),hud_(hud),layout_(layout),table(e,layout),chips(e,layout),anchors(seats),together_(together),smoke_(smoke),
        token(std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())) {
         window.setTitleFPSEnabled(false);
         std::cout << "LOCAL PLAY-CHIP HOLD'EM | C check/call, R bet/raise, Up/Down size, F fold, A all-in, N next hand.\n"
@@ -76,7 +76,7 @@ public:
     }
     const Net::Room& roster() const {return people;}
     float hostYaw() const {return people[0].yaw;}
-    glm::vec3 hostPosition() const {return anchors[0].anchor;}
+    glm::vec3 hostPosition() const {return layout_.world(anchors[0].anchor);}
     bool hasOwnCards() const {return game.players[0].hole[0].rank>=2 && !game.players[0].folded;}
     bool hasBoardCards() const {return game.boardCount>0;}
     bool handActive() const {return game.inHand();}
@@ -91,6 +91,12 @@ public:
     bool showTurnNotice() const {return localActing() && turnNotice_.visible();}
     SoloPrizes& soloPrizes() {return soloPrizes_;}
     int localStack() const {return game.players[0].stack;}
+    void applyRouletteBalance(int chips,int tickets) {
+        if(chips<0 || tickets<0) return;
+        auto& old=game.players[0].stack;
+        if(old!=chips) {old=chips;table.refreshBankroll(game);refreshHud();}
+        soloPrizes_.applyRouletteTickets(tickets);
+    }
     ExchangeResult exchangeAtCashier(LocalWallet& wallet, CashierRequest request) {
         auto& player=game.players[0];
         const auto result=wallet.exchange(0,request,player.stack,!game.inHand() && !together_ && !smoke_,
@@ -110,6 +116,7 @@ private:
     Caldera::Core::Window& window;
     Caldera::Engine::Engine& engine;
     NeutralHud& hud_;
+    const TableVisualAnchor layout_;
     HoldemTable table;
     BetChips chips;
     LocalTurnNotice turnNotice_;
@@ -175,7 +182,8 @@ private:
         bb=find(sb);
         for(std::size_t i=0;i<anchors.size();++i) {
             const auto p=anchors[i].anchor;
-            people[i]={p.x,0.f,p.z,std::atan2(-p.x,-p.z),1.f,static_cast<std::uint8_t>(Motion::Sit),true};
+            const auto world=layout_.world({p.x,0.f,p.z});
+            people[i]={world.x,world.y,world.z,std::atan2(-p.x,-p.z),1.f,static_cast<std::uint8_t>(Motion::Sit),true};
         }
         if(!smoke_) playEffect("deal");
         notice="Blinds posted";

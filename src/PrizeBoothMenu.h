@@ -10,7 +10,7 @@
 namespace Poker3D {
 class PrizeBoothMenu {
     using Menu = Caldera::Engine::InteractionMenu;
-    enum : Menu::ActionId { Item = 1, Close };
+    enum : Menu::ActionId { Buy = 1, Equipment, Close };
     Menu menu_;
     NeutralHud hud_;
     std::uint64_t sequence_ = 0;
@@ -38,9 +38,13 @@ public:
     static std::string itemAction(const Model& prizes) {
         const auto& item=prizes.inventory().catalog().front();
         const std::string title(item.name);
-        if(prizes.inventory().equipped(SoloPrizes::localPlayer)==item.sku) return "Unequip "+title;
-        if(prizes.inventory().owns(SoloPrizes::localPlayer,item.sku)) return "Equip "+title;
         return "Buy "+title+" ("+std::to_string(item.ticketCost)+" Tickets)";
+    }
+    template<class Model>
+    static std::string equipmentAction(const Model& prizes) {
+        const auto& item=prizes.inventory().catalog().front();
+        return (prizes.inventory().equipped(SoloPrizes::localPlayer)==item.sku ? "Unequip " : "Equip ")+
+            std::string(item.name);
     }
 
     template<class Model>
@@ -51,11 +55,14 @@ public:
         const auto down=[&](int key){return glfwGetKey(window,key)==GLFW_PRESS;};
         Menu::Input input{down(GLFW_KEY_UP),down(GLFW_KEY_DOWN),down(GLFW_KEY_ENTER),
                           down(GLFW_KEY_ESCAPE),glfwGetMouseButton(window,GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS,{}};
+        const bool owned=prizes && prizes->inventory().owns(SoloPrizes::localPlayer,prizes->inventory().catalog().front().sku);
+        if(active()) menu_.setEnabled(Equipment,owned);
         if (active() && prizes && viewport.hasPointer()) {
             double x=0,y=0; glfwGetCursorPos(window,&x,&y);
             const auto mouse=viewport.toFramebuffer(x,y);
             const auto action=itemAction(*prizes);
-            const std::array<std::string_view,2> labels{action,"Close"};
+            const auto equipment=equipmentAction(*prizes);
+            const std::array<std::string_view,3> labels{action,equipment,"Close"};
             if(const auto hovered=BoothRows::hit(labels,mouse.x,mouse.y,width,height))
                 input.hovered=menu_.panel()->actions[*hovered].id;
         }
@@ -69,7 +76,7 @@ public:
         if(!active() && !result.consumeGameplay && prizes && eligible && aimed && focused && openPressed) {
             status_.clear();
             const int mode=glfwGetInputMode(window,GLFW_CURSOR);
-            auto opened=menu_.open({"Prize Booth","",{{Item,"Prize"},{Close,"Close"}}},
+            auto opened=menu_.open({"Prize Booth","",{{Buy,"Buy"},{Equipment,"Equip",owned},{Close,"Close"}}},
                                    mode==GLFW_CURSOR_DISABLED ? Menu::Cursor::Captured :
                                    mode==GLFW_CURSOR_HIDDEN ? Menu::Cursor::Hidden : Menu::Cursor::Normal,input);
             if(opened) { result=*opened; cursorMode(result.cursor); }
@@ -82,16 +89,14 @@ public:
             using Caldera::Engine::HudAnchor;
             using Tone=NeutralHud::Tone;
             const auto& item=prizes->inventory().catalog().front();
-            const auto owned=[&]{return prizes->inventory().owns(SoloPrizes::localPlayer,item.sku);};
-            const auto equipped=[&]{return prizes->inventory().equipped(SoloPrizes::localPlayer)==item.sku;};
-            if(result.activated == Item) {
-                if(equipped()) { prizes->unequip(); status_="Unequipped"; }
-                else if(owned()) { if(prizes->equip(item.sku)) status_="Equipped"; }
-                else {
-                    const auto bought=prizes->buy({++sequence_,item.sku},eligible);
-                    if constexpr(requires{prizes->takePurchaseResult();}) status_="Waiting for host";
-                    else status_=receiptText(bought);
-                }
+            if(result.activated == Buy) {
+                const auto bought=prizes->buy({++sequence_,item.sku},eligible);
+                if constexpr(requires{prizes->purchasePending();})
+                    status_=prizes->purchasePending()?"Waiting for host":receiptText(bought);
+                else status_=receiptText(bought);
+            } else if(result.activated == Equipment && owned) {
+                if(prizes->inventory().equipped(SoloPrizes::localPlayer)==item.sku) { prizes->unequip(); status_="Unequipped"; }
+                else if(prizes->equip(item.sku)) status_="Equipped";
             }
             if constexpr(requires{prizes->takePurchaseResult();}) {
                 if(const auto result=prizes->takePurchaseResult()) status_=receiptText(*result);
@@ -100,12 +105,13 @@ public:
                 hud_.set(id,std::move(label),HudAnchor::Center,0.f,BoothRows::offset(i),tone);
             };
             row("prize.title","Prize Booth",0,Tone::Emphasis);
-            row("prize.balance","Tickets: "+std::to_string(prizes->tickets())+
-                (equipped() ? "  /  Duck equipped" : owned() ? "  /  Duck owned" : ""),1,Tone::Normal);
-            row("prize.item",itemAction(*prizes),2,menu_.focus()==Item ? Tone::Emphasis : Tone::Normal);
-            row("prize.close","Close",3,menu_.focus()==Close ? Tone::Emphasis : Tone::Normal);
+            row("prize.balance","Tickets: "+std::to_string(prizes->tickets()),1,Tone::Normal);
+            row("prize.item",itemAction(*prizes),2,menu_.focus()==Buy ? Tone::Emphasis : Tone::Normal);
+            row("prize.equip",equipmentAction(*prizes),3,!owned?Tone::Muted:
+                menu_.focus()==Equipment ? Tone::Emphasis : Tone::Normal);
+            row("prize.close","Close",4,menu_.focus()==Close ? Tone::Emphasis : Tone::Normal);
             if(status_.empty()) hud_.remove("prize.status");
-            else row("prize.status",status_,4,Tone::Emphasis);
+            else row("prize.status",status_,5,Tone::Emphasis);
         }
         hud_.draw(width,height,active());
         return result.consumeGameplay;

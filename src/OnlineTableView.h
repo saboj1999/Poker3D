@@ -71,14 +71,18 @@ inline const char* streetName(Street street) {
     case Street::Turn: return "Turn";
     case Street::River: return "River";
     case Street::Complete: return "Hand complete";
-    default: return "Waiting for host to start";
+    default: return "";
     }
 }
 }
 
 class OnlineTableView {
+public:
+    using CueSink=void(*)(std::string_view);
+private:
     using Snapshot=Phase2::Snapshot;
     Caldera::Engine::Engine& engine_;
+    const TableVisualAnchor layout_;
     HoldemTable table_;
     std::array<glm::vec3,4> anchors_{};
     NeutralHud& hud_;
@@ -92,10 +96,22 @@ class OnlineTableView {
     TableSoundEdge tableCue_;
     Phase2::TossReplay tossReplay_;
     std::optional<BetChips> chips_;
+    bool presentationFocused_;
+    CueSink cueSink_;
+    static void defaultCue(std::string_view cue) { playEffect(cue); }
+    void emit(std::string_view cue) const {
+        if(presentationFocused_ && cueSink_ && !cue.empty()) cueSink_(cue);
+    }
+    void clearHud() {
+#ifdef POKER3D_SCREEN_HUD
+        for(const char* id : {"online.pot","online.turn","online.actions","online.views"})
+            hud_.remove(id);
+#endif
+    }
 
     void refreshHud() {
 #ifdef POKER3D_SCREEN_HUD
-        if(!snapshot_) return;
+        if(!presentationFocused_ || !snapshot_) return;
         const auto& s=*snapshot_;
         using Caldera::Engine::HudAnchor;
         const bool complete=s.street==Street::Complete;
@@ -133,12 +149,27 @@ class OnlineTableView {
 
 public:
     bool chipNear(glm::vec3 point) const { return chips_ && chips_->landingNear(point,.34f); }
-    OnlineTableView(Caldera::Engine::Engine& engine,const std::array<SeatTrigger,4>& seats,NeutralHud& hud)
-        : engine_(engine),table_(engine),hud_(hud) {
+    // Seats use the original table-local template; an unfocused view still
+    // displays cards and chips in world but is silent and leaves shared HUD alone.
+    OnlineTableView(Caldera::Engine::Engine& engine,const std::array<SeatTrigger,4>& seats,NeutralHud& hud,
+                    TableVisualAnchor layout={},bool presentationFocused=true,CueSink cueSink=defaultCue)
+        : engine_(engine),layout_(layout),table_(engine,layout),hud_(hud),
+          presentationFocused_(presentationFocused),cueSink_(cueSink) {
         for(unsigned i=0;i<anchors_.size();++i) anchors_[i]=seats[i].anchor;
     }
     OnlineTableView(const OnlineTableView&)=delete;
     OnlineTableView& operator=(const OnlineTableView&)=delete;
+
+    // Disable the previous view before enabling the new owner of shared HUD/cues.
+    void setPresentationFocused(bool focused) {
+        if(focused==presentationFocused_) return;
+        if(!focused) clearHud();
+        presentationFocused_=focused;
+        controlsEnabled_=tableSeated_=false;
+        if(focused) refreshHud();
+    }
+    glm::vec3 boardCardsPoint() const { return table_.boardCardsPoint(); }
+    glm::vec3 cardAnchor(unsigned stool) const { return table_.cardAnchor(stool); }
 
     // No implicit graphics access during teardown. Call clear() before leaving a room.
     void clear() {
@@ -154,32 +185,29 @@ public:
         drawn_.reset();
         raiseTo_=0;
         keys_={};
-#ifdef POKER3D_SCREEN_HUD
-        for(const char* id : {"online.pot","online.turn","online.actions","online.views"})
-            hud_.remove(id);
-#endif
+        if(presentationFocused_) clearHud();
     }
 
     void apply(const Snapshot& s) {
         const auto tableSound=tableCue_.observe(s.soundRevision,s.sound);
-        playEffect(clipName(tableSound));
+        emit(clipName(tableSound));
         if(snapshot_ && (s.handId>snapshot_->handId || s.boardCount>snapshot_->boardCount))
-            playEffect("deal");
+            emit("deal");
         if(snapshot_ && s.street==Street::Complete &&
            (snapshot_->street!=Street::Complete || snapshot_->handId!=s.handId) &&
            OnlineVisual::stool(s.recipient)) {
             const auto& p=s.players[s.recipient];
             if(OnlineVisual::stool(p.stool) && p.payout>s.committedByStool[p.stool])
-                playEffect("win");
+                emit("win");
         }
         const auto toss=tossReplay_.observe(s);
         if(toss.clear && chips_) chips_->clear();
         for(unsigned stool=0;stool<anchors_.size();++stool) {
             if(toss.amount[stool]<=0) continue;
-            if(!chips_) chips_.emplace(engine_);
+            if(!chips_) chips_.emplace(engine_,layout_);
             chips_->launch(anchors_[stool],toss.amount[stool]);
         }
-        if(turnNotice_.observe(OnlineVisual::acting(s),static_cast<int>(s.street))) playLocalTurnCue();
+        if(turnNotice_.observe(OnlineVisual::acting(s),static_cast<int>(s.street))) emit("turn");
         const auto projection=OnlineVisual::project(s);
         if(!drawn_ || projection!=*drawn_) {
             if(!drawn_ || (drawn_->street==Street::Complete && projection.street!=Street::Complete) ||
@@ -214,6 +242,8 @@ public:
 
     std::optional<Phase2::ActionRequest> tick(float dt,const std::function<float(int)>& key,
                                               bool controlsEnabled,bool tableSeated) {
+        controlsEnabled=controlsEnabled && presentationFocused_;
+        tableSeated=tableSeated && presentationFocused_;
         if(controlsEnabled_!=controlsEnabled || tableSeated_!=tableSeated) {
             controlsEnabled_=controlsEnabled;
             tableSeated_=tableSeated;
@@ -246,7 +276,7 @@ public:
     }
 
     bool isLocalTurn() const { return snapshot_ && OnlineVisual::acting(*snapshot_); }
-    bool showTurnNotice() const { return turnNotice_.visible(); }
+    bool showTurnNotice() const { return presentationFocused_ && turnNotice_.visible(); }
     std::optional<int> localStack() const {
         if(!snapshot_ || !OnlineVisual::stool(snapshot_->recipient)) return {};
         return snapshot_->players[snapshot_->recipient].stack;
@@ -260,9 +290,9 @@ public:
     glm::vec3 ownCardsPoint() const {
         if(snapshot_ && OnlineVisual::stool(snapshot_->recipient)) {
             const int stool=snapshot_->players[snapshot_->recipient].stool;
-            if(OnlineVisual::stool(stool)) return HoldemTable::cardAnchors[stool];
+            if(OnlineVisual::stool(stool)) return cardAnchor(static_cast<unsigned>(stool));
         }
-        return HoldemTable::ownCards;
+        return cardAnchor(0);
     }
 };
 } // namespace Poker3D

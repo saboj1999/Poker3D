@@ -1,0 +1,32 @@
+# Optional local casino assets
+
+A clean checkout runs the original playable poker room by default. The White
+House Grand Palace preview uses separately supplied art. Without the matching
+assets, the expanded casino and its Steam room modes report that those assets
+are needed rather than loading an incomplete scene or joining with a different
+collision layout.
+
+Use an authorized, already-prepared runtime asset folder for **interior v027**
+and the **OmniCare 25K No Live Lights** static exterior with its node transforms
+baked into the geometry, plus the v022 roulette set, matching stools and bars.
+The optional v053 Gunther cache and texture use the matching authored version.
+Download archives and raw artist source files are not part of this repository.
+
+From a PowerShell prompt, where the source folder contains the verified
+caldera-ready `assets/` tree:
+
+```powershell
+./tools/Install-LocalCasinoAssets.ps1 -AuthorizedRuntimeRoot <prepared-runtime-folder> -GameRoot <built-runtime-folder>
+# If you also have the verified optional Gunther v053 runtime files:
+./tools/Install-LocalCasinoAssets.ps1 -AuthorizedRuntimeRoot <prepared-runtime-folder> -GameRoot <built-runtime-folder> -IncludeGunther
+```
+
+The installer verifies the manifest hashes before copying. Build Poker3DAssets
+before staging into the built runtime directory. Run the installer again after rebuilding. Run the game from its runtime directory so
+both the renderer and the preflight find `assets/`. Steam playtests separately
+need an authorized SDK installation, and the SDK and DLLs are not in Git.
+
+The jukebox ships empty. See [local jukebox setup](JUKEBOX-LOCAL.md) for adding
+tracks that you are authorized to use. Neither music nor the optional painting
+texture is copied by the asset installer. Do not commit privately supplied art,
+generated pose caches, tracks, or distributor bundles.

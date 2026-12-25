@@ -84,6 +84,17 @@ int main() {
     assert(a.tickets()==0 && a.takePurchaseResult()==PrizeResult::Applied);
     const auto duck=a.hotbarId(0,1);
     assert(duck && a.slotted(0,1)->sku=="rubber-duck" && !b.hotbarId(0,1));
+    host.award(link,1,2,true); sync();
+    a.buy({2,"rubber-duck"},true);
+    a.tick(aa,world,0,4.5f,4.f,7,booth,ca);
+    assert(aa.in.size()==1);
+    const auto same=aa.in.front();
+    pump(1,a,aa,ca); sync();
+    assert(a.tickets()==0 && a.takePurchaseResult()==PrizeResult::Applied);
+    const auto second=a.hotbarId(0,2);
+    assert(second && second!=duck && !b.hotbarId(0,2));
+    assert(host.fromPeer(link,world,1,same,4.5f,4.f,7,booth,ch)); sync();
+    assert(a.hotbarId(0,2)==second && !a.hotbarId(0,3) && a.tickets()==0);
     assert(a.move(0,{R::Hotbar,1},{R::Backpack,19}));pump(1,a,aa,ca);sync();
     assert(!a.hotbarId(0,1) && a.instanceId(0,19)==duck);
     assert(a.move(0,{R::Hotbar,0},{R::Backpack,19}));pump(1,a,aa,ca);sync();

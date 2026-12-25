@@ -32,13 +32,13 @@ int main(){
         button=GLFW_PRESS; tick();
         button=GLFW_RELEASE; tick();
     };
-    const auto layout=[&](const std::array<std::string,5>& labels) {
-        std::array<HudStyleLayout::Box,5> boxes{};
+    const auto layout=[&](const std::array<std::string,6>& labels) {
+        std::array<HudStyleLayout::Box,6> boxes{};
         for(std::size_t i=0;i<labels.size();++i) {
             boxes[i]=BoothRows::bounds(labels[i],i,w,h);
             if(i) expect(boxes[i-1].y+boxes[i-1].h<boxes[i].y,"overlapping panel rows");
         }
-        std::array<unsigned,5> emitted{};
+        std::array<unsigned,6> emitted{};
         engine.screenSprites().submit(static_cast<float>(w),static_cast<float>(h),
            [&](const auto& sprite,float x,float y) {
                for(std::size_t i=0;i<boxes.size();++i) {
@@ -54,10 +54,10 @@ int main(){
     const std::string item(duck.name);
     const auto buy="Buy "+item+" (3 Tickets)";
     expect(tick(true)&&menu.active()&&cursorState==GLFW_CURSOR_NORMAL,"prize modal didn't open");
-    layout({"Prize Booth","Tickets: 0",buy,"Close",""});
+    layout({"Prize Booth","Tickets: 0",buy,"Equip "+item,"Close",""});
     click(buy,2);
     expect(prizes.tickets()==0&&!prizes.inventory().owns(SoloPrizes::localPlayer,duck.sku),"denied purchase changed inventory");
-    layout({"Prize Booth","Tickets: 0",buy,"Close","Not enough Tickets"});
+    layout({"Prize Booth","Tickets: 0",buy,"Equip "+item,"Close","Not enough Tickets"});
     prizes.settleCompletedHand(1,true,true);
     w=1920; h=1080; tick();
     click(buy,2,true);
@@ -65,12 +65,17 @@ int main(){
     click(buy,2);
     expect(prizes.tickets()==0&&prizes.inventory().owns(SoloPrizes::localPlayer,duck.sku),"purchase click failed after resize");
     w=3840; h=2160; tick();
+    prizes.settleCompletedHand(2,true,true);
+    click(buy,2);
+    const auto first=prizes.inventory().hotbarId(SoloPrizes::localPlayer,1);
+    const auto second=prizes.inventory().hotbarId(SoloPrizes::localPlayer,2);
+    expect(first && second && first!=second && prizes.tickets()==0,"repeated purchase didn't charge and create a separate instance");
     const bool equipped=prizes.inventory().equipped(SoloPrizes::localPlayer)==duck.sku;
     const auto toggle=(equipped ? "Unequip ":"Equip ")+item;
-    layout({"Prize Booth",equipped?"Tickets: 0  /  Duck equipped":"Tickets: 0  /  Duck owned",toggle,"Close","Purchased"});
-    click(toggle,2);
+    layout({"Prize Booth","Tickets: 0",buy,toggle,"Close","Purchased"});
+    click(toggle,3);
     expect((prizes.inventory().equipped(SoloPrizes::localPlayer)==duck.sku)!=equipped,"equip toggle click failed at 4K");
-    click("Close",3);
+    click("Close",4);
     expect(!menu.active()&&cursorState==GLFW_CURSOR_DISABLED,"close did not restore cursor");
     std::cout<<"Prize booth: actual sprites and pointer at 720p/1080p/4K, insufficient tickets, buy, equip toggle and close PASS\n";
 }

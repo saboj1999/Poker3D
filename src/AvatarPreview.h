@@ -6,6 +6,7 @@
 #include <Caldera/Engine/Caldera.h>
 #include "PokerWire.h"
 #include "Crouch.h"
+#include "PlayerColliderDebug.h"
 #include "../assets/models/avatar/rig/PreviewRigData.h"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -63,6 +64,7 @@ public:
     }
 
     void advance(float dt, bool replay, glm::vec3 hostAnchor, float hostYaw, Motion desired, float jumpProgress, float groundSpeed, unsigned localSlot=0, const Net::Room* peers=nullptr,float localCrouch=0.f,SeatedGaze localGaze={},float localEyeZoom=0.f) {
+        colliderGuides_={};
         dt = glm::clamp(dt,0.f,.05f);
         if (replay && !wasReplay) elapsed = 0.f;
         wasReplay = replay;
@@ -127,6 +129,7 @@ public:
             player.holdTime=player.holdWeight>0.f ? player.holdTime+dt : 0.f;
             const bool holding=player.holdWeight>0.f;
             const bool heldSeated=sequence==static_cast<std::size_t>(Motion::Sit);
+            colliderGuides_[slot]=PlayerColliderDebug::sample(isLocal || peers,anchor,crouch,heldSeated,isLocal);
             player.carryStance=firstVisible ? (heldSeated?1.f:0.f) :
                 CarryPose::settleStance(player.carryStance,heldSeated,dt);
             CarryPose::Arm carryTargets{};
@@ -276,7 +279,9 @@ public:
         hasPose = true;
     }
 
+    const auto& colliderGuides() const noexcept {return colliderGuides_;}
     void hideAll() {
+        colliderGuides_={};
         const auto hidden=glm::translate(glm::mat4(1.f),glm::vec3(0,-40,0));
         for(auto& player:players) {
             for(auto& part:player.parts) part.setModelMatrix(hidden);
@@ -327,6 +332,7 @@ private:
         std::vector<Caldera::Engine::CalderaObject> parts, eyes;
     };
     std::array<Player,4> players;
+    std::array<std::optional<PlayerColliderDebug::Bounds>,4> colliderGuides_{};
     void playItemClip(unsigned slot,int clip) {
         if(slot>=players.size()) return;
         players[slot].itemClip=clip;

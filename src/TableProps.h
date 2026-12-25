@@ -89,7 +89,7 @@ inline void chip(Batches& batches,glm::vec3 origin,float angle,const char* color
     }
 }
 
-inline void place(Caldera::Engine::Engine& engine,bool displaySample=true) {
+inline void place(Caldera::Engine::Engine& engine,bool displaySample=true,glm::vec3 origin={}) {
     Batches b;
     constexpr char spades[]="poker3d-card-ace-spade.png";
     constexpr char hearts[]="poker3d-card-ace-heart.png";
@@ -134,7 +134,8 @@ inline void place(Caldera::Engine::Engine& engine,bool displaySample=true) {
         const auto material=engine.addTexture(texture);
         const auto mesh=engine.addMesh(data.vertices,data.indices);
         if(material==INVALID_ID || mesh==INVALID_ID) throw std::runtime_error("Couldn't load tabletop asset: "+texture);
-        engine.addObject(mesh,material);
+        auto obj=engine.addObject(mesh,material);
+        if(origin!=glm::vec3(0)) obj.setPosition(origin);
     }
 }
 } // namespace tableProps
