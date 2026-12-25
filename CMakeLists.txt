@@ -51,6 +51,10 @@ if(POKER3D_NATIVE_SPOTLIGHT OR POKER3D_SPOTLIGHT_API)
     set(ROOM_DEFINES -DPOKER3D_FELT_NORMAL=1)
   endif()
 endif()
+if(EXISTS "${POKER3D_CALDERA_SDK}/include/Caldera/Graphics/MaterialProperties.h")
+  list(APPEND ROOM_DEFINES -DCALDERA_EMISSIVE_MATERIALS=1)
+  message(STATUS "Poker3D: native imported emissive materials")
+endif()
 add_custom_command(OUTPUT "${ROOM_FRAG}"
   COMMAND "${POKER3D_GLSLC}" ${ROOM_DEFINES} -fshader-stage=frag "${ROOM_SHADER}" -o "${ROOM_FRAG}"
   DEPENDS "${ROOM_SHADER}" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/diffuse-normal.glsl" "${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt"
