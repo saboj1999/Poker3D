@@ -208,6 +208,7 @@ inline int run(bool handoff=false) {
                 "WASD: Move   Mouse: Look   Tab: Release mouse   Esc: Exit",HudAnchor::BottomLeft,24.f,-24.f);
             hud.draw(width,height);
 #endif
+            CasinoExteriorBounds::applyViewRange(engine,transition.scene()==Scene::Exterior);
             engine.draw();
             std::this_thread::sleep_until(now+std::chrono::milliseconds(8));
         }

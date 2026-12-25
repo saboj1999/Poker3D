@@ -1,0 +1,68 @@
+--- a/graphics/src/Renderer.cpp
++++ b/graphics/src/Renderer.cpp
+@@ -207,23 +207,11 @@
+ 
+     scene.view = iRenderScene.getCamera()->view();
+-    device->ssbo.scene->update(
+-        currentFrame,
+-        &scene.view,
+-        sizeof(glm::mat4),
+-        offsetof(Core::SceneData, view)
+-    );
++    scene.projection = glm::perspective(glm::radians(FOV),
++        swapchain.getAspectRatio(), nearCull, farCull);
++    scene.projection[1][1] *= -1;
+ 
+     if (firstDraw)
+     {
+-        scene.projection = glm::perspective(
+-            glm::radians(FOV),
+-            swapchain.getAspectRatio(),
+-            nearCull,
+-            farCull
+-        );
+-        scene.projection[1][1] *= -1;
+-
+         scene.objectCount = liveObjectCount;
+-
+         for (uint32_t i = 0; i < liveObjectCount; ++i)
+         {
+@@ -233,4 +221,11 @@
+         device->ssbo.scene->updateAll(&scene);
+         firstDraw = false;
++    }
++    else
++    {
++        // FOV is per draw, not per swapchain. Upload the projection and view
++        // together only for this fence-safe frame; other in-flight slots stand.
++        device->ssbo.scene->update(currentFrame, &scene,
++            offsetof(Core::SceneData, objectCount), 0);
+     }
+ 
+--- a/graphics/include/Caldera/Graphics/Renderer.h
++++ b/graphics/include/Caldera/Graphics/Renderer.h
+@@ -50,4 +50,9 @@
+             FOV = verticalDegrees >= 1.f && verticalDegrees <= 179.f
+                 ? verticalDegrees : defaultViewFieldOfView;
++        }
++        static constexpr float defaultViewFarPlane = 250.0f;
++        void setViewFarPlane(float metres) noexcept {
++            farCull = metres >= defaultViewFarPlane && metres <= 10000.f
++                ? metres : defaultViewFarPlane;
+         }
+         void setNormalDebugDraw(bool enabled) { normalDebugDrawEnabled = enabled; }
+@@ -116,5 +121,5 @@
+         float FOV = defaultViewFieldOfView;
+         float nearCull = 0.1f;
+-        float farCull = 250.0f;
++        float farCull = defaultViewFarPlane;
+         
+         bool firstDraw = true;
+--- a/engine/include/Caldera/Engine/Engine.h
++++ b/engine/include/Caldera/Engine/Engine.h
+@@ -223,4 +223,5 @@
+         static constexpr float defaultViewFieldOfView = Graphics::Renderer::defaultViewFieldOfView;
+         void drawWithViewFieldOfView(float verticalDegrees);
++    void setViewFarPlane(float metres) noexcept { renderer.setViewFarPlane(metres); }
+ 
+         // Display-only, framebuffer-pixel labels. Original 3x5 ASCII glyphs

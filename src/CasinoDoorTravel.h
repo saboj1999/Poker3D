@@ -4,7 +4,8 @@
 
 namespace Poker3D::CasinoDoorTravel {
 namespace Entrance=EntrancePreview;
-inline constexpr glm::vec3 outsideOrigin{0.f,0.f,2500.f};
+// Keep the separately loaded interior beyond the whole exterior view.
+inline constexpr glm::vec3 outsideOrigin{0.f,0.f,4000.f};
 inline constexpr glm::vec3 outsideReturn{0.f,0.f,7.36f};
 inline constexpr float eyeHeight=1.464f;
 

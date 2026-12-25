@@ -30,3 +30,17 @@ The jukebox ships empty. See [local jukebox setup](JUKEBOX-LOCAL.md) for adding
 tracks that you are authorized to use. Neither music nor the optional painting
 texture is copied by the asset installer. Do not commit privately supplied art,
 generated pose caches, tracks, or distributor bundles.
+
+## Current renderer options
+
+Use the matching CAL-129/CAL-134 material SDK for imported transparency and
+emission. The 2,500 m exterior view and per-frame zoom use the local Caldera
+view-projection update described in [renderer setup](RENDERER-SETUP.md).
+The indoor render distance remains 250 m.
+
+To prepare the matte carpet overlay from an authorized, unmodified v027 runtime
+asset tree, run the command below after preparing local files. It writes a
+separate overlay and hashes without modifying source assets. Apply that overlay
+after the usual installer. Skip it if the material pass is already applied.
+
+    python tools/StageCarpetSpecular.py <authorized-runtime-folder> <new-output-folder>

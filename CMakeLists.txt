@@ -59,6 +59,33 @@ if(POKER3D_NATIVE_SPOTLIGHT OR POKER3D_SPOTLIGHT_API)
     set(ROOM_DEFINES -DPOKER3D_FELT_NORMAL=1)
   endif()
 endif()
+# Use shared alpha/emissive shaders only when the installed SDK layout matches.
+if(EXISTS "${POKER3D_CALDERA_SDK}/include/Caldera/Graphics/MaterialProperties.h")
+  include(CheckCXXSourceCompiles)
+  set(CMAKE_CXX_STANDARD 20)
+  set(CMAKE_REQUIRED_LIBRARIES Caldera::EngineSDK)
+  unset(POKER3D_MATCHED_MATERIAL_PUSH CACHE)
+  check_cxx_source_compiles([=[
+#include <Caldera/Graphics/GraphicsPipeline.h>
+#include <cstddef>
+using Caldera::Graphics::MeshDrawPush;
+static_assert(sizeof(MeshDrawPush) == 48);
+static_assert(offsetof(MeshDrawPush, alphaMode) == 4);
+static_assert(offsetof(MeshDrawPush, specularScale) == 12);
+static_assert(offsetof(MeshDrawPush, baseColor) == 16);
+static_assert(offsetof(MeshDrawPush, emission) == 32);
+int main() {}
+]=] POKER3D_MATCHED_MATERIAL_PUSH)
+  unset(CMAKE_REQUIRED_LIBRARIES)
+  if(NOT POKER3D_MATCHED_MATERIAL_PUSH)
+    message(FATAL_ERROR "Caldera material push layout mismatch. Use the matching CAL-129/CAL-134 SDK.")
+  endif()
+  if(POKER3D_SPOTLIGHT_API)
+    set(ROOM_SHADER "${CMAKE_CURRENT_SOURCE_DIR}/shaders/room-native-spot-emissive.frag")
+  else()
+    set(ROOM_SHADER "${CMAKE_CURRENT_SOURCE_DIR}/shaders/room-emissive.frag")
+  endif()
+endif()
 add_custom_command(OUTPUT "${ROOM_FRAG}"
   COMMAND "${POKER3D_GLSLC}" ${ROOM_DEFINES} -fshader-stage=frag "${ROOM_SHADER}" -o "${ROOM_FRAG}"
   DEPENDS "${ROOM_SHADER}" "${CMAKE_CURRENT_SOURCE_DIR}/shaders/diffuse-normal.glsl" "${CMAKE_CURRENT_SOURCE_DIR}/CMakeLists.txt"

@@ -7,6 +7,7 @@
 #include "CasinoGameplayLayout.h"
 #include "CasinoInteriorStairs.h"
 #include "RoulettePlacement.h"
+#include "RouletteSeatPose.h"
 #include "RouletteBettingPreview.h"
 #include "RouletteRound.h"
 #include "RoulettePresentation.h"
@@ -499,8 +500,8 @@ int main(int argc, char** argv) {
                 const auto anchor=Roulette::localToWorld(seat,t);
                 auto chair=engine->addModel(rouletteStoolModel,anchor);
                 if(!chair.hasModel()) throw std::runtime_error("Could not place roulette chair");
-                chair.setScale({1.f,.84f,1.f}); // Match the seated avatar; authored for a taller bar.
-                chair.setRotation({0.f,3.14159265f,0.f}); // Backrest toward the aisle.
+                chair.setScale({1.f,Poker3D::RouletteSeatPose::stoolVerticalScale,1.f});
+                chair.setRotation({0.f,Poker3D::RouletteSeatPose::facing,0.f}); // Backrest toward the aisle.
                 stools.push_back(std::move(chair));
                 addChairCollider(Poker3D::ChairCollisions::roulette(anchor));
             }
@@ -752,7 +753,7 @@ int main(int argc, char** argv) {
         Poker3D::LocalWallet wallet;
         Poker3D::WalletHud walletHud(roomHud,wallet);
         Poker3D::PlayerVitals vitals;
-        if(casinoTravelSmoke) { vitals.damage(23.f); vitals.step(.1f,true,true,true,true); }
+        if(casinoTravelSmoke) { vitals.damage(23.f); for(int i=0;i<40;++i) vitals.step(.1f,true,true,true,true); }
         Poker3D::PlayerVitalsHud vitalsHud(*engine);
         Poker3D::CashierMenu cashier(*engine);
         Poker3D::PrizeBoothMenu prizeBooth(*engine);
@@ -1308,6 +1309,7 @@ int main(int argc, char** argv) {
             Round::Table round{};
             Poker3D::RouletteHistory::History history;
             Wheel::Simulation wheel;
+            Round::ClockMs resultUntil{};
         };
         std::array<SoloRouletteTable,Roulette::tableCount> rouletteSolo;
         std::mt19937 rouletteRandom(std::random_device{}());
@@ -1457,6 +1459,7 @@ int main(int argc, char** argv) {
                     camera.updateVectors();
                     engine->setAmbientLightStrength(Entrance::outdoorAmbient);
                 }
+                Poker3D::CasinoExteriorBounds::applyViewRange(*engine,casinoTravel);
                 engine->draw();
                 ++frames;
                 std::this_thread::sleep_for(std::chrono::milliseconds(12));
@@ -1520,6 +1523,7 @@ int main(int argc, char** argv) {
             const bool doorOwnsE=casinoTravel && (doorSuppressUntilRelease || doorWasBusy || doorTravel.busy());
             const bool doorLocksMovement=casinoTravel && (doorWasBusy || doorTravel.busy());
             const bool inside= !outdoor;
+            Poker3D::CasinoExteriorBounds::applyViewRange(*engine,outdoor);
             const bool f2 = rouletteSecondSmoke ? (frames==4 || frames==6)
                                                 : !menuBlocks && glfwGetWindowAttrib(native,GLFW_FOCUSED) && glfwGetKey(native,GLFW_KEY_F2)==GLFW_PRESS;
             if(f2 && !wasF2) {
@@ -1690,6 +1694,11 @@ int main(int argc, char** argv) {
                 auto& rouletteStakes=rouletteAllStakes[t];
                 auto& rouletteBall=rouletteModels[t].ball;
                 auto& rouletteRotor=rouletteModels[t].rotor;
+                const bool occupied=rouletteSeat>=0 && rouletteTable==t;
+                if(rouletteRound.snapshot(roundClock).phase==Round::Phase::Result && roundClock>=station.resultUntil) {
+                    rouletteRound.resetResult();
+                    if(occupied) rouletteRound.open(roundClock);
+                }
                 if(rouletteRound.tick(roundClock))
                     rouletteSim.start(std::generate_canonical<double,32>(rouletteRandom)*Wheel::tau);
                 const auto phase=rouletteRound.snapshot(roundClock).phase;
@@ -1700,6 +1709,7 @@ int main(int argc, char** argv) {
                         wallets[0]=getWallet();
                         if(!rouletteRound.settle(*pocket,wallets))
                             throw std::runtime_error("Verified wheel result could not settle");
+                        station.resultUntil=roundClock+5000;
                         applyWallet(wallets[0]);
                         const auto result=rouletteRound.snapshot(roundClock);
                         station.history.append(result);
@@ -1887,7 +1897,7 @@ int main(int argc, char** argv) {
                             throwItem(R::localToWorld(rouletteSeats[rouletteSeat],t)+glm::vec3(0,1.10f,0),true);
                         engine->update(playerControls && !rouletteInventory.consumeGameplay);
                         auto rouletteBaseCamera=camera;
-                        constexpr float seatHeading=3.14159265f;
+                        constexpr float seatHeading=Poker3D::RouletteSeatPose::facing;
                         const auto rouletteGaze=Poker3D::SeatedGaze::fromView(
                             rouletteBaseCamera.yaw,rouletteBaseCamera.pitch,seatHeading);
                         if(!onlineRoulette && actualRound && rouletteMenu && rouletteOwnsInput && restartRound) {
@@ -1936,9 +1946,11 @@ int main(int argc, char** argv) {
                                 const auto seat=rouletteSeatFor(peer);
                                 const auto key=steamRoom->seatTagFor(peer);
                                 const auto table=Poker3D::TableSeatWire::table(key);
-                                if(seat || table<tableCount) {
-                                    const auto point=seat?R::localToWorld(rouletteSeats[seat->second],seat->first):
-                                        tableLayouts[table].seat(Poker3D::TableSeatWire::stool(key)).anchor;
+                                if(seat) {
+                                    Poker3D::RouletteSeatPose::useVisualSeat(pose,
+                                        R::localToWorld(rouletteSeats[seat->second],seat->first));
+                                } else if(table<tableCount) {
+                                    const auto point=tableLayouts[table].seat(Poker3D::TableSeatWire::stool(key)).anchor;
                                     pose.x=point.x;pose.y=point.y;pose.z=point.z;
                                     pose.motion=static_cast<uint8_t>(Poker3D::Motion::Sit);
                                 }
@@ -1966,7 +1978,8 @@ int main(int argc, char** argv) {
                                 Poker3D::Net::remoteEquipped(roulettePoses,slot,localSlot)!=Poker3D::Net::EquippedVisual::Empty);
 #endif
                         avatars.setItemHeld(localSlot,rouletteItemHeld);
-                        avatars.advance(std::clamp(dt,0.f,.05f),false,spot,seatHeading,Poker3D::Motion::Sit,
+                        avatars.advance(std::clamp(dt,0.f,.05f),false,Poker3D::RouletteSeatPose::visualRoot(spot),
+                                       seatHeading,Poker3D::Motion::Sit,
                                        0.f,0.f,localSlot,roulettePoses,0.f,rouletteGaze,rouletteEyeZoom);
                         drawPlayerColliders(physicsDebug);
                         rouletteBaseCamera.fov=rouletteFov;
@@ -2799,8 +2812,7 @@ int main(int argc, char** argv) {
                         p.motion=static_cast<std::uint8_t>(Poker3D::Motion::Sit);
                     } else if(const auto rr=rouletteSeatFor(peer); onlineRoulette && rr) {
                         const auto a=Roulette::localToWorld(rouletteSeats[rr->second],rr->first);
-                        p.x=a.x;p.y=a.y;p.z=a.z;p.yaw=3.14159265f;
-                        p.motion=static_cast<std::uint8_t>(Poker3D::Motion::Sit);
+                        Poker3D::RouletteSeatPose::useVisualSeat(p,a);
                     } else if(p.motion==static_cast<std::uint8_t>(Poker3D::Motion::Sit)) {
                         p.gaze={}; p.phase=0.f;
                         p.motion=static_cast<std::uint8_t>(Poker3D::Motion::Idle);
@@ -3008,7 +3020,7 @@ int main(int argc, char** argv) {
                 std::cout<<"Roulette chair F2 PASS: six bounds default-off, on at correct anchors, then off.\n";
                 const auto active=rouletteSolo[1].round.snapshot(Round::ClockMs(frames)*100);
                 const auto untouched=rouletteSolo[0].round.snapshot(Round::ClockMs(frames)*100);
-                if(active.phase!=Round::Phase::Result || rouletteSolo[1].history.pockets()[0]!=active.pocket ||
+                if(rouletteSolo[1].history.pockets()[0]==Round::noPocket || (active.phase==Round::Phase::Result && rouletteSolo[1].history.pockets()[0]!=active.pocket) ||
                     untouched.phase!=Round::Phase::Idle || rouletteSolo[0].history.pockets()!=Poker3D::RouletteHistory::empty)
                     throw std::runtime_error("Second roulette altered the first station or missed its own history");
                 std::cout<<"Four-table casino PASS: second poker state; second roulette settled while away; first roulette untouched.\n";

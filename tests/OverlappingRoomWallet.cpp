@@ -15,7 +15,8 @@ int main() {
     const auto balance=[&](int p){return room.cashierState(p)->chips;};
     assert(room.snapshot(0).street==Street::Idle);
     room.sync(connected,seats);
-    assert(room.updateAutoStart(t,42));
+    assert(!room.updateAutoStart(t,42));
+    assert(room.updateAutoStart(t+std::chrono::seconds(fullRoomDelaySeconds),42));
     const int actor=room.snapshot(0).actor;
     const int other=1-actor;
     const int actorStart=balance(actor);
@@ -51,7 +52,8 @@ int main() {
 
     RoomPokerTables allin;
     allin.sync(connected,seats);
-    assert(allin.updateAutoStart(t,42));
+    assert(!allin.updateAutoStart(t,42));
+    assert(allin.updateAutoStart(t+std::chrono::seconds(fullRoomDelaySeconds),42));
     const auto before=allin.snapshot(actor);
     assert(before.actor==actor && allin.submit(actor,{before.revision,Action::Raise,before.raiseToMax}));
     assert(allin.cashierState(actor)->chips==0);

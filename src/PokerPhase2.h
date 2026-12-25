@@ -13,7 +13,7 @@
 
 namespace Poker3D::Phase2 {
 constexpr int capacity=Holdem::seatCount, noPeer=-1, initialStack=1000, maxChips=1000000;
-inline constexpr unsigned startDelaySeconds=15;
+inline constexpr unsigned startDelaySeconds=15, fullRoomDelaySeconds=5;
 constexpr auto actionMsg=static_cast<Net::Msg>(6), snapshotMsg=static_cast<Net::Msg>(7);
 struct ActionRequest { std::uint32_t revision{}; Action action{}; int raiseTo{}; };
 struct PublicPlayer {
@@ -114,7 +114,7 @@ public:
         if(physicalStools_!=nextStools) {physicalStools_=nextStools; changed=true;}
         if(!active() && stools_!=nextStools) { stools_=nextStools; changed=true; }
         if(changed) bump();
-        if(!canStart(0)) return cancelCountdown() || changed;
+        if(!canStart(0) && !fullRoomCountdown_) return cancelCountdown() || changed;
         return changed;
     }
     bool peerDisconnected(int peer) {
@@ -122,22 +122,22 @@ public:
         std::array<bool,capacity> departures{}; departures[peer]=true;
         if(!disconnect(departures)) return false;
         bump();
-        if(!canStart(0)) cancelCountdown();
+        if(!canStart(0) && !fullRoomCountdown_) cancelCountdown();
         return true;
     }
     // Host steady clock only; clients receive whole remaining seconds.
     bool updateAutoStart(Clock::time_point now,std::optional<std::uint32_t> seed={},bool everyoneSeated=false) {
-        if(!canStart(0)) {cancelCountdown(); return false;}
-        if(everyoneSeated) {
-            const bool dealt=seed ? start(0,*seed) : start(0);
-            if(!dealt) cancelCountdown();
-            return dealt;
+        if(!fullRoomCountdown_) {
+            if(!canStart(0)) {cancelCountdown(); return false;}
+            if(everyoneSeated) {
+                deadline_=now+std::chrono::seconds(fullRoomDelaySeconds);
+                fullRoomCountdown_=true;
+            } else if(!deadline_) {
+                deadline_=now+std::chrono::seconds(startDelaySeconds);
+            }
         }
-        if(!deadline_) {
-            deadline_=now+std::chrono::seconds(startDelaySeconds);
-            setCountdown(startDelaySeconds);
-            return false;
-        }
+        // Keep the short deadline even if someone leaves. At zero, deal only
+        // if there are still enough eligible players in their seats.
         if(now>=*deadline_) {
             const bool dealt=seed ? start(0,*seed) : start(0);
             if(!dealt) cancelCountdown();
@@ -159,7 +159,7 @@ public:
             handPeers_[s]=p; handSeat_[p]=s; handConnection_[p]=true;
         }
         if(!game_.startHand(seed)) return false;
-        deadline_.reset(); countdownSeconds_=0;
+        deadline_.reset(); fullRoomCountdown_=false; countdownSeconds_=0;
         ++handId_;
         sound_=TableSound::None; soundRevision_=0;
         const int dealer=game_.dealer;
@@ -286,6 +286,7 @@ private:
     TableSound sound_{};
     unsigned countdownSeconds_{};
     std::optional<Clock::time_point> deadline_;
+    bool fullRoomCountdown_{};
     Holdem game_;
     RoomBankroll owned_;
     RoomBankroll* shared_{};
@@ -306,6 +307,7 @@ private:
     }
     bool cancelCountdown() {
         deadline_.reset();
+        fullRoomCountdown_=false;
         return setCountdown(0);
     }
     bool eligible(int p) const { return connected_[p] && validPeer(stools_[p]) && ledger().chips[p]>0; }

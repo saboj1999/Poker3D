@@ -12,10 +12,10 @@ int main(){
     const auto p=spawnFeet(i);
     assert(std::isfinite(p.y) && p.z>=22.f && Entrance::walkable(Entrance::Scene::Exterior,p,Entrance::authoredExterior));
     auto pose=make(p,PoseScene::Exterior),out=Pose{};
-    assert(decodePose(encodePose(pose),out) && admitPose(i,{},out) && renderPosition(out).z>2500.f);
+    assert(decodePose(encodePose(pose),out) && admitPose(i,{},out) && renderPosition(out).z>Door::outsideOrigin.z);
     for(unsigned j=0;j<i;++j) assert(!closeEnough(p,spawnFeet(j),.65f));
     auto shifted=pose;
-    shifted.z+=2500.f; assert(!decodePose(encodePose(shifted),out));
+    shifted.z+=Door::outsideOrigin.z; assert(!decodePose(encodePose(shifted),out));
     auto seated=pose; seated.motion=seatedPoseMotion; assert(!valid(seated));
  }
  const auto lobby=make(CasinoGameplayLayout::lobbySpawn,PoseScene::Interior);
@@ -29,6 +29,6 @@ int main(){
  auto room=Room{}; room[0]=lobby; room[1]=porch; Room received;
  assert(decodeRoom(encodeRoom(room),received) && received[0].scene==PoseScene::Interior &&
         received[1].scene==PoseScene::Exterior && !received[2].active);
- assert(titleDirection.z<0.f && titleEye.z>2500.f && titleEye.z<2526.f);
+ assert(titleDirection.z<0.f && titleEye.z>Door::outsideOrigin.z && titleEye.z<Door::outsideOrigin.z+26.f);
  std::cout<<"PASS: four safe plaza arrivals, scene-bounded codec and transitions, title camera facing casino, old protocol rejected.\n";
 }
