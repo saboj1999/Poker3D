@@ -86,6 +86,23 @@ layout(std430, set = 1, binding = 0) readonly buffer LightBuffer
  */
 layout(set = 2, binding = 0)
 uniform sampler2D textureSampler;
+#ifdef CALDERA_EMISSIVE_MATERIALS
+// Caldera material set 2: diffuse=0, normal=1, emissive=2.
+// A missing emissive texture binds white; a zero factor emits no light.
+layout(set = 2, binding = 2) uniform sampler2D emissiveTextureSampler;
+layout(push_constant) uniform MaterialPush
+{
+    layout(offset = 16) vec4 baseColorSpecular;
+    vec4 emission;
+} materialPC;
+
+vec3 linearToDisplay(vec3 rgb)
+{
+    rgb = max(rgb, vec3(0.0));
+    return mix(1.055 * pow(rgb, vec3(1.0 / 2.4)) - 0.055,
+               12.92 * rgb, lessThanEqual(rgb, vec3(0.0031308)));
+}
+#endif
 #ifdef POKER3D_FELT_NORMAL
 #include "diffuse-normal.glsl"
 #endif
@@ -147,6 +164,11 @@ void main()
         specularMask = surface.a;
     }
 
+
+    #ifdef CALDERA_EMISSIVE_MATERIALS
+    albedo *= materialPC.baseColorSpecular.rgb;
+    specularMask *= materialPC.baseColorSpecular.a;
+    #endif
 
     /*
      * ---------------------------------------------------------
@@ -601,6 +623,10 @@ void main()
     }
 
 
+#ifdef CALDERA_EMISSIVE_MATERIALS
+    color += texture(emissiveTextureSampler, fragTex).rgb * materialPC.emission.rgb;
+    if (materialPC.emission.a > 0.5) color = linearToDisplay(color);
+#endif
     outColor =
         vec4(
             color,
