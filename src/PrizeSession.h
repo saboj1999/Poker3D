@@ -1,5 +1,6 @@
 #pragma once
 #include <array>
+#include "PrizeCatalog.h"
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -7,13 +8,6 @@
 #include <utility>
 
 namespace Poker3D {
-enum class ItemAction { None, Squeak };
-struct PrizeDefinition {
-    std::string_view sku;
-    std::string_view name;
-    int ticketCost;
-    ItemAction primaryAction=ItemAction::None;
-};
 struct PrizeRequest { std::uint64_t sequence; std::string_view sku; };
 enum class PrizeResult {
     Applied, AlreadyApplied, StaleRequest, InvalidRequest, UnknownPrize,
@@ -31,7 +25,7 @@ public:
     enum class Region { Hotbar, Backpack };
     struct Location {Region region; std::size_t index;};
 private:
-    static constexpr std::size_t catalogSize=2;
+    static constexpr std::size_t catalogSize=PrizeCatalog::defs.size();
     struct Receipt {std::uint64_t sequence; std::size_t item; PrizeResult result;};
     struct Cell {std::size_t catalog; InstanceId id; std::uint64_t revision=1;};
     struct Player {
@@ -73,8 +67,7 @@ private:
     }
 public:
     explicit PrizeSession(int duckPrice)
-        :catalog_{{{"rubber-duck","Rubber Duck",duckPrice,ItemAction::Squeak},
-                   {"test-cube","Test Cube",0,ItemAction::None}}} {}
+        :catalog_([&] {auto catalog=PrizeCatalog::defs;catalog[1].ticketCost=duckPrice;return catalog;}()) {}
     const auto& catalog() const {return catalog_;}
     std::optional<WorldTransfer> describe(PlayerId id,Location at) const {
         const auto p=players_.find(id);
@@ -150,6 +143,24 @@ public:
         for(auto& c:p->second.backpack) if(c&&c->id==instance) {c.reset();return true;}
         return false;
     }
+    bool unpackHeld(PlayerId player) {
+        const auto it=players_.find(player);
+        if(it==players_.end() || !it->second.selected) return false;
+        auto& held=it->second.hotbar[*it->second.selected];
+        if(!held || held->revision==UINT64_MAX) return false;
+        const auto accessory=PrizeCatalog::accessory(static_cast<PrizeKind>(held->catalog));
+        if(accessory==PrizeKind::Count) return false;
+        held->catalog=static_cast<std::size_t>(accessory);
+        ++held->revision;
+        return true;
+    }
+    bool consumeOwned(PlayerId player,InstanceId id) {
+        const auto it=players_.find(player);
+        if(it==players_.end() || !id) return false;
+        for(auto& cell:it->second.hotbar) if(cell && cell->id==id) {cell.reset();return true;}
+        for(auto& cell:it->second.backpack) if(cell && cell->id==id) {cell.reset();return true;}
+        return false;
+    }
     std::optional<WorldTransfer> releaseHeld(PlayerId id) {
         auto p=players_.find(id);
         if(p==players_.end()||!p->second.selected) return {};
@@ -217,7 +228,7 @@ public:
         using R=PrizeResult;
         if(!id||!request.sequence) return R::InvalidRequest;
         const auto item=itemIndex(request.sku);
-        if(item==catalogSize) return R::UnknownPrize;
+        if(item==catalogSize || !PrizeCatalog::forSale(static_cast<PrizeKind>(item))) return R::UnknownPrize;
         auto& p=players_[id];
         if(const auto last=p.lastPurchase;last&&request.sequence<=last->sequence) {
             if(request.sequence!=last->sequence||item!=last->item) return R::StaleRequest;

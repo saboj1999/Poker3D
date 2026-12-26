@@ -42,7 +42,7 @@ int main() {
     const auto noKeys=[](int){return 0.f;};
     a.tick(0,noKeys,true,true); b.tick(0,noKeys,true,true);
     assert(cues==std::vector<std::string>{"turn"} && !b.showTurnNotice());
-    assert(engineA.screenHud().labels.at("online.pot").text=="Pot: 15");
+    assert(engineA.screenHud().labels.at("online.pot").text=="Pot 15");
 
     s.revision=2;s.soundRevision=1;s.sound=TableSound::Bet;s.street=Street::Flop;
     s.pot=40;s.boardCount=3;s.board={Card{4,0},Card{5,0},Card{6,0}};
@@ -51,7 +51,7 @@ int main() {
     a.apply(s);b.apply(other);
     for(unsigned i=0;i<16;++i) {a.tick(.05f,noKeys,true,true);b.tick(.05f,noKeys,true,true);}
     assert((cues==std::vector<std::string>{"turn","bet","deal","turn"}));
-    assert(engineA.screenHud().labels.at("online.pot").text=="Pot: 40");
+    assert(engineA.screenHud().labels.at("online.pot").text=="Pot 40");
     assert(same(b.ownCardsPoint(),second.world(a.ownCardsPoint())));
 
     const auto& x=engineA.objects;const auto& y=engineB.objects;
@@ -73,10 +73,10 @@ int main() {
     const glm::vec3 pot{.36f,.75f,-.02f};
     assert(a.chipNear(pot) && b.chipNear(second.world(pot)) && !a.chipNear(second.world(pot)) && !b.chipNear(pot));
     b.clear(); // passive clear must not remove the focused HUD
-    assert(engineA.screenHud().labels.at("online.pot").text=="Pot: 40");
+    assert(engineA.screenHud().labels.at("online.pot").text=="Pot 40");
     a.setPresentationFocused(false); b.setPresentationFocused(true);
     b.apply(other); b.tick(0,noKeys,true,true);
-    assert(engineA.screenHud().labels.at("online.pot").text=="Pot: 340");
+    assert(engineA.screenHud().labels.at("online.pot").text=="Pot 340");
     std::cout<<"PASS: two views translate "<<cards<<" card/marker and "<<chips
              <<" stack/toss meshes; destination and landing queries are separated; only focused HUD and cue sink run\n";
 }

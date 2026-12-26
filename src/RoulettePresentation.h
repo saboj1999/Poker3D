@@ -91,8 +91,8 @@ public:
 
 inline std::string phaseText(RouletteRound::Phase phase,unsigned ms,bool online) {
     using Phase=RouletteRound::Phase;
-    if(phase==Phase::Waiting) return "Place the first bet to start the 15s countdown";
-    if(phase==Phase::Betting) return "Bets close in "+std::to_string((ms+999)/1000)+"s";
+    if(phase==Phase::Waiting) return "First bet starts 15s timer";
+    if(phase==Phase::Betting) return "Bets close: "+std::to_string((ms+999)/1000)+"s";
     if(phase==Phase::Spinning) return "Bets closed / Wheel spinning";
     if(phase==Phase::Result) return "Round settled";
     return online?"Waiting for betting to open":"B: Open bets";

@@ -45,8 +45,9 @@ int main(){
         engine.screenSprites().submit(static_cast<float>(w),static_cast<float>(h),
             [&](const HudSprite& sprite,float x,float y){
                 expect(x>=-.02f&&y>=-.02f&&x+sprite.width<=w+.02f&&y+sprite.height<=h+.02f,"rendered sprite clipped");
-                if(std::abs(x-rect.x)<.02f && std::abs(y-rect.y)<.02f &&
-                   std::abs(sprite.width-rect.w)<.02f&&std::abs(sprite.height-rect.h)<.02f) found=true;
+                const float inset=3.f*rect.scale;
+                if(std::abs(x-rect.x-inset)<.02f && std::abs(y-rect.y-inset)<.02f &&
+                   std::abs(sprite.width-rect.w+2*inset)<.02f&&std::abs(sprite.height-rect.h+2*inset)<.02f) found=true;
             });
         return found;
     };

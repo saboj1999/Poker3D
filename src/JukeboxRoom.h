@@ -16,25 +16,31 @@ inline bool validId(std::string_view id) {
 struct State {
     std::uint32_t revision{},elapsedMs{};
     std::string id;
+    unsigned source{};
 };
 inline bool valid(const State& s) {
-    return s.revision && s.elapsedMs<=maxAge && (s.id.empty()?s.elapsedMs==0:validId(s.id));
+    return s.revision && s.elapsedMs<=maxAge && s.source<2 &&
+           (s.id.empty()?s.elapsedMs==0 && s.source==0:validId(s.id));
 }
 inline std::string encode(const State& s) {
     if(!valid(s)) return {};
     auto out=Net::begin(stateMsg);
     for(auto value:{s.revision,s.elapsedMs})
         for(unsigned i=0;i<4;++i) out.push_back(static_cast<char>((value>>(i*8))&255));
+    out.push_back(static_cast<char>(0xf0u+s.source));
     return out+s.id;
 }
 inline std::optional<State> decode(std::string_view s) {
-    if(!Net::type(s,stateMsg) || s.size()<8 || s.size()>8+maxId) return {};
+    if(!Net::type(s,stateMsg) || s.size()<9 || s.size()>9+maxId) return {};
     const auto unpack=[&] {
         std::uint32_t n=0;
         for(unsigned i=0;i<4;++i) n|=std::uint32_t(static_cast<unsigned char>(s[i]))<<(i*8);
         s.remove_prefix(4); return n;
     };
-    State out{unpack(),unpack(),std::string(s)};
+    const auto revision=unpack(),elapsed=unpack();
+    const auto tag=static_cast<unsigned char>(s.front());s.remove_prefix(1);
+    if(tag!=0xf0u && tag!=0xf1u) return {};
+    State out{revision,elapsed,std::string(s),unsigned(tag-0xf0u)};
     if(!valid(out)) return {};
     return out;
 }
@@ -42,10 +48,10 @@ class Host {
     State state_{1,0,{}};
     std::uint64_t began_{};
 public:
-    bool select(std::string_view id,std::uint64_t nowMs) {
-        if((!id.empty()&&!validId(id)) || state_.revision==UINT32_MAX) return false;
+    bool select(std::string_view id,std::uint64_t nowMs,unsigned source=0) {
+        if(source>=2 || (!id.empty()&&!validId(id)) || state_.revision==UINT32_MAX) return false;
         if(id.empty() && state_.id.empty()) return false;
-        state_.id=id; ++state_.revision; began_=nowMs; return true;
+        state_.id=id; state_.source=id.empty()?0:source; ++state_.revision; began_=nowMs; return true;
     }
     State snapshot(std::uint64_t nowMs) const {
         auto state=state_;

@@ -1,6 +1,7 @@
 #pragma once
 #include "CashierRows.h"
 #include "Jukebox.h"
+#include "GrandStations.h"
 #include <GLFW/glfw3.h>
 
 namespace Poker3D {
@@ -14,6 +15,7 @@ class JukeboxMenu {
     std::uint32_t applied_{};
     std::uint64_t receivedMs_{},hostCommand_{};
     bool missingMatch_{};
+    unsigned menuStation_{},playingStation_{};
     static std::uint64_t nowMs() {
         return std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -22,11 +24,12 @@ class JukeboxMenu {
         if(mode_!=Jukebox::Mode::Guest) return;
         const auto& state=guest_.state();
         if(!state.revision || state.revision==applied_) return;
-        if(state.id.empty()) {music_.stop(); missingMatch_=false; applied_=state.revision; return;}
+        if(state.id.empty()) {music_.stop(); playingStation_=0; missingMatch_=false; applied_=state.revision; return;}
         if(const auto item=Jukebox::localTrack(tracks,state.id)) {
             const auto elapsed=std::min<std::uint64_t>(JukeboxRoom::maxAge,
                 state.elapsedMs+nowMs()-receivedMs_);
             music_.request(*item,static_cast<std::uint32_t>(elapsed));
+            playingStation_=state.source;
             missingMatch_=false; applied_=state.revision; return;
         }
         if(!missingMatch_) music_.stop();
@@ -44,10 +47,11 @@ class JukeboxMenu {
                              *mode==Menu::Cursor::Hidden?GLFW_CURSOR_HIDDEN:GLFW_CURSOR_NORMAL);
     }
 public:
+    struct HiddenInput { Menu::Input keys; std::span<const LocalMusic::Track> tracks; };
     explicit JukeboxMenu(Caldera::Engine::Engine& engine) : hud_(engine) {}
     void setMode(Jukebox::Mode mode) {
         mode_=mode; host_={}; guest_={}; applied_=0; receivedMs_=0; missingMatch_=false;
-        hostCommand_=0;
+        hostCommand_=0; menuStation_=playingStation_=0;
         music_.stop();
     }
     JukeboxRoom::State roomState() const {return host_.snapshot(nowMs());}
@@ -57,8 +61,8 @@ public:
         return true;
     }
     bool active() const {return menu_.panel()!=nullptr;}
-    void setListener(glm::vec3 player,bool inside) noexcept {
-        const auto source=Jukebox::bounds.center;
+    void setListener(glm::vec3 player,bool inside,bool casino=false) noexcept {
+        const auto source=GrandStations::prop(casino,GrandStations::Jukebox,casino?playingStation_:0u).center();
         // In solo the booth volume represents source power. Network volume remains the
         // existing local listening control until the host protocol carries a source setting.
         const unsigned power=mode_==Jukebox::Mode::Solo ? music_.gain().percent : 100u;
@@ -70,16 +74,16 @@ public:
         const HudViewport view(w);
         hud_.draw(view.width,view.height,false);
     }
-    bool tick(GLFWwindow* window,bool eligible,bool aimed,bool openPressed) {
+    bool tick(GLFWwindow* window,bool eligible,bool aimed,bool openPressed,unsigned station=0,const HiddenInput* testInput=nullptr) {
         const auto catalog=music_.catalog();
-        const auto tracks=catalog?std::span<const LocalMusic::Track>(*catalog):std::span<const LocalMusic::Track>{};
+        const auto tracks=testInput?testInput->tracks:(catalog?std::span<const LocalMusic::Track>(*catalog):std::span<const LocalMusic::Track>{});
         applyRoomState(tracks,catalog!=nullptr);
         if(mode_==Jukebox::Mode::Host && music_.finished(hostCommand_)) {
             hostCommand_=0; host_.select({},nowMs());
         }
         const HudViewport view(window);
-        const bool focused=glfwGetWindowAttrib(window,GLFW_FOCUSED)!=0;
-        auto in=input(window);
+        const bool focused=testInput || glfwGetWindowAttrib(window,GLFW_FOCUSED)!=0;
+        auto in=testInput?testInput->keys:input(window);
         if(menu_.panel() && view.hasPointer()) {
             std::array<std::string,Menu::maxActions> text;
             std::array<std::string_view,Menu::maxActions> labels;
@@ -100,7 +104,7 @@ public:
             const int old=glfwGetInputMode(window,GLFW_CURSOR);
             if(const auto opened=menu_.open(Jukebox::panel(tracks,mode_),old==GLFW_CURSOR_DISABLED?Menu::Cursor::Captured:
                     old==GLFW_CURSOR_HIDDEN?Menu::Cursor::Hidden:Menu::Cursor::Normal,in)) {
-                result=*opened; cursor(window,result.cursor);
+                menuStation_=station; result=*opened; cursor(window,result.cursor);
             }
         }
         if(result.activated==Jukebox::close) {
@@ -116,8 +120,10 @@ public:
         } else if(result.activated && *result.activated>=Jukebox::firstTrack) {
             const auto item=*result.activated-Jukebox::firstTrack+1;
             if(item<=tracks.size() && mode_!=Jukebox::Mode::Guest &&
-               (mode_==Jukebox::Mode::Solo || (!tracks[item-1].id.empty() && host_.select(tracks[item-1].id,nowMs()))))
-                hostCommand_=music_.request(item);
+               (mode_==Jukebox::Mode::Solo || (!tracks[item-1].id.empty() && host_.select(tracks[item-1].id,nowMs(),menuStation_)))) {
+                playingStation_=menuStation_;
+                if(!testInput) hostCommand_=music_.request(item);
+            }
         }
         if(const auto* panel=menu_.panel()) {
             using Tone=NeutralHud::Tone;

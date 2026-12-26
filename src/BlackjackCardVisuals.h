@@ -1,0 +1,125 @@
+#pragma once
+#include "BlackjackCardLayout.h"
+#include "CardMotion.h"
+#include "TableProps.h"
+#include <glm/gtc/matrix_transform.hpp>
+#include <optional>
+
+namespace Poker3D {
+class BlackjackCardVisuals {
+    using Obj=Caldera::Engine::CalderaObject;
+    using Pose=BlackjackCards::Pose;
+    using MotionPose=CardMotion::Pose;
+    using Targets=std::array<CardMotion::Target,108>;
+    struct Meshes {std::uint32_t top=INVALID_ID,back=INVALID_ID;};
+    struct Layer {
+        std::optional<Obj> top,back;
+        unsigned code=BlackjackCards::invalid;
+        void reset() {
+            if(top) top->destroy();
+            if(back) back->destroy();
+            top.reset();back.reset();code=BlackjackCards::invalid;
+        }
+    };
+    std::array<Meshes,BlackjackCards::faceDown+1> meshes_{};
+    std::uint32_t atlas_=INVALID_ID,back_=INVALID_ID,faceUpBase_=INVALID_ID;
+    std::array<std::array<Layer,2>,108> layers_{};
+    CardMotion::Track<108> motion_;
+    std::uint64_t round_=1,revision_=0;
+    static MotionPose anchor(Pose p) {return {p.x,p.y,p.z,std::atan2(-p.rightZ,p.rightX)};}
+    static constexpr MotionPose shoe{.65f,.808f,-.29f,0};
+    static constexpr MotionPose discard{-.65f,.809f,-.29f,0};
+
+    void render(Caldera::Engine::Engine& e,Layer& layer,const CardMotion::Sample& sample,glm::vec3 origin) {
+        if(!sample.visible()){
+            if(layer.top) layer.reset();
+            return;
+        }
+        constexpr char atlas[]="poker3d-holdem-atlas.png", back[]="poker3d-card-back.png";
+        const bool hidden=sample.surface!=CardMotion::Surface::Face || sample.face==0 || sample.face>52;
+        const unsigned code=hidden?BlackjackCards::faceDown:unsigned(sample.face)-1u;
+        if(back_==INVALID_ID) back_=e.addTexture(back);
+        if(!hidden && atlas_==INVALID_ID) atlas_=e.addTexture(atlas);
+        auto& m=meshes_.at(code);
+        if(m.top==INVALID_ID) {
+            tableProps::Batches b;
+            if(hidden) {
+                // This object has no rank/suit or concealed face on its underside.
+                tableProps::card(b,{},0,back,false);
+            } else {
+                const auto col=code%13,row=code/13;
+                const glm::vec4 tile{(152.f*col+1.5f)/2048.f,(212.f*row+1.5f)/1024.f,149.f/2048.f,209.f/1024.f};
+                tableProps::card(b,{},0,atlas,false,tile);
+                if(faceUpBase_==INVALID_ID) {
+                    const auto& base=b.at(back);
+                    faceUpBase_=e.addMesh(base.vertices,base.indices);
+                }
+                m.back=faceUpBase_;
+            }
+            const auto& top=b.at(hidden?back:atlas);
+            m.top=e.addMesh(top.vertices,top.indices);
+        }
+        auto ensure=[&](std::optional<Obj>& o,std::uint32_t mesh,std::uint32_t tex) {
+            if(mesh==INVALID_ID||tex==INVALID_ID) throw std::runtime_error("Blackjack card asset unavailable");
+            o.emplace(e.addObject(mesh,tex));
+        };
+        if(layer.code!=code) {
+            layer.reset();
+            ensure(layer.top,m.top,hidden?back_:atlas_);
+            if(!hidden) ensure(layer.back,m.back,back_);
+            layer.code=code;
+        }
+        const auto& p=sample.pose;
+        // Rotate around the card's center, not its lower corner. Keep a lifted
+        // clearance over the felt while rolling through the edge-on midpoint.
+        const auto offset=.0315f*std::sin(sample.roll);
+        auto matrix=glm::translate(glm::mat4(1.f),origin+glm::vec3(p.x,p.y+offset,p.z));
+        matrix=glm::rotate(matrix,p.yaw,glm::vec3(0,1,0));
+        matrix=glm::rotate(matrix,sample.roll,glm::vec3(0,0,1));
+        layer.top->setModelMatrix(matrix);
+        if(layer.back) layer.back->setModelMatrix(matrix);
+    }
+public:
+    void clear() {
+        for(auto& perCard:layers_) for(auto& layer:perCard) if(layer.top || layer.back) layer.reset();
+        motion_.clear();round_=1;revision_=0;
+    }
+    void sync(Caldera::Engine::Engine& e,glm::vec3 origin,unsigned seat,const BlackjackRound& round,
+              bool accepted,bool newRound,float dt) {
+        using namespace BlackjackCards;
+        if(seat>=seats.size() || round.phase()==BlackjackRound::Phase::Ready) return;
+        if(!revision_) motion_.observe({round_,++revision_},{},shoe,discard,CardMotion::Observe::Baseline);
+        if(accepted || revision_==1) {
+            Targets next{};
+            auto set=[&](unsigned index,unsigned code,Pose p,unsigned order) {
+                if(code==invalid) return;
+                const bool hidden=code==faceDown;
+                next.at(index)={hidden?CardMotion::Surface::Back:CardMotion::Surface::Face,
+                                static_cast<std::uint8_t>(hidden?0u:code+1u),anchor(p),order};
+            };
+            const bool split=round.handCount()==2;
+            for(int h=0;h<round.handCount();++h) {
+                const auto& hand=round.hand(h);
+                for(int i=0;i<hand.size;++i) {
+                    const unsigned n=unsigned(i);
+                    set(seat*24u+unsigned(h)*12u+n,face(hand.cards[i]),player(seat,unsigned(h),split,n),
+                        h? n+1u : n<2 ? 2u*n : 4u+n-2u);
+                }
+            }
+            for(int i=0;i<round.dealerCardCount();++i) {
+                const unsigned n=unsigned(i);
+                set(96u+n,face(round.dealerCard(i)),dealer(n),n<2?2u*n+1u:n+2u);
+            }
+            if(round.phase()==BlackjackRound::Phase::Playing) set(97u,faceDown,dealer(1),3);
+            if(newRound && revision_>1) ++round_;
+            motion_.observe({round_,++revision_},next,shoe,discard);
+        }
+        motion_.tick(dt);
+        for(unsigned i=0;i<layers_.size();++i) {
+            const auto pair=motion_.sample(i);
+            render(e,layers_[i][0],pair.card,origin);
+            render(e,layers_[i][1],pair.collecting,origin);
+        }
+    }
+};
+}

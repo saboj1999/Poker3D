@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <optional>
+#include <span>
 #include "CasinoGameplayLayout.h"
 
 namespace Poker3D::CasinoInteriorStairs {
@@ -51,10 +52,40 @@ inline bool guardBlocks(glm::vec3 p,float feet,Rejection* rejection) {
     return false;
 }
 
+inline bool wallBlocks(glm::vec3 p,std::span<const UpperWall> walls,const char* label,Rejection* rejection) {
+
+    constexpr float radius=.20f;
+    for(const auto& b:walls) {
+        if(p.x<std::min(b.ax,b.bx)-radius || p.x>std::max(b.ax,b.bx)+radius ||
+           p.z<std::min(b.az,b.bz)-radius || p.z>std::max(b.az,b.bz)+radius) continue;
+        const float dx=b.bx-b.ax,dz=b.bz-b.az;
+        const float t=std::clamp(((p.x-b.ax)*dx+(p.z-b.az)*dz)/(dx*dx+dz*dz),0.f,1.f);
+        const float x=p.x-b.ax-t*dx,z=p.z-b.az-t*dz;
+        if(x*x+z*z<radius*radius) {
+            if(rejection) *rejection={label,b.id};
+            return true;
+        }
+    }
+    return false;
+}
+
 // The existing planar bake excludes a clearance band before the first riser.
 // Bridge that band only along the actual lobby-facing bottom of the grand stair.
 inline bool toeApron(const glm::vec3& shell) {
     return std::abs(shell.x)<2.65f && shell.z>=6.80f && shell.z<7.52f;
+}
+
+inline bool secondaryToe(glm::vec3 shell) {
+    if(shell.x>=-38.f || !surfaceAt(shell.x,shell.z,gradeRows,gradeRuns)) return false;
+    // The old flat mask leaves a strip before this west-leading flight.
+    // Permit only the physically present floor adjoining its actual first tread.
+    bool besideFirstTread=false;
+    for(const float dx:{0.f,.08f,.16f,.24f,.32f,.40f,.48f}) {
+        const float h=surfaceAt(shell.x-dx,shell.z,stairRows,stairRuns);
+        if(h>.16f && h<.18f) {besideFirstTread=true;break;}
+    }
+    return besideFirstTread && !guardBlocks(shell,0.f,nullptr) &&
+        !wallBlocks(shell,lowerWalls,"authored approach wall",nullptr);
 }
 
 inline std::optional<glm::vec3> supportDetailed(glm::vec3 previousEye,glm::vec3 candidate,Rejection* reason) {
@@ -64,19 +95,19 @@ inline std::optional<glm::vec3> supportDetailed(glm::vec3 previousEye,glm::vec3 
     const auto shell=candidate-CasinoGameplayLayout::shellOrigin;
     const float h=treadAt(shell.x,shell.z,old);
     if(h>0.f && std::abs(h-old)<=maxRise) {
-        if(guardBlocks(shell,h,reason)) return {};
+        if(guardBlocks(shell,h,reason) || (h>=5.43f && wallBlocks(shell,upperWalls,"authored upper wall",reason))) return {};
         for(const auto off : {glm::vec2{keepAway,0.f},glm::vec2{-keepAway,0.f},
                               glm::vec2{0.f,keepAway},glm::vec2{0.f,-keepAway}}) {
             const auto x=shell.x+off.x,z=shell.z+off.y;
             const float near=treadAt(x,z,h);
             if(near>0.f && std::abs(near-h)<.355f) continue;
-            if(h<=.175f && toeApron({x,0.f,z})) continue;
+            if(h<=.175f && (toeApron({x,0.f,z})||secondaryToe({x,0.f,z}))) continue;
             if(reason) *reason={"unsupported body clearance",0};
             return {};
         }
         return glm::vec3{candidate.x,eyeHeight+h,candidate.z};
     }
-    if(std::abs(old)<=maxRise && (CasinoGameplayLayout::permitsFeet(candidate)||toeApron(shell)))
+    if(std::abs(old)<=maxRise && (CasinoGameplayLayout::permitsFeet(candidate)||toeApron(shell)||secondaryToe(shell)))
         return glm::vec3{candidate.x,eyeHeight,candidate.z};
     if(reason) *reason={h>0.f ? "unsupported rise/drop" : "outside authored support",0};
     return {};
@@ -104,7 +135,7 @@ inline std::optional<float> advertisedGround(glm::vec3 root,unsigned motion,floa
     const float claimed=root.y-.70f*t*(2.f-t);
     if(claimed<-.065f || claimed>5.505f) return {};
     const auto shell=root-CasinoGameplayLayout::shellOrigin;
-    if(std::abs(claimed)<.065f && (CasinoGameplayLayout::permitsFeet(root)||toeApron(shell))) return 0.f;
+    if(std::abs(claimed)<.065f && (CasinoGameplayLayout::permitsFeet(root)||toeApron(shell)||secondaryToe(shell))) return 0.f;
     const float tread=treadAt(shell.x,shell.z,claimed);
     if(motion==3u || tread<=0.f || std::abs(tread-claimed)>.065f) return {};
     auto eye=root;eye.y=tread+eyeHeight;

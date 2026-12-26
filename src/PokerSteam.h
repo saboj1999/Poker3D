@@ -1,5 +1,7 @@
 #pragma once
+#include <memory>
 #include "CatWire.h"
+#include "CasinoTableWire.h"
 #include "LobbyPolicy.h"
 #include "PokerWire.h"
 #include "PokerPhase2.h"
@@ -91,6 +93,18 @@ public:
         playerPayload=std::move(player);
         hostPayload=std::move(host);
     }
+    using CasinoPlayerPayload = std::function<void(unsigned,const CasinoTableWire::Intent&)>;
+    using CasinoHostPayload = std::function<void(const CasinoTableWire::State&)>;
+    void setCasinoTableHandlers(CasinoPlayerPayload guest, CasinoHostPayload host) {
+        casinoPlayerPayload=std::move(guest);
+        casinoHostPayload=std::move(host);
+    }
+    bool sendCasinoTableIntent(const CasinoTableWire::Intent& x) {
+        return sendTableIntent(CasinoTableWire::encodeIntent(x));
+    }
+    bool sendCasinoTableState(unsigned slot,const CasinoTableWire::State& x) {
+        return x.recipient==slot && sendTableState(slot,CasinoTableWire::encodeState(x));
+    }
     void setSeatLock(std::function<bool()> lock) { seatsLocked=std::move(lock); }
     void setPeerDeparture(std::function<void(unsigned)> handler) { peerDeparture=std::move(handler); }
     void setSeatsChanged(std::function<void()> handler) { seatsChanged=std::move(handler); }
@@ -155,7 +169,36 @@ public:
             send(upstream, encodePose(own), k_nSteamNetworkingSend_UnreliableNoDelay);
         }
     }
-    static bool loopbackTest() {
+    // Hidden app fixture only: no listen endpoint, SteamID or invitation.
+    static std::unique_ptr<SteamRoom> hiddenCardHost(HSteamNetConnection& guest) {
+        auto room=std::unique_ptr<SteamRoom>(new SteamRoom);
+        if(!SteamAPI_Init()) return {};
+        room->initialized=true;
+        if(!SteamUtils() || SteamUtils()->GetAppID()!=480) return {};
+        room->hosting=true; room->localSlot=0;
+        room->sockets=SteamNetworkingSockets();
+        if(!room->sockets) return {};
+        room->group=room->sockets->CreatePollGroup();
+        if(!room->group || !room->sockets->CreateSocketPair(&room->peers[1],&guest,false,nullptr,nullptr) ||
+           !room->sockets->SetConnectionPollGroup(room->peers[1],room->group) ||
+           !room->send(guest,hello(),k_nSteamNetworkingSend_ReliableNoNagle)) {
+            if(guest) room->sockets->CloseConnection(guest,0,nullptr,false);
+            guest=0; return {};
+        }
+        return room;
+    }
+    // Takes only the local peer handle minted by hiddenCardHost. The host
+    // owns SteamAPI lifetime, the guest owns this side of the socket.
+    static std::unique_ptr<SteamRoom> hiddenCardClient(HSteamNetConnection& peer) {
+        if(!peer || !SteamNetworkingSockets()) return {};
+        auto client=std::unique_ptr<SteamRoom>(new SteamRoom);
+        client->sockets=SteamNetworkingSockets();
+        client->upstream=std::exchange(peer,0);
+        client->joinDeadline=std::chrono::steady_clock::now()+std::chrono::seconds(5);
+        return client;
+    }
+    using LoopbackCards=bool(*)(SteamRoom&, ISteamNetworkingSockets&, const std::array<HSteamNetConnection,capacity>&);
+    static bool loopbackTest(LoopbackCards checkCards=nullptr) {
         SteamRoom host;
         host.hosting=true; host.localSlot=0; host.sockets=SteamNetworkingSockets();
         if(!host.sockets) return false;
@@ -355,7 +398,7 @@ public:
             }
             if(table.active() || table.snapshot(0).street!=Street::Complete || !snapshots(false)) return false;
         }
-        if(launches<8) return false;
+        if(launches<8 || (checkCards && !checkCards(host,*host.sockets,guests.handles))) return false;
 
         // Roulette commands use the same builder and Steam reliable packet route as the room.
         namespace RW=Poker3D::RouletteWire;
@@ -456,7 +499,9 @@ private:
     unsigned configuredTables=1;
     std::function<bool(unsigned,unsigned,unsigned,const Pose&)> seatClaimCheck;
     std::function<bool(unsigned,Pose,Pose)> poseAdmission_;
-    static constexpr std::size_t MaxTablePacket=512;
+    CasinoPlayerPayload casinoPlayerPayload;
+    CasinoHostPayload casinoHostPayload;
+    static constexpr std::size_t MaxTablePacket=CasinoTableWire::transportLimit;
     PlayerPayload playerPayload;
     HostPayload hostPayload;
     std::function<bool()> seatsLocked;
@@ -614,7 +659,9 @@ private:
                             if(TableSeatWire::decodeRequest(payload,key)) {
                                 if(!applySeatRequest(i,key))
                                     send(peers[i],TableSeatWire::encodeState(seatState.keys),k_nSteamNetworkingSend_Reliable);
-                            } else if(playerPayload) playerPayload(i,payload);
+                            } else if(!CasinoTableWire::routeGuest(payload,i,[&](unsigned slot,const CasinoTableWire::Intent& x) {
+                                if(casinoPlayerPayload) casinoPlayerPayload(slot,x);
+                            }) && playerPayload) playerPayload(i,payload);
                         }
                         break;
                     }
@@ -632,7 +679,9 @@ private:
                         if(!TableSeatWire::decodeState(payload,seatState.keys)) {
                             if(msg->m_nMessageNumber>receivedSeq[0] && decodeRoom(payload,room))
                                 receivedSeq[0]=msg->m_nMessageNumber;
-                            else if(hostPayload) hostPayload(payload);
+                            else if(!CasinoTableWire::routeHost(payload,localSlot,[&](const CasinoTableWire::State& x) {
+                                if(casinoHostPayload) casinoHostPayload(x);
+                            }) && hostPayload) hostPayload(payload);
                         }
                     }
                 }

@@ -25,13 +25,14 @@ namespace Poker3D {
 class HoldemPlay {
 public:
     HoldemPlay(Caldera::Engine::Engine& e,Caldera::Core::Window& w,NeutralHud& hud,
-               const std::array<SeatTrigger,4>& seats,bool together,bool smoke,TableVisualAnchor layout={})
-      :window(w),engine(e),hud_(hud),layout_(layout),table(e,layout),chips(e,layout),anchors(seats),together_(together),smoke_(smoke),
+               const std::array<SeatTrigger,4>& seats,bool together,bool smoke,TableVisualAnchor layout={},bool deferFirstHand=false)
+      :window(w),engine(e),hud_(hud),layout_(layout),table(e,layout),chips(e,layout),anchors(seats),together_(together),smoke_(smoke),waitingForFirstSeat_(deferFirstHand),
        token(std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())) {
         window.setTitleFPSEnabled(false);
         std::cout << "LOCAL PLAY-CHIP HOLD'EM | C check/call, R bet/raise, Up/Down size, F fold, A all-in, N next hand.\n"
                   << (together_ ? "Seat 2 is reserved for Spot; seats 3 and 4 are bots.\n" : "Seats 2Ã¢â‚¬â€œ4 are bots.\n") << std::flush;
-        start();
+        if(waitingForFirstSeat_) {updatePeople();table.refreshBankroll(game);}
+        else start();
     }
     void tick(float dt,const std::function<float(int)>& key,bool controlsEnabled,bool tableSeated) {
         if(controlsEnabled_!=controlsEnabled || tableSeated_!=tableSeated) {
@@ -50,7 +51,10 @@ public:
         const bool up=edge(GLFW_KEY_UP,lastUp), down=edge(GLFW_KEY_DOWN,lastDown), next=edge(GLFW_KEY_N,lastNext);
         if(turnNotice_.observe(localActing(),static_cast<int>(game.street)) && !smoke_) playLocalTurnCue();
         if(!game.inHand()) {
-            if(next && controlsEnabled && pause<=0.f) start();
+            if(controlsEnabled && pause<=0.f && (next || (waitingForFirstSeat_ && tableSeated))) {
+                start();
+                waitingForFirstSeat_=!game.inHand() && waitingForFirstSeat_;
+            }
             return;
         }
         if(pause>0.f) return;
@@ -126,6 +130,7 @@ private:
     Net::Room people{};
     Holdem game;
     bool together_,smoke_,catChecked_=false;
+    bool waitingForFirstSeat_=false;
     std::string token;
     unsigned revision=0,observedBoard=0;
     int sb=-1,bb=-1,raiseTo=0,lastPot=0,paidPot=0;
@@ -159,6 +164,13 @@ private:
         return "";
     }
 
+    void updatePeople() {
+        for(std::size_t i=0;i<anchors.size();++i) {
+            const auto p=anchors[i].anchor;
+            const auto world=layout_.world({p.x,0.f,p.z});
+            people[i]={world.x,world.y,world.z,std::atan2(-p.x,-p.z),1.f,static_cast<std::uint8_t>(Motion::Sit),true};
+        }
+    }
     void start() {
         // A cashier cash-out must not mint a new stack on the next hand.
         if(!together_ && !smoke_) {
@@ -172,7 +184,7 @@ private:
         }
         if(!(smoke_ ? game.startHand(4821u) : game.startHand())) return;
         ++handNumber_;
-        catChecked_=false; chips.clear(); table.resetMuck(); priorCommitted={};observedBoard=0;paidPot=0;lastPot=0;
+        catChecked_=false; chips.clear(); table.beginVisualHand(true); priorCommitted={};observedBoard=0;paidPot=0;lastPot=0;
         const auto find=[&](int after){
             for(int n=1;n<=4;++n){const int i=(after+n)%4;if(game.players[i].hole[0].rank>=2)return i;}
             return -1;
@@ -180,11 +192,7 @@ private:
         const auto count=std::count_if(game.players.begin(),game.players.end(),[](const auto& p){return p.hole[0].rank>=2;});
         sb=count==2 ? game.dealer : find(game.dealer);
         bb=find(sb);
-        for(std::size_t i=0;i<anchors.size();++i) {
-            const auto p=anchors[i].anchor;
-            const auto world=layout_.world({p.x,0.f,p.z});
-            people[i]={world.x,world.y,world.z,std::atan2(-p.x,-p.z),1.f,static_cast<std::uint8_t>(Motion::Sit),true};
-        }
+        updatePeople();
         if(!smoke_) playEffect("deal");
         notice="Blinds posted";
         std::cout << "New hand: D=P" << game.dealer+1 << " SB=P" << sb+1 << " BB=P" << bb+1 << "\n";
@@ -254,16 +262,17 @@ private:
         std::string turn=streetName(game.street);
         if(done) turn+="  "+notice;
         else if(game.actor>=0) {
-            turn+="  Turn: P"+std::to_string(game.actor+1);
+            turn+="  Turn P"+std::to_string(game.actor+1);
             if(smoke_) turn+=" (auto)";
             else if(game.actor==0) turn+=" (you)";
             else if(together_ && game.actor==1) turn+=" (Spot)";
             else turn+=" (bot)";
         }
-        setPokerTableStatus(hud_,"holdem",tableSeated_,done,done ? paidPot : lastPot,std::move(turn));
+        setPokerTableStatus(hud_,"holdem",tableSeated_,done,done ? paidPot : lastPot,std::move(turn),
+                            !done && game.actor>=0,std::to_string(handNumber_)+"/"+std::to_string(controlsEnabled_));
         std::string keys;
         if(controlsEnabled_ && !smoke_ && pause<=0.f) {
-            if(done) keys="N next hand";
+            if(done) keys="N next";
             else if(game.inHand() && game.actor==0) {
                 const auto& me=game.players[0];
                 const int call=game.toCall();
@@ -273,18 +282,18 @@ private:
                     keys+=(me.bet+call>0 ? "   R raise to " : "   R bet ");
                     keys+=std::to_string(raiseTo);
                     keys+="\n";
-                    if(raiseTo<me.bet+me.stack) keys+="Up increase   ";
-                    if(raiseTo>game.minRaiseTo()) keys+="Down decrease   ";
+                    if(raiseTo<me.bet+me.stack) keys+="Up +   ";
+                    if(raiseTo>game.minRaiseTo()) keys+="Down -   ";
                     keys+="A all-in";
                 }
             }
         }
         hud_.set("holdem.actions",keys,HudAnchor::BottomLeft,24.f,-72.f);
         std::string views;
-        if(controlsEnabled_ && !smoke_ && hasOwnCards()) views="Hold H: Your cards";
+        if(controlsEnabled_ && !smoke_ && hasOwnCards()) views="Hold H: Hand";
         if(controlsEnabled_ && !smoke_ && hasBoardCards()) {
             if(!views.empty()) views+="   ";
-            views+="Hold K: Community cards";
+            views+="Hold K: Board";
         }
         hud_.set("holdem.views",views,HudAnchor::BottomRight,-24.f,-24.f,NeutralHud::Tone::Muted);
 #endif

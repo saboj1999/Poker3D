@@ -89,7 +89,7 @@ inline void chip(Batches& batches,glm::vec3 origin,float angle,const char* color
     }
 }
 
-inline void place(Caldera::Engine::Engine& engine,bool displaySample=true,glm::vec3 origin={}) {
+inline void place(Caldera::Engine::Engine& engine,bool displaySample=true,glm::vec3 origin={},bool regularV007=false) {
     Batches b;
     constexpr char spades[]="poker3d-card-ace-spade.png";
     constexpr char hearts[]="poker3d-card-ace-heart.png";
@@ -119,15 +119,15 @@ inline void place(Caldera::Engine::Engine& engine,bool displaySample=true,glm::v
         {"blue",-.167f,-.455f,19}, {"emerald",-.124f,-.452f,16},
         {"violet",-.065f,-.452f,17}, {"charcoal",-.017f,-.448f,14}
     }};
-    constexpr float chipPocketFloor=.7392f;
+    const float chipPocketFloor=regularV007 ? .7462f : .7392f;
     for(const auto& roll:dealerRolls) for(unsigned i=0;i<roll.count;++i)
-        chip(b,{roll.x,chipPocketFloor+chipR,roll.z+chipT*i},.08f*static_cast<float>(i%4),roll.name,true);
+        chip(b,{roll.x,chipPocketFloor+chipR,(regularV007 ? -.442f : roll.z)+chipT*i},.08f*static_cast<float>(i%4),roll.name,true);
 
     constexpr std::array<float,3> deckCenters{.117f,.211f,.305f};
     constexpr std::array<unsigned,3> deckSizes{41,34,44};
     for(unsigned well=0;well<deckCenters.size();++well) for(unsigned i=0;i<deckSizes[well];++i) {
         const float shift=i%2 ? .00035f : -.00035f;
-        card(b,{deckCenters[well]+shift,.7402f+cardT*i,-.406f},.021f*(static_cast<int>(well)-1),
+        card(b,{deckCenters[well]+shift,(regularV007 ? .7462f : .7402f)+cardT*i,-.406f},.021f*(static_cast<int>(well)-1),
              spades,true);
     }
     for(auto& [texture,data]:b) {

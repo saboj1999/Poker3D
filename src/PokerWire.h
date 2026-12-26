@@ -1,5 +1,6 @@
 #pragma once
 #include "CasinoExteriorBounds.h"
+#include "PrizeCatalog.h"
 #include <algorithm>
 #include <array>
 #include <bit>
@@ -11,13 +12,19 @@
 
 namespace Poker3D::Net {
 constexpr unsigned capacity = 4;
-constexpr std::string_view magic("P3D\x17",4);
+constexpr std::string_view magic("P3D\x1A",4);
 enum class Msg : std::uint8_t { Assign=1, Pose=2, Snapshot=3, SeatRequest=4, SeatSnapshot=5, Hello=8, RouletteState=24 };
 // Signed [-127,127] axes relative to the seated torso. -128 is reserved.
 struct SeatLook { std::int8_t yaw{},pitch{}; };
 inline constexpr std::uint8_t seatedPoseMotion=3;
 enum class PoseScene : std::uint8_t { Legacy, Exterior, Interior };
 enum class EquippedVisual : std::uint8_t { Empty, TestCube, RubberDuck };
+inline constexpr EquippedVisual visualFor(PrizeKind kind) {
+    return kind==PrizeKind::Count?EquippedVisual::Empty:static_cast<EquippedVisual>(1+static_cast<unsigned>(kind));
+}
+inline constexpr PrizeKind kindFor(EquippedVisual visual) {
+    return visual==EquippedVisual::Empty?PrizeKind::Count:static_cast<PrizeKind>(static_cast<unsigned>(visual)-1);
+}
 struct Pose {
     float x{},y{},z{},yaw{},phase{};
     std::uint8_t motion{};
@@ -123,7 +130,7 @@ inline bool decodeRoom(std::string_view s,Room& r) {
     for(auto& p:out) {
         if(!takePose(s,p)) return false;
         const auto visual=static_cast<std::uint8_t>(s.front());
-        if(visual>static_cast<std::uint8_t>(EquippedVisual::RubberDuck) || (!p.active && visual)) return false;
+        if(visual>static_cast<std::uint8_t>(EquippedVisual::Empty)+static_cast<unsigned>(PrizeKind::Count) || (!p.active && visual)) return false;
         p.equipped=static_cast<EquippedVisual>(visual);
         s.remove_prefix(1);
     }

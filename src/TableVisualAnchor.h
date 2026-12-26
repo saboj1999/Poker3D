@@ -8,6 +8,7 @@ namespace Poker3D {
 // not the center of the felt or a seat. Rotation belongs in a later pass.
 struct TableVisualAnchor {
     glm::vec3 origin{};
+    bool regularV007=false; // presentation-only: leave the legacy room props unchanged
     constexpr glm::vec3 world(glm::vec3 local) const { return local+origin; }
     constexpr glm::vec3 local(glm::vec3 worldPoint) const { return worldPoint-origin; }
 };

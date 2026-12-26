@@ -7,6 +7,9 @@ struct PlayerVitals {
     static constexpr float maximum=100.f, sprintDrain=1.f, staminaRegen=19.f,
                            regenDelay=.65f, restartThreshold=25.f;
     float health() const noexcept { return health_; }
+    void syncHealth(float value) noexcept {
+        if(std::isfinite(value)) health_=std::clamp(value,0.f,maximum);
+    }
     float stamina() const noexcept { return stamina_; }
     bool exhausted() const noexcept { return exhausted_; }
     void damage(float amount) noexcept {

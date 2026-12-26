@@ -147,8 +147,8 @@ public:
             bar_.set("inventory.help",prizes->inventory().held(local)?"I: Inventory   G: Throw":"I: Inventory",
                      HudAnchor::Center,0.f,478.f,Tone::Muted);
             if(active()) {
-                panel_.set("inventory.title","Inventory / Backpack",HudAnchor::Center,0.f,-327.f,Tone::Emphasis);
-                panel_.set("inventory.help","Drag items to move or swap / 1-5 swaps a selected backpack cell",HudAnchor::Center,0.f,-270.f,Tone::Muted);
+                panel_.set("inventory.title","Backpack",HudAnchor::Center,0.f,-327.f,Tone::Emphasis);
+                panel_.set("inventory.help","Drag: Move / Swap   1-5: Swap selected cell",HudAnchor::Center,0.f,-270.f,Tone::Muted);
                 panel_.set("inventory.close","Close",HudAnchor::Center,0.f,closeY,Tone::Emphasis);
                 const auto& state=prizes->inventory();
                 if(drag_&&drag_->id && drag_->id==instance(state,drag_->source)) ghost=item(state,drag_->source);

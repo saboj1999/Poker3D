@@ -31,7 +31,7 @@ int main(){
     auto forged=CashierWire::encodeRequest({1,D::BuyChips,cashierLotCount});
     forged.push_back(0);
     check(!CashierWire::decodeRequest(forged)&&
-          CashierWire::encodeRequest({1,D::SellChips,cashierLotCount+1}).empty(),"client appended user or chose amount");
+          CashierWire::encodeRequest({1,D::SellChips,cashierMaxLots+1}).empty(),"client appended user or exceeded lot bound");
     auto bad=CashierWire::encodeRequest({1,D::BuyChips,cashierLotCount});
     bad[3]='\x09';
     check(!CashierWire::decodeRequest(bad)&&Net::otherProtocol(bad),"old binary not rejected");
@@ -49,12 +49,22 @@ int main(){
     check(locally({2,D::SellChips,100})==R::Applied&&guest(1,{2,D::BuyChips,100})==R::Applied,
           "host sell or guest buy denied");
     check(ownerState(0).money==5000 && ownerState(1).money==5000,"buy/sell round trip");
+    check(guest(2,{1,D::BuyChips,137})==R::Applied,"variable guest buy");
+    check(ownerState(2).money==4863&&ownerState(2).chips==1137,"variable replica balances");
+    check(guest(2,{1,D::BuyChips,137})==R::AlreadyApplied&&
+          guest(2,{1,D::BuyChips,138})==R::StaleRequest,"variable replay changed amount");
+    check(guest(2,{2,D::SellChips,137})==R::Applied,"variable guest round trip");
+    check(host.submitCashier(2,{3,D::BuyChips,0},true)==R::InvalidRequest&&
+          host.submitCashier(2,{3,static_cast<D>(99),1},true)==R::InvalidRequest&&
+          host.submitCashier(2,{3,D::BuyChips,cashierMaxLots+1},true)==R::InvalidRequest,"host invalid request validation");
+    check(guest(2,{3,D::BuyChips,5001})==R::InsufficientMoney&&
+          guest(2,{3,D::BuyChips,5001})==R::InsufficientMoney,"variable denial replay");
     check(guest(1,{3,D::SellChips,100},false)==R::Unavailable &&
           ownerState(1).receipt.result==R::Unavailable,"distant guest exchanged");
     check(guest(1,{3,D::SellChips,100},true)==R::Unavailable,"denied retry applied after position changed");
     check(!host.cashierState(3)&&guest(3,{1,D::BuyChips,100})==R::InvalidRequest,
           "disconnected slot received funds");
-    check(ownerState(2).money==5000&&ownerState(2).chips==1000&&ownerState(2).receipt.sequence==0,
+    check(ownerState(2).money==5000&&ownerState(2).chips==1000&&ownerState(2).receipt.sequence==3,
           "other guest saw owner money/receipt");
     check(encodeSnapshot(host.snapshot(2))==beforeObserved && host.snapshot(2).players[1].stack==0,
           "standing cashier changes leaked into another recipient's table packet");

@@ -31,6 +31,19 @@ tracks that you are authorized to use. Neither music nor the optional painting
 texture is copied by the asset installer. Do not commit privately supplied art,
 generated pose caches, tracks, or distributor bundles.
 
+## Deco playtest runtime assets
+
+For the Deco casino, use an already-authorized, prepared runtime folder from
+that exact build. It uses the v031 interior, updated regular tables, bar glass,
+and the Deco HUD. This art and optional Gunther cache are not included in Git.
+Do not substitute v027 files when using this manifest.
+
+    ./tools/Install-LocalCasinoAssets.ps1 -Deco -AuthorizedRuntimeRoot <prepared-runtime-folder> -GameRoot <built-runtime-folder> -IncludeGunther
+
+The manifest documents relative paths and checksums only. It does not download
+anything or provision songs, private launchers, optional paintings, developer
+SDKs, or executables. Use the local jukebox setup for authorized music.
+
 ## Current renderer options
 
 Use the matching CAL-129/CAL-134 material SDK for imported transparency and

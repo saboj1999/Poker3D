@@ -35,9 +35,15 @@ public:
     bool canPick(bool spinning) const noexcept {
         return open_ && !spinning && modal_>=.98f && wheel_<=.02f;
     }
-    Pose compose(const Pose& seat,glm::vec3 betEye,glm::vec3 wheelCenter) const noexcept {
+    Pose compose(const Pose& seat,glm::vec3 betEye,glm::vec3 wheelCenter,
+                 float aspect=16.f/9.f) const noexcept {
         if(modal_<=0.f)return seat;
-        const Pose bet{betEye,-90.f,-89.8f,50.f};
+        // Tighten only the betting view. Preserve horizontal coverage below 4:3,
+        // using the same framebuffer aspect as projection and pointer picking.
+        if(!std::isfinite(aspect) || aspect<=0.f) aspect=4.f/3.f;
+        const float tangent=std::tan(glm::radians(46.f)*.5f)*
+            std::max(1.f,(4.f/3.f)/aspect);
+        const Pose bet{betEye,-90.f,-89.8f,glm::degrees(2.f*std::atan(tangent))};
         constexpr float radius=.66f;
         const float heading=1.20f+orbit_;
         const glm::vec3 eye=wheelCenter+glm::vec3(std::cos(heading)*radius,1.05f,std::sin(heading)*radius);

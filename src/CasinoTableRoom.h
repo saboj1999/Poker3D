@@ -1,0 +1,341 @@
+#pragma once
+#include "BaccaratHostRound.h"
+#include "BlackjackHostTable.h"
+#include "CasinoTableWire.h"
+#include "RoomPokerTables.h"
+#include <optional>
+
+namespace Poker3D::CasinoRoom {
+namespace CG=CasinoTable;
+namespace CW=CasinoTableWire;
+using CG::Serial;
+using Baccarat::WalletResult;
+using Time=std::int64_t;
+using BJ=BlackjackHostTable;
+inline constexpr CG::Key baccaratKey{CG::Game::Baccarat,0},blackjackKey{CG::Game::Blackjack,0};
+inline constexpr unsigned chairs=4;
+inline constexpr Time blackjackBettingMs=15000,blackjackTurnMs=20000,resultMs=5000;
+inline constexpr unsigned gameIndex(CG::Key k) {return k.game==CG::Game::Baccarat?0u:k.game==CG::Game::Blackjack?1u:2u;}
+inline constexpr unsigned replicaIndex(CG::Key k) {return k.valid()?2u*k.table+gameIndex(k):4u;}
+inline constexpr std::array<CG::Key,2> keys{baccaratKey,blackjackKey};
+inline constexpr std::array<CG::Key,4> allKeys{baccaratKey,blackjackKey,
+    CG::Key{CG::Game::Baccarat,1},CG::Key{CG::Game::Blackjack,1}};
+struct Seat {
+    CG::Key key{};
+    unsigned chair{};
+    CG::SeatToken token{};
+};
+
+// This is a view/bridge of the existing room ledger. No balance copy or second wallet.
+// The only numerical write calls the room's existing checked external-stack method,
+// which refreshes Hold'em tables and the recipient cashier/wallet stream.
+class SharedWallet {
+    Phase2::RoomPokerTables& room_;
+    const CG::PeerSessions& peers_;
+public:
+    SharedWallet(Phase2::RoomPokerTables& room,const CG::PeerSessions& peers):room_(room),peers_(peers){}
+    std::optional<int> read(unsigned peer,Serial g) const {
+        if(!peers_.active(peer,g))return {};
+        const auto state=room_.cashierState(static_cast<int>(peer));
+        return state ? std::optional{state->chips}:std::nullopt;
+    }
+    WalletResult adjust(unsigned peer,Serial g,std::int64_t delta) {
+        // A disconnected room-session wallet is retired by RoomPokerTables.
+        if(!peers_.active(peer,g))return WalletResult::Retired;
+        const auto before=read(peer,g);
+        if(!before || delta < -std::int64_t(*before) ||
+           delta > (std::numeric_limits<int>::max)()-std::int64_t(*before)) return WalletResult::Retry;
+        if(!delta)return WalletResult::Applied;
+        return room_.setRouletteChips(peer,static_cast<int>(*before+delta)) ?
+            WalletResult::Applied : WalletResult::Retry;
+    }
+    WalletResult baccarat(Baccarat::WalletOwner owner,std::int64_t delta) {
+        return adjust(owner.slot,owner.peerGeneration,delta);
+    }
+    bool blackjack(BJ::Key owner,int delta) {
+        const auto r=adjust(owner.slot,owner.peerGeneration,delta);
+        // Retired credits can never touch a replacement slot. Clearing the
+        // old escrow mirrors the already-retired room-session wallet.
+        return r==WalletResult::Applied || (r==WalletResult::Retired && delta>=0);
+    }
+};
+
+// Single threaded. Call begin/depart from actual connection lifecycle; a slot
+// index or matching Steam ID by itself is never reused as a generation.
+class Host {
+    struct Peer {
+        std::optional<Seat> seat{};
+        Serial lastSequence{};
+        std::array<std::optional<CW::State>,2> sent{};
+        std::optional<BJ::Key> blackjackAccount{};
+    };
+    CG::PeerSessions peers_;
+    SharedWallet wallet_;
+    std::array<Peer,CG::roomCapacity> rows_{};
+    CG::Key baccaratKey_,blackjackKey_;
+    std::array<CG::IntentGate,2> gates_;
+    Baccarat::HostRound bac_;
+    BJ blackjack_;
+    Time blackjackDeadline_{};
+    Serial blackjackTimerTurn_{};
+    static constexpr BJ::Key bjKey(unsigned peer,CG::SeatToken t) {
+        return {peer,t.peerGeneration,t.seatGeneration};
+    }
+    static constexpr Time after(Time now,Time delta) {
+        return now>(std::numeric_limits<Time>::max)()-delta ?
+            (std::numeric_limits<Time>::max)():now+delta;
+    }
+    static constexpr std::uint16_t remaining(Time now,Time until) {
+        if(now<0 || until<=now) return 0;
+        // Broadcast second granularity, not 60 private snapshots per second.
+        const auto ms=std::min<Time>(65000,until-now);
+        return static_cast<std::uint16_t>((ms+999)/1000*1000);
+    }
+    static constexpr CW::CardCode card(unsigned rank,unsigned suit) {
+        if(rank<2 || rank>14 || suit>=4) return 0;
+        return static_cast<CW::CardCode>(1+suit*13+rank-2);
+    }
+    static CW::Cards baccaratHand(const Baccarat::Hand& hand) {
+        CW::Cards out{};
+        out.size=static_cast<std::uint8_t>(hand.size);
+        for(unsigned i=0;i<out.size;++i) {
+            const auto c=hand.cards[i];out.value[i]=card(c.rank==1?14:c.rank,c.suit);
+        }
+        return out;
+    }
+    static CW::Cards blackjackHand(const BJ::Hand& hand,unsigned from=0) {
+        CW::Cards out{};
+        for(unsigned i=from;i<static_cast<unsigned>(hand.size);++i)
+            out.value[out.size++]=card(hand.cards[i].rank,hand.cards[i].suit);
+        return out;
+    }
+    static constexpr Baccarat::Choice choice(unsigned wire) {
+        return wire==0 ? Baccarat::Choice::Player : wire==1 ? Baccarat::Choice::Banker : Baccarat::Choice::Tie;
+    }
+    auto bjAdjust() {return [this](BJ::Key owner,int d){return wallet_.blackjack(owner,d);};}
+    auto bacAdjust() {return [this](Baccarat::WalletOwner owner,std::int64_t d){return wallet_.baccarat(owner,d);};}
+    bool removeSeat(unsigned slot) {
+        auto& row=rows_[slot];
+        if(!row.seat)return true;
+        auto s=*row.seat;
+        if(s.key==blackjackKey_ && blackjack_.leave(blackjackKey_.table,bjKey(slot,s.token),bjAdjust())!=BJ::Reject::None)
+            return false;
+        const bool released=gates_[gameIndex(s.key)].release(slot,s.token);
+        if(released)row.seat.reset();
+        return released;
+    }
+    Serial round(CG::Key k) const {return k==baccaratKey_?bac_.round():blackjack_.round();}
+    bool betsAtBlackjack() const {
+        for(const auto& seat:blackjack_.snapshot().seats)if(seat.stake)return true;
+        return false;
+    }
+    void updateBlackjackClock(BJ::Phase prior,Time now) {
+        const auto next=blackjack_.phase();
+        if(next==BJ::Phase::Betting) {
+            if(!betsAtBlackjack())blackjackDeadline_=0;
+            else if(!blackjackDeadline_)blackjackDeadline_=after(now,blackjackBettingMs);
+        } else if(next==BJ::Phase::Playing && (prior!=next || blackjackTimerTurn_!=blackjack_.turn())) {
+            blackjackTimerTurn_=blackjack_.turn();
+            blackjackDeadline_=after(now,blackjackTurnMs);
+        } else if(next==BJ::Phase::Result && prior!=next) blackjackDeadline_=after(now,resultMs);
+        else if(next==BJ::Phase::Settling)blackjackDeadline_=0;
+    }
+    bool chairFree(CG::Key key,unsigned chair)const {
+        for(const auto& row:rows_)if(row.seat && row.seat->key==key && row.seat->chair==chair)return false;
+        return true;
+    }
+public:
+    explicit Host(Phase2::RoomPokerTables& ledger,std::uint16_t table=0):wallet_(ledger,peers_),
+        baccaratKey_{CG::Game::Baccarat,table},blackjackKey_{CG::Game::Blackjack,table},
+        gates_{CG::IntentGate(baccaratKey_),CG::IntentGate(blackjackKey_)},blackjack_(table) {}
+    Host(const Host&)=delete;
+    Host& operator=(const Host&)=delete;
+    Serial connect(unsigned p) {
+        const auto generation=peers_.begin(p);
+        if(generation)rows_[p]={};
+        return generation;
+    }
+    Serial generation(unsigned p)const{return peers_.generation(p);}
+    std::optional<Seat> occupancy(unsigned peer) const {return peer<rows_.size()?rows_[peer].seat:std::nullopt;}
+    bool stand(unsigned p,Time now) {
+        if(p>=rows_.size())return false;
+        const auto old=blackjack_.phase();
+        const bool removed=removeSeat(p);
+        if(removed)updateBlackjackClock(old,now);
+        return removed;
+    }
+    bool depart(unsigned p,Serial generation,Time now) {
+        if(!peers_.depart(p,generation))return false;
+        // Retire the generation before finalizing its seat; pending results
+        // never post to a subsequently recycled transport slot.
+        const bool safe=stand(p,now);
+        rows_[p]={};
+        return safe;
+    }
+    // Eligibility is app authority: accepted interior pose within the authored
+    // seat trigger, no held Hold'em/roulette physical seat, open room state.
+    template<class Permit>
+    CG::Result consume(unsigned authenticatedSlot,const CW::Intent& x,Time now,Permit&& eligible) {
+        using Result=CG::Result;
+        const auto& st=x.stamp;
+        if(st.key!=baccaratKey_ && st.key!=blackjackKey_) return CG::Result::WrongTable;
+        const auto game=gameIndex(st.key);
+        if(game>=gates_.size())return Result::WrongTable;
+        if(!CW::valid(x) || now<0 || !peers_.active(authenticatedSlot,st.seat.peerGeneration))
+            return Result::NoSeat;
+        if(st.round!=round(st.key))return Result::WrongRound;
+        auto& peer=rows_[authenticatedSlot];
+        // One monotonic client serial per connection across BOTH tables.
+        if(st.sequence<=peer.lastSequence)return Result::Replay;
+        peer.lastSequence=st.sequence;
+        if(x.action==CW::Action::Claim) {
+            if(peer.seat || x.choiceOrChair>=chairs || !chairFree(st.key,x.choiceOrChair) ||
+               !eligible(authenticatedSlot,st.key,x.choiceOrChair))
+                return Result::RuleRejected;
+            const auto token=gates_[game].claim(authenticatedSlot,peers_);
+            if(!token)return Result::NoSeat;
+            if(st.key==blackjackKey_ && blackjack_.sit(st.key.table,bjKey(authenticatedSlot,token),x.choiceOrChair)!=BJ::Reject::None) {
+                gates_[game].release(authenticatedSlot,token);return Result::RuleRejected;
+            }
+            peer.seat=Seat{st.key,x.choiceOrChair,token};
+            if(st.key==blackjackKey_)peer.blackjackAccount=bjKey(authenticatedSlot,token);
+            return Result::Accepted;
+        }
+        if(!peer.seat || peer.seat->key!=st.key || peer.seat->token!=st.seat)return Result::NoSeat;
+        const auto old=blackjack_.phase();
+        const auto verdict=gates_[game].apply(authenticatedSlot,peers_,st,round(st.key),[&] {
+            if(x.action==CW::Action::Leave)return removeSeat(authenticatedSlot);
+            if(st.key==baccaratKey_) {
+                if(x.action==CW::Action::Clear)return bac_.clear(authenticatedSlot,st.seat,now,bacAdjust());
+                return x.action==CW::Action::Bet && bac_.bet(authenticatedSlot,st.seat,choice(x.choiceOrChair),x.chips,now,bacAdjust());
+            }
+            const auto who=bjKey(authenticatedSlot,st.seat);
+            if(x.action==CW::Action::Bet) {
+                if(blackjackDeadline_ && now>=blackjackDeadline_)return false;
+                return blackjack_.wager(st.key.table,st.round,who,x.chips,bjAdjust())==BJ::Reject::None;
+            }
+            if(blackjackDeadline_ && now>=blackjackDeadline_)return false;
+            BJ::Move move{};
+            switch(x.action) {
+            case CW::Action::Hit:move=BJ::Move::Hit;break;
+            case CW::Action::StandHand:move=BJ::Move::Stand;break;
+            case CW::Action::Double:move=BJ::Move::Double;break;
+            case CW::Action::Split:move=BJ::Move::Split;break;
+            default:return false;
+            }
+            return blackjack_.act(st.key.table,st.round,x.turn,who,move,bjAdjust())==BJ::Reject::None;
+        });
+        if(st.key==blackjackKey_)updateBlackjackClock(old,now);
+        return verdict;
+    }
+    template<class BacDeal,class BlackjackDeck>
+    void update(Time now,BacDeal&& deal,BlackjackDeck&& deck) {
+        if(now<0)return;
+        bac_.advance(now,bacAdjust(),std::forward<BacDeal>(deal));
+        const auto old=blackjack_.phase();
+        if(old==BJ::Phase::Betting && blackjackDeadline_ && now>=blackjackDeadline_) {
+            blackjack_.closeBetting(blackjackKey_.table,blackjack_.round(),deck(),bjAdjust());
+        } else if(old==BJ::Phase::Playing && blackjackDeadline_ && now>=blackjackDeadline_) {
+            blackjack_.timeout(blackjackKey_.table,blackjack_.round(),blackjack_.turn(),bjAdjust());
+        } else if(old==BJ::Phase::Settling) {
+            blackjack_.retrySettlement(bjAdjust());
+        } else if(old==BJ::Phase::Result && now>=blackjackDeadline_) {
+            blackjackDeadline_=0;
+            blackjack_.openNext();
+        }
+        updateBlackjackClock(old,now);
+    }
+    std::optional<CW::State> snapshot(unsigned to,CG::Key key,Time now) {
+        const auto generation=peers_.generation(to);
+        if(key!=baccaratKey_ && key!=blackjackKey_) return {};
+        const auto game=gameIndex(key);
+        if(!generation || game>=gates_.size())return {};
+        CW::State s{};s.key=key;s.round=round(key);s.recipient=static_cast<std::uint8_t>(to);
+        s.ownSeat.peerGeneration=generation;
+        if(const auto& seat=rows_[to].seat;seat && seat->key==key)s.ownSeat=seat->token;
+        for(unsigned p=0;p<rows_.size();++p)if(const auto& seat=rows_[p].seat;seat && seat->key==key)
+            s.occupant[seat->chair]=static_cast<std::uint8_t>(p);
+        if(key==baccaratKey_) {
+            const auto phase=bac_.stage();
+            s.phase=phase==Baccarat::Stage::Result?CW::Phase::Resolved:
+                phase==Baccarat::Stage::Betting?CW::Phase::Betting:CW::Phase::Waiting;
+            if(phase==Baccarat::Stage::Result)
+                s.baccarat={baccaratHand(bac_.result().player),baccaratHand(bac_.result().banker)};
+            s.ms=remaining(now,bac_.deadline());
+            const Baccarat::WalletOwner owner{to,generation};
+            const auto stakes=bac_.stakes(owner);
+            const auto returns=bac_.confirmedReturns(owner);
+            for(unsigned i=0;i<3;++i){s.ownStakes[i]=static_cast<std::uint32_t>(stakes[Baccarat::idx(choice(i))]);
+                s.ownReturns[i]=static_cast<std::uint32_t>(returns[Baccarat::idx(choice(i))]);}
+        } else {
+            const auto v=blackjack_.snapshot();
+            const bool resolved=v.phase==BJ::Phase::Result,playing=v.phase==BJ::Phase::Playing;
+            s.phase=resolved?CW::Phase::Resolved:v.phase==BJ::Phase::Betting ?
+                (blackjackDeadline_?CW::Phase::Betting:CW::Phase::Waiting):CW::Phase::Playing;
+            s.ms=remaining(now,blackjackDeadline_);
+            if(v.dealer.size)s.dealerUp=card(v.dealer.cards[0].rank,v.dealer.cards[0].suit);
+            if(resolved && v.dealer.size)s.revealedDealerTail=blackjackHand(v.dealer,1);
+            unsigned ownChair=BJ::noSeat;
+            if(const auto own=rows_[to].blackjackAccount;own && own->peerGeneration==generation)
+                ownChair=blackjack_.chairFor(*own);
+            for(unsigned chair=0;chair<chairs;++chair) {
+                const auto& a=v.seats[chair];
+                for(int i=0;i<a.handCount;++i)s.blackjack[chair][i]=blackjackHand(a.hands[static_cast<unsigned>(i)]);
+                if(chair!=ownChair)continue;
+                if(!a.handCount)s.ownStakes[0]=static_cast<std::uint32_t>(a.stake);
+                for(int i=0;i<a.handCount;++i) {
+                    const auto& h=a.hands[static_cast<unsigned>(i)];
+                    s.ownStakes[static_cast<unsigned>(i)]=static_cast<std::uint32_t>(h.stake);
+                    if(resolved)s.ownReturns[static_cast<unsigned>(i)]=static_cast<std::uint32_t>(h.returned);
+                }
+            }
+            s.turnSlot=playing?static_cast<std::uint8_t>(blackjack_.actorSlot()):CW::noTurn;
+            if(playing && s.turnSlot==to && ownChair<chairs && s.ownSeat) {
+                s.turn=v.turn;s.legalMask=3;s.activeHand=static_cast<std::uint8_t>(v.seats[ownChair].activeHand);
+                const auto& a=v.seats[ownChair];
+                const auto& h=a.hands[static_cast<unsigned>(a.activeHand)];
+                if(h.size==2 && wallet_.read(to,generation).value_or(0)>=h.stake) {
+                    s.legalMask|=4;
+                    if(a.handCount==1 && h.cards[0].rank==h.cards[1].rank)s.legalMask|=8;
+                }
+            }
+        }
+        auto& previous=rows_[to].sent[game];
+        s.revision=previous?previous->revision:1;
+        if(previous && s!=*previous) {
+            if(s.revision==(std::numeric_limits<Serial>::max)())return {};
+            ++s.revision;
+        }
+        if(!CW::valid(s))return {};
+        previous=s;
+        return s;
+    }
+};
+
+class Replica {
+    std::array<std::optional<CW::State>,allKeys.size()> views_{};
+    Serial sequence_{};
+    Serial generation_{};
+public:
+    bool accept(unsigned local,const CW::State& state) {
+        const auto index=replicaIndex(state.key);
+        if(index>=views_.size() || state.recipient!=local || !CW::valid(state))return false;
+        if(generation_ && state.ownSeat.peerGeneration!=generation_)return false;
+        auto& old=views_[index];
+        if(old && (state.round<old->round || state.revision<=old->revision))return false;
+        generation_=state.ownSeat.peerGeneration;
+        old=state;return true;
+    }
+    const std::optional<CW::State>& view(CG::Key key) const {
+        static const std::optional<CW::State> empty;
+        const auto i=replicaIndex(key);return i<views_.size()?views_[i]:empty;
+    }
+    std::optional<CW::Intent> intent(CG::Key key,CW::Action action,unsigned choiceOrChair=0,unsigned chips=0) {
+        const auto& s=view(key);
+        if(!s || sequence_==(std::numeric_limits<Serial>::max)() || choiceOrChair>255 || chips>65535)return {};
+        CW::Intent x{{key,s->round,s->ownSeat,++sequence_},action,CW::isMove(action)?s->turn:0,
+            static_cast<std::uint8_t>(choiceOrChair),static_cast<std::uint16_t>(chips)};
+        return CW::valid(x)?std::optional{x}:std::nullopt;
+    }
+};
+}

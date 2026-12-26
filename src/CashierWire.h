@@ -1,10 +1,14 @@
 #pragma once
 #include "LocalWallet.h"
+#include "CashierAmount.h"
 #include "PokerWire.h"
 #include <optional>
 
 namespace Poker3D::CashierWire {
 inline constexpr auto requestMsg=static_cast<Net::Msg>(16), stateMsg=static_cast<Net::Msg>(17);
+// Cashier payload V2 is intentionally incompatible with fixed-lot clients.
+// Both directions carry this version and exact lengths; use matching room builds.
+inline constexpr unsigned payloadVersion=2;
 struct Receipt {
     std::uint64_t sequence{};
     ExchangeResult result=ExchangeResult::InvalidRequest;
@@ -30,19 +34,24 @@ inline std::uint64_t num(std::string_view& in,unsigned bytes) {
 }
 }
 inline bool valid(CashierRequest r) {
-    return r.sequence && r.lots==cashierLotCount &&
+    return r.sequence && r.lots>0 && r.lots<=cashierMaxLots &&
            (r.direction==ExchangeDirection::BuyChips || r.direction==ExchangeDirection::SellChips);
 }
 inline std::string encodeRequest(CashierRequest r) {
     if(!valid(r)) return {};
     auto out=Net::begin(requestMsg);
+    Detail::num(out,payloadVersion,1);
     Detail::num(out,r.sequence,8);
     Detail::num(out,static_cast<unsigned>(r.direction),1);
+    Detail::num(out,static_cast<unsigned>(r.lots),4);
     return out;
 }
 inline std::optional<CashierRequest> decodeRequest(std::string_view s) {
-    if(!Net::type(s,requestMsg)||s.size()!=9) return {};
-    CashierRequest out{Detail::num(s,8),static_cast<ExchangeDirection>(Detail::num(s,1)),cashierLotCount};
+    if(!Net::type(s,requestMsg)||s.size()!=14 || Detail::num(s,1)!=payloadVersion) return {};
+    CashierRequest out{Detail::num(s,8),static_cast<ExchangeDirection>(Detail::num(s,1)),0};
+    const auto lots=Detail::num(s,4);
+    if(lots>cashierMaxLots) return {};
+    out.lots=static_cast<int>(lots);
     return valid(out)?std::optional<CashierRequest>{out}:std::nullopt;
 }
 inline bool valid(State s) {
@@ -55,6 +64,7 @@ inline bool valid(State s) {
 inline std::string encodeState(State s) {
     if(!valid(s)) return {};
     auto out=Net::begin(stateMsg);
+    Detail::num(out,payloadVersion,1);
     Detail::num(out,s.recipient,1);
     Detail::num(out,static_cast<unsigned>(s.money),4);
     Detail::num(out,static_cast<unsigned>(s.chips),4);
@@ -63,7 +73,7 @@ inline std::string encodeState(State s) {
     return out;
 }
 inline std::optional<State> decodeState(std::string_view s) {
-    if(!Net::type(s,stateMsg)||s.size()!=18) return {};
+    if(!Net::type(s,stateMsg)||s.size()!=19 || Detail::num(s,1)!=payloadVersion) return {};
     State out;
     out.recipient=static_cast<unsigned>(Detail::num(s,1));
     const auto money=Detail::num(s,4), chips=Detail::num(s,4);

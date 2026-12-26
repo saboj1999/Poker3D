@@ -123,25 +123,27 @@ private:
                 turn+="  P"+std::to_string(i+1)+" +"+std::to_string(s.players[i].payout);
             }
         } else if(OnlineVisual::stool(s.actor)) {
-            turn+="  Turn: P"+std::to_string(s.actor+1);
+            turn+="  Turn P"+std::to_string(s.actor+1);
             if(s.actor==s.recipient) turn+=" (you)";
         }
-        setPokerTableStatus(hud_,"online",tableSeated_,complete,complete ? paid : s.pot,std::move(turn));
+        setPokerTableStatus(hud_,"online",tableSeated_,complete,complete ? paid : s.pot,std::move(turn),
+                            !complete && OnlineVisual::stool(s.actor),
+                            std::to_string(s.handId)+"/"+std::to_string(controlsEnabled_));
         std::string actions;
         if(controlsEnabled_ && OnlineVisual::acting(s)) {
             actions=s.toCall ? "C Call "+std::to_string(s.toCall) : "C Check";
             actions+="   F Fold";
             if(s.canRaise) {
-                actions+="   R Bet/Raise to "+std::to_string(raiseTo_);
+                actions+="   R Bet/Raise "+std::to_string(raiseTo_);
                 actions+="\nUp/Down: Amount   A All-in";
             }
         }
         hud_.set("online.actions",actions,HudAnchor::BottomLeft,24.f,-72.f);
         std::string views;
-        if(controlsEnabled_ && hasOwnCards()) views="Hold H: Your cards";
+        if(controlsEnabled_ && hasOwnCards()) views="Hold H: Hand";
         if(controlsEnabled_ && hasBoardCards()) {
             if(!views.empty()) views+="   ";
-            views+="Hold K: Community cards";
+            views+="Hold K: Board";
         }
         hud_.set("online.views",views,HudAnchor::BottomRight,-24.f,-24.f,NeutralHud::Tone::Muted);
 #endif
@@ -175,7 +177,7 @@ public:
     void clear() {
         if(drawn_) {
             table_.refresh(Holdem{},-1,-1,anchors_);
-            table_.resetMuck();
+            table_.clearCardMotion();
         }
         turnNotice_.reset();
         tableCue_.reset();
@@ -209,10 +211,8 @@ public:
         }
         if(turnNotice_.observe(OnlineVisual::acting(s),static_cast<int>(s.street))) emit("turn");
         const auto projection=OnlineVisual::project(s);
-        if(!drawn_ || projection!=*drawn_) {
-            if(!drawn_ || (drawn_->street==Street::Complete && projection.street!=Street::Complete) ||
-               projection.street==Street::Idle || projection.boardCount<drawn_->boardCount)
-                table_.resetMuck();
+        if(!drawn_ || projection!=*drawn_ || (snapshot_ && s.handId>snapshot_->handId)) {
+            if(snapshot_ && s.handId>snapshot_->handId) table_.beginVisualHand();
             Holdem scene;
             scene.street=projection.street;
             scene.dealer=projection.dealer;

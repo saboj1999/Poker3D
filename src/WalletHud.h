@@ -23,12 +23,12 @@ public:
 #ifdef POKER3D_SCREEN_HUD
         using Icon=NeutralHud::Icon;
         using Tone=NeutralHud::Tone;
-        hud_.set("wallet.cash","Money: "+(money?std::to_string(*money):std::string("--")),
+        hud_.set("wallet.cash","Money "+(money?std::to_string(*money):std::string("--")),
                  HudAnchor::TopRight,-24.f,120.f,Tone::Normal,Icon::Money);
-        hud_.set("wallet.chips","Chips: "+(stack?std::to_string(*stack):std::string("--")),
+        hud_.set("wallet.chips","Chips "+(stack?std::to_string(*stack):std::string("--")),
                  HudAnchor::TopRight,-24.f,168.f,Tone::Normal,Icon::Chips);
         if(showTickets)
-            hud_.set("wallet.tickets","Tickets: "+(tickets?std::to_string(*tickets):std::string("--")),
+            hud_.set("wallet.tickets","Tickets "+(tickets?std::to_string(*tickets):std::string("--")),
                      HudAnchor::TopRight,-24.f,216.f,Tone::Normal,Icon::Tickets);
         else hud_.remove("wallet.tickets");
 #endif

@@ -1,0 +1,103 @@
+#pragma once
+#include "CasinoTableRoom.h"
+#include "PokerSteam.h"
+#include <functional>
+#include <random>
+
+namespace Poker3D::CasinoRoom {
+// Instantiated only when an actual admitted room has its production seat/prompt
+// hooks. No dedicated peer wallet, silent identity reuse, rolled-back settlement,
+// or callbacks into a detached/lifetime-expired SteamRoom.
+class SteamBinding {
+public:
+    using Permit=std::function<bool(unsigned,CG::Key,unsigned)>;
+    using SceneReady=std::function<bool(unsigned)>;
+    using SyncLedger=std::function<void()>;
+    using Clock=std::function<Time()>;
+private:
+    Net::SteamRoom& transport_;
+    Host first_,second_;
+    std::array<Host*,2> authorities_{&first_,&second_};
+    Replica replica_;
+    Permit allowed_;
+    SceneReady inScene_;
+    SyncLedger sync_;
+    Clock now_;
+    std::array<std::array<Serial,CG::roomCapacity>,allKeys.size()> sent_{};
+    Baccarat::Shoe bacShoe_;
+    std::mt19937 bjRandom_{std::random_device{}()};
+    void enroll(unsigned peer) {
+        if(!transport_.peerReady(peer))return;
+        for(auto* table:authorities_) if(!table->generation(peer)) table->connect(peer);
+    }
+    void fromGuest(unsigned peer,const CW::Intent& x) {
+        if(!transport_.isHost() || !transport_.peerReady(peer))return;
+        sync_();enroll(peer);
+        const auto now=now_();
+        if(x.action!=CW::Action::Leave && !inScene_(peer))return;
+        if(!x.stamp.key.valid() || (x.action==CW::Action::Claim && seat(peer))) return;
+        authorities_[x.stamp.key.table]->consume(peer,x,now,allowed_);
+    }
+public:
+    SteamBinding(Net::SteamRoom& transport,Phase2::RoomPokerTables& ledger,Permit permit,
+        SceneReady inScene,SyncLedger sync,Clock clock):
+        transport_(transport),first_(ledger,0),second_(ledger,1),allowed_(std::move(permit)),inScene_(std::move(inScene)),
+        sync_(std::move(sync)),now_(std::move(clock)) {
+        transport_.setCasinoTableHandlers(
+            [this](unsigned slot,const CW::Intent& x){fromGuest(slot,x);},
+            [this](const CW::State& s){replica_.accept(transport_.slot(),s);});
+    }
+    // The owning app must detach (or destroy binding) before replacing room.
+    ~SteamBinding() {transport_.setCasinoTableHandlers({},{});}
+    SteamBinding(const SteamBinding&)=delete;
+    SteamBinding& operator=(const SteamBinding&)=delete;
+    void depart(unsigned peer) {
+        if(!transport_.isHost() || peer>=CG::roomCapacity)return;
+        for(auto* table:authorities_) if(const auto g=table->generation(peer)) table->depart(peer,g,now_());
+        for(auto& table:sent_)table[peer]=0;
+    }
+    std::optional<Seat> seat(unsigned p) const {
+        if(p>=CG::roomCapacity)return {};
+        // Only host callers may use occupancy to grant physics/pose admission.
+        if(transport_.isHost()) for(auto* table:authorities_) if(const auto occupied=table->occupancy(p)) return occupied;
+        return {};
+    }
+    bool seated(unsigned peer)const {
+        if(transport_.isHost())return bool(seat(peer));
+        for(const auto key:allKeys)if(const auto& state=replica_.view(key);state && CW::chairFor(*state,peer))return true;
+        return false;
+    }
+    const std::optional<CW::State>& view(CG::Key key)const{return replica_.view(key);}
+    bool request(CG::Key key,CW::Action move,unsigned choiceOrChair=0,unsigned chips=0) {
+        const auto slot=transport_.slot();
+        if(slot>=CG::roomCapacity)return false;
+        const auto x=replica_.intent(key,move,choiceOrChair,chips);
+        if(!x)return false;
+        if(!transport_.isHost())return transport_.sendCasinoTableIntent(*x);
+        sync_();
+        if(move!=CW::Action::Leave && !inScene_(slot))return false;
+        if(move==CW::Action::Claim && seat(slot))return false;
+        return key.valid() && authorities_[key.table]->consume(slot,*x,now_(),allowed_)==CG::Result::Accepted;
+    }
+    // Call unconditionally while admitted, even if player is away, seated at
+    // another game, HUD is closed, or simulation is presenting an exterior.
+    void update() {
+        if(!transport_.isHost())return;
+        sync_(); const auto now=now_();
+        for(unsigned p=0;p<CG::roomCapacity;++p) {
+            if(!transport_.peerReady(p)){depart(p);continue;}
+            enroll(p);
+            if(!inScene_(p)) if(const auto occupied=seat(p)) authorities_[occupied->key.table]->stand(p,now);
+        }
+        for(auto* station:authorities_) station->update(now,[this]{return bacShoe_.next();},
+            [this]{return BlackjackRound::shuffled(static_cast<std::uint32_t>(bjRandom_()));});
+        for(unsigned i=0;i<allKeys.size();++i)for(unsigned p=0;p<CG::roomCapacity;++p) {
+            if(!transport_.peerReady(p))continue;
+            const auto s=authorities_[allKeys[i].table]->snapshot(p,allKeys[i],now);
+            if(!s || sent_[i][p]==s->revision)continue;
+            const bool done=p==0?replica_.accept(p,*s):transport_.sendCasinoTableState(p,*s);
+            if(done)sent_[i][p]=s->revision;
+        }
+    }
+};
+}

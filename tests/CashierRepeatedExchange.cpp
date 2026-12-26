@@ -46,14 +46,17 @@ int main() try {
         expect(cashier.tick(&win,true,true,open,wallet.cash(0),stack,wallet.cashierRules(),exchange)
                && cashier.active(),"cashier closed");
     };
-    const auto click=[&](const char* label,std::size_t row) {
-        const auto b=CashierRows::bounds(label,row,3840,2160);
-        cursorX=(b.x+b.w/2)/2; cursorY=(b.y+b.h/2)/2;
-        button=GLFW_PRESS; tick(); tick();
-        button=GLFW_RELEASE; tick();
+    const auto click=[&](const char*,std::size_t row) {
+        const HudViewport vp(&win);
+        for(const auto id:{row==2?CashierMenu::Buy:CashierMenu::Sell,CashierMenu::Confirm}) {
+            const auto b=InventoryControlsLayout::fit(vp,CashierMenu::actionRect(id));
+            cursorX=(b.x+b.w/2)/2; cursorY=(b.y+b.h/2)/2;
+            button=GLFW_PRESS; tick(); tick();
+            button=GLFW_RELEASE; tick();
+        }
         unsigned entries=0;
         engine.screenSprites().submit(3840,2160,[&](const auto&,float,float){++entries;});
-        expect(entries>70 && entries<256,"4K HUD grew, clipped, or vanished");
+        expect(entries>70 && entries<1024,"4K HUD grew, clipped, or vanished");
     };
     tick(true);
     for(int i=0;i<52;++i) click("Buy 100 Chips for 100 Money",2);

@@ -21,7 +21,23 @@ struct CasinoGameplayLayout {
         shellOrigin+rouletteInShell, shellOrigin+glm::vec3{5.5f,0.f,-16.f}
     }};
     static constexpr glm::vec3 rouletteOrigin=rouletteOrigins[0];
-    static constexpr std::array<const char*,23> shellModules{{
+    struct PreviewTable { const char* model; glm::vec3 origin; glm::vec3 bodyOffset; glm::vec3 bodyHalf; };
+    // Visual-only v005 placements. Guest-facing +Z, floor-centered pivots.
+    // Hull AABBs are conservative walk barriers; never use them for chip contacts.
+    static constexpr std::array<PreviewTable,4> newGamePreviews{{
+        {"assets/models/baccarat/baccarat-emerald.glb",shellOrigin+glm::vec3{-10.f,0.f,-11.f},
+            {0.f,.4275f,.207915f},{1.386f,.428f,.772f}},
+        {"assets/models/blackjack/blackjack-emerald.glb",shellOrigin+glm::vec3{11.5f,0.f,-11.f},
+            {0.f,.4255f,.1995f},{1.326f,.426f,.675f}},
+        {"assets/models/baccarat/baccarat-emerald.glb",shellOrigin+glm::vec3{-10.f,0.f,-17.f},
+            {0.f,.4275f,.207915f},{1.386f,.428f,.772f}},
+        {"assets/models/blackjack/blackjack-emerald.glb",shellOrigin+glm::vec3{11.5f,0.f,-17.f},
+            {0.f,.4255f,.1995f},{1.326f,.426f,.675f}},
+    }};
+    static constexpr glm::vec3 cardTableOrigin(unsigned variant,unsigned ordinal) {
+        return newGamePreviews.at(ordinal*2u+variant).origin;
+    }
+    static constexpr std::array<const char*,28> shellModules{{
         "assets/models/white-house-interior/white-house-balcony-deck-caldera.glb",
         "assets/models/white-house-interior/white-house-balcony-railing-01-caldera.glb",
         "assets/models/white-house-interior/white-house-balcony-railing-02-caldera.glb",
@@ -31,6 +47,11 @@ struct CasinoGameplayLayout {
         "assets/models/white-house-interior/white-house-balcony-railing-06-caldera.glb",
         "assets/models/white-house-interior/white-house-balcony-railing-07-caldera.glb",
         "assets/models/white-house-interior/white-house-balcony-railing-08-caldera.glb",
+        "assets/models/white-house-interior/white-house-ceiling-lower-central-caldera.glb",
+        "assets/models/white-house-interior/white-house-ceiling-lower-east-caldera.glb",
+        "assets/models/white-house-interior/white-house-ceiling-lower-west-caldera.glb",
+        "assets/models/white-house-interior/white-house-ceiling-upper-east-caldera.glb",
+        "assets/models/white-house-interior/white-house-ceiling-upper-west-caldera.glb",
         "assets/models/white-house-interior/white-house-dome-panels-caldera.glb",
         "assets/models/white-house-interior/white-house-grand-stair-caldera.glb",
         "assets/models/white-house-interior/white-house-grand-stair-rail-01-caldera.glb",
@@ -51,6 +72,11 @@ struct CasinoGameplayLayout {
         for(const auto center:rouletteOrigins) {
             const auto rel=world-center;
             if(std::abs(rel.x)<1.78f && std::abs(rel.z)<.96f) return false;
+        }
+        for(const auto& table:newGamePreviews) {
+            const auto rel=world-table.origin-table.bodyOffset;
+            if(std::abs(rel.x)<table.bodyHalf.x+.20f &&
+               std::abs(rel.z)<table.bodyHalf.z+.20f) return false;
         }
         const auto p=world-shellOrigin;
         for(const auto& box:CasinoBars::bodies)

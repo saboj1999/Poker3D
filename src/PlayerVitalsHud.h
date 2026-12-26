@@ -10,7 +10,7 @@ class PlayerVitalsHud {
     uint32_t tile_,glyphs_,fills_;
     int width_=0,height_=0,hp_=-1,sprint_=-1;
     bool warning_=false;
-    static constexpr int stride=16;
+    static constexpr int stride=32;
     static std::string key(int id) {return "vitals.box."+std::to_string(id);}
     void stamp(int index,uint32_t tex,float x,float y,float w,float h,float u,float v,float u1,float v1) {
         engine_.screenSprites().set(key(index),{tex,HudAnchor::TopLeft,x,y,w,h,u,v,u1,v1});
@@ -47,8 +47,11 @@ public:
             for(int i=0;i<2;++i) {
                 const int first=i*stride,value=i?sprint:hp;
                 const float y=(264.f+48.f*i)*z;
-                const auto uv=inventoryTileUv(0);
-                stamp(first,tile_,x,y,w,h,uv.u,uv.v,uv.u1,uv.v1);
+                int idx=first;
+                inventoryHudBacking(x,y,w,h,z,
+                    [&](float px,float py,float pw,float ph,float u,float vv,float u1,float v1) {
+                        stamp(idx++,tile_,px,py,pw,ph,u,vv,u1,v1);
+                    });
                 const float trackX=x+8*z,trackY=y+23*z,trackWidth=w-16*z,trackHeight=9*z;
                 // The atlas has three solid 16x16 swatches. Use nonzero UV
                 // rectangles strictly within each swatch (also safe for filtering).
@@ -57,11 +60,10 @@ public:
                     stamp(sprite,fills_,trackX,trackY,drawWidth,trackHeight,
                           u+4.f/48.f,4.f/16.f,u+12.f/48.f,12.f/16.f);
                 };
-                swatch(first+1,0,trackWidth);
-                if(value>0) swatch(first+2,i?2:1,trackWidth*value/100.f);
-                const std::string label=(i?"STAMINA ":"HEALTH ")+std::to_string(value);
+                swatch(idx++,0,trackWidth);
+                if(value>0) swatch(idx++,i?2:1,trackWidth*value/100.f);
+                const std::string label=(i?"STA ":"HP ")+std::to_string(value);
                 float tx=x+15*z;
-                int idx=first+3;
                 for(char c:label) {
                     if(c!=' ') {
                         const unsigned cell=c-32;
@@ -76,7 +78,7 @@ public:
         }
 #endif
 #ifdef POKER3D_SCREEN_HUD
-        engine_.screenHud().set("vitals.fallback",{"Health "+std::to_string(hp)+" / Stamina "+std::to_string(sprint),
+        engine_.screenHud().set("vitals.fallback",{"HP "+std::to_string(hp)+" / STA "+std::to_string(sprint),
                 HudAnchor::TopRight,-24.f,264.f});
 #endif
     }

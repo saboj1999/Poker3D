@@ -1,5 +1,6 @@
 #pragma once
 #include "Holdem.h"
+#include "CardMotionRenderer.h"
 #include "TableProps.h"
 #include "BankrollStacks.h"
 #include "TableVisualAnchor.h"
@@ -16,15 +17,18 @@ class HoldemTable {
     std::array<unsigned,52> faces{};
     std::array<unsigned,3> marker{};
     std::vector<Caldera::Engine::CalderaObject> objects;
-    struct ReturningCard { std::size_t object; unsigned seat; glm::vec3 from,to; float yaw; };
-    std::vector<ReturningCard> returning;
-    std::array<float,4> muckTime{};
-    glm::mat4 muckPose(const ReturningCard& card,float t) const {
-        const float u=glm::smoothstep(0.f,1.f,t);
-        auto pos=glm::mix(card.from,card.to,u);
-        pos.y+=.12f*4.f*t*(1.f-t);
-        return glm::rotate(glm::translate(glm::mat4(1.f),layout_.world(pos)),
-                           glm::mix(card.yaw,.10f,u),glm::vec3(0,1,0));
+    CardMotionRenderer<13> cardMotion_;
+    std::uint64_t visualHand_=1,visualRevision_=0;
+    void drawCards(){
+        cardMotion_.draw(engine,[&](CardMotion::Surface side,std::uint8_t face){
+            return side==CardMotion::Surface::Face?std::pair{faces.at(face-1),atlas}:std::pair{backs,back};
+        },[&](glm::vec3 p){return layout_.world(p);});
+    }
+    void project(const std::array<CardMotion::Target,13>& cards){
+        constexpr float h=tableProps::feltY+.001f;
+        const float dealerEdge=layout_.regularV007 ? -.200f : -.366f;
+        cardMotion_.observe({visualHand_,++visualRevision_},cards,{-.25f,h,dealerEdge,.1f},{-.34f,h,dealerEdge,.1f});
+        drawCards();
     }
     static glm::vec4 tile(unsigned x,unsigned y,unsigned w,unsigned h) {
         return {(x+1.5f)/2048.f,(y+1.5f)/1024.f,(w-3.f)/2048.f,(h-3.f)/1024.f};
@@ -38,10 +42,6 @@ class HoldemTable {
         auto item=engine.addObject(mesh,texture);
         item.setModelMatrix(glm::rotate(glm::translate(glm::mat4(1.f),layout_.world(at)),rad,glm::vec3(0,1,0)));
         objects.emplace_back(std::move(item));
-    }
-    void display(Card c,glm::vec3 at,bool visible,float angle) {
-        if(c.rank<2 || c.rank>14 || c.suit>=4) return;
-        add(visible ? faces[c.suit*13+c.rank-2] : backs,visible ? atlas : back,at,angle);
     }
 public:
     explicit HoldemTable(Caldera::Engine::Engine& e,TableVisualAnchor layout={}):engine(e),layout_(layout),bankroll(e,layout) {
@@ -87,13 +87,9 @@ public:
         std::array<bool,4> dealt{};
         std::array<bool,4> faceUp{};
     };
-    void resetMuck(){muckTime={};}
-    void tick(float dt) {
-        const auto old=muckTime;
-        for(const auto& card:returning) muckTime[card.seat]=glm::min(1.f,old[card.seat]+dt/.42f);
-        for(const auto& card:returning)
-            if(old[card.seat]<1.f) objects[card.object].setModelMatrix(muckPose(card,muckTime[card.seat]));
-    }
+    void beginVisualHand(bool solo=false){if(solo && visualRevision_==0) project({});++visualHand_;}
+    void clearCardMotion(){cardMotion_.clear();}
+    void tick(float dt) {cardMotion_.tick(dt);drawCards();}
     static constexpr std::array<float,4> seatYaws{.36f,.12f,-.12f,-.36f};
     void refreshBankroll(const Holdem& game) {
         constexpr float felt=tableProps::feltY;
@@ -110,13 +106,13 @@ public:
     void refresh(const Holdem& game,int smallBlind,int bigBlind,const std::array<glm::vec3,4>& seats, const CardVisibility* visibility=nullptr) {
         for(auto& o:objects) o.destroy();
         objects.clear();
-        returning.clear();
+        std::array<CardMotion::Target,13> cards{};
 
         constexpr float y=tableProps::feltY+.00038f;
         constexpr auto hands=cardAnchors;
         constexpr auto yaw=seatYaws;
         refreshBankroll(game);
-        if(game.street==Street::Idle) return;
+        if(game.street==Street::Idle) {project(cards);return;}
         const auto at=[&](unsigned seat,float side,float inward) {
             const float c=std::cos(yaw[seat]),s=std::sin(yaw[seat]);
             return hands[seat]+glm::vec3(c*side-s*inward,0,-s*side-c*inward);
@@ -134,18 +130,21 @@ public:
             for(unsigned c=0;c<2;++c) {
                 const auto from=hands[i]+seatRight*(c ? .035f : -.035f);
                 const float angle=cardYaw+(c ? .035f : -.035f);
-                if(player.folded) {
-                    // Muck is on the dealer side, next to the deck, clear of board and pot.
-                    const glm::vec3 to{-.34f+.006f*(2*i+c), y+.003f*(2*i+c),-.366f-.003f*i};
-                    returning.push_back({objects.size(),i,from,to,angle});
-                    add(backs,back,from,angle);
-                    objects.back().setModelMatrix(muckPose(returning.back(),muckTime[i]));
-                } else if(reveal) display(player.hole[c],from,true,angle);
-                else add(backs,back,from,angle);
+                if(player.folded) continue;
+                const auto card=player.hole[c];
+                const bool known=reveal && card.rank>=2 && card.rank<=14 && card.suit<4;
+                cards[2*i+c]={known?CardMotion::Surface::Face:CardMotion::Surface::Back,
+                    static_cast<std::uint8_t>(known ? 1+13*card.suit+card.rank-2 : 0),
+                    cardMotion_.pose(from,angle),4*c+i};
             }
         }
-        for(unsigned i=0;i<game.boardCount && i<5;++i)
-            display(game.board[i],{-.23f+.084f*i,y,-.092f},true,0.f);
+        for(unsigned i=0;i<game.boardCount && i<5;++i){
+            const auto card=game.board[i];
+            if(card.rank<2 || card.rank>14 || card.suit>=4) continue;
+            cards[8+i]={CardMotion::Surface::Face,static_cast<std::uint8_t>(1+13*card.suit+card.rank-2),
+                cardMotion_.pose({-.23f+.084f*i,y,-.092f}),game.street==Street::Flop?i:0u};
+        }
+        project(cards);
         // Roles sit in a short row above each hand. Dealer stays left when heads-up
         // and also serving as SB; SB and BB never overlap cards or stacks.
         if(game.dealer>=0 && game.dealer<4) add(marker[0],atlas,at(game.dealer,-.031f,.079f),yaw[game.dealer]);

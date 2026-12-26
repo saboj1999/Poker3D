@@ -1,6 +1,6 @@
 #pragma once
 #include <glm/glm.hpp>
-#include "RoomProps.h"
+#include "GrandStations.h"
 #include "PlayerColliderDebug.h"
 #include "ChairCollisions.h"
 #include <cmath>
@@ -17,6 +17,7 @@ struct WalkController {
     glm::vec3 (*roomTravel)(glm::vec3 eye, glm::vec3 delta)=nullptr;
     std::optional<glm::vec3> (*roomSupport)(glm::vec3 eye, glm::vec3 candidate)=nullptr;
     std::span<const ChairCollisions::Box> chairs{};
+    bool grandStations=false;
 
     bool usable(glm::vec3 p) const {
         constexpr float radius = PlayerColliderDebug::controllerRadius;
@@ -28,7 +29,7 @@ struct WalkController {
 
     bool clearGroundProps(glm::vec3 p) const {
         constexpr float radius = .20f;
-        for (const auto& prop : roomProps) if (prop.blocksWalk(p,radius)) return false;
+        for (const auto& prop : GrandStations::layout(grandStations)) if (prop.blocksWalk(p,radius)) return false;
         if(ChairCollisions::blocks(chairs,p)) return false;
         // Match the table's capsule silhouette. This is controller-only
         // clearance, not a general rigid body or chair collider.

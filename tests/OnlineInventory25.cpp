@@ -63,7 +63,7 @@ int main() {
         assert(Net::decodeRoom(packet,replicaA) && Net::decodeRoom(packet,replicaB));
         assert(Net::remoteEquipped(&replicaA,1,1)==Visual::Empty);
         assert(Net::remoteEquipped(&replicaB,1,2)==expected);
-        packet.back()=static_cast<char>(3);
+        packet.back()=static_cast<char>(255);
         assert(!Net::decodeRoom(packet,replicaB));
         auto claimed=link.room[1]; claimed.equipped=Visual::RubberDuck;
         Net::Pose decoded;

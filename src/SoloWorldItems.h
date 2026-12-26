@@ -1,5 +1,6 @@
 #pragma once
 #include "InteractionBounds.h"
+#include <functional>
 #include "SoloDuckImpact.h"
 #include "PrizeSession.h"
 #include <Caldera/Engine/Engine.h>
@@ -25,6 +26,7 @@ public:
 private:
     Caldera::Engine::Engine& engine_;
     std::array<std::optional<Item>,capacity> items_{};
+    std::function<uint32_t(std::string_view)> loadModel_;
 
     static bool finite(glm::vec3 v) {
         return std::isfinite(v.x)&&std::isfinite(v.y)&&std::isfinite(v.z);
@@ -43,6 +45,7 @@ public:
     SoloWorldItems& operator=(const SoloWorldItems&) = delete;
 
     const auto& items() const { return items_; }
+    void setModelLookup(std::function<uint32_t(std::string_view)> lookup) {loadModel_=std::move(lookup);}
     void clear() {
         for(auto& entry:items_) erase(entry);
     }
@@ -62,23 +65,35 @@ public:
 
         // Create first so failed capacity or visual/body attachment cannot
         // remove the owned item or its shortcut.
-        auto visual=engine_.addObject(mesh);
-        if(!visual.hasMesh()) { visual.destroy(); return false; }
+        const auto model=loadModel_ ? loadModel_(inventory.held(player)->sku) : INVALID_ID;
+        auto visual=model==INVALID_ID?engine_.addObject(mesh):engine_.addModel(model,hand);
+        if(!visual.isRenderable()) {
+            visual.destroy();visual=engine_.addObject(mesh);
+            if(!visual.isRenderable()) {visual.destroy();return false;}
+        }
         const auto body=engine_.addBody(hand);
         if(body==INVALID_ID) { visual.destroy(); return false; }
         try {
             visual.setPosition(hand);
             visual.setPhysicsBody(body);
+            if(visual.getPhysicsId()!=body && model!=INVALID_ID) {
+                visual.destroy();visual=engine_.addObject(mesh);
+                if(visual.isRenderable()) {visual.setPosition(hand);visual.setPhysicsBody(body);}
+            }
             if(visual.getPhysicsId()!=body) {
                 visual.destroy(); engine_.removeBody(body); return false;
             }
             visual.setMass(.16f);
+            const auto behavior=PrizeCatalog::toss(PrizeCatalog::kind(inventory.held(player)->sku));
             visual.setColliderHalfExtents(glm::vec3(half));
-            visual.setRestitution(.62f);
+            if(behavior.radius>0.f && !engine_.setBodySphereCollider(body,behavior.radius)) {
+                visual.destroy();engine_.removeBody(body);return false;
+            }
+            visual.setRestitution(behavior.elasticity);
             visual.setFriction(.55f);
-            visual.setDamping(.20f);
+            visual.setDamping(behavior.damping);
             visual.setAngularDamping(.32f);
-            visual.setVelocity(forward*4.1f+glm::vec3(0.f,1.12f,0.f));
+            visual.setVelocity(forward*behavior.speed+glm::vec3(0.f,behavior.lift,0.f));
             visual.setAngularVelocity({2.7f,3.9f,1.7f});
             const auto transfer=inventory.releaseHeld(player);
             if(!transfer) { visual.destroy(); engine_.removeBody(body); return false; }
@@ -107,13 +122,28 @@ public:
         return InteractionBounds{*pos,looseItemHalf};
     }
 
+    std::optional<glm::vec3> grenadePosition(PrizeSession::InstanceId id) const {
+        for(std::size_t i=0;i<items_.size();++i)
+            if(items_[i] && items_[i]->transfer.id==id && items_[i]->transfer.sku=="grenade")
+                if(const auto at=bounds(i)) return at->center;
+        return {};
+    }
+    void removeGrenade(PrizeSession::InstanceId id) {
+        for(auto& e:items_) if(e && e->transfer.id==id && e->transfer.sku=="grenade") {
+            erase(e);return;
+        }
+    }
+    void purgeUntrackedGrenade(const auto& keep) {
+        for(auto& e:items_) if(e && e->transfer.sku=="grenade" && !keep(e->transfer.id)) erase(e);
+    }
+
     std::optional<std::size_t> aim(glm::vec3 eye,glm::vec3 forward,glm::vec3 player) const {
         if(!finite(eye)||!finite(forward)||!finite(player)||glm::dot(forward,forward)<.01f) return {};
         forward=glm::normalize(forward);
         std::optional<std::size_t> closest;
         float front=4.5f;
         for(std::size_t i=0;i<items_.size();++i) if(const auto volume=bounds(i)) {
-            if(glm::distance(volume->center,player)>1.90f) continue;
+            if(items_[i]->transfer.sku=="grenade" || glm::distance(volume->center,player)>1.90f) continue;
             if(const auto hit=volume->hit(eye,forward,front); hit && *hit<front) {
                 closest=i; front=*hit;
             }
@@ -122,7 +152,7 @@ public:
     }
 
     Pickup pickup(std::size_t index,PrizeSession& inventory,PrizeSession::PlayerId player) {
-        if(index>=items_.size()||!items_[index]) return Pickup::Missing;
+        if(index>=items_.size()||!items_[index]||items_[index]->transfer.sku=="grenade") return Pickup::Missing;
         if(!inventory.receiveWorld(player,items_[index]->transfer)) return Pickup::BackpackFull;
         erase(items_[index]);
         return Pickup::Applied;
