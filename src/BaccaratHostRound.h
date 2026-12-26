@@ -44,6 +44,11 @@ public:
     Serial round() const {return round_;}
     Stage stage() const {return phase_;}
     const Deal& result() const {return result_;}
+    bool openEmpty(std::int64_t now) {
+        if(now<0 || phase_!=Stage::Waiting) return false;
+        phase_=Stage::Betting;deadline_=after(now,rules_.bettingMs);
+        return true;
+    }
     std::int64_t deadline() const {return deadline_;}
     Stakes stakes(WalletOwner owner) const {
         if(owner.slot>=accounts_.size() || !owner.peerGeneration ||
@@ -75,6 +80,10 @@ public:
     // release only; it neither refunds nor prevents receipt of a later award.
     template<class Wallet>
     bool bet(unsigned slot,SeatToken seat,Choice which,int amount,std::int64_t now,Wallet&& wallet) {
+        if(phase_==Stage::Betting && now>=deadline_) {
+            const auto sum=totals();
+            if(std::none_of(sum.begin(),sum.end(),[](auto x){return x>0;})) {phase_=Stage::Waiting;deadline_=0;}
+        }
         if(!valid(slot,seat) || idx(which)>=Stakes{}.size() || phase_==Stage::Result ||
             (phase_==Stage::Betting && now>=deadline_) ||
             amount<=0 || rules_.chipStep<1 || amount%rules_.chipStep) return false;
@@ -99,13 +108,17 @@ public:
         if(a.peerGeneration!=seat.peerGeneration || !a.total() ||
             wallet(WalletOwner{slot,seat.peerGeneration},a.total())!=WalletResult::Applied) return false;
         a={};
-        for(const auto& other:accounts_) if(other.peerGeneration) return true;
-        phase_=Stage::Waiting;deadline_=0;
+        // Clearing the last wager does not restart the original window;
+        // advance() will go quietly back to Waiting if no one wagers again.
         return true;
     }
     template<class Wallet,class Next>
     void advance(std::int64_t now,Wallet&& wallet,Next&& next) {
         if(phase_==Stage::Betting && now>=deadline_) {
+            const auto sum=totals();
+            if(std::none_of(sum.begin(),sum.end(),[](auto amount){return amount>0;})) {
+                phase_=Stage::Waiting;deadline_=0;return;
+            }
             result_=next(); phase_=Stage::Result; deadline_=after(now,rules_.resultMs);
             for(auto& a:accounts_) a.returned=credit(a.stakes,result_.winner,rules_);
         }

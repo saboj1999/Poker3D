@@ -50,7 +50,8 @@ public:
 
     Reject sit(unsigned table,Key who,unsigned seat) {
         if(table!=table_) return Reject::Table;
-        if(phase_!=Phase::Betting && phase_!=Phase::Result) return Reject::Phase;
+        // Joining while Playing/Settling registers an empty room-player
+        // position. Only Betting can accept a wager, so no hand is added.
         if(!who || seat>=capacity || chairs_[seat].key || seatOf(who)!=noSeat) return Reject::Seat;
         // Old connections cannot share a transport slot with another generation.
         for(const auto& chair:chairs_) if(chair.key && chair.key.slot==who.slot) return Reject::Seat;
@@ -149,6 +150,16 @@ public:
         if(phase_!=Phase::Playing) return Reject::Phase;
         if(turn!=turn_ || actor_>=capacity) return Reject::Turn;
         auto& c=chairs_[actor_];c.active=c.count;chooseNext(wallet);
+        return Reject::None;
+    }
+    // Server-only: at the away grace boundary stand only the current hand.
+    template<class Wallet>
+    Reject timeoutHand(unsigned table,std::uint64_t round,std::uint64_t turn,Wallet&& wallet) {
+        if(const auto reason=check(table,round);reason!=Reject::None) return reason;
+        if(phase_!=Phase::Playing) return Reject::Phase;
+        if(turn!=turn_ || actor_>=capacity) return Reject::Turn;
+        ++chairs_[actor_].active;
+        chooseNext(wallet);
         return Reject::None;
     }
     template<class Wallet>

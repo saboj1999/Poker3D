@@ -256,46 +256,35 @@ private:
     }
     void refreshHud() const {
 #ifdef POKER3D_SCREEN_HUD
-        // Carry forward CAL-117's pot/turn/actions/views, including pause expiry.
-        using Caldera::Engine::HudAnchor;
         const bool done=complete();
-        std::string turn=streetName(game.street);
-        if(done) turn+="  "+notice;
-        else if(game.actor>=0) {
-            turn+="  Turn P"+std::to_string(game.actor+1);
-            if(smoke_) turn+=" (auto)";
-            else if(game.actor==0) turn+=" (you)";
-            else if(together_ && game.actor==1) turn+=" (Spot)";
-            else turn+=" (bot)";
+        const bool ownTurn=!done && game.actor==0 && !smoke_;
+        std::string turn=ownTurn?"Your turn":game.actor>=0?"P"+std::to_string(game.actor+1)+"'s turn":"Waiting";
+        std::string winners;
+        if(done)for(unsigned i=0;i<4;++i)if(game.payouts[i]>0){
+            if(!winners.empty())winners+=" / ";
+            winners+="P"+std::to_string(i+1)+" +"+std::to_string(game.payouts[i]);
         }
-        setPokerTableStatus(hud_,"holdem",tableSeated_,done,done ? paidPot : lastPot,std::move(turn),
-                            !done && game.actor>=0,std::to_string(handNumber_)+"/"+std::to_string(controlsEnabled_));
-        std::string keys;
-        if(controlsEnabled_ && !smoke_ && pause<=0.f) {
-            if(done) keys="N next";
-            else if(game.inHand() && game.actor==0) {
+        setPokerTableStatus(hud_,"holdem",tableSeated_,done,streetName(game.street),done?paidPot:lastPot,
+                            std::move(turn),ownTurn,std::move(winners));
+        std::vector<PokerHudItem> actions;
+        if(tableSeated_ && controlsEnabled_ && !smoke_ && pause<=0.f) {
+            if(done) actions.push_back({"Next hand","N"});
+            else if(game.inHand() && ownTurn) {
                 const auto& me=game.players[0];
                 const int call=game.toCall();
-                keys=call ? "C call "+std::to_string(call) : "C check";
-                keys+="   F fold";
+                actions.push_back({call?"Call "+std::to_string(call):"Check","C"});
+                actions.push_back({"Fold","F"});
                 if(game.canRaise()) {
-                    keys+=(me.bet+call>0 ? "   R raise to " : "   R bet ");
-                    keys+=std::to_string(raiseTo);
-                    keys+="\n";
-                    if(raiseTo<me.bet+me.stack) keys+="Up +   ";
-                    if(raiseTo>game.minRaiseTo()) keys+="Down -   ";
-                    keys+="A all-in";
+                    const std::string verb=me.bet+call>0?"Raise ":"Bet ";
+                    actions.push_back({verb+std::to_string(raiseTo),"R"});
+                    const bool canAdd=raiseTo<me.bet+me.stack,canSubtract=raiseTo>game.minRaiseTo();
+                    if(canAdd || canSubtract)actions.push_back({"Amount",canAdd&&canSubtract?"Up/Dn":canAdd?"Up":"Down"});
+                    actions.push_back({"All-in","A"});
                 }
             }
         }
-        hud_.set("holdem.actions",keys,HudAnchor::BottomLeft,24.f,-72.f);
-        std::string views;
-        if(controlsEnabled_ && !smoke_ && hasOwnCards()) views="Hold H: Hand";
-        if(controlsEnabled_ && !smoke_ && hasBoardCards()) {
-            if(!views.empty()) views+="   ";
-            views+="Hold K: Board";
-        }
-        hud_.set("holdem.views",views,HudAnchor::BottomRight,-24.f,-24.f,NeutralHud::Tone::Muted);
+        const bool views=tableSeated_ && controlsEnabled_ && !smoke_;
+        setPokerTableControls(hud_,"holdem",std::move(actions),views&&hasOwnCards(),views&&hasBoardCards());
 #endif
     }
     void title() {

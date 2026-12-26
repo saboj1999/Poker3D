@@ -1,6 +1,6 @@
 #pragma once
 #include "InteractionBounds.h"
-#include "InventoryControls.h"
+#include "StationV010.h"
 #include "RoomProps.h"
 #include "SoloPrizes.h"
 #include <Caldera/Engine/InteractionMenu.h>
@@ -11,7 +11,16 @@ class PrizeBoothMenu {
     using Menu=Caldera::Engine::InteractionMenu;
     enum : Menu::ActionId {Buy=1,Close=2,Tile=10};
     Menu menu_;
-    InventoryControls skin_;
+    using Rect=StationV010::Rect;
+    using Tone=StationV010::Tone;
+    using Cell=StationV010::Cell;
+    using Align=StationV010::Align;
+    StationV010::Skin skin_;
+    static Rect tile(std::size_t i) {return {-394.f+268.f*float(i%3),-221.f+187.f*float(i/3),252.f,175.f};}
+    static constexpr Rect buy() {return {-394.f,165.f,564.f,47.f};}
+    static constexpr Rect close() {return {184.f,165.f,210.f,47.f};}
+    static constexpr Rect previous() {return {-394.f,227.f,142.f,37.f};}
+    static constexpr Rect nextPage() {return {252.f,227.f,142.f,37.f};}
     std::uint64_t sequence_=0;
     std::size_t selected_=0;
     bool wasNext_=false,wasPrev_=false;
@@ -53,7 +62,7 @@ public:
         return bounds().aimedWithin(eye,forward,actor,2.25f,4.5f);
     }
     template<class Model>
-    bool tick(GLFWwindow* window,Model* prizes,bool eligible,bool aimed,bool openPressed,const Menu::Input* testInput=nullptr) {
+    bool tick(GLFWwindow* window,Model* prizes,bool eligible,bool aimed,bool openPressed,const Menu::Input* testInput=nullptr,std::optional<HudViewport::Point> testPointer={}) {
         const HudViewport vp(window);
         const std::array<int,4> size{vp.width,vp.height,vp.logicalWidth,vp.logicalHeight};
         const bool resized=previousSize_!=size;previousSize_=size;
@@ -67,9 +76,9 @@ public:
         int arrowHover=0;
         if(active()&&vp.hasPointer()&&!resized) {
             double x=0,y=0;glfwGetCursorPos(window,&x,&y);
-            const auto mouse=vp.toFramebuffer(x,y);
-            if(InventoryControlsLayout::fit(vp,InventoryControlsLayout::prizePrevious()).contains(mouse)) arrowHover=-1;
-            if(InventoryControlsLayout::fit(vp,InventoryControlsLayout::prizeNext()).contains(mouse)) arrowHover=1;
+            const auto mouse=testInput&&testPointer?*testPointer:vp.toFramebuffer(x,y);
+            if(StationV010::fit(vp,previous()).contains(mouse)) arrowHover=-1;
+            if(StationV010::fit(vp,nextPage()).contains(mouse)) arrowHover=1;
         }
         const auto canPage=[&](int direction) {
             return direction<0?selected_/6>0:direction>0&&selected_/6+1<pageCount;
@@ -105,19 +114,21 @@ public:
         if(active()) {
             if(fenced) for(const auto& action:menu_.panel()->actions) menu_.setEnabled(action.id,false);
             else {
+                // Restore the tile focus before enabling action buttons after an
+                // arrow fence; otherwise keyboard browsing starts from Redeem.
+                for(std::size_t i=0;i<6;++i) menu_.setEnabled(Tile+static_cast<Menu::ActionId>(i),page*6+i<PrizeCatalog::sales.size());
                 menu_.setEnabled(Buy,enabled());
                 menu_.setEnabled(Close,true);
-                for(std::size_t i=0;i<6;++i) menu_.setEnabled(Tile+static_cast<Menu::ActionId>(i),page*6+i<PrizeCatalog::sales.size());
             }
         }
         if(active()&&vp.hasPointer()&&!resized) {
             double x=0,y=0;glfwGetCursorPos(window,&x,&y);
-            const auto mouse=vp.toFramebuffer(x,y);
+            const auto mouse=testInput&&testPointer?*testPointer:vp.toFramebuffer(x,y);
             for(std::size_t i=0;i<6;++i)
-                if(page*6+i<PrizeCatalog::sales.size()&&InventoryControlsLayout::fit(vp,InventoryControlsLayout::tile(i)).contains(mouse))
+                if(page*6+i<PrizeCatalog::sales.size()&&StationV010::fit(vp,tile(i)).contains(mouse))
                     input.hovered=Tile+static_cast<Menu::ActionId>(i);
-            if(InventoryControlsLayout::fit(vp,InventoryControlsLayout::buy()).contains(mouse)) input.hovered=Buy;
-            if(InventoryControlsLayout::fit(vp,InventoryControlsLayout::close()).contains(mouse)) input.hovered=Close;
+            if(StationV010::fit(vp,buy()).contains(mouse)) input.hovered=Buy;
+            if(StationV010::fit(vp,close()).contains(mouse)) input.hovered=Close;
         }
         const auto cursor=[&](std::optional<Menu::Cursor> mode) {
             if(mode) glfwSetInputMode(window,GLFW_CURSOR,*mode==Menu::Cursor::Captured?GLFW_CURSOR_DISABLED:
@@ -152,46 +163,44 @@ public:
         }
         skin_.begin(vp);
         if(active()&&prizes) {
-            skin_.box({-480.f,-310.f,960.f,700.f});
-            skin_.label({-450.f,-284.f,550.f,52.f},"Prize Booth",2,1.4f);
-            skin_.badge({130.f,-284.f,320.f,52.f},"Tickets "+std::to_string(prizes->tickets()));
-            skin_.tickets({104.f,-284.f,32.f,52.f});
-            skin_.label({-450.f,-228.f,900.f,40.f},"Left/Right: browse   Up/Down + Enter: select / buy",1,.8f);
+            skin_.box({-417.f,-302.f,842.f,615.f},Cell::Shadow);
+            skin_.box({-420.f,-305.f,840.f,610.f},Cell::Panel);
+            skin_.label({-390.f,-288.f,550.f,38.f},"Prize booth",Tone::Ivory,1.95f);
+            skin_.label({174.f,-288.f,216.f,38.f},"Tickets "+std::to_string(prizes->tickets()),Tone::Gold,1.42f,Align::Right);
+            skin_.solid({-394.f,-236.f,788.f,1.5f},Cell::Line);
             for(std::size_t i=0;i<6;++i) {
                 const auto index=(selected_/6)*6+i;
                 if(index>=PrizeCatalog::sales.size()) break;
-                const auto r=InventoryControlsLayout::tile(i);
+                const auto r=tile(i);
                 const auto id=Tile+static_cast<Menu::ActionId>(i);
                 const auto& entry=item(*prizes,index);
-                skin_.box(r);
-                if(index==selected_||menu_.focus()==id||input.hovered==id)
-                    skin_.box(r,index==selected_||menu_.focus()==id?1:2);
-                skin_.icon({r.x+12,r.y+12,68,68},entry.sku);
-                skin_.label({r.x+84,r.y+12,r.w-96,68},index==selected_?"Selected":"Select",index==selected_?2:1,.85f,true);
-                skin_.label({r.x,r.y+84,r.w,36},entry.name,0,.85f);
-                skin_.tickets({r.x,r.y+120,32,32});
-                skin_.label({r.x+28,r.y+120,r.w-28,32},std::to_string(entry.ticketCost)+" Tickets",0,.85f);
+                const bool chosen=index==selected_;
+                const bool hot=menu_.focus()==id||input.hovered==id;
+                skin_.box(r,chosen?Cell::Selection:hot?Cell::Hover:Cell::Card);
+                const float d=chosen?86.f:78.f;
+                skin_.icon({r.x+(r.w-d)*.5f,r.y+9.f+(86.f-d)*.5f,d,d},entry.sku);
+                if(chosen) skin_.mark({r.x+r.w-25.f,r.y+12.f,13.f,13.f});
+                skin_.label({r.x+9.f,r.y+99.f,r.w-18.f,35.f},entry.name,Tone::Ivory,chosen?1.12f:1.05f,Align::Center);
+                skin_.label({r.x+9.f,r.y+135.f,r.w-18.f,28.f},std::to_string(entry.ticketCost)+" tickets",
+                    chosen?Tone::Gold:Tone::Muted,.9f,Align::Center);
             }
+            skin_.solid({-394.f,152.f,788.f,1.5f},Cell::Line);
             const bool waiting=pending(*prizes);
-            const auto drawAction=[&](Menu::ActionId id,InventoryControlsLayout::Rect r,std::string title,bool on) {
-                skin_.action(r,title,{on,menu_.focus()==id,input.hovered==id,
-                    skin_.pressed(id)&&input.hovered==id,id==Buy&&waiting});
-            };
-            drawAction(Buy,InventoryControlsLayout::buy(),"Buy "+std::string(item(*prizes,selected_).name),enabled());
-            drawAction(Close,InventoryControlsLayout::close(),"Close",true);
+            const auto& selection=item(*prizes,selected_);
+            const auto focusedAction=[&](Menu::ActionId id){return menu_.focus()==id||input.hovered==id||skin_.pressed(id);};
+            skin_.button(buy(),waiting?"Waiting for host":"Redeem "+std::string(selection.name)+" - "+
+                std::to_string(selection.ticketCost)+" tickets",enabled(),focusedAction(Buy),true);
+            skin_.button(close(),"Close",true,focusedAction(Close));
+            skin_.button(previous(),"Previous",canPage(-1),arrowHover==-1||pageCapture_==-1);
+            skin_.button(nextPage(),"Next",canPage(1),arrowHover==1||pageCapture_==1);
+            skin_.arrow({-386.f,238.f,13.f,13.f},false);
+            skin_.arrow({365.f,238.f,13.f,13.f},true);
+            skin_.label({-180.f,226.f,360.f,21.f},"Page "+std::to_string(selected_/6+1)+" of "+
+                std::to_string(pageCount),Tone::Muted,.93f,Align::Center);
+            skin_.label({-244.f,249.f,488.f,29.f},"Arrows browse / select    Enter activate",Tone::Muted,.78f,Align::Center);
             const std::string reason=waiting?"Waiting for host":!hasSpace(*prizes)?"Inventory full":
-                prizes->tickets()<item(*prizes,selected_).ticketCost?"Not enough tickets":status_;
-            skin_.label({-450.f,280.f,900.f,42.f},reason.empty()?"Buying adds to inventory / equip there":reason);
-            skin_.action(InventoryControlsLayout::prizePrevious(),canPage(-1)?"Previous":"First page",
-                {canPage(-1),false,arrowHover==-1,pageCapture_==-1});
-            skin_.action(InventoryControlsLayout::prizeNext(),canPage(1)?"Next":"Last page",
-                {canPage(1),false,arrowHover==1,pageCapture_==1});
-            for(const int direction:{-1,1}) if(canPage(direction)) {
-                const auto r=direction<0?InventoryControlsLayout::prizePrevious():InventoryControlsLayout::prizeNext();
-                skin_.chevron({r.x+r.w-26.f,r.y+(r.h-14.f)*.5f,9.f,14.f},direction>0);
-            }
-            skin_.label({-210.f,332.f,420.f,32.f},"Page "+std::to_string(selected_/6+1)+"/"+
-                std::to_string(pageCount)+"   Esc: close",1,.85f,true);
+                prizes->tickets()<selection.ticketCost?"Not enough tickets":status_;
+            skin_.label({-392.f,275.f,780.f,20.f},reason.empty()?"Adds to inventory":reason,Tone::Muted,.82f);
         }
         skin_.end();
         return result.consumeGameplay;

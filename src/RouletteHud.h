@@ -29,13 +29,13 @@ inline void update(NeutralHud& hud,const std::string& phase,const std::string& b
     if(menu && !inventory) {
         // The persistent inventory hotbar already owns I: Inventory in both
         // cameras. Do not repeat that prompt among the roulette-only actions.
-        if(wheel) controls={"B / Esc:\nBack to seat",result && !online?"N:\nNext":""};
-        else controls={"Up / Down:\nChip","Click:\nAdd","Backspace:\nUndo","B / Esc:\nClose",
+        if(wheel) controls={"B / Esc:\nRelax",result && !online?"N:\nNext":""};
+        else controls={"Up / Down:\nChip","Click:\nAdd","Backspace:\nUndo","B / Esc:\nRelax",
             result && !online?"N:\nNext":""};
     } else if(!menu) {
         if(wheel) controls={"B:\nWatch wheel"};
-        else if(result && !online) controls={"N:\nNext","B:\nBets","E:\nStand"};
-        else controls={"B:\nBets","E:\nStand"};
+        else if(result && !online) controls={"N:\nNext","B:\nPlay roulette","E:\nStand"};
+        else controls={"B:\nPlay roulette","E:\nStand"};
     }
     float x=22;
     for(unsigned i=0;i<controls.size();++i) {

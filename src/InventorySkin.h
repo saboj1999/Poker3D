@@ -16,6 +16,25 @@ struct InventoryTileLayout {
             return {x+side*fraction,y+side*fraction,side*(1.f-2.f*fraction)};
         }
     };
+    struct OverlayRect {
+        float x,y,w,h;
+        bool contains(HudViewport::Point p) const {
+            return w>0 && h>0 && p.x>=x && p.y>=y && p.x<x+w && p.y<y+h;
+        }
+    };
+    static constexpr OverlayRect designBackpack(std::size_t index) {
+        return {26.f+114.f*static_cast<float>(index%5),112.f+86.5f*static_cast<float>(index/5),103.f,76.f};
+    }
+    static constexpr OverlayRect designQuick(std::size_t index) {
+        return {26.f+114.f*static_cast<float>(index),666.f,103.f,64.f};
+    }
+    static float overlayScale(const HudViewport& vp) { return HudViewport::scale(vp.width,vp.height); }
+    static float topInset(const HudViewport& vp) { return 102.f*overlayScale(vp); }
+    static float rightPanelX(const HudViewport& vp) { return vp.width-648.f*overlayScale(vp); }
+    static OverlayRect overlay(const HudViewport& vp,OverlayRect r) {
+        const float s=overlayScale(vp);
+        return {rightPanelX(vp)+r.x*s,topInset(vp)+r.y*s,r.w*s,r.h*s};
+    }
     enum class Area { Backpack, Quick };
     struct Target {Area area; std::size_t index; bool operator==(const Target&) const=default;};
 
@@ -29,11 +48,11 @@ struct InventoryTileLayout {
     static Rect quick(const HudViewport& vp,std::size_t index) {
         return square(vp,-180.f+90.f*static_cast<float>(index),405.f,76.f);
     }
-    static std::optional<Target> hit(const HudViewport& vp,HudViewport::Point mouse) {
+    static std::optional<Target> hit(const HudViewport& vp,HudViewport::Point mouse,bool reference=false) {
         for(std::size_t i=0;i<PrizeSession::backpackCount;++i)
-            if(backpack(vp,i).contains(mouse)) return Target{Area::Backpack,i};
+            if(reference?overlay(vp,designBackpack(i)).contains(mouse):backpack(vp,i).contains(mouse)) return Target{Area::Backpack,i};
         for(std::size_t i=0;i<PrizeSession::slotCount;++i)
-            if(quick(vp,i).contains(mouse)) return Target{Area::Quick,i};
+            if(reference?overlay(vp,designQuick(i)).contains(mouse):quick(vp,i).contains(mouse)) return Target{Area::Quick,i};
         return {};
     }
 };

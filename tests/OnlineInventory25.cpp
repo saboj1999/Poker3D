@@ -10,9 +10,10 @@ struct Link {
     std::vector<std::string> in;
     Link(){for(auto& p:room) p={0,0,2,0,0,0,true};}
     unsigned connected=3;
+    std::array<std::uint64_t,4> identity{100,101,102,103};
     bool peerReady(unsigned i) const{return i<connected;}
     unsigned seatFor(unsigned) const{return 4;}
-    std::uint64_t authenticatedPeer(unsigned i) const{return peerReady(i)?100+i:0;}
+    std::uint64_t authenticatedPeer(unsigned i) const{return peerReady(i)?identity[i]:0;}
     const Net::Room& poses() const{return room;}
     bool sendTableState(unsigned i,const std::string& s){assert(!s.empty()&&s.size()<=512);out[i].push_back(s);return true;}
     bool sendTableIntent(const std::string& s){assert(!s.empty());in.push_back(s);return true;}
@@ -40,6 +41,51 @@ struct World {
 };
 int main() {
     using R=PrizeSession::Region;
+    {
+        // Host + two private replicas bootstrap from one authority. Rewards,
+        // spending and a guest reconnect must not reissue the starting grant.
+        const glm::vec3 booth{0.f,1.f,2.f};
+        Link link,aWire; World world;
+        OnlineItemRoom host,a,b;
+        host.begin(true,100); a.begin(false); b.begin(false);
+        const auto cue=[](auto){};
+        const auto sync=[&] {
+            host.tick(link,world,.05f,4.5f,4.f,7,booth,cue);
+            for(const auto& p:link.out[1]) assert(a.fromHost(p,cue));
+            for(const auto& p:link.out[2]) assert(b.fromHost(p,cue));
+            link.out[1].clear();link.out[2].clear();
+        };
+        const auto pumpA=[&] {
+            a.tick(aWire,world,0,4.5f,4.f,7,booth,cue);
+            for(const auto& p:aWire.in) assert(host.fromPeer(link,world,1,p,4.5f,4.f,7,booth,cue));
+            aWire.in.clear();
+        };
+        assert(!a.syncedTickets() && !b.syncedTickets());
+        sync(); sync();
+        assert(host.syncedTickets()==100 && a.syncedTickets()==100 && b.syncedTickets()==100);
+        assert(host.hotbarId(0,0) && a.hotbarId(0,0) && b.hotbarId(0,0));
+        assert(host.hotbarId(0,0)!=a.hotbarId(0,0) && a.hotbarId(0,0)!=b.hotbarId(0,0));
+        a.buy({1,"rubber-duck"},true); pumpA(); sync();
+        assert(a.takePurchaseResult()==PrizeResult::Applied && a.syncedTickets()==97);
+        const auto bought=a.hotbarId(0,1);
+        host.award(link,1,1,false); host.award(link,1,1,false); sync();
+        assert(a.syncedTickets()==98 && host.syncedTickets()==100 && b.syncedTickets()==100);
+        // Ordinary departure preserves the retained authenticated identity
+        // in its slot. A clean guest replica must receive its remaining funds.
+        host.departed(1); a.begin(false); pumpA(); sync();
+        assert(a.syncedTickets()==98 && bought && a.hotbarId(0,1)==bought);
+        assert(host.syncedTickets()==100 && b.syncedTickets()==100);
+        // Reclaim the old network slot with a different identity; the
+        // previous guest returns in slot 2 with its original wallet.
+        host.departed(1); host.departed(2);
+        link.identity[1]=103; link.identity[2]=101;
+        a.begin(false); b.begin(false); sync();
+        assert(a.syncedTickets()==100 && b.syncedTickets()==98 && b.hotbarId(0,1)==bought);
+        host.award(link,2,1,false); sync(); assert(b.syncedTickets()==98);
+        host.begin(true,100); a.begin(false); b.begin(false); sync();
+        assert(host.syncedTickets()==100 && a.syncedTickets()==100 && b.syncedTickets()==100 && !a.hotbarId(0,1));
+        std::cout<<"PASS: private playtest starting tickets for host and two guests, repeat sync, spend/award, retained reconnect and fresh reset.\n";
+    }
     const glm::vec3 booth{0.f,1.f,2.f};
     Link link,aa,bb; World world;
     OnlineItemRoom host,a,b;

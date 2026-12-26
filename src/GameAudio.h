@@ -114,7 +114,7 @@ public:
 inline constexpr unsigned outputRate=24000;
 inline constexpr auto names=std::to_array<std::string_view>({
     "check","bet","raise","call","fold","deal","win","booth-open","booth-ok","booth-denied",
-    "step-1","step-2","sit","stand","land","turn","duck-squeak"});
+    "step-1","step-2","sit","stand","land","turn","duck-squeak","pistol-pop"});
 inline constexpr unsigned firstMotion=10, turnIndex=15;
 inline constexpr unsigned firstMotionVoice=3, turnVoice=7;
 inline constexpr unsigned firstItemVoice=8, voiceCount=10, duckIndex=16;
@@ -189,8 +189,10 @@ class Player {
             clips[turnIndex]=makeTurnClip();
             const auto stepCapacity=std::max(clips[firstMotion].pcm.size(),clips[firstMotion+1].pcm.size());
             for(unsigned i=firstMotionVoice;i<turnVoice;++i) voices[i].adjusted.resize(stepCapacity);
+            std::size_t itemCapacity=0;
+            for(unsigned i=duckIndex;i<clips.size();++i) itemCapacity=std::max(itemCapacity,clips[i].pcm.size());
             for(unsigned i=firstItemVoice;i<voiceCount;++i)
-                voices[i].adjusted.resize(clips[duckIndex].pcm.size()*2u);
+                voices[i].adjusted.resize(itemCapacity*2u);
         } catch (...) { return; }
         // Pre-open one voice from each lane; additional voices open only once.
         // Every driver operation is here, never on the render/input thread.

@@ -2,11 +2,12 @@ param(
     [Parameter(Mandatory)][string]$AuthorizedRuntimeRoot,
     [Parameter(Mandatory)][string]$GameRoot,
     [switch]$IncludeGunther,
-    [switch]$Deco
+    [switch]$Deco,
+    [switch]$ReleaseV010
 )
 
 $ErrorActionPreference = 'Stop'
-$manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot $(if ($Deco) { 'LocalCasinoAssets-Deco.json' } else { 'LocalCasinoAssets.json' })) -Raw | ConvertFrom-Json
+$manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot $(if ($ReleaseV010) { 'LocalCasinoAssets-v0.1.0.json' } elseif ($Deco) { 'LocalCasinoAssets-Deco.json' } else { 'LocalCasinoAssets.json' })) -Raw | ConvertFrom-Json
 $files = $manifest | Where-Object { $_.group -eq 'casino' -or $IncludeGunther }
 $source = (Resolve-Path -LiteralPath $AuthorizedRuntimeRoot).Path
 $target = (Resolve-Path -LiteralPath $GameRoot).Path

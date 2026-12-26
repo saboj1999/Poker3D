@@ -302,15 +302,13 @@ public:
     const glm::mat4& heldItemSocket(unsigned slot) const { return players.at(slot).heldItemSocket; }
     const glm::mat4& hostHeldItemSocket() const { return heldItemSocket(static_cast<unsigned>(localViewSlot)); }
 
-    // The camera sits by the local eyes; remove only the pieces that can
-    // occlude that view. advance() restores their world transforms per frame.
-    void maskLocalHeadInFirstPerson() {
+    // Hide only the local rendered body. The world-space grip and gameplay
+    // pose remain intact; advance() restores all part transforms per frame.
+    void maskLocalBodyInFirstPerson() {
         if(!hasPose) return;
         auto& local=players[localViewSlot];
         const auto hidden=glm::translate(glm::mat4(1.f),glm::vec3(0,-40,0));
-        for(std::size_t i=0;i<local.parts.size();++i)
-            if(StickRig::Parts[i].bone==StickRig::HeadBone)
-                local.parts[i].setModelMatrix(hidden);
+        for(auto& part:local.parts) part.setModelMatrix(hidden);
         for(auto& eye:local.eyes) eye.setModelMatrix(hidden);
     }
 private:

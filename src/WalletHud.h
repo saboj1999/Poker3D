@@ -6,8 +6,13 @@ namespace Poker3D {
 class WalletHud {
     const LocalWallet& wallet_;
     NeutralHud& hud_;
+    bool suppressed_=false;
 public:
     WalletHud(NeutralHud& hud,const LocalWallet& wallet):wallet_(wallet),hud_(hud) {}
+    void suppress(bool value) {
+        if(value && !suppressed_) clear();
+        suppressed_=value;
+    }
     void clear() const {
 #ifdef POKER3D_SCREEN_HUD
         hud_.remove("wallet.cash");
@@ -21,6 +26,7 @@ public:
     void refreshBalances(std::optional<int> money,std::optional<int> stack,
                          std::optional<unsigned> tickets={},bool showTickets=false) const {
 #ifdef POKER3D_SCREEN_HUD
+        if(suppressed_) return;
         using Icon=NeutralHud::Icon;
         using Tone=NeutralHud::Tone;
         hud_.set("wallet.cash","Money "+(money?std::to_string(*money):std::string("--")),

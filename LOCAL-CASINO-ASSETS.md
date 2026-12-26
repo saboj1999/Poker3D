@@ -57,3 +57,15 @@ separate overlay and hashes without modifying source assets. Apply that overlay
 after the usual installer. Skip it if the material pass is already applied.
 
     python tools/StageCarpetSpecular.py <authorized-runtime-folder> <new-output-folder>
+
+## Poker3D v0.1.0 runtime assets
+
+The source release keeps the expanded casino artwork separate. With an
+authorized prepared v0.1.0 runtime, install the exact Chess, V010 HUD, prize
+and casino assets into the built game directory:
+
+    ./tools/Install-LocalCasinoAssets.ps1 -ReleaseV010 -AuthorizedRuntimeRoot <prepared-runtime-folder> -GameRoot <built-runtime-folder> -IncludeGunther
+
+The manifest verifies hashes and does not include music, the optional
+painting, or any Steamworks SDK files. Use the same source release and
+prepared assets on every Steam peer; Chess history uses room protocol 0x1D.

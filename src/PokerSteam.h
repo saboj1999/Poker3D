@@ -2,6 +2,7 @@
 #include <memory>
 #include "CatWire.h"
 #include "CasinoTableWire.h"
+#include "ChessWire.h"
 #include "LobbyPolicy.h"
 #include "PokerWire.h"
 #include "PokerPhase2.h"
@@ -104,6 +105,22 @@ public:
     }
     bool sendCasinoTableState(unsigned slot,const CasinoTableWire::State& x) {
         return x.recipient==slot && sendTableState(slot,CasinoTableWire::encodeState(x));
+    }
+    using ChessPlayerPayload=std::function<void(unsigned,const chess::wire::Intent&)>;
+    using ChessHostPayload=std::function<void(const chess::RoomState&)>;
+    using ChessHistoryPayload=std::function<void(const chess::wire::HistoryChunk&)>;
+    void setChessHandlers(ChessPlayerPayload guest,ChessHostPayload host,ChessHistoryPayload history={}) {
+        chessHistoryPayload=std::move(history);
+        chessPlayerPayload=std::move(guest);chessHostPayload=std::move(host);
+    }
+    bool sendChessIntent(const chess::wire::Intent& x) {
+        return sendTableIntent(chess::wire::encodeIntent(x));
+    }
+    bool sendChessState(unsigned slot,const chess::RoomState& x) {
+        return hosting && sendTableState(slot,chess::wire::encodeState(x));
+    }
+    bool sendChessHistory(unsigned slot,std::uint32_t match,std::size_t first,std::span<const chess::Move> moves) {
+        return hosting && sendTableState(slot,chess::wire::encodeHistory(match,first,moves));
     }
     void setSeatLock(std::function<bool()> lock) { seatsLocked=std::move(lock); }
     void setPeerDeparture(std::function<void(unsigned)> handler) { peerDeparture=std::move(handler); }
@@ -499,6 +516,9 @@ private:
     unsigned configuredTables=1;
     std::function<bool(unsigned,unsigned,unsigned,const Pose&)> seatClaimCheck;
     std::function<bool(unsigned,Pose,Pose)> poseAdmission_;
+    ChessPlayerPayload chessPlayerPayload;
+    ChessHostPayload chessHostPayload;
+    ChessHistoryPayload chessHistoryPayload;
     CasinoPlayerPayload casinoPlayerPayload;
     CasinoHostPayload casinoHostPayload;
     static constexpr std::size_t MaxTablePacket=CasinoTableWire::transportLimit;
@@ -659,6 +679,8 @@ private:
                             if(TableSeatWire::decodeRequest(payload,key)) {
                                 if(!applySeatRequest(i,key))
                                     send(peers[i],TableSeatWire::encodeState(seatState.keys),k_nSteamNetworkingSend_Reliable);
+                            } else if(chess::wire::family(payload)) {
+                                if(const auto x=chess::wire::decodeIntent(payload);x && chessPlayerPayload)chessPlayerPayload(i,*x);
                             } else if(!CasinoTableWire::routeGuest(payload,i,[&](unsigned slot,const CasinoTableWire::Intent& x) {
                                 if(casinoPlayerPayload) casinoPlayerPayload(slot,x);
                             }) && playerPayload) playerPayload(i,payload);
@@ -679,7 +701,10 @@ private:
                         if(!TableSeatWire::decodeState(payload,seatState.keys)) {
                             if(msg->m_nMessageNumber>receivedSeq[0] && decodeRoom(payload,room))
                                 receivedSeq[0]=msg->m_nMessageNumber;
-                            else if(!CasinoTableWire::routeHost(payload,localSlot,[&](const CasinoTableWire::State& x) {
+                            else if(chess::wire::family(payload)) {
+                                if(const auto x=chess::wire::decodeState(payload);x && chessHostPayload)chessHostPayload(*x);
+                                else if(const auto history=chess::wire::decodeHistory(payload);history && chessHistoryPayload)chessHistoryPayload(*history);
+                            } else if(!CasinoTableWire::routeHost(payload,localSlot,[&](const CasinoTableWire::State& x) {
                                 if(casinoHostPayload) casinoHostPayload(x);
                             }) && hostPayload) hostPayload(payload);
                         }

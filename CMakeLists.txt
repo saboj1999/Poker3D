@@ -130,3 +130,9 @@ target_compile_features(ItemPhysicsNative PRIVATE cxx_std_20)
 
 add_executable(PlayerVitalsSmoke EXCLUDE_FROM_ALL tests/PlayerVitalsSmoke.cpp)
 target_compile_features(PlayerVitalsSmoke PRIVATE cxx_std_17)
+
+# Chess PGN exports use the Windows Documents known folder.
+target_sources(Poker3D PRIVATE src/ChessPgnFiles.cpp)
+if(WIN32)
+  target_link_libraries(Poker3D PRIVATE shell32 ole32 uuid)
+endif()

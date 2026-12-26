@@ -3,6 +3,8 @@
 #include <Caldera/Engine/Engine.h>
 #include <GLFW/glfw3.h>
 #include "NeutralHud.h"
+#include "TitleV010.h"
+#include "PauseV010.h"
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -58,6 +60,11 @@ class PokerMenus {
     enum class Page { Closed, Title, HostForm, JoinForm, Pause };
     using HudAnchor = Caldera::Engine::HudAnchor;
     NeutralHud hud_;
+#ifdef POKER3D_SCREEN_SPRITES
+    TitleV010 titleV010_;
+    PauseV010::View pauseV010_;
+#endif
+    bool steamPending_=false;
     Page page_ = Page::Closed;
     unsigned selected_ = 0;
     bool syncInput_ = true;
@@ -72,6 +79,10 @@ class PokerMenus {
     };
 
     void go(Page page) {
+#ifdef POKER3D_SCREEN_SPRITES
+        titleV010_.clear();
+        pauseV010_.clear();
+#endif
         page_=page;
         selected_=0;
         syncInput_=true;
@@ -93,6 +104,16 @@ class PokerMenus {
         return true;
     }
     void navigate(int delta,bool steam) {
+#ifdef POKER3D_SCREEN_SPRITES
+        if(page_==Page::Pause && pauseV010_.ready()) {
+            const auto order=PauseV010::order(canInvite_);
+            const auto found=std::find(order.begin(),order.end(),selected_);
+            const int n=canInvite_?4:3;
+            const auto current=found==order.end()?0:static_cast<int>(found-order.begin());
+            selected_=order[(current+delta+n)%n];
+            return;
+        }
+#endif
         for (unsigned i=0;i<rows(page_);++i) {
             selected_=static_cast<unsigned>((static_cast<int>(selected_)+delta+
                      static_cast<int>(rows(page_)))%static_cast<int>(rows(page_)));
@@ -192,6 +213,10 @@ class PokerMenus {
     }
 
     void draw(const HudViewport& viewport,bool steam) {
+#ifdef POKER3D_SCREEN_SPRITES
+        if(page_==Page::Title && titleV010_.draw(viewport,steam,steamPending_,selected_,status_)) return;
+        if(page_==Page::Pause && pauseV010_.draw(viewport,canInvite_,selected_,status_)) return;
+#endif
         using T=NeutralHud::Tone;
         const auto text=labels(steam);
         const auto label=[&](unsigned i,const std::string& str,float dy,T tone) {
@@ -206,7 +231,11 @@ class PokerMenus {
         hud_.draw(viewport.width,viewport.height);
     }
 public:
-    explicit PokerMenus(Caldera::Engine::Engine& engine):hud_(engine) {}
+    explicit PokerMenus(Caldera::Engine::Engine& engine):hud_(engine)
+#ifdef POKER3D_SCREEN_SPRITES
+        ,titleV010_(engine),pauseV010_(engine)
+#endif
+    {}
     void openTitle(std::string status = {}) { go(Page::Title); status_=std::move(status); }
     void openPause(bool canInvite=false) { canInvite_=canInvite; go(Page::Pause); }
     void status(std::string value) { status_=std::move(value); }
@@ -216,10 +245,11 @@ public:
         for (const char* key:keys_) hud_.remove(key);
     }
     // Poll first; the menu owns local input while active.
-    MenuRequest tick(GLFWwindow* native,bool steamEnabled) {
+    MenuRequest tick(GLFWwindow* native,bool steamEnabled,bool steamPending=false) {
         if (!active() || !native) return {};
         if (glfwGetInputMode(native,GLFW_CURSOR)!=GLFW_CURSOR_NORMAL)
             glfwSetInputMode(native,GLFW_CURSOR,GLFW_CURSOR_NORMAL);
+        steamPending_=steamPending;
         const HudViewport viewport(native);
         const bool focused=glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE;
         const bool sync=syncInput_;
@@ -292,9 +322,15 @@ public:
                 const auto mouse=viewport.toFramebuffer(x,y);
                 const auto text=labels(steamEnabled);
                 for(unsigned row=0;row<rows(page_);++row) {
-                    if(!rowEnabled(row,steamEnabled) ||
-                       !HudStyleLayout::box(text.items[row],HudAnchor::Center,0.f,rowY(row),
-                                            viewport.width,viewport.height).contains(mouse.x,mouse.y)) continue;
+                    bool inside=HudStyleLayout::box(text.items[row],HudAnchor::Center,0.f,rowY(row),
+                                                    viewport.width,viewport.height).contains(mouse.x,mouse.y);
+#ifdef POKER3D_SCREEN_SPRITES
+                    if(page_==Page::Title && titleV010_.ready())
+                        inside=TitleV010::hit(row,viewport.width,viewport.height,mouse.x,mouse.y);
+                    if(page_==Page::Pause && pauseV010_.ready())
+                        inside=PauseV010::Layout::make(viewport.width,viewport.height,canInvite_).hit(mouse.x,mouse.y)==row;
+#endif
+                    if(!rowEnabled(row,steamEnabled) || !inside) continue;
                     selected_=row;
                     const bool editRow=(page_==Page::HostForm && selected_<3) ||
                                        (page_==Page::JoinForm && selected_==0);

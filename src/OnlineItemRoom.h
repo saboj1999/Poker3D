@@ -7,6 +7,7 @@
 #include "WalkController.h"
 #include <glm/glm.hpp>
 #include <chrono>
+#include <map>
 
 namespace Poker3D {
 class OnlineItemRoom {
@@ -18,11 +19,13 @@ class OnlineItemRoom {
     static constexpr auto syncMsg=static_cast<Net::Msg>(15);
     struct Peer {
         Player player{};
-        std::uint64_t command{},inventory{},sentInventory{},sentWorld{},hand{},purchaseSequence{};
-        int tickets{};
+        std::uint64_t command{},inventory{},sentInventory{},sentWorld{},purchaseSequence{};
         PrizeResult purchase=PrizeResult::Unavailable;
     };
     std::optional<PrizeSession> authority_;
+    struct TicketAccount { int tickets{}; std::uint64_t hand{}; };
+    std::map<Player,TicketAccount> ticketAccounts_;
+    int startingTickets_{};
     std::array<Peer,Net::capacity> peers_{};
     RoomItemWire::Inventory local_{};
     RoomItemWire::WorldInbox world_;
@@ -92,6 +95,7 @@ class OnlineItemRoom {
         if(peer.player!=player) {
             peer=Peer{}; peer.player=player;toys_.reset(slot);pendingPop_[slot]={};heldPop_[slot]={};nextNovelty_[slot]=0;
             authority_->grantStarter(player);
+            ticketAccounts_.try_emplace(player,TicketAccount{startingTickets_});
             ++peer.inventory;
         }
         return true;
@@ -99,7 +103,7 @@ class OnlineItemRoom {
     RoomItemWire::Inventory snapshot(const Peer& peer) const {
         RoomItemWire::Inventory state;
         state.stamp={epoch_,peer.inventory};
-        state.tickets=static_cast<unsigned>(peer.tickets);
+        state.tickets=static_cast<unsigned>(ticketAccounts_.at(peer.player).tickets);
         state.boothResult=peer.purchase;
         state.boothSequence=peer.purchaseSequence;
         state.selected=static_cast<std::uint8_t>(authority_->selectedSlot(peer.player).value_or(RoomItemWire::noSlot));
@@ -241,7 +245,7 @@ class OnlineItemRoom {
             const bool near=pose.active && std::abs(pose.y)<.35f && room.seatFor(slot)>=Net::capacity &&
                 glm::distance(glm::vec3(hand.x,booth.y,hand.z),booth)<=2.25f;
             if(r.operation==O::Buy) {
-                peer.purchase=authority_->purchase(player,{r.sequence,boothSku(r.from)},peer.tickets,near);
+                peer.purchase=authority_->purchase(player,{r.sequence,boothSku(r.from)},ticketAccounts_.at(player).tickets,near);
                 peer.purchaseSequence=r.sequence;
             } else if(!near) return;
             else if(r.operation==O::Equip) {if(!authority_->equip(player,boothSku(r.from))) return;}
@@ -253,7 +257,9 @@ class OnlineItemRoom {
         if(effect) publishEffect(room,changed,slot,*effect,cue);
     }
 public:
-    void begin(bool host) {
+    void begin(bool host,int startingTickets=0) {
+        ticketAccounts_.clear();
+        startingTickets_=host?std::max(0,startingTickets):0;
         authority_.reset(); toys_={};pendingPop_={};heldPop_={};nextNovelty_={}; peers_={}; local_={}; world_={}; effects_={}; history_={}; duckFlights_={};
         epoch_=sequence_=eventRevision_=outstandingPurchase_=0; worldRevision_=1;
         publication_=0; sync_=.5f; historySize_=0; queued_.reset();
@@ -273,9 +279,11 @@ public:
     }
     template<class Room> void award(Room& room,unsigned slot,std::uint64_t hand,bool win) {
         if(!authority_ || !bind(room,slot) || !hand) return;
-        auto& p=peers_[slot]; if(hand<=p.hand) return;
-        p.hand=hand;
-        p.tickets+=std::min((std::numeric_limits<int>::max)()-p.tickets,win?3:1);
+        auto& p=peers_[slot];
+        auto& account=ticketAccounts_.at(p.player);
+        if(hand<=account.hand) return;
+        account.hand=hand;
+        account.tickets+=std::min((std::numeric_limits<int>::max)()-account.tickets,win?3:1);
         ++p.inventory;
     }
     const auto& inventory() const {return *this;}
@@ -325,7 +333,11 @@ public:
     static bool supportedPrize(std::string_view sku) { return PrizeCatalog::forSale(PrizeCatalog::kind(sku)); }
     bool equip(std::string_view sku) {return supportedPrize(sku) && queue(O::Equip,{},static_cast<unsigned>(RoomItemWire::kind(sku)));}
     void unequip() {queue(O::Unequip);}
-    unsigned hostTickets(unsigned peer) const { return peer<peers_.size()?static_cast<unsigned>(peers_[peer].tickets):0; }
+    unsigned hostTickets(unsigned peer) const {
+        if(peer>=peers_.size()) return 0;
+        const auto found=ticketAccounts_.find(peers_[peer].player);
+        return found==ticketAccounts_.end()?0:static_cast<unsigned>(found->second.tickets);
+    }
     unsigned tickets() const {return local_.tickets;}
     std::optional<unsigned> syncedTickets() const {
         if(!local_.stamp.epoch || !local_.stamp.revision) return {};

@@ -1,7 +1,7 @@
 #pragma once
 #include "InteractionBounds.h"
 #include "CashierAmount.h"
-#include "InventoryControls.h"
+#include "CashierSkin.h"
 #include "RoomProps.h"
 #include <Caldera/Engine/InteractionMenu.h>
 #include <GLFW/glfw3.h>
@@ -17,17 +17,18 @@ public:
     // The same design rectangles drive actual rendering and pointer dispatch.
     static Rect actionRect(Menu::ActionId id) {
         switch(id) {
-            case Buy:return {-330,-102,320,48};
-            case Sell:return {10,-102,320,48};
-            case Minus:return {-330,4,56,48};
-            case Plus:return {174,4,56,48};
-            case Max:return {244,4,86,48};
-            case Confirm:return {-330,208,460,56};
-            default:return {148,208,182,56};
+            case Buy:return {-293,-148,293,56};
+            case Sell:return {0,-148,293,56};
+            case Minus:return {-293,37,53,44};
+            case Plus:return {150,37,51,44};
+            case Max:return {212,37,81,44};
+            case Confirm:return {-293,219,408,56};
+            default:return {127,219,166,56};
         }
     }
-    static Rect sliderRect() {return {-254,16,408,24};}
-    static Rect amountRect() {return {-330,-46,660,40};}
+    static Rect sliderRect() {return {-221,41,352,36};}
+    static Rect amountRect() {return {-293,-36,586,59};}
+    static Rect closeHintRect() {return {204,-292,86,38};}
     struct TestInput {
         bool focused=true,up=false,down=false,enter=false,escape=false,pointerDown=false;
         bool minus=false,plus=false,left=false,right=false,max=false;
@@ -37,7 +38,7 @@ public:
     };
 private:
     Menu menu_;
-    InventoryControls skin_;
+    CashierSkin skin_;
     CashierAmount amount_;
     std::array<int,4> previousSize_{};
     std::uint64_t sequence_{};
@@ -61,7 +62,7 @@ private:
         }
     }
 public:
-    explicit CashierMenu(Caldera::Engine::Engine& e):skin_(e,"cashier.controls.") {}
+    explicit CashierMenu(Caldera::Engine::Engine& e):skin_(e) {}
     bool active() const {return menu_.panel()!=nullptr;}
     int selectedLots() const {return amount_.lots;}
     ExchangeDirection selectedDirection() const {return amount_.direction;}
@@ -114,7 +115,8 @@ public:
         Menu::Input input{io.up,io.down,io.enter,io.escape,io.pointerDown,{}};
         if(active()&&!resized&&!blockPointer_&&(fixture||vp.hasPointer())) {
             for(Menu::ActionId id=Buy;id<=Cancel;++id)
-                if(InventoryControlsLayout::fit(vp,actionRect(id)).contains(pointer)) input.hovered=id;
+                if(InventoryControlsLayout::fit(vp,actionRect(id)).contains(pointer) ||
+                   (id==Cancel&&InventoryControlsLayout::fit(vp,closeHintRect()).contains(pointer))) input.hovered=id;
         }
         int maximum=CashierAmount::maximum(money,chips,rules,amount_.direction);
         amount_.clamp(maximum);
@@ -211,42 +213,87 @@ public:
         maximum=CashierAmount::maximum(money,chips,rules,amount_.direction);amount_.clamp(maximum);
         skin_.begin(vp);
         if(active()) {
-            skin_.box({-360,-300,720,606});
+            using S=CashierSkin;
+            const bool buy=amount_.direction==ExchangeDirection::BuyChips;
             const bool validAmount=exact(maximum).has_value();
             const float fraction=maximum>1&&validAmount?float(amount_.lots-1)/float(maximum-1):0.f;
+            const auto format=[](std::int64_t value) {
+                auto str=std::to_string(value);
+                const auto first=str[0]=='-'?1u:0u;
+                for(auto pos=str.size();pos>first+3;) {pos-=3;str.insert(pos,1,',');}
+                return str;
+            };
+            const auto m=format(std::int64_t(amount_.lots)*rules.moneyPerLot);
+            const auto c=format(std::int64_t(amount_.lots)*rules.chipsPerLot);
+            const auto maxChips=format(std::int64_t(maximum)*rules.chipsPerLot);
+
+            skin_.shade();
+            skin_.rect({-324,-315,648,630},S::Panel);
+            skin_.label({-288,-294,395,42},"Cashier",S::Bold,2.6f);
+            skin_.label(closeHintRect(),"Esc Close",input.hovered==Cancel?S::GoldInk:S::Muted,.95f,S::Right);
+            skin_.rect({-293,-228,586,79},S::Balance);
+            skin_.rect({-.75f,-213,1.5f,49},S::Rule,false);
+            skin_.label({-271,-221,243,20},"Money",S::Muted,1.f);
+            skin_.label({24,-221,245,20},"Chips",S::Muted,1.f);
+            skin_.label({-269,-197,240,36},format(money),S::Bold,2.15f);
+            skin_.label({25,-197,242,36},format(chips),S::BoldGold,2.15f);
+
+            skin_.rect({-293,-92,586,2},S::Rule,false);
+            for(const auto id:{Buy,Sell}) {
+                const auto rect=actionRect(id);
+                const bool selected=(id==Buy)==buy;
+                const bool hovered=input.hovered==id;
+                if(selected) skin_.rect({rect.x,-92,rect.w,3},S::Gold,false);
+                else if(hovered||menu_.focus()==id) skin_.rect({rect.x,-92,rect.w,2},S::Rail,false);
+                skin_.label(rect,id==Buy?"Buy chips":"Sell chips",selected?S::BoldGold:hovered?S::Cream:S::Muted,1.55f,S::Center);
+            }
+
+            skin_.label({-291,-78,260,32},"Amount",S::Muted,1.25f);
+            skin_.label({10,-78,281,32},"Max "+maxChips,S::Muted,1.05f,S::Right);
+            const auto field=amountRect();
+            skin_.rect(field,typed_?S::Secondary:S::Field);
+            const auto amountText=typed_?(typed_->empty()?std::string("..."):*typed_):c;
+            skin_.label({field.x+20,field.y,400,field.h},amountText,S::Bold,2.15f);
+            skin_.label({field.x+440,field.y,126,field.h},"chips",S::Muted,1.1f,S::Right);
             skin_.slider(sliderRect(),fraction);
-            skin_.label({-330,-282,660,42},"Cashier",0,1.4f);
-            skin_.box({-330,-224,320,100});skin_.box({10,-224,320,100});
-            skin_.label({-318,-218,296,32},"Money",1);
-            skin_.label({22,-218,296,32},"Chips",1);
-            skin_.label({-318,-182,296,46},std::to_string(money),0,1.5f);
-            skin_.label({22,-182,296,46},std::to_string(chips),0,1.5f);
+
+            skin_.rect({-293,100,586,2},S::Rule,false);
+            skin_.label({-291,111,260,25},"You pay",S::Muted,1.f);
+            skin_.label({40,111,250,25},"You receive",S::Muted,1.f,S::Right);
+            skin_.label({-291,136,270,40},validAmount?(buy?m+" Money":c+" Chips"):"-",S::Bold,1.9f);
+            skin_.label({20,136,269,40},validAmount?(buy?c+" Chips":m+" Money"):"-",S::BoldGreen,1.9f,S::Right);
+            skin_.label({-16,136,32,40},">",S::GoldInk,1.1f,S::Center);
+
+            const auto status=pending()?std::string("Host confirmation pending"):
+                activePokerHand?std::string("Finish the poker hand before exchanging"):!status_.empty()?status_:
+                maximum==0?std::string("No affordable exchange"):
+                !validAmount?std::string("Enter an amount within the limit"):std::string{};
+            skin_.label({-293,status.empty()?176.f:174.f,586,23},
+                "Rate  "+std::to_string(rules.moneyPerLot)+" Money = "+std::to_string(rules.chipsPerLot)+
+                (rules.chipsPerLot==1?" Chip":" Chips"),S::Muted,.95f,S::Center);
+            if(!status.empty()) skin_.label({-293,194,586,22},status,S::GoldInk,.95f,S::Center);
+
             for(const auto& a:menu_.panel()->actions) {
-                const bool selected=(a.id==Buy&&amount_.direction==ExchangeDirection::BuyChips)||
-                    (a.id==Sell&&amount_.direction==ExchangeDirection::SellChips);
+                if(a.id==Buy||a.id==Sell) continue;
                 bool enabled=a.id==Cancel||(!pending()&&(a.id!=Confirm||(validAmount&&!activePokerHand)));
                 if(a.id==Minus) enabled=enabled&&amount_.lots>1;
                 if(a.id==Plus) enabled=enabled&&amount_.lots<maximum;
                 if(a.id==Max) enabled=enabled&&maximum>0;
+                const bool primary=a.id==Confirm;
                 const auto rect=actionRect(a.id);
-                const bool focus=selected||menu_.focus()==a.id;
-                skin_.action(rect,a.title,{enabled,focus,input.hovered==a.id,skin_.pressed(a.id),
-                                          pending()&&a.id!=Cancel});
+                const bool focus=menu_.focus()==a.id;
+                const bool hot=input.hovered==a.id||focus;
+                const bool down=skin_.pressed(a.id);
+                skin_.rect(rect,!enabled?S::Disabled:primary?(down?S::Pressed:S::Primary):
+                    hot||down?S::Hover:S::Secondary);
+                if(primary&&enabled&&hot&&!down)
+                    skin_.rect({rect.x+18,rect.y+rect.h-5,rect.w-36,1.5f},S::Pressed,false);
+                const auto title=primary?(pending()?std::string("Exchanging..."):
+                    (buy?"Buy ":"Sell ")+c+" chips"):a.title;
+                skin_.label({rect.x+5,rect.y,rect.w-10,rect.h},title,!enabled?S::Muted:
+                    primary?S::BoldDark:S::Cream,primary?1.55f:1.28f,S::Center);
             }
-            skin_.box(amountRect(),typed_?1:0);
-            const auto amountText=typed_?(typed_->empty()?std::string("..."):*typed_):
-                std::to_string(std::int64_t(amount_.lots)*rules.chipsPerLot);
-            skin_.label(amountRect(),"Chips: "+amountText+" / Max "+
-                std::to_string(std::int64_t(maximum)*rules.chipsPerLot),0,1.1f);
-            skin_.box({-330,72,660,116});
-            const bool buy=amount_.direction==ExchangeDirection::BuyChips;
-            const auto m=std::to_string(std::int64_t(amount_.lots)*rules.moneyPerLot);
-            const auto c=std::to_string(std::int64_t(amount_.lots)*rules.chipsPerLot);
-            skin_.label({-318,78,636,32},validAmount?"You give "+(buy?m+" Money":c+" Chips")+"  /  You get "+(buy?c+" Chips":m+" Money"):"Enter an exact chip amount",0);
-            skin_.label({-318,114,636,32},pending()?"Host confirmation pending":activePokerHand?"Finish the poker hand before exchanging":!status_.empty()?status_:
-                maximum==0?"No affordable exchange":!validAmount?"Use a positive amount within the limit":"Confirm to exchange");
-            skin_.label({-318,148,636,32},"Rate: "+std::to_string(rules.moneyPerLot)+" Money = "+std::to_string(rules.chipsPerLot)+" Chips",1,.85f);
-            skin_.label({-330,270,660,28},"Type digits / number pad   Del: clear   Home: max   Esc: cancel",1,.95f,true);
+            skin_.label({-291,282,582,26},"Type amount  /  Del clear  /  Home max",S::Muted,.95f,S::Center);
         }
         skin_.end();
         return result.consumeGameplay||drain;

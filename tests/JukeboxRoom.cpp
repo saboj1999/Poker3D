@@ -19,12 +19,15 @@ int main(){
     assert(host.select("shared-1",1000));
     const auto initial=encode(host.snapshot(1010));
     assert(guest.accept(initial) && guest.state().elapsedMs==10 && guest.state().id=="shared-1");
-    assert(initial.size()==13+guest.state().id.size() && initial.find("local")==std::string::npos);
+    assert(initial.size()==14+guest.state().id.size() && initial.find("local")==std::string::npos);
     assert(late.accept(encode(host.snapshot(4150))) && late.state().elapsedMs==3150);
     assert(!guest.accept(initial) && !guest.accept(initial+"!"));
     assert(host.select({},5000));
     assert(guest.accept(encode(host.snapshot(5001))) && guest.state().id.empty() && guest.state().elapsedMs==0);
     assert(!guest.accept(initial));
+    assert(host.select("east-test",5100,1));
+    assert(guest.accept(encode(host.snapshot(5400,1))) && guest.state(1).source==1);
+    assert(guest.state(1).id=="east-test" && guest.state(0).id.empty());
     late={}; assert(!late.state().revision && late.state().id.empty());
     std::cout<<"PASS: host-only track/stop controls, explicit local mapping, metadata validation, stale/late join/stop/reset.\n";
 }

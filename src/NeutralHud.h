@@ -5,6 +5,7 @@
 #include <chrono>
 #include <functional>
 #include <map>
+#include <optional>
 #include <algorithm>
 #include <cmath>
 #include <string>
@@ -81,6 +82,47 @@ public:
 #endif
     }
 #ifdef POKER3D_SCREEN_HUD
+    enum class PanelAnchor { TopLeft, TopCenter, BottomCenter, BottomRight };
+    struct PanelItem {
+        std::string label, key;
+        Tone tone=Tone::Normal;
+        float scale=1.f;
+        bool operator==(const PanelItem&) const = default;
+    };
+    struct Panel {
+        PanelAnchor anchor=PanelAnchor::TopLeft;
+        std::string header;
+        std::vector<PanelItem> items;
+        float minimumWidth=0.f;
+        bool separated=false;
+        bool operator==(const Panel&) const = default;
+    };
+    void setPanel(std::string key,Panel p) {
+        if(p.items.empty()) {remove(key);return;}
+#ifdef POKER3D_SCREEN_SPRITES
+        if(decoReady()){
+            for(auto& line:lines_) if(line.key==key) {
+                if(line.panel==p)return;
+                line.panel=std::move(p);dirty_=true;return;
+            }
+            lines_.push_back({std::move(key),{},HudAnchor::TopLeft,0.f,0.f,Tone::Normal,Icon::None,0,4,std::move(p)});
+            dirty_=true;return;
+        }
+#endif
+        // Older SDK/asset builds still receive identical setting and hints.
+        auto text=p.header;
+        if(!text.empty())text+='\n';
+        for(const auto& item:p.items){
+            if(!item.key.empty())text+=item.key+" ";
+            text+=item.label+"  ";
+        }
+        const auto anchor=p.anchor==PanelAnchor::TopLeft?HudAnchor::TopLeft:
+            p.anchor==PanelAnchor::BottomRight?HudAnchor::BottomRight:HudAnchor::Center;
+        const auto x=p.anchor==PanelAnchor::TopLeft?28.f:p.anchor==PanelAnchor::BottomRight?-28.f:0.f;
+        const auto y=p.anchor==PanelAnchor::TopLeft?50.f:p.anchor==PanelAnchor::BottomRight?-28.f:
+            p.anchor==PanelAnchor::BottomCenter?414.f:-450.f;
+        set(std::move(key),std::move(text),anchor,x,y);
+    }
     // Opt-in only: wallet, health, hotbar and required input remain independent.
     void setPassive(std::string key,std::string text,HudAnchor anchor,float x,float y,
                     std::string semantic,bool required=false,Tone tone=Tone::Normal) {
@@ -95,8 +137,8 @@ public:
 #ifdef POKER3D_SCREEN_SPRITES
         if(atlas_!=INVALID_ID || decoReady()) {
             for(auto& line:lines_) if(line.key==key) {
-                if(line.text==text && line.anchor==anchor && line.x==x && line.y==y && line.tone==tone && line.icon==icon) return;
-                line.text=std::move(text); line.anchor=anchor; line.x=x; line.y=y; line.tone=tone; line.icon=icon;
+                if(!line.panel && line.text==text && line.anchor==anchor && line.x==x && line.y==y && line.tone==tone && line.icon==icon) return;
+                line.text=std::move(text); line.anchor=anchor; line.x=x; line.y=y; line.tone=tone; line.icon=icon; line.panel.reset();
                 dirty_=true; return;
             }
             lines_.push_back({std::move(key),std::move(text),anchor,x,y,tone,icon,0});
@@ -150,6 +192,7 @@ public:
             const auto fade=fades_.find(line.key);
             line.coverage=fade==fades_.end()?4:fade->second.step;
             if(!line.coverage) continue;
+            if(line.panel && decoReady()){drawPanel(line,*line.panel,width,height);continue;}
             const auto prefix=line.icon==Icon::None?0.f:iconPrefix;
             const auto b=HudStyleLayout::box(line.text,line.anchor,line.x,line.y,width,height,prefix,decoReady(),prefix>0&&decoReady()?walletBadgeWidth:0.f);
             const unsigned tone=static_cast<unsigned>(line.tone);
@@ -212,7 +255,7 @@ private:
     struct Fade {TableHudFade state;bool required=false;unsigned step=4;};
     std::map<std::string,Fade> fades_;
 #ifdef POKER3D_SCREEN_SPRITES
-    struct Line { std::string key,text; HudAnchor anchor; float x,y; Tone tone; Icon icon; size_t count; unsigned coverage=4; };
+    struct Line { std::string key,text; HudAnchor anchor; float x,y; Tone tone; Icon icon; size_t count; unsigned coverage=4; std::optional<Panel> panel={}; };
     std::vector<Line> lines_;
     uint32_t atlas_=INVALID_ID;
     uint32_t inventoryAtlas_=INVALID_ID;
@@ -226,6 +269,59 @@ private:
     void eraseSprites(Line& line) {
         for(size_t i=0;i<line.count;++i) engine_.screenSprites().remove(spriteKey(line,i));
         line.count=0;
+    }
+    void drawPanel(Line& line,const Panel& p,int width,int height) {
+        using Tile=DecoHudArt::Tile;
+        constexpr float pad=18.f,gap=22.f,capGap=8.f,capH=30.f;
+        const bool header=!p.header.empty();
+        const auto labelWidth=[](std::string_view s,float scale){return HudStyleLayout::textWidth(s,true)*scale;};
+        const auto keyWidth=[&](const PanelItem& i){return i.key.empty()?0.f:std::max(28.f,labelWidth(i.key,.94f)+10.f);};
+        const auto itemWidth=[&](const PanelItem& i){
+            const float kw=keyWidth(i);return kw+(kw>0?capGap:0.f)+labelWidth(i.label,i.scale);
+        };
+        float combined=0.f;
+        for(const auto& i:p.items)combined+=itemWidth(i);
+        combined+=gap*static_cast<float>(p.items.size()-1);
+        const float w=std::max({p.minimumWidth,2.f*pad+combined,2.f*pad+labelWidth(p.header,.92f)});
+        const float h=header?96.f:(p.anchor==PanelAnchor::TopCenter?49.f:56.f);
+        const float s=std::min({HudViewport::scale(width,height),width/(w+56.f),height/(h+56.f)});
+        if(s<=0.f)return;
+        float x=(float(width)-w*s)*.5f,y=50.f*s;
+        if(p.anchor==PanelAnchor::TopLeft)x=28.f*s;
+        if(p.anchor==PanelAnchor::BottomRight){x=float(width)-(w+28.f)*s;y=float(height)-(h+28.f)*s;}
+        if(p.anchor==PanelAnchor::BottomCenter)y=float(height)-(h+96.f)*s;
+        const auto panelTile=[&](Tile tile,float xx,float yy,float ww,float hh){
+            DecoHudArt::slice(tile,x+xx*s,y+yy*s,ww*s,hh*s,s,
+                [&](float a,float b,float c,float d,float u,float v,float u1,float v1){
+                    textured(line,decoAtlas_,a,b,c,d,u,v,u1,v1);
+                });
+        };
+        const auto glyphs=[&](std::string_view text,float xx,float yy,float fontScale,Tone tone){
+            for(unsigned char c:text){
+                if(c!=' '){
+                    auto uv=DecoHudArt::inkGlyph(c,static_cast<unsigned>(tone));
+                    textured(line,decoGlyphs_,x+xx*s,y+(yy+(DecoHudArt::opticalY-8.f)*fontScale)*s,
+                             DecoHudArt::inkWidth(c)*s*fontScale,16.f*s*fontScale,uv.u,uv.v,uv.u1,uv.v1);
+                }
+                xx+=DecoHudArt::advance(c)*fontScale;
+            }
+        };
+        panelTile(Tile::Panel,0,0,w,h);
+        if(header)glyphs(p.header,pad,21.f,.92f,Tone::Muted);
+        const float centerY=header?57.f:h*.5f;
+        float tx=p.separated?pad:(w-combined)*.5f;
+        for(std::size_t n=0;n<p.items.size();++n){
+            const auto& i=p.items[n];
+            if(p.separated && n==p.items.size()-1 && n>0)tx=w-pad-itemWidth(i);
+            const float kw=keyWidth(i);
+            if(kw>0.f){
+                panelTile(Tile::BtnNormal,tx,centerY-capH*.5f,kw,capH);
+                glyphs(i.key,tx+(kw-labelWidth(i.key,.94f))*.5f,centerY,.94f,Tone::Emphasis);
+                tx+=kw+capGap;
+            }
+            glyphs(i.label,tx,centerY,i.scale,i.tone);
+            tx+=labelWidth(i.label,i.scale)+gap;
+        }
     }
     void drawIcon(Line& line,float x,float y,float s) {
         if(decoReady()) {

@@ -1,5 +1,5 @@
 #pragma once
-#include "InventorySkin.h"
+#include "InventoryReference.h"
 #include "SoloPrizes.h"
 #include <Caldera/Engine/InteractionMenu.h>
 #include <chrono>
@@ -18,12 +18,15 @@ class InventoryMenu {
     Clock::time_point hoveredSince_{};
     NeutralHud panel_,bar_;
     InventorySkin skin_;
+    InventoryReference reference_,compactStats_;
+    InventoryVitals stats_;
+    InventoryBalances balances_;
     std::array<bool,PrizeSession::slotCount> wasSlot_{};
     std::array<bool,4> wasArrow_{};
     std::array<int,4> previousSize_{};
     std::size_t selectedCell_{};
     std::optional<Drag> drag_;
-    bool wasI_=false,wasClick_=false;
+    bool wasI_=false,wasClick_=false,compactStatsVisible_=false;
 
     template<class Model>
     static std::optional<PrizeSession::InstanceId> instance(const Model& p,Target t) {
@@ -53,29 +56,43 @@ class InventoryMenu {
     }
 public:
     struct Result {bool consumeGameplay{}; ItemAction primaryAction=ItemAction::None;};
-    explicit InventoryMenu(Caldera::Engine::Engine& engine):panel_(engine),bar_(engine),skin_(engine) {}
+    struct FixtureInput {bool inventory{},escape{},left{};};
+    explicit InventoryMenu(Caldera::Engine::Engine& engine):panel_(engine),bar_(engine),skin_(engine),reference_(engine),compactStats_(engine,"inventory.poker-stats.") {}
+    void setStats(InventoryVitals stats,InventoryBalances balances) { stats_=stats; balances_=balances; }
+    bool statsVisible() const {return active() && reference_.ready();}
+    bool drawCompactStats(const HudViewport& vp,bool enabled) {
+        compactStatsVisible_=enabled && !active() && vp.valid() && compactStats_.ready();
+        if(compactStatsVisible_)compactStats_.drawCompactStats(vp,stats_,balances_);
+        else compactStats_.clear();
+        return compactStatsVisible_;
+    }
+    bool compactStatsVisible() const {return compactStatsVisible_;}
     bool active() const {return menu_.panel()!=nullptr;}
     static constexpr float closeY=266.f;
     void hide(GLFWwindow* window) {
         const HudViewport vp(window);
-        skin_.clear(); drag_.reset(); tooltipItem_.reset();
+        compactStatsVisible_=false;compactStats_.clear();
+        reference_.clear(); skin_.clear(); drag_.reset(); tooltipItem_.reset();
         bar_.draw(vp.width,vp.height,false);
         panel_.draw(vp.width,vp.height,false);
     }
 
     template<class Model>
     Result tick(GLFWwindow* window,Model* prizes,bool allowed,Clock::time_point now=Clock::now(),
-                bool allowClosedGameplay=true) {
+                bool allowClosedGameplay=true,std::optional<FixtureInput> fixture={}) {
         const HudViewport vp(window);
         const std::array<int,4> size{vp.width,vp.height,vp.logicalWidth,vp.logicalHeight};
         const bool resized=previousSize_!=size;
         previousSize_=size;
-        const bool focused=glfwGetWindowAttrib(window,GLFW_FOCUSED)!=0;
+        const bool focused=fixture || glfwGetWindowAttrib(window,GLFW_FOCUSED)!=0;
         const bool eligible=prizes&&allowed&&focused;
-        const auto key=[&](int k){return glfwGetKey(window,k)==GLFW_PRESS;};
+        const auto key=[&](int k){
+            if(fixture) return k==GLFW_KEY_I?fixture->inventory:k==GLFW_KEY_ESCAPE&&fixture->escape;
+            return glfwGetKey(window,k)==GLFW_PRESS;
+        };
         const bool openKey=key(GLFW_KEY_I),toggle=focused&&openKey&&!wasI_;
         wasI_=openKey;
-        const bool click=glfwGetMouseButton(window,GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS;
+        const bool click=fixture?fixture->left:glfwGetMouseButton(window,GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS;
         const bool pressed=click&&!wasClick_,released=!click&&wasClick_;
         wasClick_=click;
         Menu::Input input{false,false,false,key(GLFW_KEY_ESCAPE),click,{}};
@@ -84,8 +101,10 @@ public:
         if(wasOpen&&eligible&&vp.hasPointer()) {
             double x=0,y=0;glfwGetCursorPos(window,&x,&y);
             mouse=vp.toFramebuffer(x,y);
-            if(!resized && HudStyleLayout::box("Close",HudAnchor::Center,0.f,closeY,vp.width,vp.height)
-                  .contains(mouse.x,mouse.y)) input.hovered=closeId;
+            const bool closeHit=reference_.ready()
+                ? InventoryTileLayout::overlay(vp,{505,22,84,36}).contains(mouse)
+                : HudStyleLayout::box("Close",HudAnchor::Center,0.f,closeY,vp.width,vp.height).contains(mouse.x,mouse.y);
+            if(!resized && closeHit) input.hovered=closeId;
         }
         if(resized||!eligible||toggle||input.back) drag_.reset();
         const auto cursor=[&](std::optional<Menu::Cursor> mode) {
@@ -105,7 +124,7 @@ public:
         }
         if(update.activated==closeId) {update=menu_.close(input);cursor(update.cursor);}
         const auto hover=wasOpen&&active()&&eligible&&vp.hasPointer()?
-            InventoryTileLayout::hit(vp,mouse):std::nullopt;
+            InventoryTileLayout::hit(vp,mouse,reference_.ready()):std::nullopt;
         if(active()&&eligible&&!resized&&wasOpen) {
             auto& state=prizes->itemAuthority();
             if(pressed&&hover) drag_=Drag{*hover,instance(state,*hover)};
@@ -143,6 +162,22 @@ public:
 
         using Tone=NeutralHud::Tone;
         const PrizeDefinition* ghost=nullptr;
+        const bool referenceVisible=eligible && statsVisible();
+        if(referenceVisible) {
+            const auto& state=prizes->inventory();
+            if(drag_ && drag_->id && drag_->id==instance(state,drag_->source)) ghost=item(state,drag_->source);
+            reference_.draw(vp,state,local,selectedCell_,hover,tooltipReady?item(state,*hover):nullptr,
+                            ghost,mouse,stats_,balances_);
+            skin_.clear();
+            bar_.draw(vp.width,vp.height,false);
+            panel_.draw(vp.width,vp.height,false);
+        } else if(prizes && reference_.ready() && !active()) {
+            reference_.drawHotbar(vp,prizes->inventory(),local);
+            skin_.clear();
+            bar_.draw(vp.width,vp.height,false);
+            panel_.draw(vp.width,vp.height,false);
+        } else {
+        reference_.clear();
         if(prizes) {
             bar_.set("inventory.help",prizes->inventory().held(local)?"I: Inventory   G: Throw":"I: Inventory",
                      HudAnchor::Center,0.f,478.f,Tone::Muted);
@@ -165,6 +200,7 @@ public:
         skin_.draw(vp,prizes?&prizes->inventory():nullptr,local,eligible&&active(),selectedCell_,hover,ghost,mouse);
         bar_.draw(vp.width,vp.height,prizes!=nullptr);
         panel_.draw(vp.width,vp.height,eligible&&active());
+        }
         return {update.consumeGameplay,eligible&&allowClosedGameplay&&!update.consumeGameplay&&pressed
                 ? prizes->inventory().heldAction(local):ItemAction::None};
     }

@@ -6,10 +6,13 @@ param(
     [switch] $TitleMenu,
     [string] $VisualStudioRoot,
     [string] $VcpkgShare,
-    [switch] $SkipRuntimeCheck
+    [switch] $SkipRuntimeCheck,
+    [switch] $InventoryOnly,
+    [string] $PrivateJukeboxWav
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+. (Join-Path $PSScriptRoot "PlaytestRuntimeAssets.ps1")
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 function Resolve-RepoPath([string] $Path) {
     if ([IO.Path]::IsPathRooted($Path)) { return [IO.Path]::GetFullPath($Path) }
@@ -45,6 +48,23 @@ $required = @(
     'assets\models\bar-stool\bar-stool-caldera.glb',
     'assets\models\avatar\avatar-eye-caldera.glb',
     'assets\models\pendant\pendant-caldera.glb',
+    'assets\models\poker-table\table-shell.glb',
+    'assets\models\cashier-counter\cashier-counter-caldera.glb',
+    'assets\models\prize-booth\prize-booth-caldera.glb',
+    'assets\models\night-shift-jukebox\night-shift-jukebox-caldera.glb',
+    'assets\models\room-cat\poker-cat-poses.bin',
+    'assets\models\room-cat\food-bowl.glb',
+    'assets\models\room-cat\mouse-toy.glb',
+    'assets\models\room-cat\water-bowl.glb',
+    'assets\models\neon-signs\jackpot.neon',
+    'assets\models\neon-signs\white-house.neon',
+    'assets\models\neon-signs\love.neon',
+    'assets\textures\poker-cat-atlas.png',
+    'assets\textures\hud-cash.png',
+    'assets\textures\hud-chips.png',
+    'assets\textures\hud-neutral-atlas.png',
+    'assets\textures\hud-inventory-atlas.png',
+    'assets\textures\poker3d-holdem-atlas.png',
     'assets\textures\avatar-red-player-color.png',
     'assets\textures\avatar-blue-player-color.png',
     'assets\textures\avatar-yellow-player-color.png',
@@ -60,6 +80,39 @@ foreach ($item in $required) {
     if (!(Test-Path -LiteralPath (Join-Path $release $item) -PathType Leaf)) {
         throw "Required runtime file missing: $item"
     }
+}
+
+$assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
+$runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach-Object {
+    $relative = 'assets/' + $_.FullName.Substring($assetRoot.Length+1).Replace('\','/')
+    if (Test-PlaytestRuntimeAsset $relative) {
+        [pscustomobject]@{ Source = $_.FullName; Relative = $relative }
+    }
+})
+$runtimeDlls = @('assimp-vc143-mt.dll','glfw3.dll','kubazip.dll','minizip.dll','poly2tri.dll',
+                 'pugixml.dll','vulkan-1.dll','zlib1.dll')
+foreach ($name in $runtimeDlls) {
+    if (!(Test-Path -LiteralPath (Join-Path $release $name) -PathType Leaf)) {
+        throw "Required runtime DLL missing: $name"
+    }
+}
+$required = @($required) + @($runtimeDlls)
+foreach ($item in $required | Where-Object { $_ -like 'assets\*' }) {
+    if (!(Test-PlaytestRuntimeAsset $item)) { throw "Asset policy excluded required file: $item" }
+}
+if ($PrivateJukeboxWav) {
+    if (!$TitleMenu -or $InventoryOnly) { throw 'Supplied track is only for this private title-menu test archive' }
+    $track = Get-Item -LiteralPath $PrivateJukeboxWav
+    if ($track.Name -cne 'crackmas-tree.wav' -or $track.Length -ne 18542158 -or
+        $track.PSIsContainer -or ($track.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw 'Supplied local track is not the expected authorized WAV'
+    }
+    $required += @('jukebox\crackmas-tree.wav', 'Start-PrivatePlaytest.cmd')
+}
+if ($InventoryOnly) {
+    # This branch reports names only and cannot stage, zip, launch, or start Steam.
+    $runtimeFiles.Relative | Sort-Object
+    return
 }
 
 # Obtain only this build's third-party notices and official app-local CRT.
@@ -90,6 +143,10 @@ function Copy-RuntimeFile([string] $Source, [string] $Relative) {
 }
 try {
     Copy-RuntimeFile (Join-Path $release 'Poker3D.exe') 'Poker3D.exe'
+    if ($PrivateJukeboxWav) {
+        Copy-RuntimeFile $track.FullName 'jukebox\crackmas-tree.wav'
+        Copy-RuntimeFile (Join-Path $PSScriptRoot 'Start-PrivatePlaytest.cmd') 'Start-PrivatePlaytest.cmd'
+    }
     # Fresh known-safe config, not a potentially modified local developer config.
     @'
 [logging]
@@ -101,26 +158,19 @@ level = "info"
 [vulkan]
 validation_layers = false
 '@ | Set-Content -LiteralPath (Join-Path $unpacked 'caldera.toml') -Encoding ASCII
-    foreach ($dll in Get-ChildItem -LiteralPath $release -File -Filter '*.dll') {
-        if ($dll.Name -match '^(steamclient|tier0_s|vstdlib_s)|^steam_api\.dll$|^steamnetworkingsockets\.dll$' -or
-            $dll.Name -match '^(msvcp|vcruntime|concrt|ucrtbased).*d\.dll$') {
-            throw "Unexpected Steam client or debug DLL in Release: $($dll.Name)"
-        }
-        if ($OfflinePreview -and $dll.Name -ieq 'steam_api64.dll') { continue }
-        Copy-RuntimeFile $dll.FullName $dll.Name
+    foreach ($name in $runtimeDlls) {
+        Copy-RuntimeFile (Join-Path $release $name) $name
     }
-    if (!$OfflinePreview) { Copy-RuntimeFile $steamIdPath 'steam_appid.txt' }
-
-    # Allow only compiled/render-ready asset formats; do not include source
-    # Blender/Sculta rigs, developer metadata, shaders, SDKs, or log files.
-    $runtimeAssetExtensions = @('.glb','.gltf','.bin','.obj','.mtl','.png','.jpg','.jpeg','.dds','.ktx','.ktx2',
-                                '.wav','.ogg','.mp3','.flac','.spv','.ttf','.otf')
-    $assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
-    foreach ($file in Get-ChildItem -LiteralPath $assetRoot -Recurse -File) {
-        if ($runtimeAssetExtensions -notcontains $file.Extension.ToLowerInvariant()) { continue }
-        $relative = $file.FullName.Substring($assetRoot.Length+1)
-        if ($relative -match '(^|\\)(logs|debug|sdk|steamworks|private|secrets|build)(\\|$)') { continue }
-        Copy-RuntimeFile $file.FullName (Join-Path 'assets' $relative)
+    if (!$OfflinePreview) {
+        Copy-RuntimeFile $steamDllPath 'steam_api64.dll'
+        Copy-RuntimeFile $steamIdPath 'steam_appid.txt'
+    }
+    foreach ($file in $runtimeFiles) { Copy-RuntimeFile $file.Source $file.Relative }
+    if (@($runtimeFiles | Where-Object { $_.Relative -like 'assets/audio/*' }).Count) {
+        Copy-RuntimeFile (Join-Path $repo 'AUDIO-SOURCES.md') 'licenses/AUDIO-SOURCES.md'
+        if (@($runtimeFiles | Where-Object { $_.Relative -eq 'assets/audio/duck-squeak.wav' }).Count) {
+            Copy-RuntimeFile (Join-Path $repo 'assets/audio/duck-squeak-source.txt') 'licenses/duck-squeak-source.txt'
+        }
     }
 
     Copy-RuntimeFile (Join-Path $repo 'LICENSE') 'LICENSE.txt'
@@ -177,7 +227,7 @@ validation_layers = false
     }
 
     # Bounded local smoke: must never initiate a multiplayer session.
-    if (!$SkipRuntimeCheck) {
+    if (!$SkipRuntimeCheck -and !$TitleMenu) {
         $stdout = Join-Path $stage 'smoke.log'
         $stderr = Join-Path $stage 'smoke.err'
         $launch = @{
@@ -229,6 +279,9 @@ validation_layers = false
             $_ -match '\.(pdb|lib|h|hpp|blend\d*|sculta|log|err|cpp|vcxproj)$' -or
             $_ -match '(^|/)(logs|steamworks|sdk|private|secrets|build)/' -or
             ($_ -match '\.obj$' -and $_ -notmatch '^Poker3D/assets/')
+        })
+        $prohibited += @($entries | Where-Object {
+            $_ -clike 'Poker3D/assets/*' -and !(Test-PlaytestRuntimeAsset $_.Substring('Poker3D/'.Length))
         })
         if ($prohibited.Count) { throw "ZIP contains prohibited files: $($prohibited -join ', ')" }
         "Verified $($entries.Count) packaged files."

@@ -7,22 +7,39 @@ inline void clearPokerTableHud(NeutralHud& hud,std::string_view keyPrefix) {
     for(const char* suffix:{".pot",".turn",".actions",".views"})
         hud.remove(std::string(keyPrefix)+suffix);
 }
-// Table information belongs to the occupied seat, not ongoing hand membership.
-// Deliberately do not touch the player's wallet or independent turn warning.
-inline void setPokerTableStatus(NeutralHud& hud,std::string_view keyPrefix,bool seated,
-                                bool complete,int pot,std::string turn,
-                                bool currentTurn=false,std::string event={}) {
-    const std::string key(keyPrefix);
-    if(!seated) {
-        hud.remove(key+".pot");
-        hud.remove(key+".turn");
-        return;
+using PokerHudItem=NeutralHud::PanelItem;
+// Display data comes from the currently occupied table. Membership remains
+// independent so leaving your seat can still show the existing urgent notice.
+inline void setPokerTableStatus(NeutralHud& hud,std::string_view prefix,bool seated,bool complete,
+                               std::string street,int pot,std::string turn,bool localTurn,
+                               std::string winners={}) {
+    const std::string key(prefix);
+    if(!seated){clearPokerTableHud(hud,key);return;}
+    using T=NeutralHud::Tone;
+    if(complete){
+        if(winners.empty())winners="No payout";
+        hud.setPanel(key+".pot",{NeutralHud::PanelAnchor::TopLeft,"HAND COMPLETE",
+            {{std::move(winners),{},T::Emphasis,1.75f},{"Paid "+std::to_string(pot),{},T::Normal,1.f}},316.f,true});
+    }else{
+        for(auto& c:street)if(c>='a' && c<='z')c-=32;
+        hud.setPanel(key+".pot",{NeutralHud::PanelAnchor::TopLeft,street.empty()?"POKER":"POKER / "+street,
+            {{"Pot "+std::to_string(pot),{},T::Normal,1.75f},{std::move(turn),{},localTurn?T::Emphasis:T::Muted,1.f}},
+            316.f,true});
     }
-    const auto semantic=event+"/"+std::to_string(complete)+"/"+std::to_string(pot)+"/"+turn;
-    hud.setPassive(key+".pot",std::string(complete ? "Paid " : "Pot ")+
-            std::to_string(pot),HudAnchor::TopLeft,24.f,24.f,semantic);
-    hud.setPassive(key+".turn",std::move(turn),HudAnchor::TopLeft,24.f,72.f,
-                   semantic,currentTurn,NeutralHud::Tone::Muted);
+}
+inline void setPokerTableControls(NeutralHud& hud,std::string_view prefix,std::vector<PokerHudItem> actions,
+                                  bool hand,bool board) {
+    using A=NeutralHud::PanelAnchor;
+    const std::string key(prefix);
+    hud.setPanel(key+".actions",{A::BottomCenter,{},std::move(actions)});
+    std::vector<PokerHudItem> views;
+    if(hand)views.push_back({"Hold: Hand","H",NeutralHud::Tone::Muted});
+    if(board)views.push_back({"Hold: Board","K",NeutralHud::Tone::Muted});
+    hud.setPanel(key+".views",{A::BottomRight,{},std::move(views)});
+}
+inline void setPokerCountdown(NeutralHud& hud,std::string label) {
+    if(label.empty()) hud.remove("room.poker-countdown");
+    else hud.setPanel("room.poker-countdown",{NeutralHud::PanelAnchor::TopCenter,{},{{std::move(label),{},NeutralHud::Tone::Emphasis,1.12f}},372.f});
 }
 #endif
 }

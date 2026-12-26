@@ -104,8 +104,7 @@ private:
     }
     void clearHud() {
 #ifdef POKER3D_SCREEN_HUD
-        for(const char* id : {"online.pot","online.turn","online.actions","online.views"})
-            hud_.remove(id);
+        clearPokerTableHud(hud_,"online");
 #endif
     }
 
@@ -113,39 +112,30 @@ private:
 #ifdef POKER3D_SCREEN_HUD
         if(!presentationFocused_ || !snapshot_) return;
         const auto& s=*snapshot_;
-        using Caldera::Engine::HudAnchor;
         const bool complete=s.street==Street::Complete;
+        const bool ownTurn=OnlineVisual::acting(s);
         int paid=0;
-        for(const auto& p:s.players) paid+=p.payout;
-        std::string turn=OnlineVisual::streetName(s.street);
-        if(complete) {
-            for(int i=0;i<4;++i) if(s.players[i].payout>0) {
-                turn+="  P"+std::to_string(i+1)+" +"+std::to_string(s.players[i].payout);
-            }
-        } else if(OnlineVisual::stool(s.actor)) {
-            turn+="  Turn P"+std::to_string(s.actor+1);
-            if(s.actor==s.recipient) turn+=" (you)";
+        std::string winners;
+        for(unsigned i=0;i<s.players.size();++i)if(s.players[i].payout>0){
+            paid+=s.players[i].payout;
+            if(!winners.empty())winners+=" / ";
+            winners+="P"+std::to_string(i+1)+" +"+std::to_string(s.players[i].payout);
         }
-        setPokerTableStatus(hud_,"online",tableSeated_,complete,complete ? paid : s.pot,std::move(turn),
-                            !complete && OnlineVisual::stool(s.actor),
-                            std::to_string(s.handId)+"/"+std::to_string(controlsEnabled_));
-        std::string actions;
-        if(controlsEnabled_ && OnlineVisual::acting(s)) {
-            actions=s.toCall ? "C Call "+std::to_string(s.toCall) : "C Check";
-            actions+="   F Fold";
-            if(s.canRaise) {
-                actions+="   R Bet/Raise "+std::to_string(raiseTo_);
-                actions+="\nUp/Down: Amount   A All-in";
+        const std::string turn=ownTurn?"Your turn":OnlineVisual::stool(s.actor)?"P"+std::to_string(s.actor+1)+"'s turn":"Waiting";
+        setPokerTableStatus(hud_,"online",tableSeated_,complete,OnlineVisual::streetName(s.street),complete?paid:s.pot,
+                            turn,ownTurn,std::move(winners));
+        std::vector<PokerHudItem> actions;
+        if(tableSeated_ && controlsEnabled_ && ownTurn) {
+            actions.push_back({s.toCall?"Call "+std::to_string(s.toCall):"Check","C"});
+            actions.push_back({"Fold","F"});
+            if(s.canRaise){
+                actions.push_back({std::string(s.street==Street::Preflop || s.toCall>0?"Raise ":"Bet ")+std::to_string(raiseTo_),"R"});
+                actions.push_back({"Amount","Up/Dn"});
+                actions.push_back({"All-in","A"});
             }
         }
-        hud_.set("online.actions",actions,HudAnchor::BottomLeft,24.f,-72.f);
-        std::string views;
-        if(controlsEnabled_ && hasOwnCards()) views="Hold H: Hand";
-        if(controlsEnabled_ && hasBoardCards()) {
-            if(!views.empty()) views+="   ";
-            views+="Hold K: Board";
-        }
-        hud_.set("online.views",views,HudAnchor::BottomRight,-24.f,-24.f,NeutralHud::Tone::Muted);
+        const bool views=tableSeated_ && controlsEnabled_;
+        setPokerTableControls(hud_,"online",std::move(actions),views&&hasOwnCards(),views&&hasBoardCards());
 #endif
     }
 

@@ -4,7 +4,7 @@
 #include <glm/vec3.hpp>
 namespace Poker3D::PrizeModels {
 struct Entry { const char* sku; const char* path; glm::vec3 grip; };
-inline constexpr std::array<Entry,22> entries{{
+inline constexpr std::array<Entry,25> entries{{
     {"novelty-cigar-band","assets/models/prize-novelty-pack/novelty-cigar-band-caldera.glb",{0.00000f,0.00972f,-0.00014f}},
     {"novelty-cigar","assets/models/prize-novelty-pack/novelty-cigar-caldera.glb",{0.03290f,0.00922f,0.00003f}},
     {"novelty-cigarette-fartbreathe","assets/models/prize-novelty-pack/novelty-cigarette-fartbreathe-caldera.glb",{0.02570f,0.00406f,-0.00000f}},
@@ -27,6 +27,9 @@ inline constexpr std::array<Entry,22> entries{{
     {"novelty-whoopee-cushion-charcoal","assets/models/prize-novelty-pack/novelty-whoopee-cushion-charcoal-caldera.glb",{-0.0013650f,0.0190000f,-0.0054500f}},
     {"novelty-whoopee-cushion-cream","assets/models/prize-novelty-pack/novelty-whoopee-cushion-cream-caldera.glb",{-0.0013650f,0.0190000f,-0.0054500f}},
     {"novelty-whoopee-cushion-green","assets/models/prize-novelty-pack/novelty-whoopee-cushion-green-caldera.glb",{-0.0013650f,0.0190000f,-0.0054500f}},
+    {"rubber-duck","assets/models/prize-base/rubber-duck-caldera.glb",{0.0000f,0.0400f,0.0000f}},
+    {"pistol","assets/models/prize-base/pistol-caldera.glb",{0.0000f,0.0570f,-0.0390f}},
+    {"grenade","assets/models/prize-base/grenade-caldera.glb",{0.0000f,0.0500f,0.0000f}},
 }};
 inline constexpr const Entry* find(std::string_view sku) {
     for(const auto& e:entries) if(e.sku==sku) return &e;

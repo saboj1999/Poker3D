@@ -14,6 +14,7 @@ public:
     using SceneReady=std::function<bool(unsigned)>;
     using SyncLedger=std::function<void()>;
     using Clock=std::function<Time()>;
+    using BlackjackDeck=std::function<BlackjackRound::Deck()>;
 private:
     Net::SteamRoom& transport_;
     Host first_,second_;
@@ -23,6 +24,7 @@ private:
     SceneReady inScene_;
     SyncLedger sync_;
     Clock now_;
+    BlackjackDeck fixtureDeck_;
     std::array<std::array<Serial,CG::roomCapacity>,allKeys.size()> sent_{};
     Baccarat::Shoe bacShoe_;
     std::mt19937 bjRandom_{std::random_device{}()};
@@ -40,9 +42,9 @@ private:
     }
 public:
     SteamBinding(Net::SteamRoom& transport,Phase2::RoomPokerTables& ledger,Permit permit,
-        SceneReady inScene,SyncLedger sync,Clock clock):
+        SceneReady inScene,SyncLedger sync,Clock clock,BlackjackDeck fixtureDeck={}):
         transport_(transport),first_(ledger,0),second_(ledger,1),allowed_(std::move(permit)),inScene_(std::move(inScene)),
-        sync_(std::move(sync)),now_(std::move(clock)) {
+        sync_(std::move(sync)),now_(std::move(clock)),fixtureDeck_(std::move(fixtureDeck)) {
         transport_.setCasinoTableHandlers(
             [this](unsigned slot,const CW::Intent& x){fromGuest(slot,x);},
             [this](const CW::State& s){replica_.accept(transport_.slot(),s);});
@@ -90,7 +92,7 @@ public:
             if(!inScene_(p)) if(const auto occupied=seat(p)) authorities_[occupied->key.table]->stand(p,now);
         }
         for(auto* station:authorities_) station->update(now,[this]{return bacShoe_.next();},
-            [this]{return BlackjackRound::shuffled(static_cast<std::uint32_t>(bjRandom_()));});
+            [this]{return fixtureDeck_ ? fixtureDeck_() : BlackjackRound::shuffled(static_cast<std::uint32_t>(bjRandom_()));});
         for(unsigned i=0;i<allKeys.size();++i)for(unsigned p=0;p<CG::roomCapacity;++p) {
             if(!transport_.peerReady(p))continue;
             const auto s=authorities_[allKeys[i].table]->snapshot(p,allKeys[i],now);

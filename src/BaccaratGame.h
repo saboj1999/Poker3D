@@ -174,9 +174,10 @@ public:
     void shutdown() {clearObjects();cardMotion_.clear();}
     const Baccarat::Table& table() const {return table_;}
     bool active() const {return seat_>=0;}
-    glm::vec3 position() const { return origin_+seats.at(displaySeat_); }
+    glm::vec3 position() const { return origin_+seats.at(active()?seat_:displaySeat_); }
     float heading() const {
-        const auto delta=facing_.at(displaySeat_)-seats.at(displaySeat_);
+        const auto seat=active()?seat_:displaySeat_;
+        const auto delta=facing_.at(seat)-seats.at(seat);
         return std::atan2(delta.x,delta.z);
     }
     glm::vec3 viewEye() const {return origin_+glm::vec3(0,2.85f,.9f);}
@@ -199,11 +200,12 @@ public:
         if(table_.stage()==Stage::Waiting) displaySeat_=seat;
         feedback_.clear();prompt(-1);resetPointer(w);
     }
-    void leave(GLFWwindow* w) {
-        seat_=-1; resetPointer(w);
+    void suspendPanel(GLFWwindow* w) {
+        resetPointer(w);
         const HudViewport vp(w);
         controls_.begin(vp);controls_.end();
     }
+    void leave(GLFWwindow* w) {seat_=-1;suspendPanel(w);}
     template<class Wallet> void advance(std::int64_t now,Wallet&& wallet) {
         const Stage previous=table_.stage();
         table_.advance(now,wallet,[&]{

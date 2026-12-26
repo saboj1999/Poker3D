@@ -3,6 +3,18 @@
 #include <iostream>
 using Poker3D::RouletteInventoryInput::ownsTableInput;
 int main() {
+    using namespace Poker3D::RouletteInventoryInput;
+    static_assert(acceptsSeatActions(true,true,false,0.f,false));
+    static_assert(!acceptsSeatActions(true,true,true,0.f,false));
+    static_assert(!acceptsSeatActions(true,true,false,.50f,false));
+    static_assert(!acceptsSeatActions(true,true,false,0.f,true));
+    static_assert(!acceptsSeatActions(true,false,false,0.f,false));
+    static_assert(!acceptsSeatActions(false,true,false,0.f,false));
+    static_assert(acceptsWagers(true,true,true,false));
+    static_assert(!acceptsWagers(true,true,false,false));
+    static_assert(!acceptsWagers(true,true,true,true));
+    static_assert(!acceptsWagers(true,false,true,false));
+    static_assert(!acceptsWagers(false,true,true,false));
     bool wasClick=false;
     int placed=0;
     const auto frame=[&](bool wasOpen,bool open,bool consumed,bool click) {

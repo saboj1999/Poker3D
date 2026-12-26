@@ -33,7 +33,7 @@ public:
         }
         return false;
     }
-    void hud(NeutralHud& h,bool prompt,int chips) const {
+    void hud(NeutralHud& h,bool prompt,int chips,bool engaged=false) const {
         constexpr auto top=HudAnchor::TopLeft;
         constexpr auto bottom=HudAnchor::BottomLeft;
         h.set("blackjack.prompt",prompt?"E: Blackjack":"",HudAnchor::Center,0.f,55.f);
@@ -64,16 +64,16 @@ public:
             std::string legal="H: Hit  S: Stand";
             if(round.legal(Round::Move::Double,chips)) legal+="  D: Double";
             if(round.legal(Round::Move::Split,chips)) legal+="  P: Split";
-            h.set("blackjack.4",legal,bottom,24.f,-170.f);
+            h.set("blackjack.4",engaged?legal:"Your turn | B: Play",bottom,24.f,-170.f);
             h.remove("blackjack.5");
         } else {
-            h.set("blackjack.4",chips>=Round::minBet?"N: Deal  Bet "+std::to_string(wager)+"  Up/Down":"Not enough Chips",
+            h.set("blackjack.4",!engaged?"":chips>=Round::minBet?"N: Deal  Bet "+std::to_string(wager)+"  Up/Down":"Not enough Chips",
                   bottom,24.f,-170.f);
             h.set("blackjack.5",round.phase()==Round::Phase::Result?
                   (round.net()==0?"Round even":(round.net()>0?"Won ":"Lost ")+std::to_string(std::abs(round.net()))+" Chips"):"",
                   bottom,24.f,-208.f,NeutralHud::Tone::Emphasis);
         }
-        h.set("blackjack.6","E: Stand up",bottom,24.f,-132.f);
+        h.remove("blackjack.6");
     }
 private:
     std::array<bool,static_cast<unsigned>(Input::Count)> rising_{},held_{};

@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <functional>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -37,6 +38,14 @@ inline unsigned proximityPercent(float dx,float dz,bool sameInterior,unsigned so
     const float t=(std::sqrt(squared)-nearMetres)/(farMetres-nearMetres);
     return static_cast<unsigned>(100.f*(1.f-t*t*(3.f-2.f*t))+.5f);
 }
+struct StereoGain {unsigned left=100,right=100; friend constexpr bool operator==(StereoGain,StereoGain)=default;};
+inline StereoGain spatialStereo(unsigned gain,float pan) {
+    gain=std::min(gain,100u);
+    if(!std::isfinite(pan)) pan=0.f;
+    pan=std::clamp(pan,-.85f,.85f);
+    return {static_cast<unsigned>(float(gain)*(1.f-std::max(0.f,pan))+.5f),
+            static_cast<unsigned>(float(gain)*(1.f+std::min(0.f,pan))+.5f)};
+}
 class Volume {
     static constexpr unsigned muteBit=128;
     std::atomic<unsigned> control_{100};
@@ -48,7 +57,11 @@ public:
     // These commands have a single producer: the local menu/input thread.
     void cycle() {
         const auto v=get();
-        control_.store((v.percent==100 ? 25u : v.percent+25u) | (v.muted?muteBit:0u),std::memory_order_relaxed);
+        set(v.percent>=100u ? 25u : (v.percent/25u+1u)*25u);
+    }
+    void set(unsigned percent) {
+        const auto v=get();
+        control_.store(std::clamp(percent,25u,100u)|(v.muted?muteBit:0u),std::memory_order_relaxed);
     }
     void toggleMute() {control_.fetch_xor(muteBit,std::memory_order_relaxed);}
     unsigned effective() const {const auto v=get(); return v.muted?0:v.percent;}
@@ -104,7 +117,7 @@ class WaveStream {
     std::array<Block,2> blocks_{};
     unsigned next_{};
     std::uint32_t left_{},chunkBytes_{},blockAlign_{};
-    unsigned previousGain_=100;
+    StereoGain previousGain_{};
     bool haveGain_{};
     static std::uint32_t u(const char* p,unsigned n) {
         std::uint32_t out=0;
@@ -166,15 +179,18 @@ public:
            left_%fmt.nBlockAlign) return false;
         // Keep at most about 50 ms queued, even for 8 kHz mono.
         blockAlign_=fmt.nBlockAlign;
-        chunkBytes_=std::min(bufferSize,blockAlign_*static_cast<std::uint32_t>(fmt.nSamplesPerSec/40u));
+        chunkBytes_=std::min((bufferSize/4u)*blockAlign_,blockAlign_*static_cast<std::uint32_t>(fmt.nSamplesPerSec/40u));
         const auto bytes=std::uint64_t(offsetMs)*fmt.nSamplesPerSec/1000u*fmt.nBlockAlign;
         if(bytes>=left_) return false;
         left_-=static_cast<std::uint32_t>(bytes);
         file_.seekg(static_cast<std::streamoff>(dataPos+bytes));
+        // Each cabinet is an independent Windows stream. Normalize mono input to
+        // stereo so balance and position don't depend on the source WAV channels.
+        fmt.nChannels=2;fmt.nBlockAlign=4;fmt.nAvgBytesPerSec=4*fmt.nSamplesPerSec;
         return file_ && waveOutOpen(&out_,WAVE_MAPPER,&fmt,0,0,CALLBACK_NULL)==MMSYSERR_NOERROR;
     }
     // Positive: stream alive; zero: EOF; negative: I/O or output failure.
-    int pump(unsigned gain) {
+    int pump(StereoGain gain) {
         for(unsigned count=0;count<blocks_.size();++count) {
             auto& b=blocks_[next_];
             auto& header=b.header;
@@ -189,23 +205,27 @@ public:
             const auto bytes=std::min(left_,chunkBytes_);
             if(!file_.read(b.pcm.data(),bytes)) return -1;
             if(!haveGain_) {previousGain_=gain;haveGain_=true;}
-            if(gain!=100 || previousGain_!=100) {
-                const auto frames=static_cast<int>(bytes/blockAlign_);
-                for(int frame=0;frame<frames;++frame) {
-                    const int level=static_cast<int>(previousGain_)*(frames-frame-1)+static_cast<int>(gain)*(frame+1);
-                    for(std::uint32_t i=static_cast<std::uint32_t>(frame)*blockAlign_,
-                        end=i+blockAlign_;i<end;i+=2) {
-                        const auto raw=static_cast<std::uint16_t>(u(b.pcm.data()+i,2));
+            const auto frames=static_cast<int>(bytes/blockAlign_);
+            if(gain!=StereoGain{} || previousGain_!=StereoGain{} || blockAlign_==2) {
+                // Reverse iteration expands mono frames safely in the same fixed buffer.
+                for(int frame=frames-1;frame>=0;--frame) {
+                    const auto src=std::uint32_t(frame)*blockAlign_,dst=std::uint32_t(frame)*4u;
+                    const auto rawL=static_cast<std::uint16_t>(u(b.pcm.data()+src,2));
+                    const auto rawR=blockAlign_==2?rawL:static_cast<std::uint16_t>(u(b.pcm.data()+src+2,2));
+                    auto put=[&](std::uint32_t at,std::uint16_t raw,unsigned before,unsigned after) {
+                        const int level=int(before)*(frames-frame-1)+int(after)*(frame+1);
                         const auto sample=std::bit_cast<std::int16_t>(raw);
                         const auto scaled=static_cast<std::int16_t>(static_cast<std::int64_t>(sample)*level/(frames*100));
                         const auto out=std::bit_cast<std::uint16_t>(scaled);
-                        b.pcm[i]=std::bit_cast<char>(static_cast<unsigned char>(out&255u));
-                        b.pcm[i+1]=std::bit_cast<char>(static_cast<unsigned char>(out>>8));
-                    }
+                        b.pcm[at]=std::bit_cast<char>(static_cast<unsigned char>(out&255u));
+                        b.pcm[at+1]=std::bit_cast<char>(static_cast<unsigned char>(out>>8));
+                    };
+                    put(dst,rawL,previousGain_.left,gain.left);
+                    put(dst+2,rawR,previousGain_.right,gain.right);
                 }
             }
             previousGain_=gain;
-            header.lpData=b.pcm.data(); header.dwBufferLength=bytes;
+            header.lpData=b.pcm.data(); header.dwBufferLength=std::uint32_t(frames)*4u;
             if(waveOutPrepareHeader(out_,&header,sizeof(header))!=MMSYSERR_NOERROR ||
                waveOutWrite(out_,&header,sizeof(header))!=MMSYSERR_NOERROR) return -1;
             left_-=bytes;
@@ -219,26 +239,32 @@ class WaveStream {
 public:
     void stop() {}
     bool open(const std::filesystem::path&,std::uint32_t){return false;}
-    int pump(unsigned){return -1;}
+    int pump(StereoGain){return -1;}
 };
 #endif
 
 template<class Backend=WaveStream> class Player {
-    std::atomic<std::shared_ptr<const Catalog>> catalog_{};
+    using CatalogFeed=std::atomic<std::shared_ptr<const Catalog>>;
+    std::shared_ptr<CatalogFeed> catalog_=std::make_shared<CatalogFeed>();
     // A monotonically increasing command sequence lets the same track be replayed.
     std::atomic<std::uint64_t> request_{};
     std::atomic<unsigned> status_{};
     std::atomic<std::uint64_t> finished_{};
     Volume volume_;
     static_assert(std::atomic<unsigned>::is_always_lock_free);
-    std::atomic<unsigned> proximity_{100};
+    std::atomic<unsigned> spatial_{100u|(100u<<8)};
     std::jthread worker_;
     void set(State s,unsigned n=0) { status_.store(static_cast<unsigned>(s)*256+n); }
-    template<class Load> void start(Load load) {
-        worker_=std::jthread([this,load=std::move(load)](std::stop_token token) {
+    template<class Load> void start(Load load,bool publish=true) {
+        worker_=std::jthread([this,load=std::move(load),publish](std::stop_token token) {
             try {
-                auto songs=std::make_shared<const Catalog>(load());
-                catalog_.store(songs);
+                if(publish) catalog_->store(std::make_shared<const Catalog>(load()));
+                auto songs=catalog_->load();
+                while(!songs && !token.stop_requested()) {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(3));
+                    songs=catalog_->load();
+                }
+                if(!songs) return;
                 Backend backend;
                 std::uint64_t applied=0;
                 bool running=false;
@@ -255,8 +281,14 @@ template<class Backend=WaveStream> class Player {
                         } else set(State::Idle);
                     }
                     if(running) {
-                        const auto spatial=proximity_.load(std::memory_order_relaxed);
-                        const int step=backend.pump((volume_.effective()*spatial+50)/100);
+                        const auto packed=spatial_.load(std::memory_order_relaxed);
+                        const auto volume=volume_.effective();
+                        const StereoGain gain{(volume*(packed&255u)+50u)/100u,
+                            (volume*(packed>>8)+50u)/100u};
+                        const int step=[&] {
+                            if constexpr(requires {backend.pump(gain);}) return backend.pump(gain);
+                            else return backend.pump(std::max(gain.left,gain.right));
+                        }();
                         if(step==1) set(State::Playing,selected);
                         else {
                             backend.stop(); running=false;
@@ -267,7 +299,10 @@ template<class Backend=WaveStream> class Player {
                     std::this_thread::sleep_for(std::chrono::milliseconds(3));
                 }
                 backend.stop();
-            } catch(...) {set(State::Unavailable);}
+            } catch(...) {
+                if(publish && !catalog_->load()) catalog_->store(std::make_shared<const Catalog>());
+                set(State::Unavailable);
+            }
         });
     }
 public:
@@ -277,7 +312,7 @@ public:
         const auto len=GetEnvironmentVariableW(L"POKER3D_LOCAL_JUKEBOX",value.data(),static_cast<DWORD>(value.size()));
         if(len && len<value.size()) {
             const std::filesystem::path manifest(value.data());
-            if(localAbsolute(manifest)) start([manifest] {
+            if(localAbsolute(manifest)) {start([manifest] {
                 const auto actualLocal=[](const std::filesystem::path& file) {
                     const auto drive=GetDriveTypeW(file.root_path().c_str());
                     std::error_code ec;
@@ -287,12 +322,14 @@ public:
                 if(!actualLocal(manifest)) return Catalog{};
                 std::ifstream stream(manifest);
                 return readCatalog(stream,actualLocal);
-            });
+            });return;}
         }
 #endif
+        catalog_->store(std::make_shared<const Catalog>());
     }
     explicit Player(Catalog tracks) {start([tracks=std::move(tracks)]{return tracks;});}
-    auto catalog() const {return catalog_.load();}
+    explicit Player(Player& shared):catalog_(shared.catalog_) {start([]{return Catalog{};},false);}
+    auto catalog() const {return catalog_->load();}
     Status status() const {
         const unsigned s=status_.load();
         return {static_cast<State>(s/256),s%256};
@@ -306,10 +343,10 @@ public:
     }
     bool finished(std::uint64_t command) const {return command && finished_.load()==command;}
     Gain gain() const {return volume_.get();}
-    void setProximity(unsigned percent) noexcept {
-        proximity_.store(std::min(100u,percent),std::memory_order_relaxed);
-    }
+    void setSpatial(StereoGain g) noexcept {spatial_.store(std::min(g.left,100u)|(std::min(g.right,100u)<<8),std::memory_order_relaxed);}
+    void setProximity(unsigned percent) noexcept {setSpatial({percent,percent});}
     void cycleVolume() {volume_.cycle();}
+    void setVolume(unsigned percent) {volume_.set(percent);}
     void toggleMute() {volume_.toggleMute();}
     void stop() {request(0);}
     ~Player() {if(worker_.joinable()) {worker_.request_stop(); worker_.join();}}

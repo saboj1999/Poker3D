@@ -1,6 +1,6 @@
 # Poker3D
 
-A play-chip Texas Hold'em room built with Caldera, with local bots and an optional private Steam playtest for up to four players. The game lives on main; playtest ZIPs are local build artifacts, not formal releases. See [ROADMAP.md](ROADMAP.md) for direction. Install Git LFS before cloning or checking out the project to retrieve the v21 cat pose cache.
+A play-chip Texas Hold'em room built with Caldera, with local bots and an optional private Steam playtest for up to four players. Development lives on main. The v0.1.0 source branch is a reproducible checkpoint; private playtest ZIPs are not public releases. See [ROADMAP.md](ROADMAP.md) for direction. Install Git LFS before cloning or checking out the project to retrieve the v21 cat pose cache.
 
 ## Build the Windows preview
 
@@ -51,3 +51,12 @@ The poker-size cards and 39 mm beveled chips are game-side meshes from `src/Tabl
 During local Hold'em, hold **K** to inspect the community cards or **H** to inspect your hand. Release to return to the player view. Folded hands slide face-down into the muck by the dealer.
 
 For the optional White House casino preview, see [local casino assets](LOCAL-CASINO-ASSETS.md).
+
+
+## Chess and the v0.1.0 source checkpoint
+
+See [Chess controls and PGN export](CHESS-PREVIEW.md) and the
+[v0.1.0 local asset setup](LOCAL-CASINO-ASSETS.md#poker3d-v010-runtime-assets).
+This source checkpoint includes the V010 HUD, 100 starting Tickets in playtest,
+seated camera fixes, and Chess PGN export (F8). It does not publish the private
+playtest archive or its songs.
