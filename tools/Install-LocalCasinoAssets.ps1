@@ -3,7 +3,8 @@ param(
     [Parameter(Mandatory)][string]$GameRoot,
     [switch]$IncludeGunther,
     [switch]$Deco,
-    [switch]$ReleaseV010
+    [switch]$ReleaseV010,
+    [switch]$IncludeChipLooksV003High
 )
 
 $ErrorActionPreference = 'Stop'
@@ -14,6 +15,10 @@ $target = (Resolve-Path -LiteralPath $GameRoot).Path
 if (!(Test-Path -LiteralPath (Join-Path $target "caldera.toml") -PathType Leaf) -or
     (Test-Path -LiteralPath (Join-Path $target ".git"))) {
     throw "GameRoot must be the built runtime directory, not a source checkout."
+}
+if ($IncludeChipLooksV003High) {
+    . (Join-Path $PSScriptRoot 'Verify-HighChipArt.ps1')
+    $files = @($files) + @(Get-VerifiedHighChipArt (Join-Path $PSScriptRoot 'ChipLooksV003HighRuntimeAssets.json') $source)
 }
 # Validate every file before copying any of them.
 foreach ($file in $files) {

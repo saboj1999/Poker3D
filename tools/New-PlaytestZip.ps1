@@ -9,7 +9,8 @@ param(
     [switch] $SkipRuntimeCheck,
     [switch] $InventoryOnly,
     [string] $PrivateJukeboxWav,
-    [switch] $IncludeSlotsV007
+    [switch] $IncludeSlotsV007,
+    [switch] $IncludeChipLooksV003High
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -134,6 +135,11 @@ if ((Get-FileHash -LiteralPath $worldCardAsset -Algorithm SHA256).Hash -ne $hudC
     throw 'World card atlas changed; preserve its matte/specular mask.'
 }
 
+if ($IncludeChipLooksV003High) {
+    . (Join-Path $PSScriptRoot 'Verify-HighChipArt.ps1')
+    $highChipArt = @(Get-VerifiedHighChipArt (Join-Path $PSScriptRoot 'ChipLooksV003HighRuntimeAssets.json') $release)
+    $playtestRuntimeNames += @($highChipArt | ForEach-Object { $_.path })
+}
 $assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
 $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach-Object {
     $relative = 'assets/' + $_.FullName.Substring($assetRoot.Length+1).Replace('\','/')

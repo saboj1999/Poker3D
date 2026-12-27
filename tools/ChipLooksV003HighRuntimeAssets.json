@@ -1,0 +1,122 @@
+[
+  {
+    "path": "assets/textures/chip-looks/A-heritage/poker3d-chip-plum-face.png",
+    "bytes": 72379,
+    "sha256": "fddb3abfabb1d936b08fe8a95133896aa8013b6a64f45fa825739c5da65fdc95"
+  },
+  {
+    "path": "assets/textures/chip-looks/A-heritage/poker3d-chip-plum-side.png",
+    "bytes": 752,
+    "sha256": "fd85ba1ed8b33798f455bb362a3bc6e0acd3b9df0401837be65b65a29c023f13"
+  },
+  {
+    "path": "assets/textures/chip-looks/A-heritage/poker3d-chip-amber-face.png",
+    "bytes": 72018,
+    "sha256": "4f0b7bcc79b43759a0ce560b6ca265d6ec1da2046ea986868b9c31e4853e6faf"
+  },
+  {
+    "path": "assets/textures/chip-looks/A-heritage/poker3d-chip-amber-side.png",
+    "bytes": 746,
+    "sha256": "9b52e3a80b1839a0e6fc5fa7a70a4ac2329cf56b76f319a278ab3255e5741120"
+  },
+  {
+    "path": "assets/textures/chip-looks/A-heritage/poker3d-chip-rose-face.png",
+    "bytes": 73053,
+    "sha256": "be53888b0141daccbbebb29bd7fdd368c0c00b8d2ab2ad525030b44591e6b979"
+  },
+  {
+    "path": "assets/textures/chip-looks/A-heritage/poker3d-chip-rose-side.png",
+    "bytes": 750,
+    "sha256": "74cb4acf71c974fdd797becb197e74cbc853339d97c97b652c793386049d779e"
+  },
+  {
+    "path": "assets/textures/chip-looks/A-heritage/poker3d-chip-porcelain-face.png",
+    "bytes": 68874,
+    "sha256": "283dfd9cd75503e184d8aae94c78f4d44f3f534aae974c75b0e4d9d5306d6198"
+  },
+  {
+    "path": "assets/textures/chip-looks/A-heritage/poker3d-chip-porcelain-side.png",
+    "bytes": 751,
+    "sha256": "6b16522aaa825c52f109ad0e6c1b6098fc2a76ee7569848d7065ecfed0888856"
+  },
+  {
+    "path": "assets/textures/chip-looks/B-deco/poker3d-chip-plum-face.png",
+    "bytes": 73775,
+    "sha256": "82f4479267fe22c6d794cac1e058d622817633b08f4cf2d14656decbc7257bde"
+  },
+  {
+    "path": "assets/textures/chip-looks/B-deco/poker3d-chip-plum-side.png",
+    "bytes": 999,
+    "sha256": "bbc248d6e36e288cb074fbc52d81d14cfc23c952c9e1dc640e149d149bbd0c9c"
+  },
+  {
+    "path": "assets/textures/chip-looks/B-deco/poker3d-chip-amber-face.png",
+    "bytes": 73992,
+    "sha256": "12f32b655fa4c5be26faa45cf187c42e7265178a2f2e673a26b22615f14296bd"
+  },
+  {
+    "path": "assets/textures/chip-looks/B-deco/poker3d-chip-amber-side.png",
+    "bytes": 993,
+    "sha256": "a1e0994d430a146641dd983c92450a618c25833d948c4dd828208ddd8659273a"
+  },
+  {
+    "path": "assets/textures/chip-looks/B-deco/poker3d-chip-rose-face.png",
+    "bytes": 75108,
+    "sha256": "90c3e84b290faa2ba6874f85fde79ac49c1e4ea1a4d92eb79ee77eb443d03346"
+  },
+  {
+    "path": "assets/textures/chip-looks/B-deco/poker3d-chip-rose-side.png",
+    "bytes": 995,
+    "sha256": "874376466b2655ea69f8fff3ce015a26ec53fa2e4ca37b9a5b7516e96f49a258"
+  },
+  {
+    "path": "assets/textures/chip-looks/B-deco/poker3d-chip-porcelain-face.png",
+    "bytes": 72022,
+    "sha256": "92baa34f1b81d3b1ae04563cbb2cdd9a9714b942cd05b2c6d1da679e0a957817"
+  },
+  {
+    "path": "assets/textures/chip-looks/B-deco/poker3d-chip-porcelain-side.png",
+    "bytes": 997,
+    "sha256": "250a646ee164ecc3d029239c8c836e26976f5c7d3bcebfb9f6af1fbc145770c7"
+  },
+  {
+    "path": "assets/textures/chip-looks/C-reserve/poker3d-chip-plum-face.png",
+    "bytes": 65786,
+    "sha256": "bf519c90962bcbefe63c1d2d9151d02e08999439aa47d4e492dc5fd891c394be"
+  },
+  {
+    "path": "assets/textures/chip-looks/C-reserve/poker3d-chip-plum-side.png",
+    "bytes": 1031,
+    "sha256": "f7b0dcc9ea2c9aece91791cb4ec08390fe15f9c203fb91aab17b81339563cecb"
+  },
+  {
+    "path": "assets/textures/chip-looks/C-reserve/poker3d-chip-amber-face.png",
+    "bytes": 67303,
+    "sha256": "05cac880e59c2849b43c9c5f7714d08178dac82ade96127529711312b74332e0"
+  },
+  {
+    "path": "assets/textures/chip-looks/C-reserve/poker3d-chip-amber-side.png",
+    "bytes": 1023,
+    "sha256": "08799ccf37dc92dbfd3efc085136f81400d8713188f6d923c0571fd99738bdd1"
+  },
+  {
+    "path": "assets/textures/chip-looks/C-reserve/poker3d-chip-rose-face.png",
+    "bytes": 68015,
+    "sha256": "33269a257d78ab8ddade1483af2147f98d3c16042d02eae1c3bf24d1ae6356be"
+  },
+  {
+    "path": "assets/textures/chip-looks/C-reserve/poker3d-chip-rose-side.png",
+    "bytes": 1027,
+    "sha256": "a02589ea808a004527b666f73f3e4353d8f5f2149b56ecea4ca5994875270a93"
+  },
+  {
+    "path": "assets/textures/chip-looks/C-reserve/poker3d-chip-porcelain-face.png",
+    "bytes": 65158,
+    "sha256": "59cc8becab87cde40b779bdf67cd187d0a49c4f23e42263c615a1227172d0dc2"
+  },
+  {
+    "path": "assets/textures/chip-looks/C-reserve/poker3d-chip-porcelain-side.png",
+    "bytes": 1029,
+    "sha256": "21558d2286ed49ee76c4592ed40d1ff2d4184cd429910e08ef1a990aedea4526"
+  }
+]

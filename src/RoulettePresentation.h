@@ -50,6 +50,10 @@ public:
                 auto& marker=markers_[peer][zone];
                 const auto look=looks[peer];
                 if(stack==marker.stack && look==marker.look) continue;
+                // Never index denomination art using a malformed stack code.
+                // The authority validates packets; retain the previous marker
+                // if an invalid display-only input reaches this layer.
+                if(!RouletteRound::validChipStack(stack)) continue;
                 const auto newHeight=RouletteRound::chipLayers(stack);
                 marker.layers.resize(std::max<std::size_t>(marker.layers.size(),newHeight));
                 for(unsigned layer=0;layer<marker.layers.size();++layer) {
