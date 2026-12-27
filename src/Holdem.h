@@ -142,15 +142,33 @@ public:
 
 
     // Larger rank wins. Packs category then up to five tie-break ranks.
-    static std::uint32_t rankSeven(const std::array<Card,7>& cards) {
-        std::uint32_t best=0;
-        for (int a=0;a<7;++a) for (int b=a+1;b<7;++b) {
-            std::array<Card,5> five{};
-            int n=0;
-            for(int i=0;i<7;++i) if(i!=a && i!=b) five[n++]=cards[i];
-            best=std::max(best,rankFive(five));
+    struct RankedCards {
+        std::uint32_t score{};
+        std::uint8_t used{};
+    };
+    // Same scorer as settlement; stable first maximizing subset. Requires five
+    // to seven distinct visible cards. Never evaluate an undealt/hidden card.
+    static RankedCards rankVisible(const std::array<Card,7>& cards,unsigned count) {
+        if(count<5 || count>7) return {};
+        for(unsigned i=0;i<count;++i) {
+            if(cards[i].rank<2 || cards[i].rank>14 || cards[i].suit>=4) return {};
+            for(unsigned j=0;j<i;++j) if(cards[i]==cards[j]) return {};
+        }
+        RankedCards best{};
+        for(unsigned mask=0;mask<(1u<<count);++mask) {
+            std::array<Card,5> five{};unsigned n=0;
+            for(unsigned i=0;i<count;++i)if(mask&(1u<<i)) {
+                if(n<5) five[n]=cards[i];
+                ++n;
+            }
+            if(n!=5) continue;
+            const auto score=rankFive(five);
+            if(score>best.score){best={score,static_cast<std::uint8_t>(mask)};}
         }
         return best;
+    }
+    static std::uint32_t rankSeven(const std::array<Card,7>& cards) {
+        return rankVisible(cards,7).score;
     }
 private:
     std::array<Card,52> deck{};

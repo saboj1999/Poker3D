@@ -18,6 +18,7 @@ inline void setPokerTableStatus(NeutralHud& hud,std::string_view prefix,bool sea
     using T=NeutralHud::Tone;
     if(complete){
         if(winners.empty())winners="No payout";
+        if(winners.size()>32)winners="See results";
         hud.setPanel(key+".pot",{NeutralHud::PanelAnchor::TopLeft,"HAND COMPLETE",
             {{std::move(winners),{},T::Emphasis,1.75f},{"Paid "+std::to_string(pot)+" chips",{},T::Normal,1.f}},316.f,true});
     }else{

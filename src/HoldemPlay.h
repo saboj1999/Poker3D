@@ -1,6 +1,7 @@
 #pragma once
 #include "HoldemTable.h"
 #include "PokerTableHud.h"
+#include "PokerResultUi.h"
 #include "LocalWallet.h"
 #include "CatBadBeat.h"
 #include "TurnCue.h"
@@ -101,6 +102,7 @@ public:
         if(!s.players[0].folded)s.ownHole=game.players[0].hole;
         return s;
     }
+    PokerResultUi::Context pokerContext() const {return PokerResultUi::project(game);}
     bool chipNear(glm::vec3 point) const {return chips.landingNear(point,.34f);}
     bool takeCatLaugh() {
         if(!complete() || pause>0.f || catChecked_)return false;
@@ -287,7 +289,7 @@ private:
         std::string winners;
         if(done)for(unsigned i=0;i<4;++i)if(game.payouts[i]>0){
             if(!winners.empty())winners+=" / ";
-            winners+=(i==0?"You":"P"+std::to_string(i+1))+std::string(" +")+std::to_string(game.payouts[i]);
+            winners+="Player "+std::to_string(i+1)+" paid "+std::to_string(game.payouts[i]);
         }
         setPokerTableStatus(hud_,"holdem",tableSeated_,done,streetName(game.street),done?paidPot:lastPot,
                             turn,ownTurn,std::move(winners));
