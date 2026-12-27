@@ -39,6 +39,7 @@
 #include "RouletteFeedback.h"
 #include "ActiveGamesHud.h"
 #include "TableWaypoints.h"
+#include "WorldGameLabelPolicy.h"
 #include "ActiveCardGamesHud.h"
 #include "RouletteRefined.h"
 #include "RouletteFeltOutline.h"
@@ -7517,10 +7518,63 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     bool overlaps=false;
                     for(unsigned j=0;j<count;++j){
                         const auto& other=*marks[picked[j]];
-                        overlaps|=std::abs(other.x-m.x)<.25f && std::abs(other.y-m.y)<.13f;
+                        overlaps|=std::abs(other.x-m.x)<.30f && std::abs(other.y-m.y)<.13f;
                     }
                     if(!overlaps) picked[count++]=i;
                 }
+                // Use public station state only. ActiveGamesHud's per-recipient
+                // cards, stakes and awards are never copied into a walking label.
+                const auto stationStatus=[&](unsigned i)->std::string {
+                    using Poker3D::WorldGameLabels::status;
+                    if(i<2) {
+#ifdef POKER3D_STEAM_PLAYTEST
+                        if(steamRoom && onlineSnapshots[i]) {
+                            const auto& s=*onlineSnapshots[i];
+                            const bool active=s.street>=Poker3D::Street::Preflop&&s.street<=Poker3D::Street::River;
+                            if(active)return status(true);
+                            const auto used=std::count_if(s.players.begin(),s.players.end(),[](const auto& p){return p.connected&&p.stool>=0&&p.stool<4;});
+                            return status(false,unsigned(4-used));
+                        }
+#endif
+                        return i==0&&holdem&&holdem->handActive()?status(true):std::string{};
+                    }
+                    if(i<4) {
+                        const auto t=i-2;
+#ifdef POKER3D_STEAM_PLAYTEST
+                        if(onlineRoulette && rouletteNet[t].state.serial) {
+                            const auto& s=rouletteNet[t].state;
+                            const auto used=std::count_if(s.seat.begin(),s.seat.end(),[](auto seat){return seat<RW::seats;});
+                            return status(s.phase==Round::Phase::Betting||s.phase==Round::Phase::Spinning,unsigned(RW::seats-used));
+                        }
+#endif
+                        if(holdem){const auto p=rouletteAllViews[t].phase;return status(p==Round::Phase::Betting||p==Round::Phase::Spinning);}
+                        return {};
+                    }
+                    if(i<8) {
+                        const bool blackjack=i>=6;const unsigned t=blackjack?i-6:i-4;
+#ifdef POKER3D_STEAM_PLAYTEST
+                        if(cardTableRoom)if(const auto& s=cardTableRoom->view({blackjack?CW::Game::Blackjack:CW::Game::Baccarat,static_cast<std::uint16_t>(t)})){
+                            const auto used=std::count_if(s->occupant.begin(),s->occupant.end(),[](auto peer){return peer<Poker3D::Net::capacity;});
+                            return status(s->phase==CW::Phase::Playing||s->phase==CW::Phase::Betting,unsigned(4-used));
+                        }
+#endif
+                        if(holdem&&blackjack && t<blackjackSolo.size()) {
+                            const auto& ui=blackjackSolo[t].ui;
+                            return status(ui.clock.pending()>0 || ui.round.phase()==Poker3D::BlackjackRound::Phase::Playing);
+                        }
+#ifdef POKER3D_SCREEN_SPRITES
+                        if(holdem&&!blackjack&&t<baccaratSolo.size()&&baccaratSolo[t]){
+                            const auto& table=baccaratSolo[t]->table();return status(!table.paid()&&table.wagered()>0);
+                        }
+#endif
+                        return {};
+                    }
+                    const chess::RoomState* state=holdem?&localChess.state():nullptr;
+#ifdef POKER3D_STEAM_PLAYTEST
+                    if(chessRoom)state=&chessRoom->state();
+#endif
+                    return state?Poker3D::WorldGameLabels::chessStatus(*state,bool(holdem)):std::string{};
+                };
                 for(unsigned i=0;i<marks.size();++i) {
                     const auto& station=Way::stations[i];
                     const bool shown=std::find(picked.begin(),picked.begin()+count,i)!=picked.begin()+count;
@@ -7529,7 +7583,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     // Quantize movement to two design pixels to avoid needless
                     // sprite churn when a camera is almost stationary.
                     const auto snap=[](float v){return std::round(v*480.f)/480.f;};
-                    roomHud.setWaypoint(station.key,station.label,{snap(m.x),snap(m.y),
+                    roomHud.setWaypoint(station.key,Poker3D::WorldGameLabels::label(station.label,stationStatus(i),m.distance),{snap(m.x),snap(m.y),
                         std::round(m.scale*20.f)/20.f,m.coverage},
                         m.coverage==4?Poker3D::NeutralHud::Tone::Emphasis:Poker3D::NeutralHud::Tone::Normal);
                 }
