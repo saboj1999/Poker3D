@@ -88,6 +88,7 @@
 #include "PaintingEasterEgg.h"
 #include "OptionalPainting.h"
 #include "CasinoWallDecor.h"
+#include "CasinoCampaignAdsV007.h"
 #include "PrizeBoothMenu.h"
 #include "PartyToys.h"
 #include "PartyEffects.h"
@@ -493,6 +494,20 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(mountedWallDecor!=Poker3D::CasinoWallDecor::mounts.size())
                     throw std::runtime_error("Wall decor smoke requires the complete authored art/sign overlay");
                 std::cout<<"Wall decor: all "<<mountedWallDecor<<" verified visual mounts loaded.\n";
+            }
+            if(Poker3D::CasinoCampaignAdsV007::filesPresent()) {
+                namespace Ads=Poker3D::CasinoCampaignAdsV007;
+                std::array<decltype(engine->loadModel("")),Ads::models.size()> adModels{};
+                for(unsigned i=0;i<Ads::models.size();++i) {
+                    adModels[i]=engine->loadModel(Ads::models[i]);
+                    if(adModels[i]==INVALID_ID)throw std::runtime_error(std::string("Could not load campaign ad: ")+Ads::models[i]);
+                }
+                for(const auto& mount:Ads::mounts) {
+                    auto visual=engine->addModel(adModels[mount.model],mount.shellPosition+CasinoLayout::shellOrigin);
+                    if(!visual.hasModel())throw std::runtime_error(std::string("Could not mount campaign ad: ")+mount.label);
+                    visual.setRotation({0.f,mount.yaw,0.f});
+                }
+                std::cout<<"CampaignAdsV007 five mounts ready.\n";
             }
             for(const auto& tablePreview:CasinoLayout::newGamePreviews) {
                 const auto id=engine->loadModel(tablePreview.model);
