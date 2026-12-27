@@ -13,7 +13,8 @@ param(
     [switch] $IncludeCardDecksV004,
     [switch] $IncludeChipLooksV003High,
     [switch] $RouletteSelector,
-    [switch] $BplusGeometry
+    [switch] $BplusGeometry,
+    [switch] $MapV004
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -208,6 +209,51 @@ if ($IncludeChipLooksV003High) {
     $playtestRuntimeNames += @($highChipArt | ForEach-Object { $_.path })
     $required += @($highChipArt | ForEach-Object { $_.path.Replace('/','\') })
 }
+# Map v004 runtime art is explicit and exact, never silently omitted or
+# included in a baseline ZIP. No broad texture wildcard.
+if ($MapV004) {
+    $mapExpected = @(
+        'assets/textures/hud-map-ground-v004.png'
+        'assets/textures/hud-map-reserve-v004.png'
+        'assets/textures/hud-map-exterior-v004.png'
+        'assets/textures/hud-map-plaza-v004.png'
+        'assets/textures/hud-map-marker-v004.png'
+        'assets/textures/hud-map-ground-slots-v004.png'
+        'assets/textures/hud-map-reserve-slots-v004.png'
+    )
+    $mapManifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'map-v004/RuntimeAssets.json') -Raw | ConvertFrom-Json
+    $mapAssets = @($mapManifest.required_assets.PSObject.Properties)
+    $mapSeen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    if ($mapAssets.Count -ne $mapExpected.Count) { throw 'Map v004 manifest must contain exactly seven PNGs.' }
+    $mapExe = Join-Path $release 'Poker3D.exe'
+    if (-not ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($mapExe)).Contains('POKER3D_MAP_V004'))) {
+        throw 'Map v004 requires a matching source-built sprite-enabled Poker3D executable.'
+    }
+    foreach ($asset in $mapAssets) {
+        if ($mapExpected -cnotcontains $asset.Name -or !$mapSeen.Add($asset.Name) -or $asset.Value -cnotmatch '^[a-f0-9]{64}$') {
+            throw "Unexpected map manifest path or hash: $($asset.Name)"
+        }
+        $file = Get-Item -LiteralPath (Join-Path $release $asset.Name)
+        if ($file.PSIsContainer -or $file.LinkType -or
+            (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne $asset.Value) {
+            throw "Map v004 runtime asset differs: $($asset.Name)"
+        }
+    }
+    $playtestRuntimeNames += $mapExpected
+    $required += @($mapExpected | ForEach-Object { $_.Replace('/','\') })
+}
+
+# Dedicated HUD atlas must match the reviewed public-derived RGB/alpha asset.
+$hudCardManifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'PokerHudCardAtlas.json') -Raw | ConvertFrom-Json
+$hudCardAsset = Join-Path $release $hudCardManifest.output
+if ((Get-FileHash -LiteralPath $hudCardAsset -Algorithm SHA256).Hash -ne $hudCardManifest.outputSha256) {
+    throw 'HUD card atlas missing or differs from reviewed opaque-face derivative.'
+}
+$worldCardAsset = Join-Path $release $hudCardManifest.source
+if ((Get-FileHash -LiteralPath $worldCardAsset -Algorithm SHA256).Hash -ne $hudCardManifest.sourceSha256) {
+    throw 'World card atlas changed; preserve its matte/specular mask.'
+}
+
 $assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
 $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach-Object {
     $relative = 'assets/' + $_.FullName.Substring($assetRoot.Length+1).Replace('\','/')
@@ -458,6 +504,19 @@ validation_layers = false
             }
             foreach ($obsolete in $bplus.replaced_runtime_paths) {
                 if ($entries -ccontains "Poker3D/$obsolete") { throw "B+ ZIP includes obsolete geometry: $obsolete" }
+            }
+        }
+        if ($MapV004) {
+            foreach ($asset in $mapAssets) {
+                $entry = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ceq ('Poker3D/'+$asset.Name) })
+                if ($entry.Count -ne 1) { throw "Map ZIP missing or duplicate asset: $($asset.Name)" }
+                $stream = $entry[0].Open()
+                try {
+                    $hasher = [Security.Cryptography.SHA256]::Create()
+                    try { $digest = [BitConverter]::ToString($hasher.ComputeHash($stream)).Replace('-','').ToLowerInvariant() }
+                    finally { $hasher.Dispose() }
+                    if ($digest -cne $asset.Value) { throw "Map v004 ZIP hash mismatch: $($asset.Name)" }
+                } finally { $stream.Dispose() }
             }
         }
         if (!$OfflinePreview) {

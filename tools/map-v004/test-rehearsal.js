@@ -1,0 +1,14 @@
+const fs=require('fs'),vm=require('vm'),assert=require('assert');
+const html=fs.readFileSync(process.argv[2],'utf8');
+let source=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+const E={};const el=n=>E[n]??=( {style:{},value:n==='yaw'?35:n==='where'?'ground':0,checked:true,textContent:'',classList:{toggle(){}},dataset:{floor:n}});
+const buttons=['ground','reserve','exterior'].map(el);let input;
+vm.runInNewContext(source,{document:{getElementById:el,querySelectorAll:()=>buttons},window:{addEventListener:(k,fn)=>input=fn}});
+assert(E.marker.style.display==='block'&&E.here.textContent==='Ground floor');
+buttons[1].onclick();assert(E.marker.style.display==='none'&&E.other.textContent==='Viewing another floor');
+E.where.value='reserve';E.where.onchange();assert(E.marker.style.display==='block');
+assert(E.slotsAtlas.style.display==='block');E.slotExample.checked=false;E.slotExample.onchange();assert(E.slotsAtlas.style.display==='none');
+input({key:'m',target:{tagName:'BODY'}});assert(E.canvas.style.display==='none');
+input({key:'m',target:{tagName:'BODY'}});assert(E.canvas.style.display==='block');
+E.where.value='exterior';E.where.onchange();buttons[2].onclick();E.detail.onclick();assert(E.detail.textContent==='City overview (P)'&&E.marker.style.display==='block');
+console.log('Offline source rehearsal DOM logic PASS: floor, live marker visibility, optional slots, M close/reopen, exterior detail.');
