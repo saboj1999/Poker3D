@@ -15,6 +15,7 @@
 #include "CasinoArrival.h"
 #include "CasinoExteriorPresentation.h"
 #include "CasinoGameplayLayout.h"
+#include "CasinoBarStock.h"
 #include "BarShelfDisplay.h"
 #include "CasinoInteriorStairs.h"
 #include "SceneCollisionDebug.h"
@@ -485,13 +486,22 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(!bar.hasModel()) throw std::runtime_error("Could not instantiate casino bar.");
                 bar.setRotation({0,part.yaw,0});
             }
-            for(const auto& bottle:Poker3D::CasinoBars::shelfBottles) {
-                const auto model=engine->loadModel(bottle.model);
-                if(model==INVALID_ID || !engine->addModel(model,Poker3D::CasinoBars::shelfBottleOrigin(
-                        bottle,CasinoLayout::shellOrigin)).hasModel())
-                    throw std::runtime_error(std::string("Could not place sealed shelf prop: ")+bottle.model);
-            }
-            std::cout<<"Centerpiece backbar: four sealed display bottles; no interactive items.\n";
+            // The approved 67-prop arrangement supersedes the four interim sealed shelf placements.
+            // All four original beer identities remain in the display LOD catalogue. Do not double-place.
+            const auto addDisplay=[&](const auto& part) {
+                auto known=std::find_if(barModels.begin(),barModels.end(),[&](const auto& kv){return kv.first==part.model;});
+                uint32_t id=INVALID_ID;
+                if(known==barModels.end()) {
+                    id=engine->loadModel(part.model);
+                    if(id==INVALID_ID) throw std::runtime_error(std::string("Could not load approved bar fixture/stock: ")+part.model);
+                    barModels.emplace_back(part.model,id);
+                } else id=known->second;
+                auto model=engine->addModel(id,part.local+CasinoLayout::shellOrigin);
+                if(!model.hasModel()) throw std::runtime_error("Could not instantiate approved bar fixture/stock.");
+                model.setRotation(part.rotation);
+            };
+            for(const auto& part:Poker3D::CasinoBars::cabinetFixtures) addDisplay(part);
+            for(const auto& part:Poker3D::CasinoBars::curatedStock) addDisplay(part);
             for(const auto& box:Poker3D::CasinoBars::bodies) {
                 const auto p=box.center+CasinoLayout::shellOrigin;
                 auto bar=engine->addObject(propProxyMesh);
@@ -585,7 +595,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(!glass.hasModel()) throw std::runtime_error("Could not instantiate transparent bar glass");
                 glass.setRotation({0,placement.yaw,0});
             }
-            std::cout<<"Casino bars: relocated B+ main geometry and unchanged upstairs Reserve bar; two transparent glass props.\n";
+            std::cout<<"Casino bars: B+ closed commercial coolers and 67 curated static display props; upstairs Reserve unchanged; two transparent glass props.\n";
             for(const auto& mount:Poker3D::TableService::visuals) {
                 const auto model=engine->loadModel(mount.model);
                 if(model==INVALID_ID) throw std::runtime_error("Decorative table service asset failed to import");
@@ -3099,7 +3109,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     const auto frame=engine->getLastValidDrawnFrameForCurrentSurface();
                     if(!frame || !frame->serial || glfwGetWindowAttrib(native,GLFW_VISIBLE))
                         throw std::runtime_error("Sealed shelf fixture requires a hidden presented frame");
-                    std::cout<<"Sealed backbar PASS: four authored closed props, two guest angles and "<<frames<<" hidden draws.\n";
+                    std::cout<<"Sealed backbar PASS: 67 curated stationary props and closed cooler fixtures, two guest angles and "<<frames<<" hidden draws.\n";
                     break;
                 }
                 if(crapsPhoto && frames==frameLimit) {
@@ -7252,7 +7262,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 }
 
 int main(int argc,char** argv) {
-    std::cout << "POKER3D_BPLUS_GEOMETRY_V004" << std::endl;
+    std::cout << "POKER3D_BPLUS_CABINET_STOCK_V004" << std::endl;
     unsigned resets=0;
     for(;;) {
         const auto result=runRoom(argc,argv,resets);

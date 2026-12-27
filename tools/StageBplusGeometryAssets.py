@@ -16,6 +16,7 @@ def main():
         with zipfile.ZipFile(path) as z:
             for rel,digest in m['required_assets'].items():
                 entry='caldera/'+rel
+                if m.get('asset_sources',{}).get(rel,name)!=name: continue
                 if entry not in z.namelist(): continue
                 if z.namelist().count(entry)!=1: raise SystemExit('Duplicate asset: '+entry)
                 blob=z.read(entry)

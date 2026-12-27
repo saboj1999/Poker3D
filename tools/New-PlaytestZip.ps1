@@ -106,7 +106,7 @@ foreach ($item in $required) {
 $bplus = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'BplusRuntimeAssets.json') -Raw | ConvertFrom-Json
 $exeBytes = [IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe'))
 $hasBplus = [Text.Encoding]::ASCII.GetString($exeBytes).Contains($bplus.marker)
-if ($hasBplus -ne [bool]$BplusGeometry) { throw 'B+ binary requires matching -BplusGeometry flag (or baseline binary without flag).' }
+if (!$hasBplus -or !$BplusGeometry) { throw 'B+ cabinet stock requires the matching binary and -BplusGeometry flag.' }
 if ($BplusGeometry) {
     foreach ($asset in $bplus.required_assets.PSObject.Properties) {
         $bplusPath = Join-Path $release $asset.Name
