@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <cstdlib>
 #include <string>
 #include <string_view>
 
@@ -148,10 +149,18 @@ inline bool decodeAssign(std::string_view s,unsigned& slot) {
     slot=id; return true;
 }
 
-inline std::string hello() { return begin(Msg::Hello); }
-inline bool decodeHello(std::string_view s) { return type(s,Msg::Hello) && s.empty(); }
+// Exact same feature state on all peers: geometry/collision must not diverge
+// between a slot-enabled source candidate and the disabled base room.
+inline bool slotFeatureEnabled() {
+    static const bool enabled=[] {const char* env=std::getenv("POKER3D_ENABLE_SLOTS");return env&&std::string_view(env)=="1";}();
+    return enabled;
+}
+inline std::string hello(bool slots=slotFeatureEnabled()) {auto s=begin(Msg::Hello);s.push_back(slots?1:0);return s;}
+inline bool decodeHello(std::string_view s,bool slots=slotFeatureEnabled()) {return type(s,Msg::Hello)&&s.size()==1&&static_cast<std::uint8_t>(s[0])==(slots?1u:0u);}
 inline bool otherProtocol(std::string_view s) {
-    return s.size()>=5 && s.substr(0,3)==magic.substr(0,3) && s[3]!=magic[3];
+    if(s.size()<5||s.substr(0,3)!=magic.substr(0,3))return false;
+    if(s[3]!=magic[3])return true;
+    return static_cast<std::uint8_t>(s[4])==static_cast<std::uint8_t>(Msg::Hello)&&!decodeHello(s);
 }
 
 // Indexed by transport-assigned player slot; capacity means standing.
