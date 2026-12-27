@@ -7829,6 +7829,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
 }
 
 int main(int argc,char** argv) {
+#if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
+    std::cout << "POKER3D_MAP_V004" << std::endl;
+#endif
     unsigned resets=0;
     for(;;) {
         const auto result=runRoom(argc,argv,resets);

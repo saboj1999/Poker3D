@@ -9,7 +9,8 @@ param(
     [switch] $SkipRuntimeCheck,
     [switch] $InventoryOnly,
     [string] $PrivateJukeboxWav,
-    [switch] $IncludeSlotsV007
+    [switch] $IncludeSlotsV007,
+    [switch] $MapV004
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -121,6 +122,39 @@ if ($IncludeSlotsV007) {
         }
     }
     $playtestRuntimeNames += @($slots | ForEach-Object { $_.path }) + @($slotMarker)
+}
+# Map v004 runtime art is explicit and exact, never silently omitted or
+# included in a baseline ZIP. No broad texture wildcard.
+if ($MapV004) {
+    $mapExpected = @(
+        'assets/textures/hud-map-ground-v004.png'
+        'assets/textures/hud-map-reserve-v004.png'
+        'assets/textures/hud-map-exterior-v004.png'
+        'assets/textures/hud-map-plaza-v004.png'
+        'assets/textures/hud-map-marker-v004.png'
+        'assets/textures/hud-map-ground-slots-v004.png'
+        'assets/textures/hud-map-reserve-slots-v004.png'
+    )
+    $mapManifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'map-v004/RuntimeAssets.json') -Raw | ConvertFrom-Json
+    $mapAssets = @($mapManifest.required_assets.PSObject.Properties)
+    $mapSeen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    if ($mapAssets.Count -ne $mapExpected.Count) { throw 'Map v004 manifest must contain exactly seven PNGs.' }
+    $mapExe = Join-Path $release 'Poker3D.exe'
+    if (-not ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($mapExe)).Contains('POKER3D_MAP_V004'))) {
+        throw 'Map v004 requires a matching source-built sprite-enabled Poker3D executable.'
+    }
+    foreach ($asset in $mapAssets) {
+        if ($mapExpected -cnotcontains $asset.Name -or !$mapSeen.Add($asset.Name) -or $asset.Value -cnotmatch '^[a-f0-9]{64}$') {
+            throw "Unexpected map manifest path or hash: $($asset.Name)"
+        }
+        $file = Get-Item -LiteralPath (Join-Path $release $asset.Name)
+        if ($file.PSIsContainer -or $file.LinkType -or
+            (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne $asset.Value) {
+            throw "Map v004 runtime asset differs: $($asset.Name)"
+        }
+    }
+    $playtestRuntimeNames += $mapExpected
+    $required += @($mapExpected | ForEach-Object { $_.Replace('/','\') })
 }
 $assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
 $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach-Object {
@@ -312,6 +346,19 @@ validation_layers = false
         $entries = @($zip.Entries | Where-Object { $_.Name } | ForEach-Object { $_.FullName.Replace('\','/') })
         foreach ($file in $required) {
             if ($entries -notcontains ('Poker3D/'+$file.Replace('\','/'))) { throw "ZIP missing required file: $file" }
+        }
+        if ($MapV004) {
+            foreach ($asset in $mapAssets) {
+                $entry = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ceq ('Poker3D/'+$asset.Name) })
+                if ($entry.Count -ne 1) { throw "Map ZIP missing or duplicate asset: $($asset.Name)" }
+                $stream = $entry[0].Open()
+                try {
+                    $hasher = [Security.Cryptography.SHA256]::Create()
+                    try { $digest = [BitConverter]::ToString($hasher.ComputeHash($stream)).Replace('-','').ToLowerInvariant() }
+                    finally { $hasher.Dispose() }
+                    if ($digest -cne $asset.Value) { throw "Map v004 ZIP hash mismatch: $($asset.Name)" }
+                } finally { $stream.Dispose() }
+            }
         }
         if (!$OfflinePreview) {
             $requiredSteam = if ($TitleMenu) {
