@@ -12,9 +12,11 @@ constexpr Rect close(){return {184.f,165.f,210.f,47.f};}
 constexpr Rect prizePrevious(){return {-394.f,227.f,142.f,37.f};}
 constexpr Rect prizeNext(){return {252.f,227.f,142.f,37.f};}
 constexpr Rect tile(unsigned i){return {-394.f+268.f*float(i%3),-221.f+187.f*float(i/3),252.f,175.f};}
+constexpr Rect variant(unsigned i,unsigned v){const auto r=tile(i);return {r.x+12.f+78.f*float(v),r.y+135.f,72.f,30.f};}
 }
 struct GLFWwindow {};
 namespace {int button=GLFW_RELEASE,mode=GLFW_CURSOR_HIDDEN,arrow=GLFW_RELEASE;
+std::array<int,3> variants{};
 int left=GLFW_RELEASE,enter=GLFW_RELEASE,downKey=GLFW_RELEASE,escape=GLFW_RELEASE;
 int focus=GLFW_TRUE,w=3840,h=2160;double x=0,y=0;}
 extern "C" {
@@ -24,7 +26,7 @@ void glfwGetCursorPos(GLFWwindow*,double* a,double* b){*a=x;*b=y;}
 int glfwGetInputMode(GLFWwindow*,int){return mode;}
 void glfwSetInputMode(GLFWwindow*,int,int m){mode=m;}
 int glfwGetWindowAttrib(GLFWwindow*,int){return focus;}
-int glfwGetKey(GLFWwindow*,int k){return k==GLFW_KEY_RIGHT?arrow:k==GLFW_KEY_LEFT?left:k==GLFW_KEY_ENTER?enter:
+int glfwGetKey(GLFWwindow*,int k){if(k>=GLFW_KEY_1&&k<=GLFW_KEY_3)return variants[k-GLFW_KEY_1];return k==GLFW_KEY_RIGHT?arrow:k==GLFW_KEY_LEFT?left:k==GLFW_KEY_ENTER?enter:
     k==GLFW_KEY_DOWN?downKey:k==GLFW_KEY_ESCAPE?escape:GLFW_RELEASE;}
 int glfwGetMouseButton(GLFWwindow*,int){return button;}
 }
@@ -47,7 +49,9 @@ int main() {
     };
     SoloPrizes solo;solo.applyRouletteTickets(100);
     PrizeBoothMenu booth(engine);
-    assert(booth.tick(&window,&solo,true,true,true)&&mode==GLFW_CURSOR_NORMAL);
+    // Binds the real SDK's eight-action limit, not a permissive menu stub.
+    static_assert(Caldera::Engine::InteractionMenu::maxActions>=8);
+    assert(booth.tick(&window,&solo,true,true,true)&&booth.active()&&mode==GLFW_CURSOR_NORMAL);
     click(booth,solo,Controls::prizePrevious());assert(booth.page()==0&&solo.tickets()==100);
     // A disabled arrow also fences a simultaneous confirm through its release.
     auto first=Controls::fit(HudViewport(&window),Controls::prizePrevious());
@@ -131,19 +135,22 @@ int main() {
     DeferredPrizes grid;grid.applyRouletteTickets(100);
     PrizeBoothMenu tiled(engine);tiled.tick(&window,&grid,true,true,true);
     for(std::size_t page=0;page<PrizeBoothMenu::pageCount;++page) {
-        for(std::size_t i=0;i<6&&page*6+i<PrizeCatalog::sales.size();++i) {
+        for(std::size_t i=0;i<6&&page*6+i<PrizeBoothProducts::cards.size();++i) {
             click(tiled,grid,Controls::tile(i));
             grid.waiting=false;
             click(tiled,grid,Controls::buy());
-            assert(grid.lastSku==PrizeCatalog::get(PrizeCatalog::sales[page*6+i])->sku);
+            assert(grid.lastSku==PrizeCatalog::get(PrizeBoothProducts::cards[page*6+i])->sku);
         }
         if(page+1<PrizeBoothMenu::pageCount) click(tiled,grid,Controls::prizeNext());
     }
-    assert(grid.requests==PrizeCatalog::sales.size());
-    // The two unused last-page cells are not targets; selected item is stable.
-    const auto sku=grid.lastSku;
-    click(tiled,grid,Controls::tile(5));grid.waiting=false;
-    click(tiled,grid,Controls::buy());assert(grid.lastSku==sku);
+    assert(grid.requests==PrizeBoothProducts::cards.size());
+    // Any unused cell on the final page is not a target. On the current
+    // exactly-filled page, the chip-look page remains separate and reachable.
+    if(PrizeBoothProducts::cards.size()%6!=0) {
+        const auto sku=grid.lastSku;
+        click(tiled,grid,Controls::tile(5));grid.waiting=false;
+        click(tiled,grid,Controls::buy());assert(grid.lastSku==sku);
+    }
     // Losing focus while an arrow is held cancels capture and restores OS cursor.
     move(Controls::prizePrevious());button=GLFW_PRESS;tiled.tick(&window,&grid,true,true,false);
     focus=GLFW_FALSE;tiled.tick(&window,&grid,true,true,false);
@@ -151,6 +158,32 @@ int main() {
     button=GLFW_RELEASE;focus=GLFW_TRUE;
     assert(tiled.tick(&window,&grid,true,true,false)); // release still consumed
     assert(!tiled.tick(&window,&grid,true,true,false));
+    SoloPrizes balls;balls.applyRouletteTickets(9);
+    PrizeBoothMenu sizes(engine);sizes.tick(&window,&balls,true,true,true);
+    for(unsigned v=0;v<3;++v) {
+        click(sizes,balls,Controls::variant(PrizeBoothProducts::ballCard%6,v));
+        const auto sku=PrizeCatalog::sku(PrizeBoothProducts::ballVariants[v]);
+        const auto before=balls.tickets();
+        click(sizes,balls,Controls::buy());
+        assert(balls.tickets()==before-int(PrizeBoothProducts::cost(v)));
+        assert(balls.inventory().owns(SoloPrizes::localPlayer,sku));
+    }
+    assert(balls.tickets()==0);click(sizes,balls,Controls::close());
+
+    DeferredPrizes ballRemote;ballRemote.applyRouletteTickets(10);
+    PrizeBoothMenu onlineSizes(engine);onlineSizes.tick(&window,&ballRemote,true,true,true);
+    click(onlineSizes,ballRemote,Controls::variant(PrizeBoothProducts::ballCard%6,1));
+    click(onlineSizes,ballRemote,Controls::buy());
+    assert(ballRemote.requests==1&&ballRemote.lastSku=="bouncy-ball-medium");
+    click(onlineSizes,ballRemote,Controls::variant(PrizeBoothProducts::ballCard%6,2));
+    click(onlineSizes,ballRemote,Controls::buy());
+    assert(ballRemote.requests==1);
+    ballRemote.waiting=false;
+    onlineSizes.tick(&window,&ballRemote,true,true,false);
+    click(onlineSizes,ballRemote,Controls::buy());
+    assert(ballRemote.requests==2&&ballRemote.lastSku=="bouncy-ball-medium");
+    click(onlineSizes,ballRemote,Controls::close());
+
     SoloPrizes keyboard;keyboard.applyRouletteTickets(100);
     PrizeBoothMenu keys(engine);keys.tick(&window,&keyboard,true,true,true);
     for(int i=0;i<6;++i) {
@@ -165,5 +198,49 @@ int main() {
     assert(keys.tick(&window,&keyboard,true,true,false));
     escape=GLFW_RELEASE;assert(keys.tick(&window,&keyboard,true,true,false));
     assert(!keys.tick(&window,&keyboard,true,true,false));
+    SoloPrizes keySizes;keySizes.applyRouletteTickets(9);
+    PrizeBoothMenu keyVariants(engine);assert(keyVariants.tick(&window,&keySizes,true,true,true)&&keyVariants.active());
+    click(keyVariants,keySizes,Controls::tile(PrizeBoothProducts::ballCard%6));
+    for(unsigned v=0;v<3;++v) {
+        const auto before=keySizes.tickets();
+        variants[v]=GLFW_PRESS;
+        // Holding both size and confirm must never purchase or alter the
+        // SDK's prior pointer capture, even after releasing just the size key.
+        enter=GLFW_PRESS;keyVariants.tick(&window,&keySizes,true,true,false);
+        variants[v]=GLFW_RELEASE;keyVariants.tick(&window,&keySizes,true,true,false);
+        assert(keySizes.tickets()==before);
+        enter=GLFW_RELEASE;keyVariants.tick(&window,&keySizes,true,true,false);
+        keyVariants.tick(&window,&keySizes,true,true,false);
+        for(unsigned i=0;i<6;++i) {
+            downKey=GLFW_PRESS;keyVariants.tick(&window,&keySizes,true,true,false);
+            downKey=GLFW_RELEASE;keyVariants.tick(&window,&keySizes,true,true,false);
+        }
+        enter=GLFW_PRESS;keyVariants.tick(&window,&keySizes,true,true,false);
+        enter=GLFW_RELEASE;keyVariants.tick(&window,&keySizes,true,true,false);
+        assert(keySizes.tickets()==before-int(PrizeBoothProducts::cost(v)));
+        assert(keySizes.inventory().owns(SoloPrizes::localPlayer,PrizeCatalog::sku(PrizeBoothProducts::ballVariants[v])));
+    }
+    // A size press dragged onto Buy is not a purchase. A resize mid-press
+    // cancels the size selection even when release lands in its new bounds.
+    DeferredPrizes fencedSizes;fencedSizes.applyRouletteTickets(10);
+    PrizeBoothMenu fenced(engine);assert(fenced.tick(&window,&fencedSizes,true,true,true)&&fenced.active());
+    click(fenced,fencedSizes,Controls::variant(PrizeBoothProducts::ballCard%6,0));
+    move(Controls::variant(PrizeBoothProducts::ballCard%6,2));
+    button=GLFW_PRESS;fenced.tick(&window,&fencedSizes,true,true,false);
+    move(Controls::buy());button=GLFW_RELEASE;fenced.tick(&window,&fencedSizes,true,true,false);
+    assert(fencedSizes.requests==0);
+    move(Controls::variant(PrizeBoothProducts::ballCard%6,2));
+    button=GLFW_PRESS;fenced.tick(&window,&fencedSizes,true,true,false);
+    w=1920;h=1080;fenced.tick(&window,&fencedSizes,true,true,false);
+    move(Controls::variant(PrizeBoothProducts::ballCard%6,2));
+    button=GLFW_RELEASE;fenced.tick(&window,&fencedSizes,true,true,false);
+    click(fenced,fencedSizes,Controls::buy());
+    assert(fencedSizes.requests==1&&fencedSizes.lastSku=="bouncy-ball-small");
+    fencedSizes.waiting=false;
+    variants[2]=GLFW_PRESS;fenced.tick(&window,&fencedSizes,true,true,false);
+    escape=GLFW_PRESS;assert(fenced.tick(&window,&fencedSizes,true,true,false));assert(!fenced.active());
+    escape=GLFW_RELEASE;assert(fenced.tick(&window,&fencedSizes,true,true,false));
+    variants[2]=GLFW_RELEASE;assert(fenced.tick(&window,&fencedSizes,true,true,false));
+    assert(!fenced.tick(&window,&fencedSizes,true,true,false));
     std::cout<<"PASS: actual booth adapter first/last paging, disabled ends, drag-to-Buy and resize/held-Enter fences, keyboard wrap, scaled grid/Buy, repeat/no-autoequip/full-bag, pending gates, hidden cursor restores\n";
 }

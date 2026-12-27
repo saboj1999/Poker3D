@@ -1,0 +1,2 @@
+#350 Poker seated HUD
+Presentation-only lower centered action/context/control strip with H/K/I; exact Action: Player N wording. Hide ordinary exploration hotbar on actual seated layout, even before a snapshot. Preserve inventory, rules and input. Existing public HUD skin and fonts only. No wire/protocol change in this item. Test-only screen API stub verifies bounds and lifecycle; matching Caldera SDK still needed.

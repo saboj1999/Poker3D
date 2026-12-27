@@ -58,6 +58,7 @@ public:
 #ifdef POKER3D_SCREEN_SPRITES
         atlas_=engine_.addTexture("hud-pause-v010.png");
         glyphs_=engine_.addTexture(DecoHudArt::glyphAtlas);
+        dark_=engine_.addTexture("hud-station-dark-glyphs-v010.png");
 #endif
     }
     bool ready() const noexcept {
@@ -103,8 +104,12 @@ public:
                  {hot?488.f:0.f,229.f+49.f*float(row),440,41});
         }
         if(settingsEnabled&&glyphs_!=INVALID_ID){
-            slice(selected==settingsRow?2:1,l.settings,l.scale);
-            stringCenter("Settings",l.settings,l.scale,selected==settingsRow?2u:0u);
+            // Use the exact same pause tile and focused text contrast as the
+            // authored rows. The glyph atlas is horizontally generous; set
+            // measured row label metrics, not the oversized HUD text scale.
+            const bool hot=selected==settingsRow;
+            slice(hot&&dark_!=INVALID_ID?2:1,l.settings,l.scale);
+            stringCenter("Settings",l.settings,l.scale,hot);
         }else {
             slice(4,l.settings,l.scale);
             blit({l.settings.x,l.settings.y+12.f*l.scale,l.settings.w,41.f*l.scale},
@@ -135,7 +140,7 @@ public:
 private:
     Caldera::Engine::Engine& engine_;
 #ifdef POKER3D_SCREEN_SPRITES
-    std::uint32_t atlas_=INVALID_ID,glyphs_=INVALID_ID;
+    std::uint32_t atlas_=INVALID_ID,glyphs_=INVALID_ID,dark_=INVALID_ID;
     unsigned count_{};
     int width_{},height_{};
     bool host_{},settingsEnabled_{};
@@ -160,15 +165,21 @@ private:
             blit({x[i],y[j],x[i+1]-x[i],y[j+1]-y[j]},
                  {96.f*float(tile)+cut[i],cut[j],cut[i+1]-cut[i],cut[j+1]-cut[j]});
     }
-    void stringCenter(std::string_view text,Rect b,float s,unsigned tone) {
+    void stringCenter(std::string_view text,Rect b,float s,bool selected) {
         float advance=0.f;
         for(unsigned char ch:text)advance+=DecoHudArt::advance(ch);
-        const float size=2.f*s;
-        float x=b.x+(b.w-advance*size)*.5f,y=b.y+(b.h-16.f*size)*.5f+DecoHudArt::opticalY*size;
+        // Match the baked Pause label's ~98 px width / ~19 px optical
+        // height at 1080p; the source glyph cells are 28x35 with loose
+        // horizontal advance, so independent scales correct the font metric.
+        const float xSize=1.2f*s,ySize=1.6f*s;
+        const bool dark=selected&&dark_!=INVALID_ID;
+        float x=b.x+(b.w-(advance-2.f)*xSize)*.5f;
+        const float y=b.y+(b.h-16.f*ySize)*.5f+DecoHudArt::opticalY*ySize;
         for(unsigned char ch:text){
-            const auto uv=DecoHudArt::inkGlyph(ch,tone);
-            emit(glyphs_,{x,y,DecoHudArt::inkWidth(ch)*size,16.f*size},uv.u,uv.v,uv.u1,uv.v1);
-            x+=DecoHudArt::advance(ch)*size;
+            auto uv=DecoHudArt::inkGlyph(ch,selected&&!dark?2u:0u);
+            if(dark){uv.v*=4.f;uv.v1*=4.f;}
+            if(ch!=' ')emit(dark?dark_:glyphs_,{x,y,DecoHudArt::inkWidth(ch)*xSize,16.f*ySize},uv.u,uv.v,uv.u1,uv.v1);
+            x+=DecoHudArt::advance(ch)*xSize;
         }
     }
     void stringNotice(std::string_view text,Rect b,float s) {

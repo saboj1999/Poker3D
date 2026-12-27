@@ -1,0 +1,13 @@
+{
+  "source": "assets/textures/poker3d-holdem-atlas.png",
+  "sourceSha256": "eff046b02fe61978a24b4ed9d59902afdcb7c8b886b25e488d6cdfd6b7b27236",
+  "output": "assets/textures/hud-poker-card-atlas.png",
+  "outputSha256": "d7ac65a68335fd60aa898ff4835a0637e3e570534b8ac63b6fe12e8246293c5c",
+  "size": [
+    2048,
+    1024
+  ],
+  "faceCells": 52,
+  "opaqueFacePixels": 1675648,
+  "rule": "RGB unchanged globally; alpha=255 only within the 52 152x212 face cells; all other RGBA pixels retained. World atlas stays unchanged; only HUD samples derivative."
+}

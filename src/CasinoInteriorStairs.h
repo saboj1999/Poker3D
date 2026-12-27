@@ -4,6 +4,7 @@
 #include <optional>
 #include <span>
 #include "CasinoGameplayLayout.h"
+#include "CasinoStairRamps.h"
 #include "CasinoReservePlan.h"
 #include "VipSeating.h"
 
@@ -27,9 +28,10 @@ inline float surfaceAt(float x,float z,const unsigned* rows,const StairRun* runs
 
 inline float treadAt(float x,float z,float reference) {
     const float deck=surfaceAt(x,z,deckRows,deckRuns);
-    const float tread=surfaceAt(x,z,stairRows,stairRuns);
+    const float raw=surfaceAt(x,z,stairRows,stairRuns);
+    const float tread=rampHeight(x,z,raw);
     if(!deck) return tread;
-    if(!tread) return deck;
+    if(!raw) return deck;
     return std::abs(deck-reference)<std::abs(tread-reference) ? deck : tread;
 }
 
@@ -142,16 +144,19 @@ inline bool permitsRaisedCamera(glm::vec3 playerEye,glm::vec3 camera) {
 }
 
 // Network sends avatar root height, not eye height. Infer the actual foot
-// support from motion and jump phase; a grounded reported height must match a
-// tread precisely rather than activity jumping between arbitrary elevations.
+// support from motion and jump phase; a grounded reported height must match the
+// ramp or landing precisely rather than activity jumping between arbitrary elevations.
 inline std::optional<float> advertisedGround(glm::vec3 root,unsigned motion,float phase) {
     if(!std::isfinite(root.y)||!std::isfinite(phase)||phase<0.f||phase>1.f) return {};
     const float t=motion==4u ? phase : motion==5u ? 1.f+phase : 0.f;
     const float claimed=root.y-.70f*t*(2.f-t);
     if(claimed<-.065f || claimed>5.505f) return {};
     const auto shell=root-CasinoGameplayLayout::shellOrigin;
-    if(std::abs(claimed)<.065f && (CasinoGameplayLayout::permitsFeet(root)||toeApron(shell)||secondaryToe(shell))) return 0.f;
     const float tread=treadAt(shell.x,shell.z,claimed);
+    if(tread<=0.f && std::abs(claimed)<.065f && (CasinoGameplayLayout::permitsFeet(root)||toeApron(shell)||secondaryToe(shell))) return 0.f;
+    // Preserve ground beneath an overlapping upper deck, but never round a
+    // genuine low ramp height to zero when a client is already ascending.
+    if(tread>maxRise && std::abs(claimed)<.065f && (CasinoGameplayLayout::permitsFeet(root)||toeApron(shell)||secondaryToe(shell))) return 0.f;
     if(motion==3u || tread<=0.f || std::abs(tread-claimed)>.065f) return {};
     auto eye=root;eye.y=tread+eyeHeight;
     const auto safe=support(eye,eye);

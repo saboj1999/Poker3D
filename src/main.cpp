@@ -39,6 +39,7 @@
 #include "RouletteFeedback.h"
 #include "ActiveGamesHud.h"
 #include "TableWaypoints.h"
+#include "WorldGameLabelPolicy.h"
 #include "ActiveCardGamesHud.h"
 #include "RouletteRefined.h"
 #include "RouletteFeltOutline.h"
@@ -792,7 +793,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         std::array<WheelSound::Trace,WheelSound::wheelCount> wheelSoundTrace;
         namespace Ambience=Poker3D::SceneAmbience;
         const char* ambienceEnv=std::getenv("POKER3D_AMBIENCE");
-        WheelSound::Player wheelFoley(Ambience::parse(ambienceEnv?ambienceEnv:"quiet"));
+        WheelSound::Player wheelFoley(Ambience::parse(ambienceEnv?ambienceEnv:"off"));
         Ambience::Envelope smokeAmbience;
         unsigned smokeAmbienceMask=0;
         const auto clearWheelFoley=[&]{
@@ -1483,6 +1484,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         std::array<std::array<std::uint32_t,Poker3D::JukeboxRoom::sources>,Poker3D::Net::capacity> sentJukeboxRevisions{};
 #endif
         Poker3D::InventoryMenu inventory(*engine);
+        Poker3D::InventoryReference pokerResultOverlay(*engine,"poker.result.overlay.");
         Poker3D::SoloWorldItems worldItems(*engine);
         struct ItemVisual {
             Poker3D::PrizeKind kind=Poker3D::PrizeKind::Count;
@@ -2479,9 +2481,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
         const auto updatePokerAutoStart=[&] {
             const auto now=Poker3D::Phase2::HostTable::Clock::now();
+            std::array<bool,Poker3D::Net::capacity> pendingRoulette{};
+            for(unsigned peer=0;peer<pendingRoulette.size();++peer)
+                pendingRoulette[peer]=!RW::availableForOtherGame(rouletteNet,peer,netClock());
             Poker3D::advanceHostPokerFrame(hostTable,now,[&](auto handActive) {
                 steamRoom->completePokerLeaves(handActive);
-            });
+            },{},pendingRoulette);
         };
         const auto netWallet=[&](unsigned peer) {
             const auto w=hostTable.cashierState(static_cast<int>(peer));
@@ -2511,12 +2516,18 @@ int runRoom(int argc, char** argv,unsigned resets) {
             auto w=netWallet(peer); const auto prior=w.chips;
             const auto time=netClock();
             const auto oldRound=netRound;
+            auto other=RW::otherExposure(rouletteNet,peer,cmd.table);
+            other.chips+=hostTable.pendingPokerChipCeiling(peer);
+            if(hostTable.activeTable(peer)) other.tickets+=3;
+            const bool zeroPokerStack=cmd.action==RW::Action::Place && RW::valid(cmd) &&
+                w.chips>=RW::denominations[cmd.chip] &&
+                !hostTable.rouletteDebitAllowed(peer,static_cast<int>(w.chips-RW::denominations[cmd.chip]));
             if(rouletteGate.apply(peer,cmd,{steamRoom->peerReady(peer),pose.active &&
                 pose.scene==Poker3D::Net::PoseScene::Interior, near && glm::length(glm::vec2(p.x-sp.x,p.z-sp.z))<.90f,
-                steamRoom->seatTagFor(peer)<Poker3D::TableSeatWire::noSeat || slotHeld(peer) || hostTable.activeTable(peer).has_value() ||
+                steamRoom->seatTagFor(peer)<Poker3D::TableSeatWire::noSeat || slotHeld(peer) || zeroPokerStack ||
                 (cardTableRoom && (cardTableRoom->seat(peer) || cardTableRoom->walletBusy(peer))) || (chessRoom && chessRoom->seat(peer)) ||
                 !RW::canSitAtRoulette(rouletteNet,peer,cmd.table)},
-                time,netRound,w,RW::otherExposure(rouletteNet,peer,cmd.table))==RW::Result::Accepted) {
+                time,netRound,w,other)==RW::Result::Accepted) {
                 if(w.chips!=prior) {
                     if(!setNetChips(peer,w)) netRound=oldRound;
                     else station.sendAt=0; // Publish the confirmed debit/refund on the next host update.
@@ -3376,6 +3387,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     engine->setAmbientLightStrength(Entrance::outdoorAmbient);
                 }
                 Poker3D::CasinoExteriorBounds::applyViewRange(*engine,casinoTravel);
+                pokerResultOverlay.clear();
                 engine->draw();
                 ++frames;
                 if(titleUiSmoke && frames>=frameLimit) break;
@@ -3817,6 +3829,17 @@ int runRoom(int argc, char** argv,unsigned resets) {
 
             static Poker3D::PrizeSession::InstanceId soloHeldPop{};
             static Poker3D::PartyToys::Tick soloStarted{};
+            const auto pokerContext=[&]()->std::optional<Poker3D::PokerResultUi::Context> {
+#ifdef POKER3D_STEAM_PLAYTEST
+                if(steamRoom) {
+                    if(occupiedTable<onlineSnapshots.size()&&onlineSnapshots[occupiedTable])
+                        return Poker3D::PokerResultUi::project(*onlineSnapshots[occupiedTable]);
+                    return {};
+                }
+#endif
+                if(holdem)return holdem->pokerContext();
+                return {};
+            };
             const auto tickInventory=[&](bool inventoryAllowed,bool allowClosedGameplay=true,
                 std::optional<Poker3D::InventoryMenu::FixtureInput> fixture={},bool compactPoker=false) {
                 Poker3D::InventoryBalances inventoryBalances;
@@ -3829,6 +3852,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
                 if(soloInventory)
                     inventoryBalances={wallet.cash(0),holdem->localStack(),holdem->soloPrizes().tickets()};
+                inventory.setPokerContext(compactPoker,compactPoker?pokerContext():std::nullopt);
                 inventory.setStats({static_cast<int>(std::lround(vitals.health())),
                                     static_cast<int>(std::lround(vitals.stamina()))},inventoryBalances);
 #ifdef POKER3D_SCREEN_HUD
@@ -3842,7 +3866,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     onlineInventory ? inventory.tick(native,&onlineItems,inventoryAllowed,now,allowClosedGameplay,fixture) :
     #endif
                     inventory.tick(native,soloInventory ? &holdem->soloPrizes():nullptr,inventoryAllowed,now,allowClosedGameplay,fixture);
-                walletHud.suppress(inventory.drawCompactStats(Poker3D::HudViewport(native),compactPoker) || inventory.statsVisible());
+                walletHud.suppress(inventory.drawCompactStats(Poker3D::HudViewport(native),compactPoker&&inventoryAllowed) || inventory.statsVisible());
                 if(inventory.statsVisible()) vitalsHud.clear();
                 if(inventoryFrame.primaryAction==Poker3D::ItemAction::Squeak) {
     #ifdef POKER3D_STEAM_PLAYTEST
@@ -4120,7 +4144,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const auto applyWallet=[&](const Round::Wallet& w) {
                 const auto limit=static_cast<uint32_t>(std::numeric_limits<int>::max());
                 if(w.chips>limit || w.tickets>limit) throw std::runtime_error("Unrepresentable session wallet invariant");
-                holdem->applyRouletteBalance(static_cast<int>(w.chips),static_cast<int>(w.tickets));
+                if(!holdem->applyRouletteBalance(static_cast<int>(w.chips),static_cast<int>(w.tickets)))
+                    throw std::runtime_error("Shared wallet change violated the dealt poker stack");
             };
 #ifdef POKER3D_SCREEN_SPRITES
             const std::int64_t baccaratNow=baccaratSmoke?std::int64_t(frames)*1000:std::max<std::int64_t>(0,elapsedRoulette);
@@ -4402,6 +4427,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             }
             const bool slotOwnInput=inside && slotModalFree && (bool(slotOwn)||bool(slotClaimPending)||bool(slotLeavePending)||(slotCandidate&&slotE));
             if(slotOwnInput) {
+                pokerResultOverlay.clear();
                 using Mount=Caldera::Engine::HudAnchor;
                 constexpr float slotFov=55.f;
                 const auto viewport=Poker3D::HudViewport(native);
@@ -5263,6 +5289,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     roomHud.set("chess.help",current?help:"",Mount::Center,0.f,375.f);
                     roomHud.remove("casino.cards.prompt");
                     const Poker3D::HudViewport viewport(native);
+                    pokerResultOverlay.clear();
                     roomHud.draw(viewport.width,viewport.height,!menuBlocks && !inventory.statsVisible());
                     engine->drawWithViewFieldOfView(chessFov);
                     if(chessSmoke) {
@@ -5742,6 +5769,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     }
                     if(cardOnlineSmoke && seatAt && relaxFov!=ordinaryCardFov)
                         throw std::runtime_error("Online seat or camera focus overrode walking FOV");
+                    pokerResultOverlay.clear();
                     roomHud.draw(viewport.width,viewport.height,!menuBlocks && !inventory.statsVisible());
                     if(!cardOnlineEngaged && peek==CardLook::Peek::None) avatars.maskLocalBodyInFirstPerson();
                     drawCardRoom(relaxFov);
@@ -5985,6 +6013,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 }
                 if(blackjackSmoke && relaxFov!=ordinaryCardFov)
                     throw std::runtime_error("Blackjack seat or camera focus overrode walking FOV");
+                pokerResultOverlay.clear();
                 roomHud.draw(hudWidth,hudHeight,!menuBlocks && !inventory.statsVisible());
                 if(blackjack.seated && !blackjackEngaged && peek==CardLook::Peek::None) avatars.maskLocalBodyInFirstPerson();
                 drawCardRoom(relaxFov);
@@ -6125,6 +6154,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         const Poker3D::HudViewport bacViewport(native);
                         Poker3D::clearPokerTableHud(roomHud,"holdem");
                         Poker3D::clearPokerTableHud(roomHud,"online");
+                        pokerResultOverlay.clear();
                         roomHud.draw(bacViewport.width,bacViewport.height,!menuBlocks && !inventory.active());
                         if(!baccaratMenu) avatars.maskLocalBodyInFirstPerson();
                         drawCardRoom(relaxFov);
@@ -6136,6 +6166,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         paceGameplay(now);
                         continue;
                     }
+                    pokerResultOverlay.clear();
                     engine->draw();
                     if(++frames==1) std::cout<<"Poker3D first draw completed.\n"<<std::flush;
                     if(frameLimit && frames>=frameLimit) break;
@@ -6271,7 +6302,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         }
                     }
 #endif
-                    const bool soloOtherGameBusy=(holdem && holdem->handActive()) || localCardEscrow ||
+                    const bool soloOtherGameBusy=localCardEscrow ||
                         soloBaccaratActive() || blackjackSolo[blackjackTable].ui.seated ||
                         slotOwn || slotClaimPending || slotLeavePending;
                     const bool canSit=focused && !menuBlocks && !boothWasOpen && !seated && !soloOtherGameBusy && jump.canSit() && near && aimed && !cushionAimed;
@@ -6575,8 +6606,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                 Round::Exposure other{};
                                 for(unsigned i=0;i<rouletteSolo.size();++i)
                                     if(i!=t) other+=rouletteSolo[i].round.exposure(0);
-                                if(canPlace && index>=0 && rouletteRound.place(roundClock,0,static_cast<size_t>(index),
-                                    Poker3D::RoulettePreview::Bets::denominations[rouletteBets.pick],w,other)) applyWallet(w);
+                                other.chips+=holdem->pendingPokerChipCeiling();
+                                if(holdem->handActive()) other.tickets+=3;
+                                const auto amount=Round::chipAmounts[rouletteBets.pick];
+                                if(canPlace && index>=0 && w.chips>=amount &&
+                                   holdem->rouletteDebitAllowed(static_cast<int>(w.chips-amount)) &&
+                                   rouletteRound.place(roundClock,0,static_cast<size_t>(index),amount,w,other)) applyWallet(w);
                             } else {
                                 if(canUndo) rouletteBets.undo();
                                 if(canPlace) rouletteBets.place(index,static_cast<unsigned>(std::max(0,holdem->localStack())));
@@ -6606,7 +6641,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                         Round::Exposure other{};
                                         for(unsigned i=0;i<rouletteSolo.size();++i)
                                             if(i!=t) other+=rouletteSolo[i].round.exposure(0);
-                                        fits=rouletteRound.fitsBalance(0,index,amount,getWallet(),other);
+                                        other.chips+=holdem->pendingPokerChipCeiling();
+                                        if(holdem->handActive()) other.tickets+=3;
+                                        fits=holdem->rouletteDebitAllowed(static_cast<int>(*balanceNow-amount)) &&
+                                            rouletteRound.fitsBalance(0,index,amount,getWallet(),other);
                                     }
                                     if(!fits) detail=*balanceNow>Round::chipLimit?"Balance exceeds limit":"Balance limit: smaller bet";
                                 }
@@ -6722,6 +6760,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         Poker3D::clearPokerTableHud(roomHud,"holdem");
                         Poker3D::clearPokerTableHud(roomHud,"online");
                         Poker3D::setPokerCountdown(roomHud,{});
+                        pokerResultOverlay.clear();
                         roomHud.draw(hudViewport.width,hudViewport.height,!inventory.statsVisible());
                         if(!thirdPerson && rouletteBlend<.01f) avatars.maskLocalBodyInFirstPerson();
                         drawHeldInventory(soloInventory || onlineInventory);
@@ -6860,7 +6899,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const bool interactEdge=cashierE&&!cashierEWas;
             cashierEWas=cashierE;
             const bool inventoryAllowed=!menuBlocks && !cashierHeld && !prizeHeld && !jukeboxHeld;
-            const auto inventoryFrame=tickInventory(inventoryAllowed,true,{},inventoryAllowed && casinoInterior && inside && seated);
+            const auto inventoryFrame=tickInventory(inventoryAllowed,true,{},inside && seated);
             menuBlocks |= cashierHeld || prizeHeld || jukeboxHeld || inventoryFrame.consumeGameplay;
             constexpr float baseFov=Caldera::Engine::Engine::defaultViewFieldOfView;
             const auto gameplayZoomFov=[&](bool cardView) {
@@ -7054,7 +7093,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             }
             if(holdem && !petCat && seatPressed && !wasSeat && jump.canSit() && !menuBlocks && !holdemSmoke) {
                 if(seated) standUp();
-                else if(!rouletteWalletBusy && Poker3D::selectSeat(seats,{walk.eye.x,0,walk.eye.z},viewOrigin,camera.forward)==0u)
+                else if((!rouletteWalletBusy || holdem->handActive()) && Poker3D::selectSeat(seats,{walk.eye.x,0,walk.eye.z},viewOrigin,camera.forward)==0u)
                     sitAt(0);
             }
             if(holdem) {
@@ -7064,7 +7103,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 Poker3D::setPokerLeave(roomHud,seated && holdem->handActive(),pokerLeaveQueued);
                 wasSeat=seatPressed;
                 const float step = holdemSmoke ? 1.f/60.f : glm::clamp(dt,0.f,.05f);
-                holdem->tick(step,pressed,seated && !menuBlocks,seated);
+                holdem->tick(step,pressed,seated && !menuBlocks,seated,!rouletteWalletBusy);
                 if(cat) {
                     auto& npc=cat->behavior;
                     // Test actual chip landings near the table-facing side of the cat.
@@ -7174,6 +7213,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
                 vitalsHud.draw(hudWidth,hudHeight,vitals,!menuBlocks && !inventory.statsVisible() && !inventory.compactStatsVisible());
                 roomHud.draw(hudWidth,hudHeight,!menuBlocks && !inventory.statsVisible());
+                if(const auto context=pokerContext())pokerResultOverlay.drawPokerResult(Poker3D::HudViewport(native),*context,seated&&!menuBlocks&&!inventory.active());
+                else pokerResultOverlay.clear();
                 if(!handOrbit) avatars.maskLocalBodyInFirstPerson();
                 drawHeldInventory(soloInventory);
                 const bool cardView=amount>.001f || ownPeek || boardPeek;
@@ -7524,7 +7565,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         notice=(table.street==Poker3D::Street::Complete?std::string("Next hand in "):std::string("First hand in "))+
                             std::to_string(table.countdownSeconds)+(table.countdownSeconds==1?" second":" seconds");
                 }
-                Poker3D::setPokerCountdown(roomHud,activeLocal?std::string{}:notice);
+                Poker3D::setPokerCountdown(roomHud,(activeLocal||seated)?std::string{}:notice);
                 if(onlineView && focusedTable!=selected) onlineView->setPresentationFocused(false);
                 focusedTable=selected;
                 for(unsigned table=0;table<tableCount;++table) {
@@ -7615,10 +7656,63 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     bool overlaps=false;
                     for(unsigned j=0;j<count;++j){
                         const auto& other=*marks[picked[j]];
-                        overlaps|=std::abs(other.x-m.x)<.25f && std::abs(other.y-m.y)<.13f;
+                        overlaps|=std::abs(other.x-m.x)<.30f && std::abs(other.y-m.y)<.13f;
                     }
                     if(!overlaps) picked[count++]=i;
                 }
+                // Use public station state only. ActiveGamesHud's per-recipient
+                // cards, stakes and awards are never copied into a walking label.
+                const auto stationStatus=[&](unsigned i)->std::string {
+                    using Poker3D::WorldGameLabels::status;
+                    if(i<2) {
+#ifdef POKER3D_STEAM_PLAYTEST
+                        if(steamRoom && onlineSnapshots[i]) {
+                            const auto& s=*onlineSnapshots[i];
+                            const bool active=s.street>=Poker3D::Street::Preflop&&s.street<=Poker3D::Street::River;
+                            if(active)return status(true);
+                            const auto used=std::count_if(s.players.begin(),s.players.end(),[](const auto& p){return p.connected&&p.stool>=0&&p.stool<4;});
+                            return status(false,unsigned(4-used));
+                        }
+#endif
+                        return i==0&&holdem&&holdem->handActive()?status(true):std::string{};
+                    }
+                    if(i<4) {
+                        const auto t=i-2;
+#ifdef POKER3D_STEAM_PLAYTEST
+                        if(onlineRoulette && rouletteNet[t].state.serial) {
+                            const auto& s=rouletteNet[t].state;
+                            const auto used=std::count_if(s.seat.begin(),s.seat.end(),[](auto seat){return seat<RW::seats;});
+                            return status(s.phase==Round::Phase::Betting||s.phase==Round::Phase::Spinning,unsigned(RW::seats-used));
+                        }
+#endif
+                        if(holdem){const auto p=rouletteAllViews[t].phase;return status(p==Round::Phase::Betting||p==Round::Phase::Spinning);}
+                        return {};
+                    }
+                    if(i<8) {
+                        const bool blackjack=i>=6;const unsigned t=blackjack?i-6:i-4;
+#ifdef POKER3D_STEAM_PLAYTEST
+                        if(cardTableRoom)if(const auto& s=cardTableRoom->view({blackjack?CW::Game::Blackjack:CW::Game::Baccarat,static_cast<std::uint16_t>(t)})){
+                            const auto used=std::count_if(s->occupant.begin(),s->occupant.end(),[](auto peer){return peer<Poker3D::Net::capacity;});
+                            return status(s->phase==CW::Phase::Playing||s->phase==CW::Phase::Betting,unsigned(4-used));
+                        }
+#endif
+                        if(holdem&&blackjack && t<blackjackSolo.size()) {
+                            const auto& ui=blackjackSolo[t].ui;
+                            return status(ui.clock.pending()>0 || ui.round.phase()==Poker3D::BlackjackRound::Phase::Playing);
+                        }
+#ifdef POKER3D_SCREEN_SPRITES
+                        if(holdem&&!blackjack&&t<baccaratSolo.size()&&baccaratSolo[t]){
+                            const auto& table=baccaratSolo[t]->table();return status(!table.paid()&&table.wagered()>0);
+                        }
+#endif
+                        return {};
+                    }
+                    const chess::RoomState* state=holdem?&localChess.state():nullptr;
+#ifdef POKER3D_STEAM_PLAYTEST
+                    if(chessRoom)state=&chessRoom->state();
+#endif
+                    return state?Poker3D::WorldGameLabels::chessStatus(*state,bool(holdem)):std::string{};
+                };
                 for(unsigned i=0;i<marks.size();++i) {
                     const auto& station=Way::stations[i];
                     const bool shown=std::find(picked.begin(),picked.begin()+count,i)!=picked.begin()+count;
@@ -7627,7 +7721,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     // Quantize movement to two design pixels to avoid needless
                     // sprite churn when a camera is almost stationary.
                     const auto snap=[](float v){return std::round(v*480.f)/480.f;};
-                    roomHud.setWaypoint(station.key,station.label,{snap(m.x),snap(m.y),
+                    roomHud.setWaypoint(station.key,Poker3D::WorldGameLabels::label(station.label,stationStatus(i),m.distance),{snap(m.x),snap(m.y),
                         std::round(m.scale*20.f)/20.f,m.coverage},
                         m.coverage==4?Poker3D::NeutralHud::Tone::Emphasis:Poker3D::NeutralHud::Tone::Normal);
                 }
@@ -7674,6 +7768,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(visibleTable)rouletteHud.drawPublic(hudViewport,visible,visiblePocket,visibleTable);
             }
 #endif
+            if(const auto context=pokerContext())pokerResultOverlay.drawPokerResult(Poker3D::HudViewport(native),*context,seated&&!menuBlocks&&!inventory.active());
+            else pokerResultOverlay.clear();
             if(!thirdPerson) avatars.maskLocalBodyInFirstPerson();
             drawHeldInventory(soloInventory || onlineInventory);
             if(soloInventory) tickPainting(!menuBlocks && glfwGetWindowAttrib(native,GLFW_FOCUSED),dt);

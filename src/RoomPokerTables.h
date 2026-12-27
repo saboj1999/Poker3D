@@ -70,10 +70,18 @@ public:
         for(unsigned i=0;i<count_;++i)
             if(everyoneSeated(i)) tables_[i].armFullRoomCooldown(now);
     }
-    bool updateAutoStart(Clock::time_point now,std::optional<std::uint32_t> seed={}) {
+    bool updateAutoStart(Clock::time_point now,std::optional<std::uint32_t> seed={},
+                         const std::array<bool,capacity>& pendingRoulette={}) {
         bool dealt=false;
-        for(unsigned i=0;i<count_;++i)
-            dealt=tables_[i].updateAutoStart(now,seed,everyoneSeated(i))||dealt;
+        for(unsigned i=0;i<count_;++i) {
+            bool pending=false;
+            for(unsigned p=0;p<capacity;++p)
+                pending |= pendingRoulette[p] && physical_[p] && physical_[p]->table==i;
+            // Returning to a dealt seat is allowed, but a new hand needs its own
+            // wallet reservation after the previous roulette escrow has cleared.
+            if(pending) tables_[i].suspendAutoStart();
+            else dealt=tables_[i].updateAutoStart(now,seed,everyoneSeated(i))||dealt;
+        }
         return dealt;
     }
     bool active(unsigned table=0) const {return valid(table)&&tables_[table].active();}
@@ -104,11 +112,27 @@ public:
         for(unsigned i=0;i<count_;++i) tables_[i].externalBalanceChanged(peer);
         return true;
     }
+    bool rouletteDebitAllowed(unsigned p,int next) const {
+        if(p>=capacity || !connected_[p] || next<0 || physical_[p]) return false;
+        const auto table=activeTable(p);
+        return !table || tables_[*table].canApplyExternalStackChange(p,next);
+    }
+    // HostTable bounds total live playable chips (pot + stacks) to half
+    // the shared cap, including subsequent external credits from any peer.
+    unsigned pendingPokerChipCeiling(unsigned p) const {
+        return activeTable(p)?maxChips/2:0;
+    }
     bool commitRouletteBalances(const std::array<std::optional<int>,capacity>& next) {
         for(unsigned p=0;p<capacity;++p) if(next[p] &&
             (!connected_[p] || *next[p]<0 || *next[p]>sharedChipLimit ||
-             activeTable(p) || physical_[p])) return false;
+             (*next[p]<bankroll_.chips[p] && physical_[p]))) return false;
         for(unsigned p=0;p<capacity;++p) if(next[p]) {
+            const auto table=activeTable(p);
+            if(table && !tables_[*table].canApplyExternalStackChange(p,*next[p])) return false;
+        }
+        // All peers/dealt-stack changes are preflighted before any mutation.
+        for(unsigned p=0;p<capacity;++p) if(next[p]) {
+            if(const auto table=activeTable(p)) (void)tables_[*table].applyExternalStackChange(p,*next[p]);
             bankroll_.chips[p]=*next[p];
             for(unsigned i=0;i<count_;++i) tables_[i].externalBalanceChanged(p);
         }
