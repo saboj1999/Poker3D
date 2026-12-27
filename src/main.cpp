@@ -3287,7 +3287,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 double pointerX=0,pointerY=0;glfwGetCursorPos(native,&pointerX,&pointerY);
                 const auto pointer=mapViewport.toFramebuffer(pointerX,pointerY);
                 const auto down=[&](int k){return glfwGetKey(native,k)==GLFW_PRESS;};
-                const auto position=Poker3D::PlayerMapV004::Pose{walk.eye.x,walk.eye.z,walk.eye.y-Door::eyeHeight,camera.forward.x,camera.forward.z,outdoor};
+                const auto position=Poker3D::PlayerMapV004::Pose{walk.eye.x,walk.eye.z,walk.eye.y-Door::eyeHeight,camera.forward.x,camera.forward.z,casinoTravel && doorTravel.scene()==Entrance::Scene::Exterior};
                 mapConsumes=playerMap.update({inRoom&&!menus.active()&&!boothWasOpen&&!seated&&!pendingSeat&&!death.active()&&!doorTravel.busy()&&jump.canSit()&&playerMapView->ready()&&mapViewport.valid(),
                     glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE,down(GLFW_KEY_M),escape,down(GLFW_KEY_LEFT),down(GLFW_KEY_RIGHT),down(GLFW_KEY_P),
                     glfwGetMouseButton(native,GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS,mapLayout.unfit({pointer.x,pointer.y})},position);
