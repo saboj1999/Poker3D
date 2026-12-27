@@ -1257,7 +1257,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
 #endif
         std::optional<Poker3D::HoldemPlay> holdem;
-        if(holdemMode) holdem.emplace(*engine,window,roomHud,seats,holdemTogether,holdemSmoke,Poker3D::TableVisualAnchor{tableLayouts[0].origin,regularV007},mode=="--casino-interior"||cashierSmoke||sharedLab||slotNativeSmoke);
+        if(holdemMode) holdem.emplace(*engine,window,roomHud,seats,holdemTogether,holdemSmoke,Poker3D::TableVisualAnchor{tableLayouts[0].origin,regularV007},mode=="--casino-interior"||cashierSmoke||sharedLab||slotNativeSmoke||rouletteSmoke);
         if(chipLooksSmoke) {
             Poker3D::ChipLookTextures authored(*engine);
             std::array<std::uint32_t,4> faces{};
