@@ -1171,12 +1171,12 @@
   },
   {
     "path": "assets/models/white-house-interior/white-house-upper-east-caldera.glb",
-    "sha256": "7f8b5ad5b3004a00f335b85e6fc712077fe16ddf2b8f6d6561a2d3188b82a52a",
+    "sha256": "8c21d59a83335beffe8878f136f49f2f67e579bfd50cb21e189547566588932a",
     "group": "casino"
   },
   {
     "path": "assets/models/white-house-interior/white-house-upper-west-caldera.glb",
-    "sha256": "7233280b7766d6ff8beafa02b7104a862b36e42aba7dc472f5756392a722cb74",
+    "sha256": "005091aa4b7dc834be9467ff6633c5063b60baddf4d917f5698bfc27ca0a0cb8",
     "group": "casino"
   },
   {

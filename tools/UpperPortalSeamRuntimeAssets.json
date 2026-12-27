@@ -1,17 +1,34 @@
 {
   "base_commit": "4e17f6c7c74d928870dae84a3767db9e1962689e",
-  "marker": "POKER3D_PHYSICAL_PORTAL_SEAM_V001_PROTOCOL_0X37",
+  "marker": "POKER3D_UPPER_WALL_V032_AND_PHYSICAL_PORTAL_SEAM_V001_PROTOCOL_0X37",
   "protocol": "0x37",
   "required_assets": {
     "assets/models/white-house-interior/white-house-upper-east-caldera.glb": {
-      "sha256": "7f8b5ad5b3004a00f335b85e6fc712077fe16ddf2b8f6d6561a2d3188b82a52a",
-      "bytes": 50640,
+      "sha256": "8c21d59a83335beffe8878f136f49f2f67e579bfd50cb21e189547566588932a",
+      "bytes": 61408,
       "prior_sha256": "4c4913a1db9be828f4a7fc2494b39c57713ed5fda03e6574e8610bea3ea6a857"
     },
     "assets/models/white-house-interior/white-house-upper-west-caldera.glb": {
-      "sha256": "7233280b7766d6ff8beafa02b7104a862b36e42aba7dc472f5756392a722cb74",
-      "bytes": 66332,
+      "sha256": "005091aa4b7dc834be9467ff6633c5063b60baddf4d917f5698bfc27ca0a0cb8",
+      "bytes": 77764,
       "prior_sha256": "bf0f61ba809afa13235cb1a76663ba0e8f94841118e28f5b7746b72ecf7a9872"
+    }
+  },
+  "composition": {
+    "archive_sha256": {
+      "physical_seam": "ab8cf273e34839f42632b3d0945973b9831a233c1bd6e57a499022ebd01b1841",
+      "v032_wall": "acedcdf4e0b3736911ef16d30afe0ca4917b7d533565662ab3d77059e615f80b"
+    },
+    "baseline_deck_sha256": "608eb181b3e14131a37330c5e5f7714a90a3d5011abb67a9cc1b8a73e6c5295b",
+    "input_wings": {
+      "assets/models/white-house-interior/white-house-upper-east-caldera.glb": {
+        "seam_sha256": "7f8b5ad5b3004a00f335b85e6fc712077fe16ddf2b8f6d6561a2d3188b82a52a",
+        "wall_sha256": "221f96c0253e47b6e804013f66b493edd3dbb22f302864d7658f6146f78521ba"
+      },
+      "assets/models/white-house-interior/white-house-upper-west-caldera.glb": {
+        "seam_sha256": "7233280b7766d6ff8beafa02b7104a862b36e42aba7dc472f5756392a722cb74",
+        "wall_sha256": "da2bba0e4d8444942bbd53ecbf564b997332b55a913e12b58006bb2598c193f7"
+      }
     }
   }
 }

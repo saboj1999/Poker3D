@@ -2,7 +2,7 @@
 
 Usage: python tools/Rebuild-UpperDeckSupport.py BASE_DIR REPAIRED_DIR [--write]
 BASE_DIR must contain original exact upper-east/west and balcony-deck GLBs.
-REPAIRED_DIR contains the two physically repaired upper-wing GLBs.
+REPAIRED_DIR contains the composed v032 wall + physical seam wing GLBs.
 Requires numpy. No new collision layer. Baseline must regenerate bit-for-bit in
 cell contents; fail closed if the actual repaired bake changes unrelated cells.
 Treads, grade, rails, walls and ground data all remain byte-identical.
@@ -17,7 +17,7 @@ WIDTH,HEIGHT,STEP,X0,Z0=1250,800,.08,-50.,-46.04
 EPS=8e-7
 NAMES=('white-house-upper-east-caldera.glb','white-house-upper-west-caldera.glb','white-house-balcony-deck-caldera.glb')
 ORIGINAL_SHA=('4c4913a1db9be828f4a7fc2494b39c57713ed5fda03e6574e8610bea3ea6a857','bf0f61ba809afa13235cb1a76663ba0e8f94841118e28f5b7746b72ecf7a9872','608eb181b3e14131a37330c5e5f7714a90a3d5011abb67a9cc1b8a73e6c5295b')
-REPAIRED_SHA=('7f8b5ad5b3004a00f335b85e6fc712077fe16ddf2b8f6d6561a2d3188b82a52a','7233280b7766d6ff8beafa02b7104a862b36e42aba7dc472f5756392a722cb74',ORIGINAL_SHA[2])
+REPAIRED_SHA=('8c21d59a83335beffe8878f136f49f2f67e579bfd50cb21e189547566588932a','005091aa4b7dc834be9467ff6633c5063b60baddf4d917f5698bfc27ca0a0cb8',ORIGINAL_SHA[2])
 def tris(b):
     n=struct.unpack_from('<I',b,12)[0];j=json.loads(b[20:20+n]);data=b[28+n:]
     assert len(j['nodes'])==1 and len(j['meshes'])==1
