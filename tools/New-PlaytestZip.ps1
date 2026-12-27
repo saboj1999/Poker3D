@@ -15,7 +15,8 @@ param(
     [switch] $RouletteSelector,
     [switch] $BplusGeometry,
     [switch] $MapV004,
-    [switch] $ReserveCashierV008
+    [switch] $ReserveCashierV008,
+    [switch] $IncludePinballV002
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -271,6 +272,24 @@ foreach ($row in $reserveRows) {
 $required += @($reserveRows | ForEach-Object { $_.path.Replace('/','\') })
 $playtestRuntimeNames += @($reserveRows.path)
 
+if ($IncludePinballV002) {
+    $pinballManifest = Join-Path $PSScriptRoot 'PinballMidnightV002Assets.json'
+    $pinballDigest = '8b236d6f07764de86581a544d6dcaf6a3741f125019db59039e54e4b4133d3da'
+    if ((Get-FileHash -LiteralPath $pinballManifest).Hash.ToLowerInvariant() -cne $pinballDigest) { throw 'Pinball catalogue digest mismatch.' }
+    $pinballMarker = 'assets/models/pinball-midnight-express-v002/runtime-installed.sha256'
+    if ((Get-Content -LiteralPath (Join-Path $release $pinballMarker) -Raw).Trim() -cne $pinballDigest) { throw 'Install exact pinball runtime first.' }
+    $exeText = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe')))
+    if (!$exeText.Contains('POKER3D_PINBALL_MIDNIGHT_V002')) { throw 'Build matching Pinball source first.' }
+    $pinballRows = @(Get-Content -LiteralPath $pinballManifest -Raw | ConvertFrom-Json)
+    if ($pinballRows.Count -ne 67 -or @($pinballRows.path | Sort-Object -Unique).Count -ne 67) { throw 'Pinball catalogue invalid.' }
+    foreach ($row in $pinballRows) {
+        if ($row.path -cnotmatch '^assets/(models/pinball-midnight-express-v002/[a-z0-9-]+\.glb|textures/wh-pinball-v002-[a-z0-9-]+\.png)$') { throw 'Unexpected pinball path.' }
+        $file = Get-Item -LiteralPath (Join-Path $release $row.path)
+        if ($file.LinkType -or $file.Length -ne $row.bytes -or (Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant() -cne $row.sha256) { throw "Pinball runtime mismatch: $($row.path)" }
+    }
+    $playtestRuntimeNames += @($pinballRows.path) + @($pinballMarker)
+    $required += @($pinballRows | ForEach-Object { $_.path.Replace('/','\') }) + @($pinballMarker.Replace('/','\'))
+}
 $assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
 $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach-Object {
     $relative = 'assets/' + $_.FullName.Substring($assetRoot.Length+1).Replace('\','/')
@@ -595,6 +614,26 @@ validation_layers = false
                 finally { $sha.Dispose() }
             } finally { $stream.Dispose() }
             if ($hash -cne $row.sha256) { throw "Reserve cashier ZIP entry hash mismatch: $($row.path)" }
+        }
+        if ($IncludePinballV002) {
+            foreach ($row in $pinballRows) {
+                $name = 'Poker3D/'+$row.path
+                $matches = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })
+                if ($matches.Count -ne 1 -or $matches[0].FullName.Replace('\','/') -cne $name -or $matches[0].Length -ne $row.bytes) { throw "Pinball ZIP missing or duplicate: $name" }
+                $stream = $matches[0].Open()
+                try {
+                    $sha = [System.Security.Cryptography.SHA256]::Create()
+                    try { $hash = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','').ToLowerInvariant() }
+                    finally { $sha.Dispose() }
+                } finally { $stream.Dispose() }
+                if ($hash -cne $row.sha256) { throw "Pinball ZIP hash mismatch: $name" }
+            }
+            $name='Poker3D/'+$pinballMarker
+            $matches=@($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })
+            if ($matches.Count -ne 1 -or $matches[0].FullName.Replace('\','/') -cne $name) { throw 'Pinball ZIP marker missing or duplicate.' }
+            $reader=[IO.StreamReader]::new($matches[0].Open(),[Text.Encoding]::ASCII)
+            try { if ($reader.ReadToEnd().Trim() -cne $pinballDigest) { throw 'Pinball ZIP marker mismatch.' } }
+            finally { $reader.Dispose() }
         }
         $prohibited = @($entries | Where-Object {
             $_ -match '\.(pdb|lib|h|hpp|blend\d*|sculta|log|err|cpp|vcxproj)$' -or

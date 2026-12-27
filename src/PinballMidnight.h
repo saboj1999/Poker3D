@@ -236,6 +236,9 @@ class Game {
 public:
     const View& view()const{return v_;}
     void restart(){const auto best=v_.best;const auto serial=v_.eventSerial;v_={};v_.best=best;v_.eventSerial=serial;timeDebt_=0;readyBall();}
+    // Focus loss or leaving cancels a held plunger rather than treating the
+    // next released key as a shot. Pause preserves the ball and score.
+    void suspendInputs(){launchHeld_=false;v_.charge=0;timeDebt_=0;}
     // The owning simulation accumulates wall-clock seconds; render FPS has
     // no effect on rules. Drop excess pause/time-jump rather than integrate
     // a giant unsafe frame. Feed input on each normal frame.

@@ -1,0 +1,140 @@
+#pragma once
+#include "PinballMidnight.h"
+#include "PinballPlacement.h"
+#include "PinballMidnightParts.h"
+#include <Caldera/Engine/Caldera.h>
+#include <glm/gtc/matrix_transform.hpp>
+#include <filesystem>
+#include <fstream>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+namespace Poker3D::PinballPresentation {
+using Object=Caldera::Engine::CalderaObject;
+using Engine=Caldera::Engine::Engine;
+namespace Core=PinballMidnight;
+inline const glm::vec3 normal=glm::normalize(glm::vec3(0,1,.13f/1.20f));
+inline glm::vec3 field(Core::Vec p){return {float(p.x),.94f+.13f*float(p.s)/1.20f,.60f-float(p.s)};}
+inline glm::mat4 at(glm::vec3 local){return glm::translate(glm::mat4(1),PinballPlacement::origin+local);}
+inline glm::mat4 hidden(){return glm::translate(glm::mat4(1),glm::vec3(0,-1000,0));}
+inline unsigned partIndex(std::string_view name){for(unsigned i=0;i<parts.size();++i)if(parts[i].name==name)return i;throw std::runtime_error("Unknown pinball component");}
+inline constexpr const char* manifestDigest="8b236d6f07764de86581a544d6dcaf6a3741f125019db59039e54e4b4133d3da";
+inline constexpr const char* installMarker="assets/models/pinball-midnight-express-v002/runtime-installed.sha256";
+inline bool assetsPresent(){
+    std::ifstream marker(installMarker);std::string digest,extra;
+    if(!(marker>>digest)||digest!=manifestDigest||(marker>>extra))return false;
+    for(const auto& p:required){std::error_code ec;if(!std::filesystem::is_regular_file(p.path,ec)||std::filesystem::file_size(p.path,ec)!=p.bytes||ec)return false;}
+    return true;
+}
+class Visual {
+    std::array<std::optional<Object>,parts.size()> objects_{};
+    std::array<std::optional<Object>,9> digits_{};
+    std::array<std::uint32_t,10> digitMeshes_{};
+    std::uint32_t digitTexture_{INVALID_ID};
+    std::uint32_t displayed_{~0u};
+    std::array<float,34> flashes_{};
+    std::uint64_t consumed_{};
+    float spinnerAngle_{},spinnerVelocity_{};
+    static void rect(std::vector<Caldera::Core::Vertex>& v,std::vector<std::uint32_t>& indices,float x,float y,float w,float h){
+        const auto n=static_cast<std::uint32_t>(v.size());const glm::vec3 color{2.15f,1.25f,.35f};
+        for(const auto& p:std::array<glm::vec3,4>{{{x,y,0},{x+w,y,0},{x+w,y+h,0},{x,y+h,0}}})
+            v.push_back({p,color,{0,0,1},{.5f,.5f}});
+        // Existing Caldera procedural meshes require clockwise front winding.
+        indices.insert(indices.end(),{n,n+2,n+1,n,n+3,n+2});
+    }
+    void move(unsigned id,const glm::mat4& m){if(objects_[id])objects_[id]->setModelMatrix(m);}
+    void place(std::string_view name,const glm::mat4& m){move(partIndex(name),m);}
+    void flash(std::string_view name){flashes_[partIndex(name)]=.24f;}
+    void reflect(std::string_view name,bool lit){
+        const auto base=partIndex(name);const auto hit=partIndex(std::string(name)+"-hit");
+        move(base,lit?hidden():at(parts[base].pivot));move(hit,lit?at(parts[hit].pivot):hidden());
+    }
+    void score(std::uint32_t n){
+        if(n==displayed_)return;
+        displayed_=n;
+        // 9 actual amber seven-segment digits within .43x.12m physical panel.
+        // One reusable mesh per digit, no text texture or wallet dependency.
+        bool any=false;
+        for(unsigned i=9;i-->0;){
+            if(n||!any){const unsigned value=n%10;n/=10;any=true;
+                digits_[i]->setMesh(digitMeshes_[value],digitTexture_);
+                digits_[i]->setModelMatrix(at({-.198f+float(i)*.044f,1.411f,-.560f}));
+            }else digits_[i]->setModelMatrix(hidden());
+        }
+    }
+public:
+    template<class AddCollider> void load(Engine& e,AddCollider addCollider){
+        if(!assetsPresent())throw std::runtime_error("Exact Pinball v002 runtime assets missing; use matching private overlay.");
+        for(unsigned i=0;i<parts.size();++i){
+            auto id=e.loadModel(parts[i].path);if(id==INVALID_ID)throw std::runtime_error(std::string("Pinball component missing: ")+parts[i].path);
+            auto o=e.addModel(id,PinballPlacement::origin+parts[i].pivot);
+            if(!o.hasModel())throw std::runtime_error("Pinball component instantiate failed");
+            o.setModelMatrix(std::string_view(parts[i].name).ends_with("-hit")?hidden():at(parts[i].pivot));objects_[i].emplace(std::move(o));
+        }
+        digitTexture_=e.addTexture("default_texture.png");if(digitTexture_==INVALID_ID)throw std::runtime_error("Pinball display texture missing");
+        constexpr std::array<unsigned,10> masks{0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f};
+        for(unsigned i=0;i<10;++i){
+            std::vector<Caldera::Core::Vertex> v;std::vector<std::uint32_t> idx;
+            const auto bit=[&](unsigned n){return masks[i]&(1u<<n);};
+            if(bit(0))rect(v,idx,.006f,.064f,.026f,.006f);
+            if(bit(1))rect(v,idx,.032f,.037f,.006f,.027f);
+            if(bit(2))rect(v,idx,.032f,.006f,.006f,.027f);
+            if(bit(3))rect(v,idx,.006f,0,.026f,.006f);
+            if(bit(4))rect(v,idx,0,.006f,.006f,.027f);
+            if(bit(5))rect(v,idx,0,.037f,.006f,.027f);
+            if(bit(6))rect(v,idx,.006f,.032f,.026f,.006f);
+            digitMeshes_[i]=e.addMesh(v,idx);if(digitMeshes_[i]==INVALID_ID)throw std::runtime_error("Pinball digits failed");
+        }
+        for(auto& digit:digits_){auto o=e.addObject(digitMeshes_[0],digitTexture_);o.setModelMatrix(hidden());digit.emplace(std::move(o));}
+        const auto mid=(PinballPlacement::low+PinballPlacement::high)*.5f,half=(PinballPlacement::high-PinballPlacement::low)*.5f;
+        addCollider(PinballPlacement::origin+mid,half);
+        update(Core::View{},0.);
+    }
+    void update(const Core::View& v,double elapsed){
+        const auto dt=float(std::clamp(elapsed,0.,.1));
+        for(auto& t:flashes_)t=std::max(0.f,t-dt);
+        const auto first=std::max(consumed_+1,v.eventSerial>=v.events.size()?v.eventSerial-v.events.size()+1:1);
+        for(auto serial=first;serial<=v.eventSerial&&serial; ++serial){
+            const auto& event=v.events[(serial-1)%v.events.size()];if(event.serial!=serial)continue;
+            switch(event.kind){
+                case Core::EventKind::Pop:flash("pop-"+std::to_string(event.index+1));break;
+                case Core::EventKind::Sling:flash(event.index==0?"slingshot-left":"slingshot-right");break;
+                case Core::EventKind::Target:flash("bank-"+std::to_string(event.index+1));break;
+                case Core::EventKind::Lane:flash("rollover-"+std::to_string(event.index+1));break;
+                case Core::EventKind::Spinner:flash("spinner");spinnerVelocity_=20.f;break;
+                case Core::EventKind::TargetBank:for(unsigned i=1;i<=5;++i)flash("bank-"+std::to_string(i));break;
+                case Core::EventKind::LaneBank:for(unsigned i=1;i<=3;++i)flash("rollover-"+std::to_string(i));break;
+                default:break;
+            }
+            if(serial==v.eventSerial)break;
+        }
+        consumed_=std::max(consumed_,v.eventSerial);
+        place("ball",v.phase==Core::Phase::GameOver?hidden():at(field(v.ball)+normal*float(Core::radius)));
+        for(unsigned i=0;i<2;++i){
+            const auto name=i==0?"flipper-left":"flipper-right";
+            place(name,glm::rotate(at(parts[partIndex(name)].pivot),float(v.flippers[i]-Core::restAngles[i]),normal));
+        }
+        place("plunger",at(parts[partIndex("plunger")].pivot+glm::vec3(0,0,.035f*float(v.charge))));
+        for(unsigned i=0;i<3;++i){
+            const auto name="pop-"+std::to_string(i+1);reflect(name,flashes_[partIndex(name)]>0);
+        }
+        for(unsigned i=0;i<5;++i){
+            const auto name="bank-"+std::to_string(i+1);reflect(name,(v.targetMask&(1u<<i))||flashes_[partIndex(name)]>0);
+        }
+        for(unsigned i=0;i<3;++i){
+            const auto name="rollover-"+std::to_string(i+1);reflect(name,(v.laneMask&(1u<<i))||flashes_[partIndex(name)]>0);
+        }
+        for(auto name:{"slingshot-left","slingshot-right"})reflect(name,flashes_[partIndex(name)]>0);
+        spinnerAngle_=std::fmod(spinnerAngle_+spinnerVelocity_*dt,6.2831853f);spinnerVelocity_=std::max(0.f,spinnerVelocity_-dt*38.f);
+        const auto spinning=flashes_[partIndex("spinner")]>0;
+        for(auto name:{"spinner","spinner-hit"}){
+            const bool shown=std::string_view(name).ends_with("-hit")==spinning;
+            place(name,shown?glm::rotate(at(parts[partIndex(name)].pivot),spinnerAngle_,glm::vec3(1,0,0)):hidden());
+        }
+        score(v.score);
+    }
+};
+}
