@@ -3809,7 +3809,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
                 if(soloInventory)
                     inventoryBalances={wallet.cash(0),holdem->localStack(),holdem->soloPrizes().tickets()};
-                inventory.setPokerSeated(compactPoker);
+                inventory.setPokerContext(compactPoker,compactPoker?pokerContext():std::nullopt);
                 inventory.setStats({static_cast<int>(std::lround(vitals.health())),
                                     static_cast<int>(std::lround(vitals.stamina()))},inventoryBalances);
 #ifdef POKER3D_SCREEN_HUD

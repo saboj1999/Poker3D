@@ -72,6 +72,12 @@ class InventoryReference {
             x+=s*DecoHudArt::advance(c);
         }
     }
+    void fitLabel(std::string_view text,float x,float y,float preferred,float maxWidth,int tone=0,bool right=false) {
+        float units=0.f;
+        for(unsigned char c:text)units+=DecoHudArt::advance(c)/16.f;
+        const float size=units>0.f?std::min(preferred,maxWidth/units):preferred;
+        label(text,x,y,size,tone,right);
+    }
     void card(Card c,float x,float y,float w,float h,bool used=false) {
         box(used?2:1,x-3,y-3,w+6,h+6);
         if(!PokerResultUi::known(c)){label("--",x+w*.22f,y+h*.38f,16,1);return;}
@@ -84,6 +90,46 @@ class InventoryReference {
             label(std::string(ranks[c.rank-2])+suits[c.suit],x+5,y+h*.30f,14,0);
         }
         if(used)label("USED",x+3,y+h+6,12,2);
+    }
+    static std::string action(const PokerResultUi::Context& c) {
+        if(c.actor<0)return "Waiting";
+        return c.actor==c.local?"Action: You":"Action: Player "+std::to_string(c.actor+1);
+    }
+    void drawGameContext(const PokerResultUi::Context& c,InventoryVitals vitals) {
+        box(0,0,0,550,808);label("Poker table",24,30,32);
+        label(c.stateKnown?PokerResultUi::streetName(c.street):"Awaiting table state",24,73,17,2);
+        label(c.street==Street::Complete?"Hand complete":action(c),526,73,17,0,true);
+        const auto* own=c.local>=0&&c.local<4?&c.players[c.local]:nullptr;
+        label("POT",24,108,14,2);label("COMMITTED",194,108,14,2);label("TO CALL",366,108,14,2);
+        fitLabel(c.stateKnown?std::to_string(c.pot):"--",24,130,28,150);
+        fitLabel(own&&own->committed?std::to_string(*own->committed):"--",194,130,28,150);
+        fitLabel(c.toCall?std::to_string(*c.toCall):"--",366,130,28,160);
+        fill(5,24,173,502,1);
+        label("YOUR HAND",24,190,15,2);
+        const auto best=PokerResultUi::visibleRank(c,c.own);
+        bool highlight=false;
+        if(c.street==Street::Complete)for(const auto& a:PokerResultUi::awards(c))
+            if(a.player==c.local&&a.contested&&a.best.used==best.used)highlight=true;
+        for(unsigned i=0;i<2;++i)card(c.own[i],27+i*72.f,222,58,81,highlight&&(best.used&(1u<<i)));
+        const auto rank=PokerResultUi::rankName(best.score);
+        if(!rank.empty())label(rank,200,237,22);
+        if(own&&c.street==Street::Complete){
+            if(own->committed){const int net=own->payout-*own->committed;label("Net "+std::string(net>=0?"+":"")+std::to_string(net),200,272,19,net>0?2:0);}
+            label("Paid "+std::to_string(own->payout),200,299,16,1);
+        }
+        label("COMMUNITY CARDS",24,336,15,2);
+        for(unsigned i=0;i<5;++i)card(i<c.boardCount?c.board[i]:Card{},27+i*94.f,366,70,98,highlight&&(best.used&(1u<<(i+2))));
+        fill(5,24,491,502,1);label("PLAYER",24,510,15,2);label("COMMITTED",320,510,12,1,true);label("STATUS",526,510,12,1,true);
+        for(unsigned i=0;i<4;++i){
+            const auto& p=c.players[i];const float y=544+i*43.f;
+            label(i==static_cast<unsigned>(c.local)?"You":"Player "+std::to_string(i+1),24,y,19);
+            fitLabel(p.committed?std::to_string(*p.committed):"--",320,y,19,160,0,true);
+            const std::string status=!c.stateKnown?"Unknown":p.inHand?(p.folded?"Folded":c.street==Street::Complete?(p.payout>0?"Paid":"Complete"):c.actor==static_cast<int>(i)?"Acting":"Waiting"):p.occupied?"Seated":"Empty";
+            label(status,526,y,17,1,true);
+        }
+        fill(5,24,723,502,1);
+        label(c.countdown?"Next hand in "+std::to_string(c.countdown)+"s":"I / Esc  Close inventory",24,740,16,1);
+        label("Health "+std::to_string(vitals.health)+"  /  Stamina "+std::to_string(vitals.stamina),24,778,16,1);
     }
     static std::string number(std::optional<long long> n) {
         if(!n) return "--";
@@ -201,11 +247,14 @@ public:
     template<class Model>
     void draw(const HudViewport& vp,const Model& state,PrizeSession::PlayerId player,
               std::size_t selected,std::optional<Layout::Target> hover,const PrizeDefinition* tip,
-              const PrizeDefinition* ghost,HudViewport::Point mouse,InventoryVitals vitals,InventoryBalances balances) {
+              const PrizeDefinition* ghost,HudViewport::Point mouse,InventoryVitals vitals,InventoryBalances balances,
+              const PokerResultUi::Context* poker=nullptr) {
         if(!vp.valid() || !ready()) {clear(); return;}
         scale_=Layout::overlayScale(vp);
         ox_=32.f*scale_; oy_=Layout::topInset(vp);
         using Tile=DecoHudArt::Tile;
+        if(poker)drawGameContext(*poker,vitals);
+        else {
         box(0,0,18,383,413);
         label("Player stats",24,48,29);
         label("VITALS",24,88,15,2);
@@ -228,6 +277,7 @@ public:
             stamp(deco_,25,y-2,19,19,DecoHudArt::uv(symbols[i]));
             label(names[i],55,y,20,1);
             label(number(amounts[i]),359,y-2,23,0,true);
+        }
         }
         ox_=Layout::rightPanelX(vp);
         box(0,0,0,616,808);
