@@ -123,7 +123,7 @@ private:
             if(!winners.empty())winners+=" / ";
             winners+=(static_cast<int>(i)==s.recipient?"You":"P"+std::to_string(i+1))+std::string(" +")+std::to_string(s.players[i].payout);
         }
-        const std::string turn=ownTurn?"Your turn":OnlineVisual::stool(s.actor)?"P"+std::to_string(s.actor+1)+" to act":s.countdownSeconds?"Starts in "+std::to_string(s.countdownSeconds)+"s":"Waiting for players";
+        const std::string turn=ownTurn?"Action: You":OnlineVisual::stool(s.actor)?"Action: Player "+std::to_string(s.actor+1):s.countdownSeconds?"Starts in "+std::to_string(s.countdownSeconds)+"s":"Waiting for players";
         setPokerTableStatus(hud_,"online",tableSeated_,complete,OnlineVisual::streetName(s.street),complete?paid:s.pot,
                             turn,ownTurn,std::move(winners));
         std::vector<PokerHudItem> actions;
@@ -139,7 +139,7 @@ private:
             }
         }
         const bool views=tableSeated_ && controlsEnabled_;
-        setPokerTableControls(hud_,"online",std::move(actions),views&&hasOwnCards(),views&&hasBoardCards());
+        setPokerTableControls(hud_,"online",std::move(actions),views&&hasOwnCards(),views&&hasBoardCards(),views,s.countdownSeconds?(std::string(complete?"Next hand in ":"Poker starts in ")+std::to_string(s.countdownSeconds)+"s"):complete?"Hand complete":turn);
 #endif
     }
 

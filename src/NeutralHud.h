@@ -82,7 +82,7 @@ public:
 #endif
     }
 #ifdef POKER3D_SCREEN_HUD
-    enum class PanelAnchor { TopLeft, TopCenter, BottomCenter, BottomRight };
+    enum class PanelAnchor { TopLeft, TopCenter, BottomCenter, BottomRight, BottomCenterLow };
     struct PanelItem {
         std::string label, key;
         Tone tone=Tone::Normal;
@@ -120,7 +120,7 @@ public:
             p.anchor==PanelAnchor::BottomRight?HudAnchor::BottomRight:HudAnchor::Center;
         const auto x=p.anchor==PanelAnchor::TopLeft?28.f:p.anchor==PanelAnchor::BottomRight?-28.f:0.f;
         const auto y=p.anchor==PanelAnchor::TopLeft?50.f:p.anchor==PanelAnchor::BottomRight?-28.f:
-            p.anchor==PanelAnchor::BottomCenter?414.f:-450.f;
+            p.anchor==PanelAnchor::BottomCenter?414.f:p.anchor==PanelAnchor::BottomCenterLow?480.f:-450.f;
         set(std::move(key),std::move(text),anchor,x,y);
     }
     // Opt-in only: wallet, health, hotbar and required input remain independent.
@@ -314,6 +314,7 @@ private:
         if(p.anchor==PanelAnchor::TopLeft)x=28.f*s;
         if(p.anchor==PanelAnchor::BottomRight){x=float(width)-(w+28.f)*s;y=float(height)-(h+28.f)*s;}
         if(p.anchor==PanelAnchor::BottomCenter)y=float(height)-(h+96.f)*s;
+        if(p.anchor==PanelAnchor::BottomCenterLow)y=float(height)-(h+28.f)*s;
         const auto panelTile=[&](Tile tile,float xx,float yy,float ww,float hh){
             DecoHudArt::slice(tile,x+xx*s,y+yy*s,ww*s,hh*s,s,
                 [&](float a,float b,float c,float d,float u,float v,float u1,float v1){

@@ -20,6 +20,7 @@ class InventoryMenu {
     InventorySkin skin_;
     InventoryReference reference_,compactStats_;
     InventoryVitals stats_;
+    bool pokerSeated_=false;
     InventoryBalances balances_;
     std::array<bool,PrizeSession::slotCount> wasSlot_{};
     std::array<bool,4> wasArrow_{};
@@ -59,6 +60,7 @@ public:
     struct FixtureInput {bool inventory{},escape{},left{};};
     explicit InventoryMenu(Caldera::Engine::Engine& engine):panel_(engine),bar_(engine),skin_(engine),reference_(engine),compactStats_(engine,"inventory.poker-stats.") {}
     void setStats(InventoryVitals stats,InventoryBalances balances) { stats_=stats; balances_=balances; }
+    void setPokerSeated(bool seated){pokerSeated_=seated;}
     bool statsVisible() const {return active() && reference_.ready();}
     bool drawCompactStats(const HudViewport& vp,bool enabled) {
         compactStatsVisible_=enabled && !active() && vp.valid() && compactStats_.ready();
@@ -172,7 +174,8 @@ public:
             bar_.draw(vp.width,vp.height,false);
             panel_.draw(vp.width,vp.height,false);
         } else if(prizes && reference_.ready() && !active()) {
-            reference_.drawHotbar(vp,prizes->inventory(),local);
+            if(pokerSeated_) reference_.clear();
+            else reference_.drawHotbar(vp,prizes->inventory(),local);
             skin_.clear();
             bar_.draw(vp.width,vp.height,false);
             panel_.draw(vp.width,vp.height,false);
@@ -197,8 +200,9 @@ public:
                 } else panel_.remove("inventory.tip");
             }
         }
-        skin_.draw(vp,prizes?&prizes->inventory():nullptr,local,eligible&&active(),selectedCell_,hover,ghost,mouse);
-        bar_.draw(vp.width,vp.height,prizes!=nullptr);
+        if(pokerSeated_ && !active())skin_.clear();
+        else skin_.draw(vp,prizes?&prizes->inventory():nullptr,local,eligible&&active(),selectedCell_,hover,ghost,mouse);
+        bar_.draw(vp.width,vp.height,prizes!=nullptr && !pokerSeated_);
         panel_.draw(vp.width,vp.height,eligible&&active());
         }
         return {update.consumeGameplay,eligible&&allowClosedGameplay&&!update.consumeGameplay&&pressed

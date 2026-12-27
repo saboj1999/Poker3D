@@ -3796,6 +3796,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
                 if(soloInventory)
                     inventoryBalances={wallet.cash(0),holdem->localStack(),holdem->soloPrizes().tickets()};
+                inventory.setPokerSeated(compactPoker);
                 inventory.setStats({static_cast<int>(std::lround(vitals.health())),
                                     static_cast<int>(std::lround(vitals.stamina()))},inventoryBalances);
 #ifdef POKER3D_SCREEN_HUD
@@ -3809,7 +3810,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     onlineInventory ? inventory.tick(native,&onlineItems,inventoryAllowed,now,allowClosedGameplay,fixture) :
     #endif
                     inventory.tick(native,soloInventory ? &holdem->soloPrizes():nullptr,inventoryAllowed,now,allowClosedGameplay,fixture);
-                walletHud.suppress(inventory.drawCompactStats(Poker3D::HudViewport(native),compactPoker) || inventory.statsVisible());
+                walletHud.suppress(inventory.drawCompactStats(Poker3D::HudViewport(native),compactPoker&&inventoryAllowed) || inventory.statsVisible());
                 if(inventory.statsVisible()) vitalsHud.clear();
                 if(inventoryFrame.primaryAction==Poker3D::ItemAction::Squeak) {
     #ifdef POKER3D_STEAM_PLAYTEST
@@ -6739,7 +6740,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const bool interactEdge=cashierE&&!cashierEWas;
             cashierEWas=cashierE;
             const bool inventoryAllowed=!menuBlocks && !cashierHeld && !prizeHeld && !jukeboxHeld;
-            const auto inventoryFrame=tickInventory(inventoryAllowed,true,{},inventoryAllowed && casinoInterior && inside && seated);
+            const auto inventoryFrame=tickInventory(inventoryAllowed,true,{},inside && seated);
             menuBlocks |= cashierHeld || prizeHeld || jukeboxHeld || inventoryFrame.consumeGameplay;
             constexpr float baseFov=Caldera::Engine::Engine::defaultViewFieldOfView;
             const auto gameplayZoomFov=[&](bool cardView) {
@@ -7403,7 +7404,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         notice=(table.street==Poker3D::Street::Complete?std::string("Next hand in "):std::string("First hand in "))+
                             std::to_string(table.countdownSeconds)+(table.countdownSeconds==1?" second":" seconds");
                 }
-                Poker3D::setPokerCountdown(roomHud,activeLocal?std::string{}:notice);
+                Poker3D::setPokerCountdown(roomHud,(activeLocal||seated)?std::string{}:notice);
                 if(onlineView && focusedTable!=selected) onlineView->setPresentationFocused(false);
                 focusedTable=selected;
                 for(unsigned table=0;table<tableCount;++table) {

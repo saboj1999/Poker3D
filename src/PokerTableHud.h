@@ -28,14 +28,16 @@ inline void setPokerTableStatus(NeutralHud& hud,std::string_view prefix,bool sea
     }
 }
 inline void setPokerTableControls(NeutralHud& hud,std::string_view prefix,std::vector<PokerHudItem> actions,
-                                  bool hand,bool board) {
+                                  bool hand,bool board,bool available=false,std::string idle={}) {
     using A=NeutralHud::PanelAnchor;
     const std::string key(prefix);
-    hud.setPanel(key+".actions",{A::BottomCenter,{},std::move(actions)});
-    std::vector<PokerHudItem> views;
-    if(hand)views.push_back({"Hold to view hand","H",NeutralHud::Tone::Muted});
-    if(board)views.push_back({"Hold to view board","K",NeutralHud::Tone::Muted});
-    hud.setPanel(key+".views",{A::BottomRight,{},std::move(views)});
+    hud.remove(key+".views");
+    if(!available){hud.remove(key+".actions");return;}
+    if(actions.empty()&&!idle.empty()) actions.push_back({std::move(idle),{},NeutralHud::Tone::Muted});
+    if(hand)actions.push_back({"Hold: Hand","H",NeutralHud::Tone::Muted});
+    if(board)actions.push_back({"Hold: Board","K",NeutralHud::Tone::Muted});
+    actions.push_back({"Inventory","I",NeutralHud::Tone::Muted});
+    hud.setPanel(key+".actions",{A::BottomCenterLow,{},std::move(actions)});
 }
 inline void setPokerLeave(NeutralHud& hud,bool visible,bool queued) {
     if(!visible) {hud.remove("room.poker-leave"); return;}
