@@ -10,19 +10,35 @@ def main():
     m=json.loads(pathlib.Path(__file__).with_name('BplusRuntimeAssets.json').read_text())
     if args.output.exists(): raise SystemExit('Output must not exist')
     files={}
-    for name,expected in m['source_archives'].items():
-        path=args.archive_dir/name
-        if sha(path.read_bytes())!=expected: raise SystemExit('Archive SHA mismatch: '+name)
+    finish=m.get('post_release_visual_finish')
+    if finish:
+        # Historical source_archives and mask_delta are retained as provenance.
+        # The composed release overlay is the active exact staging input.
+        path=args.archive_dir/finish['composed_archive']
+        if sha(path.read_bytes())!=finish['composed_archive_sha256']:
+            raise SystemExit('Composed B+ finish archive SHA mismatch: '+path.name)
         with zipfile.ZipFile(path) as z:
-            for rel,digest in m['required_assets'].items():
-                entry='caldera/'+rel
-                if m.get('asset_sources',{}).get(rel,name)!=name: continue
-                if entry not in z.namelist(): continue
-                if z.namelist().count(entry)!=1: raise SystemExit('Duplicate asset: '+entry)
-                blob=z.read(entry)
-                if sha(blob)!=digest: raise SystemExit('Asset SHA mismatch: '+entry)
-                if rel in files and files[rel]!=blob: raise SystemExit('Asset conflict: '+entry)
+            names=z.namelist()
+            if len(names)!=len(set(names)) or set(names)!=set(m['required_assets']):
+                raise SystemExit('Composed B+ finish archive path mismatch')
+            for rel,expected in m['required_assets'].items():
+                blob=z.read(rel)
+                if sha(blob)!=expected: raise SystemExit('Asset SHA mismatch: '+rel)
                 files[rel]=blob
+    else:
+        for name,expected in m['source_archives'].items():
+            path=args.archive_dir/name
+            if sha(path.read_bytes())!=expected: raise SystemExit('Archive SHA mismatch: '+name)
+            with zipfile.ZipFile(path) as z:
+                for rel,digest in m['required_assets'].items():
+                    entry='caldera/'+rel
+                    if m.get('asset_sources',{}).get(rel,name)!=name: continue
+                    if entry not in z.namelist(): continue
+                    if z.namelist().count(entry)!=1: raise SystemExit('Duplicate asset: '+entry)
+                    blob=z.read(entry)
+                    if sha(blob)!=digest: raise SystemExit('Asset SHA mismatch: '+entry)
+                    if rel in files and files[rel]!=blob: raise SystemExit('Asset conflict: '+entry)
+                    files[rel]=blob
     if set(files)!=set(m['required_assets']): raise SystemExit('Incomplete exact manifest: '+str(set(m['required_assets'])-set(files)))
     for rel,blob in files.items():
         if not rel.endswith('.glb'): continue
