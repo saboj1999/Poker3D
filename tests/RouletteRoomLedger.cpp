@@ -26,13 +26,13 @@ int main(){
     const auto starting=room.cashierState(0)->chips;
     assert(send(0,RW::command(1,0,RW::Action::Sit,0),100)==RW::Result::Accepted);
     assert(table.open(100));
-    const auto select1=RW::nearestAvailable({.01f,.18f,2.f},gate.occupied());
+    const auto select1=RW::nearestAvailable({.01f,.18f,2.f,2.f},gate.occupied());
     assert(select1==1);
     assert(send(1,RW::command(1,1,RW::Action::Sit,select1),110)==RW::Result::Accepted);
-    const auto select2=RW::nearestAvailable({2.f,.01f,.18f},gate.occupied());
+    const auto select2=RW::nearestAvailable({2.f,.01f,.18f,2.f},gate.occupied());
     assert(select2==2);
     assert(send(2,RW::command(1,1,RW::Action::Sit,select2),120)==RW::Result::Accepted);
-    assert(RW::nearestAvailable({.01f,.01f,.01f},gate.occupied())==RW::noSeat);
+    assert(RW::nearestAvailable({.01f,.01f,.01f,2.f},gate.occupied())==RW::noSeat);
     assert(send(0,RW::command(2,1,RW::Action::Place,RW::noSeat,0,2),200)==RW::Result::Accepted);
     assert(send(1,RW::command(2,1,RW::Action::Place,RW::noSeat,0,1),210)==RW::Result::Accepted);
     assert(send(1,RW::command(2,1,RW::Action::Place,RW::noSeat,0,1),220)==RW::Result::Ignored);

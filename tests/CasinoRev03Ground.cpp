@@ -3,6 +3,7 @@
 #include "CasinoInteriorStairs.h"
 #include "PokerTableLayout.h"
 #include "RoulettePlacement.h"
+#include "RouletteSeatPose.h"
 #include "WalkController.h"
 #include <cassert>
 #include <iomanip>
@@ -13,13 +14,13 @@ using namespace Poker3D;
 using L=CasinoGameplayLayout;
 namespace R=RoulettePlacement;
 namespace C=ChairCollisions;
-struct Target {const char* label; glm::vec3 table; glm::vec3 seat; float retreat;};
+struct Target {const char* label; glm::vec3 table; glm::vec3 seat; float retreat;bool end=false;};
 int main() {
     constexpr glm::vec3 offset= L::shellOrigin;
     static_assert(L::pokerOrigins[0]==glm::vec3{0,0,0});
     std::vector<C::Box> chairs;
     std::vector<Target> targets;
-    constexpr std::array<glm::vec3,3> roulette {{{-.82f,0,1.14f},{.08f,0,1.14f},{.98f,0,1.14f}}};
+    constexpr auto roulette=RouletteSeatPose::anchors;
     constexpr std::array<glm::vec3,4> blackjack {{{1.46863f,0,.38925f},{.58073f,0,1.14069f},
         {-.58073f,0,1.14069f},{-1.46863f,0,.38925f}}};
     constexpr std::array<glm::vec3,4> baccarat {{{-1.5186f,0,.70787f},{-.58342f,0,1.23449f},
@@ -30,9 +31,9 @@ int main() {
             const glm::vec3 seat=L::pokerOrigins[t]+s.anchor;
             chairs.push_back(C::poker(seat));targets.push_back({p,L::pokerOrigins[t],seat,.54f});
         }
-        for(const auto a:roulette) {
-            const auto seat=R::localToWorld(a,t);
-            chairs.push_back(C::roulette(seat));targets.push_back({r,L::rouletteOrigins[t],seat,.60f});
+        for(unsigned i=0;i<roulette.size();++i) {
+            const auto seat=R::localToWorld(roulette[i],t);const bool end=i==RouletteSeatPose::endSeat;
+            chairs.push_back(C::roulette(seat,end));targets.push_back({r,L::rouletteOrigins[t],seat,.60f,end});
         }
         for(const auto a:blackjack) {
             const auto table=L::cardTableOrigin(1,t),seat=table+a;
@@ -100,9 +101,9 @@ int main() {
         if(C::admitsPose(chairs,t.seat,{},false) || !C::admitsPose(chairs,t.seat,t.seat,true)){std::cerr<<t.label<<" missing chair clearance\n";okay=false;continue;}
         int k=-1;
         for(const float dx:{0.f,-.30f,.30f,-.45f,.45f}) {
-            const auto approach=t.seat+glm::vec3(dx,0,t.retreat);
+            const auto approach=t.seat+(t.end?glm::vec3(t.retreat,0,-dx):glm::vec3(dx,0,t.retreat));
             const auto idx=cell(approach);
-            if(idx>=0 && distance[idx]>=0 && walk.chairEgress(t.seat,approach) && valid(approach)) {
+            if(idx>=0 && distance[idx]>=0 && walk.chairEgress(t.seat,approach,t.end) && valid(approach)) {
                 const auto reach=glm::length(approach-t.seat);
                 if(reach>1.25f) continue;
                 // Nearest-stool selection must not choose a neighbouring physical seat.
