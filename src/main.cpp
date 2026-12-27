@@ -96,6 +96,7 @@
 #endif
 #ifdef POKER3D_SCREEN_HUD
 #include "PokerMenus.h"
+#include "PlayerMapV004.h"
 #endif
 #ifdef POKER3D_STEAM_PLAYTEST
 #include "PokerSteam.h"
@@ -2617,6 +2618,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #ifdef POKER3D_SCREEN_HUD
         Poker3D::PokerMenus menus(*engine);
         menus.bindSettings([&]{return jukebox.settingsGains();},[&](const auto& draft){jukebox.applySettingsGains(draft);});
+#if defined(POKER3D_SCREEN_SPRITES)
+        Poker3D::PlayerMapV004::Model playerMap;
+        std::optional<Poker3D::PlayerMapV004::View> playerMapView;
+        if(casinoInterior && !tableLab && !frameLimit && Poker3D::PlayerMapV004::assetsPresent())playerMapView.emplace(*engine);
+#endif
         if (titleLaunch) { avatars.hideAll(); menus.openTitle(); }
         int turnNoticeHeight=0;
         std::string turnNoticeText;
@@ -3242,7 +3248,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const bool escapeEdge=escape && !wasEsc;
             wasEsc=escape;
             bool menuBlocks=false;
-            const bool boothWasOpen=
+            bool boothWasOpen=
 #ifdef POKER3D_STEAM_PLAYTEST
                 (cardTableRoom && (cardWasSeated || localCardPending || cardSeatFor(localSlot))) ||
 #endif
@@ -3270,6 +3276,27 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     } catch(const std::exception& e) { toTitle(e.what()); }
                 }
                 if(auto issue=lobby.takeIssue(); !issue.empty()) menus.status(std::move(issue));
+            }
+#endif
+#if defined(POKER3D_SCREEN_SPRITES)
+            bool mapConsumes=false;
+            if(playerMapView) {
+                const bool wasMap=playerMap.active();
+                const Poker3D::HudViewport mapViewport(native);
+                const auto mapLayout=Poker3D::PlayerMapV004::Layout::make(mapViewport.width,mapViewport.height);
+                double pointerX=0,pointerY=0;glfwGetCursorPos(native,&pointerX,&pointerY);
+                const auto pointer=mapViewport.toFramebuffer(pointerX,pointerY);
+                const auto down=[&](int k){return glfwGetKey(native,k)==GLFW_PRESS;};
+                const auto position=Poker3D::PlayerMapV004::Pose{walk.eye.x,walk.eye.z,walk.eye.y-Door::eyeHeight,camera.forward.x,camera.forward.z,outdoor};
+                mapConsumes=playerMap.update({inRoom&&!menus.active()&&!boothWasOpen&&!seated&&!pendingSeat&&!death.active()&&!doorTravel.busy()&&jump.canSit()&&playerMapView->ready()&&mapViewport.valid(),
+                    glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE,down(GLFW_KEY_M),escape,down(GLFW_KEY_LEFT),down(GLFW_KEY_RIGHT),down(GLFW_KEY_P),
+                    glfwGetMouseButton(native,GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS,mapLayout.unfit({pointer.x,pointer.y})},position);
+                if(wasMap!=playerMap.active()){
+                    if(playerMap.active())setGameplayCursor(false);
+                    else if(inRoom&&!menus.active()&&!boothWasOpen&&!seated&&!pendingSeat&&!death.active()&&!doorTravel.busy())setGameplayCursor(true);
+                }
+                playerMapView->draw(mapViewport,playerMap,position,Poker3D::Slots::Cabinet::enabled);
+                boothWasOpen|=mapConsumes;
             }
 #endif
             const bool allowPause=!(holdemSmoke || jumpTest || assetPreview || frameLimit);
@@ -3366,6 +3393,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 continue;
             }
             menuBlocks=menus.active();
+#if defined(POKER3D_SCREEN_SPRITES)
+            menuBlocks|=mapConsumes;
+#endif
             if(!allowPause && !boothWasOpen && escapeEdge) {
                 if(cardGuestSmoke) throw std::runtime_error("Hidden guest did not reach confirmed card modal before Escape.");
                 break;
