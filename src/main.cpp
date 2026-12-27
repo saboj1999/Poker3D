@@ -1295,6 +1295,15 @@ int runRoom(int argc, char** argv,unsigned resets) {
             trackerCards.flush();
 #endif
         };
+        const auto hideActiveGames=[&]{
+            for(const auto* key:activeGameKeys){
+                roomHud.remove(key);
+                for(unsigned j=1;j<4;++j)roomHud.remove(std::string(key)+".continuation"+std::to_string(j));
+            }
+            clearTrackerArt();
+        };
+#else
+        const auto clearTrackerArt=[]{};
 #endif
         std::optional<Poker3D::HoldemPlay> holdem;
         if(holdemMode) holdem.emplace(*engine,window,roomHud,seats,holdemTogether,holdemSmoke,Poker3D::TableVisualAnchor{tableLayouts[0].origin,regularV007},mode=="--casino-interior"||cashierSmoke||sharedLab||slotNativeSmoke||rouletteSmoke);
@@ -4691,7 +4700,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
                 avatars.advance(std::clamp(dt,0.f,.05f),false,slotFeet,hostYaw,
                     Poker3D::Motion::Idle,0.f,0.f,localSlot,visualPoses);
-                drawActiveGames(std::chrono::duration<double>(now.time_since_epoch()).count());
+                // The slot early-return does not receive all five-game
+                // recipient updates below. Never show a stale timer or hand.
+#ifdef POKER3D_SCREEN_HUD
+                hideActiveGames();
+#endif
                 roomHud.draw(viewport.width,viewport.height,true);
                 avatars.maskLocalBodyInFirstPerson();
                 if(slotOwn)engine->drawWithViewFieldOfView(slotFov);else engine->draw();
@@ -5359,7 +5372,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     roomHud.remove("casino.cards.prompt");
                     const Poker3D::HudViewport viewport(native);
                     pokerResultOverlay.clear();
-                    if(!(!menuBlocks && !inventory.statsVisible()))clearTrackerArt();
+                    if(menuBlocks || inventory.statsVisible())clearTrackerArt();
                 roomHud.draw(viewport.width,viewport.height,!menuBlocks && !inventory.statsVisible());
                     engine->drawWithViewFieldOfView(chessFov);
                     if(chessSmoke) {
@@ -5841,7 +5854,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     if(cardOnlineSmoke && seatAt && relaxFov!=ordinaryCardFov)
                         throw std::runtime_error("Online seat or camera focus overrode walking FOV");
                     pokerResultOverlay.clear();
-                    if(!(!menuBlocks && !inventory.statsVisible()))clearTrackerArt();
+                    if(menuBlocks || inventory.statsVisible())clearTrackerArt();
                 roomHud.draw(viewport.width,viewport.height,!menuBlocks && !inventory.statsVisible());
                     if(!cardOnlineEngaged && peek==CardLook::Peek::None) avatars.maskLocalBodyInFirstPerson();
                     drawCardRoom(relaxFov);
@@ -6086,7 +6099,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(blackjackSmoke && relaxFov!=ordinaryCardFov)
                     throw std::runtime_error("Blackjack seat or camera focus overrode walking FOV");
                 pokerResultOverlay.clear();
-                if(!(!menuBlocks && !inventory.statsVisible()))clearTrackerArt();
+                if(menuBlocks || inventory.statsVisible())clearTrackerArt();
                 roomHud.draw(hudWidth,hudHeight,!menuBlocks && !inventory.statsVisible());
                 if(blackjack.seated && !blackjackEngaged && peek==CardLook::Peek::None) avatars.maskLocalBodyInFirstPerson();
                 drawCardRoom(relaxFov);
@@ -6228,7 +6241,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         Poker3D::clearPokerTableHud(roomHud,"holdem");
                         Poker3D::clearPokerTableHud(roomHud,"online");
                         pokerResultOverlay.clear();
-                        if(!(!menuBlocks && !inventory.active()))clearTrackerArt();
+                        if(menuBlocks || inventory.active())clearTrackerArt();
                 roomHud.draw(bacViewport.width,bacViewport.height,!menuBlocks && !inventory.active());
                         if(!baccaratMenu) avatars.maskLocalBodyInFirstPerson();
                         drawCardRoom(relaxFov);
@@ -6835,7 +6848,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         Poker3D::clearPokerTableHud(roomHud,"online");
                         Poker3D::setPokerCountdown(roomHud,{});
                         pokerResultOverlay.clear();
-                        if(!(!inventory.statsVisible()))clearTrackerArt();
+                        if(inventory.statsVisible())clearTrackerArt();
                 roomHud.draw(hudViewport.width,hudViewport.height,!inventory.statsVisible());
                         if(!thirdPerson && rouletteBlend<.01f) avatars.maskLocalBodyInFirstPerson();
                         drawHeldInventory(soloInventory || onlineInventory);
@@ -7287,7 +7300,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 drawTurnNotice(!menuBlocks && holdem->showTurnNotice(),hudHeight);
 #endif
                 vitalsHud.draw(hudWidth,hudHeight,vitals,!menuBlocks && !inventory.statsVisible() && !inventory.compactStatsVisible());
-                if(!(!menuBlocks && !inventory.statsVisible()))clearTrackerArt();
+                if(menuBlocks || inventory.statsVisible())clearTrackerArt();
                 roomHud.draw(hudWidth,hudHeight,!menuBlocks && !inventory.statsVisible());
                 if(const auto context=pokerContext())pokerResultOverlay.drawPokerResult(Poker3D::HudViewport(native),*context,seated&&!menuBlocks&&!inventory.active());
                 else pokerResultOverlay.clear();
@@ -7803,7 +7816,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 }
             }
 #endif
-            if(!(!menuBlocks && !inventory.statsVisible()))clearTrackerArt();
+            if(menuBlocks || inventory.statsVisible())clearTrackerArt();
             roomHud.draw(hudWidth,hudHeight,!menuBlocks && !inventory.statsVisible(),drawWaypoints);
 #ifdef POKER3D_SCREEN_HUD
             // Independent spectator hook on the existing walking render path:

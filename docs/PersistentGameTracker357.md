@@ -1,6 +1,6 @@
 # Persistent five-game tracker (#357)
-Presentation-only changes on release 4e17f6, preserves protocol 0x34, no runtime assets added. Uses existing tracked opaque card atlas and neutral/deco HUD atlases. Native Caldera rendering not run (matching SDK unavailable).
-- Nine existing station slots, recipient-only data, authoritative game/round IDs. Prior terminal results persist for ten seconds even if the next live round starts. No remote betting/action controls.
+Presentation-only changes on release 9762c96, preserves protocol 0x36, no runtime assets added. Uses existing tracked opaque card atlas and neutral/deco HUD atlases. Native Caldera rendering not run (matching SDK unavailable).
+- Nine existing station slots, recipient-only data, authoritative game/round IDs. Prior terminal results persist for ten seconds even if the next live round starts. No remote betting/action controls. The early-return slot closeup hides the five-game tracker until normal authoritative snapshot updates resume; no stale timers or cards are displayed.
 - Poker: street, pot, actor, own call only on own turn, stable dealt stool commitment, dealer/SB/BB, own cards and public board, terminal payout and net. No poker action countdown exists in current wire.
 - Roulette: own authoritative per-zone bets, closes-in timer, confirmed pocket/color and net. Spinning is not a speculative ball-drop countdown. All 50 zones supported in single tracker; extreme concurrent detail overflow explicitly summarizes each station instead of silently dropping it.
 - Baccarat: own confirmed stakes, betting countdown and eventual confirmed outcome/net. Pending eligible payout remains live until posted.
