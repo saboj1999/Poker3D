@@ -4,6 +4,7 @@
 #include <optional>
 #include <span>
 #include "CasinoGameplayLayout.h"
+#include "CasinoUpperWallV032.h"
 #include "CasinoReservePlan.h"
 #include "VipSeating.h"
 
@@ -98,6 +99,11 @@ inline std::optional<glm::vec3> supportDetailed(glm::vec3 previousEye,glm::vec3 
     const float h=treadAt(shell.x,shell.z,old);
     if(h>0.f && std::abs(h-old)<=maxRise) {
         if(guardBlocks(shell,h,reason) || (h>=5.43f && wallBlocks(shell,upperWalls,"authored upper wall",reason))) return {};
+        unsigned region=0;
+        if(h>=5.43f && CasinoUpperWallV032::blocks(shell,&region)) {
+            if(reason) *reason={"v032 upper wall infill",region};
+            return {};
+        }
         if(h>=5.43f && VipSeating::blocks(shell,h)) {
             if(reason) *reason={"VIP seating collision proxy",0};
             return {};
@@ -136,6 +142,7 @@ inline bool permitsRaisedCamera(glm::vec3 playerEye,glm::vec3 camera) {
     if(feet<.08f) return false;
     const auto p=camera-CasinoGameplayLayout::shellOrigin;
     const float supportHeight=treadAt(p.x,p.z,feet);
+    if(supportHeight>=5.43f && camera.y>=5.44f && camera.y<=10.64f && CasinoUpperWallV032::blocks(p)) return false;
     return supportHeight>0.f && std::abs(supportHeight-feet)<1.25f &&
            camera.y>supportHeight+.22f;
 }

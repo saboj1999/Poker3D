@@ -8,7 +8,8 @@ param(
     [string] $VcpkgShare,
     [switch] $SkipRuntimeCheck,
     [switch] $InventoryOnly,
-    [string] $PrivateJukeboxWav
+    [string] $PrivateJukeboxWav,
+    [switch] $UpperWallV032
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -101,6 +102,29 @@ foreach ($item in $required) {
     }
 }
 
+$repair = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'UpperWallV032RuntimeAssets.json') -Raw | ConvertFrom-Json
+$hasRepair = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe'))).Contains($repair.marker)
+if ($hasRepair -ne [bool]$UpperWallV032) { throw 'Matching v032 binary and explicit -UpperWallV032 flag required together.' }
+if ($UpperWallV032) {
+    foreach ($asset in $repair.required_assets.PSObject.Properties) {
+        $file = Join-Path $release $asset.Name
+        if (!(Test-Path -LiteralPath $file -PathType Leaf) -or
+            (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $asset.Value) {
+            throw "Exact upper wall asset missing or differs: $($asset.Name)"
+        }
+        if (!(Test-PlaytestRuntimeAsset $asset.Name)) { throw "Upper repair asset excluded by policy: $($asset.Name)" }
+        $required += $asset.Name.Replace('/','\')
+    }
+} else {
+    # Refuse known v032 assets beside a baseline executable with old navigation.
+    foreach ($asset in $repair.required_assets.PSObject.Properties) {
+        $file = Join-Path $release $asset.Name
+        if ((Test-Path -LiteralPath $file -PathType Leaf) -and
+            (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -eq $asset.Value) {
+            throw "Patched upper asset needs matching v032 binary: $($asset.Name)"
+        }
+    }
+}
 $assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
 $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach-Object {
     $relative = 'assets/' + $_.FullName.Substring($assetRoot.Length+1).Replace('\','/')
@@ -291,6 +315,19 @@ validation_layers = false
         $entries = @($zip.Entries | Where-Object { $_.Name } | ForEach-Object { $_.FullName.Replace('\','/') })
         foreach ($file in $required) {
             if ($entries -notcontains ('Poker3D/'+$file.Replace('\','/'))) { throw "ZIP missing required file: $file" }
+        }
+        if ($UpperWallV032) {
+            foreach ($asset in $repair.required_assets.PSObject.Properties) {
+                $entry = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ceq ('Poker3D/'+$asset.Name) })
+                if ($entry.Count -ne 1) { throw "Upper repair asset missing or duplicate in ZIP: $($asset.Name)" }
+                $stream = $entry[0].Open()
+                try {
+                    $sha = [Security.Cryptography.SHA256]::Create()
+                    try { $digest = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') }
+                    finally { $sha.Dispose() }
+                    if ($digest -ne $asset.Value) { throw "Upper repair asset hash mismatch in ZIP: $($asset.Name)" }
+                } finally { $stream.Dispose() }
+            }
         }
         if (!$OfflinePreview) {
             $requiredSteam = if ($TitleMenu) {

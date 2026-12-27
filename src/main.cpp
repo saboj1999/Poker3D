@@ -7246,6 +7246,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 }
 
 int main(int argc,char** argv) {
+    std::cout << "POKER3D_UPPER_WALL_V032" << std::endl;
     unsigned resets=0;
     for(;;) {
         const auto result=runRoom(argc,argv,resets);
