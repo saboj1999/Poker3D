@@ -41,10 +41,11 @@ public:
         last_=stamp;
         const auto& a=BlackjackCards::seats.at(seat);
         for(unsigned j=0;j<2;++j) {
-            auto p=BlackjackCards::player(seat,j,false,0);
+            // Wagers keep their authored anchors; card layout is independent.
             const float sideways=j?.105f:-.024f;
-            spots_[j]={p.x-.113f*a.inward.x+sideways*a.right.x,p.y+.001f,
-                p.z-.113f*a.inward.z+sideways*a.right.z,0.f};
+            spots_[j]={a.first.x-.113f*a.inward.x+sideways*a.right.x,
+                BlackjackCards::feltHeight+BlackjackCards::lift+.001f,
+                a.first.z-.113f*a.inward.z+sideways*a.right.z,0.f};
             wallet_[j]=spots_[j];
             wallet_[j].x-=.16f*a.inward.x;wallet_[j].z-=.16f*a.inward.z;
             wallet_[j].y+=.03f;wallet_[j].yaw=.6f;

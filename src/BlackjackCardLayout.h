@@ -11,22 +11,34 @@ inline constexpr std::array<Seat,4> seats{{
     {{-.32266f, .32778f},{-.25132f, .35398f},{.938695f, .344748f},{ .344748f,-.938695f}},
     {{-.76146f,-.05915f},{-.72372f, .00681f},{.496619f, .867969f},{ .867969f,-.496619f}}
 }};
-// The artist supplies player card anchors only. Derived split rows stay along
-// each seat's inward axis; hits fan over a bounded span to fit the authored felt.
+// Render each hand in a fixed 4x3 grid, anchored on the authored seat's
+// two dealt-card points. Hits never shift earlier cards or cover a pip.
+// Split hands occupy side-by-side lanes, with separate footprints.
 struct Pose { float x,y,z,rightX,rightZ; };
-constexpr Pose player(unsigned seat,unsigned hand,bool split,unsigned i) {
+inline constexpr float meshCardWidth=.063f,meshCardLength=.088f,drawScale=.80f;
+inline constexpr unsigned columns=4,rows=3;
+inline constexpr float width=meshCardWidth*drawScale,length=meshCardLength*drawScale;
+inline constexpr float columnPitch=width+.006f,rowPitch=length+.008f;
+inline constexpr float splitPitch=columns*columnPitch+.008f;
+inline constexpr float dealerZ=-.090f; // Clear of the authored dealer chip tray.
+inline constexpr float peekHeight=.39f;
+static_assert(columns*rows>=std::tuple_size_v<decltype(BlackjackRound::Hand::cards)>);
+constexpr Pose handPoint(unsigned seat,unsigned hand,bool split,float right,float inward) {
     const auto& p=seats[seat];
-    const auto start=i==0?p.first:p.second;
-    const float fan=i>1?.060f*float(i-1)/10.f:0.f;
-    const float row=split?(hand?.055f:-.055f):0.f;
-    return {start.x+p.right.x*fan+p.inward.x*row, feltHeight+lift+.00090f*float(i),
-            start.z+p.right.z*fan+p.inward.z*row,p.right.x,p.right.z};
+    const float x=right+(split?(hand?.5f:-.5f)*splitPitch:0.f);
+    return {(p.first.x+p.second.x)*.5f+p.right.x*x+p.inward.x*inward,feltHeight+lift,
+            (p.first.z+p.second.z)*.5f+p.right.z*x+p.inward.z*inward,p.right.x,p.right.z};
 }
-// Fallback dealer anchors are between the guest lanes and the v005 chip tray.
-// Orient dealer pips toward the guests. No artist-authored dealer card points.
+constexpr Pose player(unsigned seat,unsigned hand,bool split,unsigned i) {
+    return handPoint(seat,hand,split,(float(i%columns)-1.5f)*columnPitch,float(i/columns)*rowPitch);
+}
+constexpr Pose playerPeek(unsigned seat,unsigned hand,bool split) {
+    return handPoint(seat,hand,split,0.f,rowPitch);
+}
+constexpr Pose dealerPeek() {return {0.f,feltHeight+lift,dealerZ,1.f,0.f};}
 constexpr Pose dealer(unsigned i) {
-    return {-.042f+.078f*float(i>0)+.045f*float(i>1?i-1:0),
-            feltHeight+lift+.00090f*float(i),-.157f,1.f,0.f};
+    return {(float(i%columns)-1.5f)*columnPitch,feltHeight+lift,
+            dealerZ+(float(i/columns)-1.f)*rowPitch,1.f,0.f};
 }
 inline constexpr unsigned faceDown=52, invalid=53;
 constexpr unsigned face(Card c) {

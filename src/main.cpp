@@ -1325,8 +1325,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
         using CardLook=Poker3D::CardTableLook;
         CardLook::PeekGate blackjackPeeks,onlineCardPeeks;
         const auto peekPoint=[](glm::vec3 origin,CardLook::Peek peek,unsigned seat,unsigned hand,bool split) {
-            const auto local=peek==CardLook::Peek::Dealer?Poker3D::BlackjackCards::dealer(1):
-                Poker3D::BlackjackCards::player(seat,hand,split,1);
+            const auto local=peek==CardLook::Peek::Dealer?Poker3D::BlackjackCards::dealerPeek():
+                Poker3D::BlackjackCards::playerPeek(seat,hand,split);
             return origin+glm::vec3(local.x,local.y,local.z);
         };
         const auto aimCardSeat=[&](glm::vec3 eye,glm::vec3 aim) {
@@ -5845,7 +5845,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                 const auto& hands=state->blackjack[own->second];
                                 if(peek==CardLook::Peek::Dealer || hands[0].size) {
                                     const unsigned hand=state->activeHand<2?state->activeHand:0u;
-                                    CardLook::overhead(camera,peekPoint(origin,peek,own->second,hand,hands[1].size!=0),root,.29f);
+                                    CardLook::overhead(camera,peekPoint(origin,peek,own->second,hand,hands[1].size!=0),root,Poker3D::BlackjackCards::peekHeight);
                                 }
                             }
                         } else if(cardOnlineEngaged) {
@@ -6094,7 +6094,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     const auto foot=blackjackOrigin+blackjackFeet[blackjack.seat];
                     if(peek!=CardLook::Peek::None && blackjack.round.dealerCardCount()) {
                         const auto hand=unsigned(std::max(0,blackjack.round.active()));
-                        CardLook::overhead(camera,peekPoint(blackjackOrigin,peek,unsigned(blackjack.seat),hand,blackjack.round.handCount()==2),foot,.29f);
+                        CardLook::overhead(camera,peekPoint(blackjackOrigin,peek,unsigned(blackjack.seat),hand,blackjack.round.handCount()==2),foot,Poker3D::BlackjackCards::peekHeight);
                     } else if(blackjackEngaged) CardLook::overhead(camera,blackjackOrigin+glm::vec3(0,.8f,.07f),foot,2.36f);
                 }
                 if(blackjackSmoke && relaxFov!=ordinaryCardFov)

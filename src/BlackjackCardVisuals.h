@@ -11,6 +11,8 @@ class BlackjackCardVisuals {
     using Obj=Caldera::Engine::CalderaObject;
     using Pose=BlackjackCards::Pose;
     using MotionPose=CardMotion::Pose;
+    static_assert(BlackjackCards::meshCardWidth==tableProps::cardW &&
+                  BlackjackCards::meshCardLength==tableProps::cardL);
     using Targets=std::array<CardMotion::Target,108>;
     struct Meshes {std::uint32_t top=INVALID_ID,back=INVALID_ID;};
     struct Layer {
@@ -88,10 +90,11 @@ class BlackjackCardVisuals {
         const auto& p=sample.pose;
         // Rotate around the card's center, not its lower corner. Keep a lifted
         // clearance over the felt while rolling through the edge-on midpoint.
-        const auto offset=.0315f*std::sin(sample.roll);
+        const auto offset=BlackjackCards::width*.5f*std::sin(sample.roll);
         auto matrix=glm::translate(glm::mat4(1.f),origin+glm::vec3(p.x,p.y+offset,p.z));
         matrix=glm::rotate(matrix,p.yaw,glm::vec3(0,1,0));
         matrix=glm::rotate(matrix,sample.roll,glm::vec3(0,0,1));
+        matrix=glm::scale(matrix,glm::vec3(BlackjackCards::drawScale,1.f,BlackjackCards::drawScale));
         layer.top->setModelMatrix(matrix);
         if(layer.back) layer.back->setModelMatrix(matrix);
     }
