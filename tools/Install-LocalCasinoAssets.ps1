@@ -4,11 +4,26 @@ param(
     [switch]$IncludeGunther,
     [switch]$Deco,
     [switch]$ReleaseV010,
-    [switch]$IncludeChipLooksV003High
+    [switch]$IncludeChipLooksV003High,
+    [switch]$BplusGeometry,
+    [string]$BplusOverlayRoot
 )
 
 $ErrorActionPreference = 'Stop'
 $manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot $(if ($ReleaseV010) { 'LocalCasinoAssets-v0.1.0.json' } elseif ($Deco) { 'LocalCasinoAssets-Deco.json' } else { 'LocalCasinoAssets.json' })) -Raw | ConvertFrom-Json
+if ($BplusGeometry) {
+    if (!$ReleaseV010 -or !$BplusOverlayRoot) { throw 'BplusGeometry requires ReleaseV010 and the exact BplusOverlayRoot.' }
+    $overlay = (Resolve-Path -LiteralPath $BplusOverlayRoot).Path
+    $bplus = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'BplusRuntimeAssets.json') -Raw | ConvertFrom-Json
+    # The approved local geometry dependency replaces exact hashes by path only.
+    # Preserve every other authorized runtime file. Stock/closure remain staged.
+    $merged = [ordered]@{}
+    foreach ($file in $manifest) { if ($bplus.replaced_runtime_paths -cnotcontains $file.path) { $merged[$file.path] = $file } }
+    foreach ($asset in $bplus.required_assets.PSObject.Properties) {
+        $merged[$asset.Name] = [pscustomobject]@{ path=$asset.Name; sha256=$asset.Value; group='casino'; overlay=$true }
+    }
+    $manifest = @($merged.Values)
+}
 $files = $manifest | Where-Object { $_.group -eq 'casino' -or $IncludeGunther }
 $source = (Resolve-Path -LiteralPath $AuthorizedRuntimeRoot).Path
 $target = (Resolve-Path -LiteralPath $GameRoot).Path
@@ -35,18 +50,19 @@ if ($IncludeChipLooksV003High) {
 }
 # Validate every file before copying any of them.
 foreach ($file in $files) {
-    $from = Join-Path $source $file.path
+    $from = Join-Path $(if ($BplusGeometry -and $file.overlay) { $overlay } else { $source }) $file.path
     if (!(Test-Path -LiteralPath $from -PathType Leaf) -or
         (Get-FileHash -LiteralPath $from -Algorithm SHA256).Hash -ne $file.sha256) {
         throw "Missing or different local runtime asset: $($file.path)"
     }
 }
 foreach ($file in $files) {
-    $from = Join-Path $source $file.path
+    $from = Join-Path $(if ($BplusGeometry -and $file.overlay) { $overlay } else { $source }) $file.path
     $to = Join-Path $target $file.path
     if ($from -eq $to) { continue }
     [void](New-Item -ItemType Directory -Force -Path (Split-Path $to))
     Copy-Item -LiteralPath $from -Destination $to
+    if ((Get-FileHash -LiteralPath $to -Algorithm SHA256).Hash -ne $file.sha256) { throw "Installed hash mismatch: $($file.path)" }
 }
 if ($IncludeChipLooksV003High) {
     # Verify exact bytes in the actual runtime after copying, not only source.
