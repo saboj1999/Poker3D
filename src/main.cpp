@@ -1304,12 +1304,16 @@ int main(int argc, char** argv) {
         bool slotEWas=false,slotSpaceWas=false,slotUpWas=false,slotDownWas=false,slotMouseWas=false,slotCancelClaim=false;
         std::string slotNotice;
         std::optional<decltype(camera)> slotSavedCamera;
+        std::array<Slot::Serial,Slot::machineCount> slotPresentRevision{};
+        std::array<Slot::Time,Slot::machineCount> slotPresentSince{};
+        std::array<Slot::Reels,Slot::machineCount> slotLastReels{};
         const auto slotClock=[] {return static_cast<Slot::Time>(std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now().time_since_epoch()).count());};
         const auto resetSlotApp=[&] {
             soloSlots=Slot::Host{};soloSlotView=Slot::Replica{};
             slotClaimPending.reset();slotLeavePending.reset();slotSpinRound.reset();slotHeldBalance.reset();
             slotCancelClaim=false;slotNotice.clear();slotDenomination=0;slotSavedCamera.reset();
+            slotPresentRevision={};slotPresentSince={};slotLastReels={};
         };
 #ifdef POKER3D_STEAM_PLAYTEST
         Poker3D::Phase2::RoomPokerTables hostTable(tableCount);
@@ -2682,6 +2686,18 @@ int main(int argc, char** argv) {
                 }
             };
             refreshSoloSlots();
+            if(Slot::Cabinet::enabled) for(unsigned id=0;id<Slot::machineCount;++id) {
+                const auto& state=slotView(id);
+                if(!state) continue;
+                if(slotPresentRevision[id]!=state->revision) {
+                    slotPresentRevision[id]=state->revision;
+                    slotPresentSince[id]=slotTime;
+                }
+                if(state->phase==Slot::Phase::Result && state->hasResult)slotLastReels[id]=state->reels;
+                const float progress=state->phase==Slot::Phase::Spinning ?
+                    std::clamp(float(Slot::spinMs-state->ms+slotTime-slotPresentSince[id])/float(Slot::spinMs),0.f,1.f):1.f;
+                Slot::Cabinet::present(id,state->phase,slotLastReels[id],progress);
+            }
             const auto slotRequest=[&](unsigned id,Slot::Action action,unsigned stake=0) {
 #ifdef POKER3D_STEAM_PLAYTEST
                 if(slotRoom) {
@@ -2725,7 +2741,7 @@ int main(int argc, char** argv) {
                 !boothWasOpen && !seated && jump.canSit()) {
                 if(const auto id=Slot::Cabinet::aim(slotFeet,camera.position,camera.forward)) {
                     const auto& state=slotView(*id);
-                    if(state && state->occupant==Slot::noPeer && state->phase!=Slot::Phase::Spinning)slotCandidate=id;
+                    if(state && state->occupant==Slot::noPeer && state->phase==Slot::Phase::Idle)slotCandidate=id;
                 }
             }
             if(slotCandidate && slotE) {
@@ -2817,24 +2833,19 @@ int main(int argc, char** argv) {
                     }
                 }
                 if(active)view=slotView(*active);
-                std::string reels="Ready";
-                if(view && view->phase==Slot::Phase::Spinning) {
-                    constexpr std::array<const char*,6> symbols{{"Cherry","Lemon","Plum","Bell","Diamond","BAR"}};
-                    const auto i=static_cast<unsigned>((slotTime/85)%6);
-                    reels=std::string(symbols[i])+" | "+symbols[(i+2)%6]+" | "+symbols[(i+4)%6];
-                } else if(view && view->phase==Slot::Phase::Result && view->hasResult) {
-                    constexpr std::array<const char*,6> names{{"Cherry","Lemon","Plum","Bell","Diamond","BAR"}};
+                std::string resultStatus;
+                if(view && view->phase==Slot::Phase::Spinning) resultStatus="Spinning...";
+                else if(view && view->phase==Slot::Phase::Result && view->hasResult) {
                     const auto net=static_cast<std::int64_t>(view->gross)-view->stake;
-                    reels=std::string(names[static_cast<unsigned>(view->reels[0])])+" | "+names[static_cast<unsigned>(view->reels[1])]+" | "+
-                        names[static_cast<unsigned>(view->reels[2])]+"  Returned "+std::to_string(view->gross)+" | Net "+(net>0?"+":"")+std::to_string(net);
-                } else if(slotClaimPending) reels="Waiting for cabinet...";
-                else if(slotSpinRound) reels="Waiting for host...";
+                    resultStatus="Returned "+std::to_string(view->gross)+" | Net "+(net>0?"+":"")+std::to_string(net);
+                } else if(slotClaimPending) resultStatus="Waiting for cabinet...";
+                else if(slotSpinRound) resultStatus="Waiting for host...";
                 roomHud.remove("slots.prompt");
-                // Only a compact status/readout until native moving display
-                // meshes are registered. Never pass this off as 3D animation.
-                roomHud.set("slots.reels",reels,Mount::BottomLeft,24.f,-90.f);
+                // Actual cabinet display receives authoritative phase/reels via present().
+                // The small status is a chip receipt, not a detached reel panel.
+                roomHud.set("slots.reels",resultStatus,Mount::BottomLeft,24.f,-90.f);
                 roomHud.set("slots.stake","Stake: "+std::to_string(stake)+" chips",Mount::BottomLeft,24.f,-45.f);
-                roomHud.set("slots.controls","Click deck buttons  |  E / ESC: leave",Mount::BottomRight,-24.f,-45.f);
+                roomHud.set("slots.controls","Click deck  |  UP/DOWN + SPACE  |  E/ESC leave",Mount::BottomRight,-24.f,-45.f);
                 roomHud.set("slots.notice",slotNotice,Mount::BottomRight,-24.f,-90.f);
                 for(const char* k:{"room.cashier","room.prize","room.jukebox","room.cat-pet","inventory.pickup","casino.cards.prompt","chess.prompt","roulette.prompt"})roomHud.remove(k);
                 walletHud.suppress(false);
