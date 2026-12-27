@@ -49,7 +49,6 @@ public:
         for(unsigned peer=0;peer<stakes.size();++peer) {
             for(unsigned zone=0;zone<stakes[peer].size();++zone) {
                 const auto& stack=stakes[peer][zone];
-                if(!RouletteRound::validChipStack(stack)) throw std::runtime_error("Invalid roulette chip stack");
                 auto& marker=markers_[peer][zone];
                 const auto look=looks[peer];
                 if(stack==marker.stack && look==marker.look) continue;

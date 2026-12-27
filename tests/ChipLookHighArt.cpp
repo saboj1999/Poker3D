@@ -50,25 +50,26 @@ int main() {
     Caldera::Engine::Engine rendered;
     RoulettePresentation::Chips display;
     RoulettePresentation::Stakes stakes{};
+    constexpr auto rouletteCount=RouletteRound::chipAmounts.size();
     for(unsigned code=1;code<=RouletteRound::chipAmounts.size();++code)
         assert(stakes[0][0].push(code));
     std::array<ChipLook,4> looks{ChipLook::Heritage,ChipLook::Standard,ChipLook::Standard,ChipLook::Standard};
     display.update(rendered,stakes,0,looks);
-    assert(display.count()==6 && rendered.objects.size()==12);
-    for(unsigned i=0;i<6;++i) {
+    assert(display.count()==rouletteCount && rendered.objects.size()==2*rouletteCount);
+    for(unsigned i=0;i<rouletteCount;++i) {
         assert(display.denomination(0,0,i)==ChipLookTextures::denominations[i]);
         assert(rendered.loaded.at(rendered.objects[2*i].texture)==filename(families[0],colors[i],"face"));
         assert(rendered.loaded.at(rendered.objects[2*i+1].texture)==filename(families[0],colors[i],"side"));
     }
     looks[0]=ChipLook::Reserve;
     display.update(rendered,stakes,0,looks);
-    assert(display.count()==6 && rendered.objects.size()==12);
-    for(unsigned i=0;i<6;++i)
+    assert(display.count()==rouletteCount && rendered.objects.size()==2*rouletteCount);
+    for(unsigned i=0;i<rouletteCount;++i)
         assert(rendered.loaded.at(rendered.objects[2*i].texture)==filename(families[2],colors[i],"face"));
     auto malformed=stakes;
-    malformed[0][0].packed[0]|=7u;
+    malformed[0][0].packed[0]|=15u;
     display.update(rendered,malformed,0,looks);
-    assert(display.count()==6 && display.denomination(0,0,0)==1);
+    assert(display.count()==rouletteCount && display.denomination(0,0,0)==1);
     // Missing one high side must not invalidate existing family, nor a second
     // high denomination. Missing low family still falls back to Standard.
     fs::remove(fs::path("assets/textures")/filename(families[0],colors[6],"side"));
