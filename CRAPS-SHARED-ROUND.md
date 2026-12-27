@@ -30,3 +30,16 @@ CrapsStandLayout.h uses the four existing ground CrapsPreview stand witnesses at
 6. Actual matching SDK solo and 2–4 peers test all four stands, point/seven-out/bar12 push, mixed wagers, duplicate/invalid pose and token, away settlement, disconnect/reuse, cap/exposure and cross-game locks, actual animation/visual inspection before publication. No heavy user-PC engine build.
 
 CPU fixtures: tests/CrapsRound.cpp, tests/CrapsRoomHost.cpp, tests/CrapsSoloHost.cpp, tests/CrapsStandLayout.cpp (full GLM), existing tests/CrapsPreview.cpp (full GLM). All passed. No live game integration claim.
+
+## Dec 27: exact 0e9f5e11 private regular-table solo activation
+This branch is deliberately opt-in, uses the *existing* authored v003 East South regular table only and leaves normal/Steam rooms unchanged. No SDK API additions, network message IDs, new assets, collision edits, tickets, cash or real-money behavior. Main creates its actual HoldemPlay-backed Station only when all existing art paths instantiate and `POKER3D_ENABLE_CRAPS_SOLO=1` with `--casino-interior`. E at one of four checked ground stand approaches while aiming at the table claims it; arrows choose a fictional-chip denomination, P Pass, O Don't Pass, Backspace undoes last unlocked line wager, Enter rolls, E or Escape leaves. A single unresolved wager remains in the same actual wallet when walking away/death/focus loss; reenter to finish, no auto-spend. Claim and every action are fenced against existing poker/card/roulette/slot/chess role and escrow; all other balance-mutating game admissions/cashier are reciprocally restricted while standing or owing a Craps settlement. Ticket count preserved, no network changes.
+
+The existing art is kept; dice are small source-colored nonphysical geometry emitted from the actual authoritative pair with independently tested 6-face top orientations and pip positions; currently static results, no physical throw simulation. HUD carries the exact point, pair, total, own committed line stakes and confirmed win/loss/push. No visual/native pass is claimed. Dedicated candidate `--craps-solo-smoke-test` uses actual app entry point, regular asset loader, chair/stand pose, real wallet, injected neutral key edges, a 2+2 point then E leave/reclaim and 2+2 win; checks actual chips +5, unchanged tickets, no unresolved escrow, two correct dice and a rendered frame. This was added for Jake to execute on the matching native SDK, NOT executed here.
+
+CPU test commands (use full GLM include directory for tests requiring geometry):
+```
+for t in CrapsRound CrapsRoomHost CrapsSoloHost CrapsStandLayout CrapsPreview CrapsSoloStation CrapsDiceVisual; do
+  g++ -std=c++20 -O0 -Isrc -I/path/to/glm tests/$t.cpp -o /tmp/$t && /tmp/$t || exit
+done
+```
+All seven passed against 0e9f5e11 plus this candidate, including 252 dice/point combinations, actual room adapter, source stand/collision clearance, neutral inputs, retained escrow, exact settlement, unchanged tickets and 36 visual face witnesses. Native matching SDK compile/render and independent review of reciprocal main-path admission and UI placement are required before GPR. Shared host adapter is still not connected to Steam, and Bubble is explicitly separate, not an alias of this table.
