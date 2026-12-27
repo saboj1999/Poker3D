@@ -38,8 +38,8 @@ inline constexpr std::array<Beam,16> beams{{
     tablePool(CasinoGameplayLayout::cardTableOrigin(1,0),6.7f,.82f,{1.18f,1.00f,.84f},10.f),
     tablePool(CasinoGameplayLayout::cardTableOrigin(1,1),6.7f,.82f,{1.18f,1.00f,.84f},10.f),
     tablePool(CasinoGameplayLayout::chessOrigin,4.2f,.78f,{.8f,.71f,.58f},6.f),
-    {{0.f,4.2f,-32.4f},{0.f,.95f,-34.8f},{1.60f,1.16f,.74f},9.f,24.f,42.f},
-    {{0.f,3.2f,-35.72f},{0.f,1.8f,-36.95f},{1.24f,.82f,.48f},8.f,27.f,47.f}
+    {{0.f,4.2f,-35.25f},{0.f,.95f,-37.65f},{1.60f,1.16f,.74f},9.f,24.f,42.f},
+    {{1.f,3.2f,-39.62f},{1.f,1.8f,-40.85f},{1.24f,.82f,.48f},8.f,27.f,47.f}
 }};
 constexpr glm::vec3 world(glm::vec3 local) {return CasinoGameplayLayout::shellOrigin+local;}
 }

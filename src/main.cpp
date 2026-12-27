@@ -446,7 +446,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(model==INVALID_ID || !engine->addModel(model,CasinoLayout::shellOrigin).hasModel())
                     throw std::runtime_error(std::string("Could not load v031 module: ")+asset);
             }
-            std::cout<<"Casino interior v031 visuals: 28 modules; legacy navigation retained.\n";
+            std::cout<<"Casino interior: 28 modules, localized B+ lower shell; coordinated floor navigation.\n";
             unsigned mountedWallDecor=0;
             for(const auto& mount:Poker3D::CasinoWallDecor::mounts) {
                 std::error_code ec;
@@ -498,6 +498,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 bar.setPosition(p);
                 addStaticBox(bar,p,box.half);
             }
+            // The niche roof is object collision only; it does not block floor navigation.
+            const auto roof=Poker3D::CasinoBars::nicheRoof;
+            const auto roofAt=roof.center+CasinoLayout::shellOrigin;
+            auto roofCollider=engine->addObject(propProxyMesh);
+            roofCollider.setPosition(roofAt);
+            addStaticBox(roofCollider,roofAt,roof.half);
             namespace Reserve=Poker3D::ReservePlan;
             const auto placeReserve=[&](const char* path,glm::vec3 local,float yaw) {
                 if(!path || !std::filesystem::is_regular_file(path)) return false;
@@ -571,7 +577,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const auto pint=engine->loadModel(glassPath);
             if(pint==INVALID_ID) throw std::runtime_error("Could not import transparent bar glass");
             constexpr std::array<Poker3D::CasinoBars::Visual,2> glassPlacements{{
-                {glassPath,{.50f,1.204f,-34.50f},0.f},
+                {glassPath,glm::vec3{.50f,1.204f,-34.50f}+Poker3D::CasinoBars::counterShift,0.f},
                 {glassPath,{-35.88f,6.641f,-11.63f},Poker3D::CasinoBars::quarterTurn},
             }};
             for(const auto& placement:glassPlacements) {
@@ -579,7 +585,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(!glass.hasModel()) throw std::runtime_error("Could not instantiate transparent bar glass");
                 glass.setRotation({0,placement.yaw,0});
             }
-            std::cout<<"Casino bars v010/v007: rear centerpiece and upstairs Reserve bar; two transparent glass props placed.\n";
+            std::cout<<"Casino bars: relocated B+ main geometry and unchanged upstairs Reserve bar; two transparent glass props.\n";
             for(const auto& mount:Poker3D::TableService::visuals) {
                 const auto model=engine->loadModel(mount.model);
                 if(model==INVALID_ID) throw std::runtime_error("Decorative table service asset failed to import");
@@ -3064,8 +3070,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     localAim=mount.shellPosition+glm::vec3(0,sign?0.f:.45f,0);
                     localPos=localAim+glm::vec3(std::sin(mount.yaw),.02f,std::cos(mount.yaw))*2.35f;
                 } else if(sealedShelfSmoke) {
-                    localPos={frames<3?0.f:.24f,1.60f,-32.70f};
-                    localAim={0.f,1.51f,-36.86f};
+                    localPos=glm::vec3{frames<3?0.f:.24f,1.60f,-32.70f}+Poker3D::CasinoBars::counterShift;
+                    localAim=glm::vec3{0.f,1.51f,-36.86f}+Poker3D::CasinoBars::backbarShift;
                 } else if(rev03Photo) {
                     constexpr std::array<glm::vec3,5> eyes{{{0.f,3.2f,-2.2f},{-30.f,2.9f,5.2f},
                         {-31.9f,8.1f,-17.5f},{32.6f,8.1f,-18.1f},{31.f,2.7f,-18.4f}}};
@@ -7246,6 +7252,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 }
 
 int main(int argc,char** argv) {
+    std::cout << "POKER3D_BPLUS_GEOMETRY_V004" << std::endl;
     unsigned resets=0;
     for(;;) {
         const auto result=runRoom(argc,argv,resets);

@@ -8,7 +8,8 @@ param(
     [string] $VcpkgShare,
     [switch] $SkipRuntimeCheck,
     [switch] $InventoryOnly,
-    [string] $PrivateJukeboxWav
+    [string] $PrivateJukeboxWav,
+    [switch] $BplusGeometry
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -101,10 +102,28 @@ foreach ($item in $required) {
     }
 }
 
+# Require the matching binary and exact private assets; keep baseline packaging unchanged.
+$bplus = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'BplusRuntimeAssets.json') -Raw | ConvertFrom-Json
+$exeBytes = [IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe'))
+$hasBplus = [Text.Encoding]::ASCII.GetString($exeBytes).Contains($bplus.marker)
+if ($hasBplus -ne [bool]$BplusGeometry) { throw 'B+ binary requires matching -BplusGeometry flag (or baseline binary without flag).' }
+if ($BplusGeometry) {
+    foreach ($asset in $bplus.required_assets.PSObject.Properties) {
+        $bplusPath = Join-Path $release $asset.Name
+        if (!(Test-Path -LiteralPath $bplusPath -PathType Leaf) -or
+            (Get-FileHash -LiteralPath $bplusPath -Algorithm SHA256).Hash -ne $asset.Value) {
+            throw "B+ geometry asset missing or differs: $($asset.Name)"
+        }
+        if (!(Test-PlaytestRuntimeAsset $asset.Name)) { throw "B+ asset policy excluded: $($asset.Name)" }
+        $required += $asset.Name.Replace('/','\')
+    }
+}
 $assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
 $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach-Object {
     $relative = 'assets/' + $_.FullName.Substring($assetRoot.Length+1).Replace('\','/')
-    if (Test-PlaytestRuntimeAsset $relative) {
+    if ((Test-PlaytestRuntimeAsset $relative) -and
+        (!$BplusGeometry -or $bplus.replaced_runtime_paths -cnotcontains $relative) -and
+        ($BplusGeometry -or $relative -notmatch 'bar-niche-v004|end-returns-v004|wh-main-jamb-')) {
         [pscustomobject]@{ Source = $_.FullName; Relative = $relative }
     }
 })
@@ -291,6 +310,22 @@ validation_layers = false
         $entries = @($zip.Entries | Where-Object { $_.Name } | ForEach-Object { $_.FullName.Replace('\','/') })
         foreach ($file in $required) {
             if ($entries -notcontains ('Poker3D/'+$file.Replace('\','/'))) { throw "ZIP missing required file: $file" }
+        }
+        if ($BplusGeometry) {
+            foreach ($asset in $bplus.required_assets.PSObject.Properties) {
+                $entry = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ceq ('Poker3D/'+$asset.Name) })
+                if ($entry.Count -ne 1) { throw "B+ asset missing or duplicate in ZIP: $($asset.Name)" }
+                $stream = $entry[0].Open()
+                try {
+                    $sha = [Security.Cryptography.SHA256]::Create()
+                    try { $digest = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') }
+                    finally { $sha.Dispose() }
+                    if ($digest -ne $asset.Value) { throw "B+ ZIP hash failed: $($asset.Name)" }
+                } finally { $stream.Dispose() }
+            }
+            foreach ($obsolete in $bplus.replaced_runtime_paths) {
+                if ($entries -ccontains "Poker3D/$obsolete") { throw "B+ ZIP includes obsolete geometry: $obsolete" }
+            }
         }
         if (!$OfflinePreview) {
             $requiredSteam = if ($TitleMenu) {
