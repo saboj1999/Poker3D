@@ -50,6 +50,11 @@ public:
         return true;
     }
     std::int64_t deadline() const {return deadline_;}
+    bool walletBusy(WalletOwner owner) const {
+        if(owner.slot>=accounts_.size()) return false;
+        const auto& a=accounts_[owner.slot];
+        return a.peerGeneration==owner.peerGeneration && a.total()>0 && !a.paid;
+    }
     Stakes stakes(WalletOwner owner) const {
         if(owner.slot>=accounts_.size() || !owner.peerGeneration ||
             accounts_[owner.slot].peerGeneration!=owner.peerGeneration) return {};

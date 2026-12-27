@@ -12,7 +12,7 @@
 #include <string_view>
 
 namespace Poker3D::Phase2 {
-constexpr int capacity=Holdem::seatCount, noPeer=-1, initialStack=1000, maxChips=1000000;
+constexpr int capacity=Holdem::seatCount, noPeer=-1, initialStack=1000, maxChips=sharedChipLimit;
 inline constexpr unsigned startDelaySeconds=15, fullRoomDelaySeconds=5;
 constexpr auto actionMsg=static_cast<Net::Msg>(6), snapshotMsg=static_cast<Net::Msg>(7);
 struct ActionRequest { std::uint32_t revision{}; Action action{}; int raiseTo{}; };

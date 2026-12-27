@@ -1,0 +1,197 @@
+{
+  "archives": {
+    "physical": "200eece84e2be4156a742fa0b6057bdc8ea44a7c83098168c0ecd4aeb4cfaf8d",
+    "ui": "5c5d970343f0632a8983ddd11c3f399adf41031e0d41b324bf5da7532be9592a"
+  },
+  "files": [
+    {
+      "path": "assets/textures/roulette-v003-b-ivory-face.png",
+      "sha256": "6789483df20751918e9ae05bd23af8068b6437e997a2dee792bdcab127e42ac4",
+      "archive": "physical",
+      "source": "v003/B-deco/poker3d-chip-ivory-face.png",
+      "amount": 1
+    },
+    {
+      "path": "assets/textures/roulette-v003-b-ivory-side.png",
+      "sha256": "def0099c9279068937b4fe38782a0c51dda9ded83fc6bea2aa6ff3efc8dd0e0b",
+      "archive": "physical",
+      "source": "v003/B-deco/poker3d-chip-ivory-side.png",
+      "amount": 1
+    },
+    {
+      "path": "assets/textures/roulette-v003-b-red-face.png",
+      "sha256": "f817c45e88ba1dc8c2f7e802b4296ad575b35a0c4de8c8da56fda1f780c3fbf4",
+      "archive": "physical",
+      "source": "v003/B-deco/poker3d-chip-red-face.png",
+      "amount": 5
+    },
+    {
+      "path": "assets/textures/roulette-v003-b-red-side.png",
+      "sha256": "3d4083499cb442418679ac0f8677d82b8b0255193853099d10a71c5ea1bcf687",
+      "archive": "physical",
+      "source": "v003/B-deco/poker3d-chip-red-side.png",
+      "amount": 5
+    },
+    {
+      "path": "assets/textures/roulette-v003-b-blue-face.png",
+      "sha256": "5336d0ad98d6f9877b32754a1f2819acdef34129a41de8627e789b9e93139e08",
+      "archive": "physical",
+      "source": "v003/B-deco/poker3d-chip-blue-face.png",
+      "amount": 10
+    },
+    {
+      "path": "assets/textures/roulette-v003-b-blue-side.png",
+      "sha256": "baed070370e2424ca9f8ca88a16b4bec64c08908f2a68a4a8e3ed0cca65f1883",
+      "archive": "physical",
+      "source": "v003/B-deco/poker3d-chip-blue-side.png",
+      "amount": 10
+    },
+    {
+      "path": "assets/textures/roulette-v003-b-emerald-face.png",
+      "sha256": "17d27182a060e55b6ddb9e20ecc724c6c45a49b17f2bfb9229df5b2e931f3811",
+      "archive": "physical",
+      "source": "v003/B-deco/poker3d-chip-emerald-face.png",
+      "amount": 25
+    },
+    {
+      "path": "assets/textures/roulette-v003-b-emerald-side.png",
+      "sha256": "76fc6cc8215c7b788ef25903f8690ebe076f98d16e89f4fa45d86c5d21fd1c92",
+      "archive": "physical",
+      "source": "v003/B-deco/poker3d-chip-emerald-side.png",
+      "amount": 25
+    },
+    {
+      "path": "assets/textures/roulette-v003-b-violet-face.png",
+      "sha256": "cf89032eb89333ab1d70cc8f4a36f0481c3f7f3aa398838382f2200312185d31",
+      "archive": "physical",
+      "source": "v003/B-deco/poker3d-chip-violet-face.png",
+      "amount": 50
+    },
+    {
+      "path": "assets/textures/roulette-v003-b-violet-side.png",
+      "sha256": "a8dec81d294ab488dfb03009148d7c74440e874a62e68a5396d7e9bbb60f973d",
+      "archive": "physical",
+      "source": "v003/B-deco/poker3d-chip-violet-side.png",
+      "amount": 50
+    },
+    {
+      "path": "assets/textures/roulette-v003-b-charcoal-face.png",
+      "sha256": "d7ec2680b8439134f817d43ff15d2e2875a8a087ac3e69a5a1157e8f33ebecc6",
+      "archive": "physical",
+      "source": "v003/B-deco/poker3d-chip-charcoal-face.png",
+      "amount": 100
+    },
+    {
+      "path": "assets/textures/roulette-v003-b-charcoal-side.png",
+      "sha256": "5244f2b2199769b979060b91e6961e972a90ab16b78242c6e74eb9dda6dd4759",
+      "archive": "physical",
+      "source": "v003/B-deco/poker3d-chip-charcoal-side.png",
+      "amount": 100
+    },
+    {
+      "path": "assets/textures/roulette-v003-b-plum-face.png",
+      "sha256": "82f4479267fe22c6d794cac1e058d622817633b08f4cf2d14656decbc7257bde",
+      "archive": "physical",
+      "source": "v003/B-deco/poker3d-chip-plum-face.png",
+      "amount": 500
+    },
+    {
+      "path": "assets/textures/roulette-v003-b-plum-side.png",
+      "sha256": "bbc248d6e36e288cb074fbc52d81d14cfc23c952c9e1dc640e149d149bbd0c9c",
+      "archive": "physical",
+      "source": "v003/B-deco/poker3d-chip-plum-side.png",
+      "amount": 500
+    },
+    {
+      "path": "assets/textures/roulette-v003-b-amber-face.png",
+      "sha256": "12f32b655fa4c5be26faa45cf187c42e7265178a2f2e673a26b22615f14296bd",
+      "archive": "physical",
+      "source": "v003/B-deco/poker3d-chip-amber-face.png",
+      "amount": 1000
+    },
+    {
+      "path": "assets/textures/roulette-v003-b-amber-side.png",
+      "sha256": "a1e0994d430a146641dd983c92450a618c25833d948c4dd828208ddd8659273a",
+      "archive": "physical",
+      "source": "v003/B-deco/poker3d-chip-amber-side.png",
+      "amount": 1000
+    },
+    {
+      "path": "assets/textures/roulette-v003-b-rose-face.png",
+      "sha256": "90c3e84b290faa2ba6874f85fde79ac49c1e4ea1a4d92eb79ee77eb443d03346",
+      "archive": "physical",
+      "source": "v003/B-deco/poker3d-chip-rose-face.png",
+      "amount": 5000
+    },
+    {
+      "path": "assets/textures/roulette-v003-b-rose-side.png",
+      "sha256": "874376466b2655ea69f8fff3ce015a26ec53fa2e4ca37b9a5b7516e96f49a258",
+      "archive": "physical",
+      "source": "v003/B-deco/poker3d-chip-rose-side.png",
+      "amount": 5000
+    },
+    {
+      "path": "assets/textures/hud-roulette-chip-1.png",
+      "sha256": "593483a67e1144fc77ce11bee91a1fd8d47a74c47175322dc9f81ce60a1c98df",
+      "archive": "ui",
+      "source": "chips/chip-1-2x.png",
+      "amount": 1
+    },
+    {
+      "path": "assets/textures/hud-roulette-chip-5.png",
+      "sha256": "a20914dd7b571926b383ece98459b8826b11ee8f8d120d713dcb8efdf01b576e",
+      "archive": "ui",
+      "source": "chips/chip-5-2x.png",
+      "amount": 5
+    },
+    {
+      "path": "assets/textures/hud-roulette-chip-10.png",
+      "sha256": "6c6fd8d17cabb3a09fe43960b50c990613bad7de5994008ad94ae619b1a4b7f2",
+      "archive": "ui",
+      "source": "chips/chip-10-2x.png",
+      "amount": 10
+    },
+    {
+      "path": "assets/textures/hud-roulette-chip-25.png",
+      "sha256": "08b67917a3a7a161f5dd506dead1f4898ee1cfc129a71010210663ea7ee6ca9a",
+      "archive": "ui",
+      "source": "chips/chip-25-2x.png",
+      "amount": 25
+    },
+    {
+      "path": "assets/textures/hud-roulette-chip-50.png",
+      "sha256": "86232c2e950bf12752a59762e522d65d671012e0d9308a4f3168dc4bd3a98aea",
+      "archive": "ui",
+      "source": "chips/chip-50-2x.png",
+      "amount": 50
+    },
+    {
+      "path": "assets/textures/hud-roulette-chip-100.png",
+      "sha256": "e2592f2d818ed675252c3433653df7baea272e5435f77c61736b31c9d29210d5",
+      "archive": "ui",
+      "source": "chips/chip-100-2x.png",
+      "amount": 100
+    },
+    {
+      "path": "assets/textures/hud-roulette-chip-500.png",
+      "sha256": "23ef978227ddb09f9cf9f4a22c03cb66c64255e1d8bcbfedcae45a2a7893514c",
+      "archive": "ui",
+      "source": "chips/chip-500-2x.png",
+      "amount": 500
+    },
+    {
+      "path": "assets/textures/hud-roulette-chip-1000.png",
+      "sha256": "eb120375b34b15cd13ed1c9406d421277167a14e402fa52ac18cea3e106063e4",
+      "archive": "ui",
+      "source": "chips/chip-1000-2x.png",
+      "amount": 1000
+    },
+    {
+      "path": "assets/textures/hud-roulette-chip-5000.png",
+      "sha256": "b7dab87d1f01158d125026fb662fb201c52dc601827f8ef07fc01f111788cbba",
+      "archive": "ui",
+      "source": "chips/chip-5000-2x.png",
+      "amount": 5000
+    }
+  ]
+}

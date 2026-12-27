@@ -24,12 +24,12 @@ int main() {
     assert(host.snapshot(22'002).phase==R::Phase::Waiting && host.snapshot(22'002).roundId==id);
     assert(!host.tick(40'000) && host.snapshot(40'000).remainingMs==0);
     assert(wallets[0].chips==120 && wallets[1].chips==120);
-    assert(host.place(45'000,0,0,2,wallets[0]));
+    assert(host.place(45'000,0,0,5,wallets[0]));
     assert(!host.tick(59'999) && host.snapshot(59'999).remainingMs==1);
-    assert(!host.undo(60'000,0,wallets[0]) && !host.place(60'000,1,1,2,wallets[1]));
+    assert(!host.undo(60'000,0,wallets[0]) && !host.place(60'000,1,1,5,wallets[1]));
     assert(host.tick(60'000) && !host.tick(60'001));
     assert(host.settle("00",wallets) && !host.settle("00",wallets));
-    assert(wallets[0].chips==190 && wallets[0].tickets==3);
+    assert(wallets[0].chips==295 && wallets[0].tickets==3);
     assert(host.resetResult() && host.open(60'010));
     assert(host.snapshot(60'010).phase==R::Phase::Waiting);
     assert(host.cancel(wallets) && host.snapshot(60'011).phase==R::Phase::Idle);

@@ -26,8 +26,8 @@ struct Command {
 inline Command command(std::uint32_t sequence,std::uint64_t activeRound,Action action,
                        unsigned seat=noSeat,unsigned zone=noSeat,unsigned chip=0,unsigned table=0) {
     const bool betting=action==Action::Place || action==Action::Undo;
-    return {sequence,betting?activeRound:0,action,static_cast<std::uint8_t>(seat),
-            static_cast<std::uint8_t>(zone),static_cast<std::uint8_t>(chip),static_cast<std::uint8_t>(table<tableCount?table:tableCount)};
+    return {sequence,betting?activeRound:0,action,static_cast<std::uint8_t>(seat<=255?seat:254),
+            static_cast<std::uint8_t>(zone<=255?zone:254),static_cast<std::uint8_t>(chip<denominations.size()?chip:denominations.size()),static_cast<std::uint8_t>(table<tableCount?table:tableCount)};
 }
 // Client selection is a convenience only. The host checks occupancy and range again.
 inline std::uint8_t nearestAvailable(const std::array<float,seats>& squaredDistances,
@@ -100,8 +100,9 @@ struct State {
 inline constexpr unsigned statePayload=1+8*3+4+2+3+Net::capacity+4*4+4*4+4*zones+RouletteHistory::limit+1;
 static_assert(zones*Net::capacity<=255);
 // Two header bytes and at most one padding byte per occupied stack,
-// plus three bits per accepted action across all players.
+// plus four bits per accepted action across all players.
 static_assert(statePayload+3*zones*Net::capacity+Rules::stackBytes(Rules::MaxActions*Net::capacity)+5<=Net::maxRouletteStatePacket);
+inline constexpr unsigned maxStatePacket=Net::maxRouletteStatePacket;
 inline bool valid(const State& x){
     if(x.table>=tableCount || !x.serial || x.recipient>=Net::capacity || x.ms>Rules::BettingMs ||
        x.wheel.x < -1.f || x.wheel.x > 1.f ||
@@ -127,7 +128,13 @@ inline bool valid(const State& x){
         if(layers[peer]>Rules::MaxActions) return false;
     }
     std::uint64_t sum=0;for(auto n:x.own)sum+=n;
-    return sum<=std::numeric_limits<std::uint32_t>::max();
+    // Observe an inherited signed-int wallet without silently dropping its
+    // authoritative seat/intent acknowledgement. New wagers and awards are
+    // still strictly bounded by the shared 1M chip representation domain.
+    return x.wallet.chips<=static_cast<std::uint32_t>((std::numeric_limits<int>::max)()) &&
+        x.award.chips<=Rules::chipLimit &&
+        x.wallet.tickets<=Rules::ticketLimit && x.award.tickets<=Rules::ticketLimit &&
+        sum<=Rules::chipLimit;
 }
 inline std::string encode(const State& x){
     if(!valid(x))return {};
@@ -214,7 +221,7 @@ public:
             retired_[peer]=true;
         occupied_[peer]=noSeat;seq_[peer]=0;
     }
-    Result apply(unsigned peer,Command cmd,Admission a,Rules::ClockMs now,Rules::Table& table,Rules::Wallet& wallet){
+    Result apply(unsigned peer,Command cmd,Admission a,Rules::ClockMs now,Rules::Table& table,Rules::Wallet& wallet,Rules::Exposure other={}){
         if(peer>=Net::capacity||!a.connected||!valid(cmd)||cmd.seq<=seq_[peer]||
            cmd.seq-seq_[peer]!=1)return Result::Ignored;
         seq_[peer]=cmd.seq;const auto round=table.snapshot(now);advance(round);
@@ -230,7 +237,7 @@ public:
         }
         if(!seated(peer)||!a.atRequestedSeat||round.roundId!=cmd.round||(round.phase!=Rules::Phase::Betting && !(cmd.action==Action::Place && round.phase==Rules::Phase::Waiting)))
             return Result::Denied;
-        const bool done=cmd.action==Action::Place? table.place(now,peer,cmd.zone,denominations[cmd.chip],wallet)
+        const bool done=cmd.action==Action::Place? table.place(now,peer,cmd.zone,denominations[cmd.chip],wallet,other)
             : table.undo(now,peer,wallet);
         return done?Result::Accepted:Result::Denied;
     }
@@ -243,6 +250,21 @@ bool canSitAtRoulette(const Stations& stations,unsigned peer,unsigned target) {
     for(unsigned t=0;t<stations.size();++t)
         if(t!=target && stations[t].gate.seated(peer)) return false;
     return true;
+}
+template<class Stations>
+Rules::Exposure otherExposure(const Stations& stations,unsigned peer,unsigned target) {
+    Rules::Exposure e{};
+    for(unsigned t=0;t<stations.size();++t)
+        if(t!=target && stations[t].gate.creditAllowed(peer)) e+=stations[t].round.exposure(peer);
+    return e;
+}
+inline Rules::Exposure exposure(const State& state) {
+    Rules::Exposure e{};
+    if(state.phase!=Rules::Phase::Betting && state.phase!=Rules::Phase::Spinning) return e;
+    for(unsigned z=0;z<zones;++z)
+        e.chips+=std::uint64_t(state.own[z])*(unsigned(Rules::rules[z].netOdds)+1u);
+    if(e.chips) e.tickets=3;
+    return e;
 }
 // Existing poker/cashier admission remains separate from roulette chair claims.
 template<class Stations>

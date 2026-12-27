@@ -104,6 +104,16 @@ public:
         for(unsigned i=0;i<count_;++i) tables_[i].externalBalanceChanged(peer);
         return true;
     }
+    bool commitRouletteBalances(const std::array<std::optional<int>,capacity>& next) {
+        for(unsigned p=0;p<capacity;++p) if(next[p] &&
+            (!connected_[p] || *next[p]<0 || *next[p]>sharedChipLimit ||
+             activeTable(p) || physical_[p])) return false;
+        for(unsigned p=0;p<capacity;++p) if(next[p]) {
+            bankroll_.chips[p]=*next[p];
+            for(unsigned i=0;i<count_;++i) tables_[i].externalBalanceChanged(p);
+        }
+        return true;
+    }
     ExchangeResult submitCashier(int peer,CashierRequest request,bool reachedCounter) {
         if(!validPeer(peer)) return ExchangeResult::InvalidRequest;
         bool anyActive=false;

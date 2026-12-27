@@ -307,6 +307,15 @@ int runRoom(int argc, char** argv,unsigned resets) {
         if (result.ec != std::errc{} || result.ptr != arg.data()+arg.size() || !frameLimit) return 2;
     }
     try {
+        if(casinoInterior) {
+            std::cout<<"POKER3D_ROULETTE_SELECTOR_V001\n";
+            auto checkRouletteTexture=[](const char* name) {
+                if(!std::filesystem::is_regular_file(std::filesystem::path("assets/textures")/name))
+                    throw std::runtime_error(std::string("Approved roulette selector overlay missing: ")+name);
+            };
+            for(const auto& art:Poker3D::RouletteChipArt::textures) {checkRouletteTexture(art.face);checkRouletteTexture(art.side);}
+            for(const auto* icon:Poker3D::RouletteSelector::icons) checkRouletteTexture(icon);
+        }
         unsigned localSlot=0;
         const Poker3D::Net::Room* remotePoses=nullptr;
 #ifdef POKER3D_STEAM_PLAYTEST
@@ -1293,7 +1302,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
         Poker3D::WalletHud walletHud(roomHud,wallet);
 #ifdef POKER3D_SCREEN_HUD
-        Poker3D::RouletteHud::View rouletteHud(*engine);
+        Poker3D::RouletteHud::View rouletteHud(*engine,casinoInterior);
 #endif
 #ifdef POKER3D_SCREEN_SPRITES
         auto baccaratSoloStorage=std::make_unique<std::array<std::optional<Poker3D::BaccaratGame>,cardTableCopies>>();
@@ -2412,15 +2421,17 @@ int runRoom(int argc, char** argv,unsigned resets) {
             return Round::Wallet{w?static_cast<unsigned>(std::max(0,w->chips)):0,onlineItems.hostTickets(peer)};
         };
         const auto setNetChips=[&](unsigned p,const Round::Wallet& w) {
-            return hostTable.setRouletteChips(p,static_cast<int>(std::min(w.chips,
-                static_cast<unsigned>((std::numeric_limits<int>::max)()))));
+            if(w.chips>Round::chipLimit) return false;
+            std::array<std::optional<int>,Round::SeatCount> next{};
+            next[p]=static_cast<int>(w.chips);
+            return hostTable.commitRouletteBalances(next);
         };
         const auto rouletteFree=[&](unsigned peer,Round::ClockMs time,unsigned skip=Roulette::tableCount) {
             return RW::availableForOtherGame(rouletteNet,peer,time,skip);
         };
         const auto handleRoulette=[&](unsigned peer,RW::Command cmd) {
             if(!steamRoom || !steamRoom->isHost() || !casinoInterior || peer>=Poker3D::Net::capacity || cmd.table>=rouletteNet.size()) return;
-            if(cmd.action==RW::Action::Sit && ((cardTableRoom && cardTableRoom->seat(peer)) || (chessRoom && chessRoom->seat(peer)))) return;
+
             auto& station=rouletteNet[cmd.table];
             auto& rouletteGate=station.gate;
             auto& netRound=station.round;
@@ -2435,9 +2446,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const auto oldRound=netRound;
             if(rouletteGate.apply(peer,cmd,{steamRoom->peerReady(peer),pose.active &&
                 pose.scene==Poker3D::Net::PoseScene::Interior, near && glm::length(glm::vec2(p.x-sp.x,p.z-sp.z))<.90f,
-                steamRoom->seatTagFor(peer)<Poker3D::TableSeatWire::noSeat ||
+                steamRoom->seatTagFor(peer)<Poker3D::TableSeatWire::noSeat || hostTable.activeTable(peer).has_value() ||
+                (cardTableRoom && (cardTableRoom->seat(peer) || cardTableRoom->walletBusy(peer))) || (chessRoom && chessRoom->seat(peer)) ||
                 !RW::canSitAtRoulette(rouletteNet,peer,cmd.table)},
-                time,netRound,w)==RW::Result::Accepted) {
+                time,netRound,w,RW::otherExposure(rouletteNet,peer,cmd.table))==RW::Result::Accepted) {
                 if(w.chips!=prior) {
                     if(!setNetChips(peer,w)) netRound=oldRound;
                     else station.sendAt=0; // Publish the confirmed debit/refund on the next host update.
@@ -2633,8 +2645,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         if(!insideRoom(slot) || (chessRoom && chessRoom->seat(slot))) return false;
                         const auto tag=authority->seatTagFor(slot);
                         if(Poker3D::TableSeatWire::table(tag)<tableCount) return false;
-                        if(std::any_of(rouletteNet.begin(),rouletteNet.end(),
-                            [&](const auto& station){return station.gate.seated(slot);})) return false;
+                        if(!rouletteFree(slot,netClock())) return false;
                         const auto anchor=cardTableAnchor(key,chair);
                         if(!anchor) return false;
                         const auto& p=authority->poses()[slot];
@@ -3543,15 +3554,28 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     netWheel.advance(double(dt));
                     if(const auto pocket=netWheel.frame().pocket) {
                         std::array<Round::Wallet,Round::SeatCount> wallets{};
-                        for(unsigned peer=0;peer<wallets.size();++peer) wallets[peer]=netWallet(peer);
-                        if(netRound.settle(*pocket,wallets)) {
+                        // Retired wagers cannot credit a replacement session. Settle a copy;
+                        // publish Result only after the entire live shared wallet commit succeeds.
+                        for(unsigned peer=0;peer<wallets.size();++peer)
+                            if(rouletteGate.creditAllowed(peer) && steamRoom->peerReady(peer)) wallets[peer]=netWallet(peer);
+                        auto settledRound=netRound;
+                        std::array<std::optional<int>,Round::SeatCount> next{};
+                        bool committed=settledRound.settle(*pocket,wallets);
+                        if(committed) {
+                            const auto result=settledRound.snapshot(time);
+                            for(unsigned peer=0;peer<wallets.size();++peer)
+                                if(result.staked[peer] && rouletteGate.creditAllowed(peer) && steamRoom->peerReady(peer))
+                                    next[peer]=static_cast<int>(wallets[peer].chips);
+                            committed=hostTable.commitRouletteBalances(next);
+                        }
+                        if(committed) {
+                            netRound=settledRound;
                             station.resultUntil=time+5000;
                             state=netRound.snapshot(time);
                             station.history.append(state);
                             const auto reward=++roomReward;
                             for(unsigned peer=0;peer<wallets.size();++peer)
                                 if(state.staked[peer] && rouletteGate.creditAllowed(peer) && steamRoom->peerReady(peer)) {
-                                    setNetChips(peer,wallets[peer]);
                                     onlineItems.award(*steamRoom,peer,reward,state.awards[peer].chips>0);
                                 }
                         }
@@ -3925,7 +3949,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 static_cast<uint32_t>(std::max(0,holdem->soloPrizes().tickets()))};};
             const auto applyWallet=[&](const Round::Wallet& w) {
                 const auto limit=static_cast<uint32_t>(std::numeric_limits<int>::max());
-                if(w.chips>limit || w.tickets>limit) throw std::runtime_error("Roulette wallet overflow");
+                if(w.chips>limit || w.tickets>limit) throw std::runtime_error("Unrepresentable session wallet invariant");
                 holdem->applyRouletteBalance(static_cast<int>(w.chips),static_cast<int>(w.tickets));
             };
 #ifdef POKER3D_SCREEN_SPRITES
@@ -5209,7 +5233,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                        (key==GLFW_KEY_S && (frames==10 || frames==12));
             });
             const bool blackjackEligible=casinoInterior && inside && soloInventory && !menuBlocks &&
-                !seated && !soloBaccaratActive() && rouletteSeat<0 && !doorOwnsE &&
+                !seated && !soloBaccaratActive() && rouletteSeat<0 && !rouletteWalletBusy && !doorOwnsE &&
                 (!frameLimit||blackjackSmoke) && !assetPreview && blackjackFocus;
             int blackjackNearest=-1;
             unsigned blackjackCandidate=blackjackTable;
@@ -5389,7 +5413,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(baccaratSolo[baccaratTable] && holdem) {
                 const bool focused=baccaratSmoke||glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE;
                 const bool eligible=inside && focused && !menuBlocks && !doorOwnsE && !boothWasOpen && !seated &&
-                    rouletteSeat<0 && !blackjackSolo[blackjackTable].ui.seated && jump.canSit() && !holdem->isLocalTurn();
+                    rouletteSeat<0 && !rouletteWalletBusy && !blackjackSolo[blackjackTable].ui.seated && jump.canSit() && !holdem->isLocalTurn();
                 const bool fixtureEnter=baccaratSmoke&&(frames==2 || frames==10 || frames==21);
                 const unsigned fixtureTable=frames==10?1u:0u;
                 if(fixtureEnter) {
@@ -5651,7 +5675,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         }
                     }
 #endif
-                    const bool canSit=focused && !menuBlocks && !boothWasOpen && !seated && jump.canSit() && near && aimed && !cushionAimed;
+                    bool soloOtherGameBusy=holdem && holdem->handActive();
+#ifdef POKER3D_SCREEN_SPRITES
+                    for(const auto& game:baccaratSolo) if(game && game->table().wagered() && !game->table().paid()) soloOtherGameBusy=true;
+#endif
+                    for(const auto& station:blackjackSolo) if(station.ui.seated) soloOtherGameBusy=true;
+                    const bool canSit=focused && !menuBlocks && !boothWasOpen && !seated && !soloOtherGameBusy && jump.canSit() && near && aimed && !cushionAimed;
                     std::string seatPrompt=canSit?"E: Sit at roulette "+std::to_string(t+1):"";
 #ifdef POKER3D_STEAM_PLAYTEST
                     if(canSit && onlineRoulette && localRoulette.phase!=Round::Phase::Idle)
@@ -5835,6 +5864,35 @@ int runRoom(int argc, char** argv,unsigned resets) {
                            (!wheelView || rouletteCinematic.canPick(wheelView) ||
                             glm::distance(camera.position,R::localToWorld(R::wheelMount+glm::vec3(0,1.05f,0),t))>1.f))
                             throw std::runtime_error("Roulette B camera failed to transition to the spinning wheel");
+                        namespace Selector=Poker3D::RouletteSelector;
+                        const auto spendable=[&]()->std::optional<unsigned> {
+#ifdef POKER3D_STEAM_PLAYTEST
+                            if(onlineRoulette) {
+                                if(steamRoom->isHost()) return netWallet(0).chips;
+                                if(localRoulette.serial && localRoulette.wallet.chips>Round::chipLimit)
+                                    return localRoulette.wallet.chips; // observation only; no new wager admitted
+                                if(onlineWallet) {
+                                    const auto live=static_cast<unsigned>(std::max(0,onlineWallet->chips));
+                                    // The station receipt may lead the shared wallet feed. Use the
+                                    // conservative lower balance, never overwrite the shared wallet.
+                                    return localRoulette.serial?std::min(live,localRoulette.wallet.chips):live;
+                                }
+                                return {};
+                            }
+#endif
+                            const auto chips=getWallet().chips;
+                            return actualRound?chips:(chips>=rouletteBets.total?chips-rouletteBets.total:0u);
+                        };
+                        const auto awaiting=[&] {
+#ifdef POKER3D_STEAM_PLAYTEST
+                            if(onlineRoulette && !steamRoom->isHost())
+                                return std::any_of(rouletteNet.begin(),rouletteNet.end(),[](const auto& station){
+                                    return station.sequence!=station.state.acknowledged;});
+#endif
+                            return false;
+                        };
+                        const auto phaseOpen=[&] {return !actualRound || (Selector::open(view.phase) &&
+                            (view.phase!=Round::Phase::Betting || view.remainingMs>0));};
                         std::string detail;
                         if(acceptsWagers(inputReady,rouletteOwnsInput,rouletteCinematic.canPick(wheelView),changingMode) && hudViewport.hasPointer()) {
                             double mx=0,my=0;glfwGetCursorPos(native,&mx,&my);
@@ -5862,6 +5920,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                             if(p.x<logical.x*.05f || p.x>logical.x*.95f ||
                                                p.y<logical.y*.05f || p.y>logical.y*.95f)
                                                 throw std::runtime_error("Betting polygon clipped in actual native viewport");
+                                            const auto projected=hudViewport.toFramebuffer(p.x,p.y);
+                                            const auto selectorBounds=Selector::Layout::make(hudWidth,hudHeight);
+                                            if(projected.y>=selectorBounds.band.y)
+                                                throw std::runtime_error("Native betting polygon overlaps selector");
                                             const auto nearEdge=glm::mix(zones[z].center,zones[z].polygon[v],.95f);
                                             if(pickFelt(projectFelt(nearEdge,logical,framebuffer),logical,framebuffer)!=int(z))
                                                 throw std::runtime_error("Native betting edge click projection mismatch");
@@ -5883,13 +5945,29 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                     }
                                 }
                             }
-                            const int index=pickFelt(pointer,logical,framebuffer);
-                            if(plusEdge) rouletteBets.cycle(1);
-                            if(minusEdge) rouletteBets.cycle(-1);
+                            const auto pointerPx=hudViewport.toFramebuffer(pointer.x,pointer.y);
+                            const auto selector=Selector::Layout::make(hudWidth,hudHeight);
+                            // Every click over the selector is consumed, including gaps and disabled cells.
+                            // Never interpret a chip selection as a click on the 3D betting felt.
+                            const bool refinedChooser=rouletteHud.selectorReady();
+                            const bool overChooser=!rouletteSmoke && refinedChooser &&
+                                selector.band.contains(pointerPx.x,pointerPx.y);
+                            const auto balanceNow=spendable();
+                            const bool openNow=phaseOpen(),pendingNow=awaiting();
+                            if(openNow && !pendingNow) {
+                                if(plusEdge) rouletteBets.pick=Selector::cycleAffordable(rouletteBets.pick,1,balanceNow);
+                                if(minusEdge) rouletteBets.pick=Selector::cycleAffordable(rouletteBets.pick,-1,balanceNow);
+                                if(mouseEdge && overChooser && refinedChooser) if(auto chosen=selector.pick(pointerPx.x,pointerPx.y))
+                                    if(Selector::affordable(*chosen,balanceNow)) rouletteBets.pick=*chosen;
+                            }
+                            const int index=overChooser?-1:pickFelt(pointer,logical,framebuffer);
+                            const bool canPlace=mouseEdge && !undoEdge && !overChooser && openNow && !pendingNow &&
+                                Selector::affordable(rouletteBets.pick,balanceNow);
+                            const bool canUndo=undoEdge && openNow && !pendingNow;
 #ifdef POKER3D_STEAM_PLAYTEST
                             if(onlineRoulette) {
-                                if(undoEdge) sendRoulette(t,RW::Action::Undo);
-                                if(mouseEdge && index>=0) {
+                                if(canUndo) sendRoulette(t,RW::Action::Undo);
+                                if(canPlace && index>=0) {
                                     const auto amount=Poker3D::RoulettePreview::Bets::denominations[rouletteBets.pick];
                                     const auto it=std::find(RW::denominations.begin(),RW::denominations.end(),amount);
                                     if(it!=RW::denominations.end()) sendRoulette(t,RW::Action::Place,RW::noSeat,index,
@@ -5899,12 +5977,15 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
                             if(actualRound) {
                                 auto w=getWallet();
-                                if(undoEdge && rouletteRound.undo(roundClock,0,w)) applyWallet(w);
-                                if(mouseEdge && index>=0 && rouletteRound.place(roundClock,0,static_cast<size_t>(index),
-                                    Poker3D::RoulettePreview::Bets::denominations[rouletteBets.pick],w)) applyWallet(w);
+                                if(canUndo && rouletteRound.undo(roundClock,0,w)) applyWallet(w);
+                                Round::Exposure other{};
+                                for(unsigned i=0;i<rouletteSolo.size();++i)
+                                    if(i!=t) other+=rouletteSolo[i].round.exposure(0);
+                                if(canPlace && index>=0 && rouletteRound.place(roundClock,0,static_cast<size_t>(index),
+                                    Poker3D::RoulettePreview::Bets::denominations[rouletteBets.pick],w,other)) applyWallet(w);
                             } else {
-                                if(undoEdge) rouletteBets.undo();
-                                if(mouseEdge) rouletteBets.place(index,static_cast<unsigned>(std::max(0,holdem->localStack())));
+                                if(canUndo) rouletteBets.undo();
+                                if(canPlace) rouletteBets.place(index,static_cast<unsigned>(std::max(0,holdem->localStack())));
                                 if(rouletteSmoke && frames==12)
                                     rouletteUiVerified=rouletteBets.total==1 && rouletteBets.totals[0]==1 && rouletteBets.totals[1]==0;
                             }
@@ -5914,6 +5995,27 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                 if(onlineRoulette) total=localRoulette.own[index];
 #endif
                                 detail=std::string(Poker3D::RoulettePreview::zones[index].label)+": "+std::to_string(total)+" chips";
+                                const auto amount=Round::chipAmounts[rouletteBets.pick];
+                                if(actualRound && openNow && balanceNow && *balanceNow>=amount) {
+                                    bool fits=true;
+#ifdef POKER3D_STEAM_PLAYTEST
+                                    if(onlineRoulette) {
+                                        Round::Exposure reserved{};
+                                        for(const auto& station:rouletteNet) reserved+=RW::exposure(station.state);
+                                        const auto own=RW::exposure(localRoulette);
+                                        const auto tickets=steamRoom->isHost()?netWallet(localSlot).tickets:
+                                            onlineItems.syncedTickets().value_or(0);
+                                        fits=Round::fits({*balanceNow,tickets},reserved,index,amount,own.chips?0:3);
+                                    } else
+#endif
+                                    {
+                                        Round::Exposure other{};
+                                        for(unsigned i=0;i<rouletteSolo.size();++i)
+                                            if(i!=t) other+=rouletteSolo[i].round.exposure(0);
+                                        fits=rouletteRound.fitsBalance(0,index,amount,getWallet(),other);
+                                    }
+                                    if(!fits) detail=*balanceNow>Round::chipLimit?"Balance exceeds limit":"Balance limit: smaller bet";
+                                }
                             }
                         }
                         roomHud.remove("roulette.enter");
@@ -5941,10 +6043,14 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                         for(unsigned z=0;z<rouletteStakes[peer].size();++z)
                                     rouletteStakes[peer][z]=rouletteGate.creditAllowed(peer)?netRound.zoneChipStack(peer,z):Round::ChipStack{};
                         } else {
-                            // Only the room wallet feed owns displayed balances. Roulette station
-                            // snapshots can interleave and never overwrite the newer room ledger.
-                            confirmedBalance=onlineWallet.has_value();
-                            if(onlineWallet) balance.chips=static_cast<unsigned>(std::max(0,onlineWallet->chips));
+                            // The ordinary shared feed owns the displayed balance. An inherited
+                            // over-cap value cannot be represented by CashierWire: display the
+                            // exact current station observation here only, without replacing the
+                            // shared ledger or allowing a wager.
+                            const bool overCap=localRoulette.serial && localRoulette.wallet.chips>Round::chipLimit;
+                            confirmedBalance=onlineWallet.has_value() || overCap;
+                            if(overCap) balance.chips=localRoulette.wallet.chips;
+                            else if(onlineWallet) balance.chips=static_cast<unsigned>(std::max(0,onlineWallet->chips));
                             balance.tickets=onlineItems.syncedTickets().value_or(0);
                         }
 #endif
@@ -5980,16 +6086,18 @@ int runRoom(int argc, char** argv,unsigned resets) {
                             const auto cash=steamRoom->isHost()?hostTable.cashierState(0):onlineWallet;
                             const auto tickets=steamRoom->isHost()?std::optional{balance.tickets}:onlineItems.syncedTickets();
                             refined.balances={cash?std::optional<long long>{cash->money}:std::nullopt,
-                                cash?std::optional<long long>{cash->chips}:std::nullopt,tickets};
+                                confirmedBalance?std::optional<long long>{balance.chips}:std::nullopt,tickets};
                         }
 #endif
+                        refined.betsOpen=phaseOpen();refined.pending=awaiting();refined.spendable=spendable();
                         const bool refinedRoulette=rouletteHud.draw(hudViewport,refined);
                         if(refinedRoulette) Poker3D::RouletteHud::clear(roomHud);
                         else Poker3D::RouletteHud::update(roomHud,actualRound?phase:"ROULETTE / PREVIEW ONLY",
                             confirmedBalance?std::to_string(balance.chips):"...",stake,hudEvent,
                             view.phase==Round::Phase::Betting || view.phase==Round::Phase::Waiting || !actualRound,
                             rouletteMenu,wheelView,inventory.active(),view.phase==Round::Phase::Result,
-                            onlineRoulette,Poker3D::RoulettePreview::Bets::denominations[rouletteBets.pick],detail);
+                            onlineRoulette,Poker3D::RoulettePreview::Bets::denominations[rouletteBets.pick],detail,
+                            refined.betsOpen,refined.pending,refined.spendable);
                         if(rouletteSmoke && (frames==8 || frames==10 || frames==12) &&
                            (rouletteChips.count()!=(frames==10?2u:1u) || rouletteChips.height(0,0)!=(frames==10?2u:1u) || stake!=(frames==10?6u:1u)))
                             throw std::runtime_error("Roulette confirmed stake or visible chip missing");
@@ -6003,7 +6111,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         if(onlineRoulette) {
                             const auto cash=steamRoom->isHost()?hostTable.cashierState(0):onlineWallet;
                             walletHud.refreshBalances(cash?std::optional{cash->money}:std::nullopt,
-                                cash?std::optional{cash->chips}:std::nullopt,
+                                confirmedBalance?std::optional{static_cast<int>(balance.chips)}:std::nullopt,
                                 steamRoom->isHost()?std::optional{balance.tickets}:onlineItems.syncedTickets(),true);
                         } else
 #endif
@@ -6061,7 +6169,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 cashier.acceptReceipt(onlineWallet->receipt.sequence,onlineWallet->receipt.result);
             }
 #endif
-            const bool cashierEligible=!tableLab && (cashierSmoke || (inside && !doorOwnsE && (soloInventory || onlineCashier) && !seated && !menuBlocks &&
+            const bool cashierEligible=!tableLab && !rouletteWalletBusy && (cashierSmoke || (inside && !doorOwnsE && (soloInventory || onlineCashier) && !seated && !menuBlocks &&
                                        !prizeBooth.active() && !jukebox.active() && !inventory.active()));
             const auto cashierEye=glm::vec3(walk.eye.x,1.4f,walk.eye.z);
             const bool stationFloor=std::abs(walk.eye.y-1.464f)<.40f;
@@ -6088,7 +6196,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         if(steamRoom->isHost()) {
                             syncOnlineSeats();
                             const auto result=hostTable.submitCashier(0,request,
-                                !seated && jump.canSit() && stationFloor && Stations::reachable(casinoInterior,Stations::Cashier,cashierEye));
+                                !seated && jump.canSit() && stationFloor && rouletteFree(0,netClock()) &&
+                                Stations::reachable(casinoInterior,Stations::Cashier,cashierEye));
                             publishTable();
                             return {result,onlineWallet->money,onlineWallet->chips};
                         }

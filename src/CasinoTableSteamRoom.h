@@ -68,6 +68,10 @@ public:
         if(transport_.isHost()) for(auto* table:authorities_) if(const auto occupied=table->occupancy(p)) return occupied;
         return {};
     }
+    bool walletBusy(unsigned peer) const {
+        return transport_.isHost() && std::any_of(authorities_.begin(),authorities_.end(),
+            [peer](const auto* station){return station->walletBusy(peer);});
+    }
     bool seated(unsigned peer)const {
         if(transport_.isHost())return bool(seat(peer));
         for(const auto key:allKeys)if(const auto& state=replica_.view(key);state && CW::chairFor(*state,peer))return true;

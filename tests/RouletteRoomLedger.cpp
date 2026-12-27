@@ -53,7 +53,7 @@ int main(){
            RR::chipAt(decoded->shownStack(0,1),0)==2 &&
            RR::chipAt(decoded->shownStack(1,2),0)==1);
     auto truncated=RW::encode(stacked);truncated.pop_back();assert(!RW::decodeState(truncated));
-    auto bad=stacked;bad.pile[0][0].packed[0]=7;assert(RW::encode(bad).empty());
+    auto bad=stacked;bad.pile[0][0].packed[0]=10;assert(RW::encode(bad).empty());
     assert(send(0,RW::command(4,1,RW::Action::Undo),242)==RW::Result::Accepted);
     assert(table.zoneChipCount(0,0)==1 && table.zoneStaked(0,0)==10 && RR::chipAt(table.zoneChipStack(0,0),0)==3);
     assert(room.cashierState(0)->chips==starting-10);

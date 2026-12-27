@@ -8,11 +8,13 @@ param(
     [string] $VcpkgShare,
     [switch] $SkipRuntimeCheck,
     [switch] $InventoryOnly,
-    [string] $PrivateJukeboxWav
+    [string] $PrivateJukeboxWav,
+    [switch] $RouletteSelector
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 . (Join-Path $PSScriptRoot "PlaytestRuntimeAssets.ps1")
+. (Join-Path $PSScriptRoot "RouletteSelectorRuntime.ps1")
 $repo = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 function Resolve-RepoPath([string] $Path) {
     if ([IO.Path]::IsPathRooted($Path)) { return [IO.Path]::GetFullPath($Path) }
@@ -101,10 +103,22 @@ foreach ($item in $required) {
     }
 }
 
+$selectorBinary = Test-RouletteSelectorBinary (Join-Path $release 'Poker3D.exe')
+if ($selectorBinary -ne [bool]$RouletteSelector) {throw 'Roulette selector feature binary requires explicit -RouletteSelector (and vice versa).'}
+$selectorRows=@(); $selectorNames=@()
+if ($RouletteSelector) {
+    $selectorRows=@(Get-RouletteSelectorRuntimeManifest)
+    Assert-RouletteSelectorRuntimeFiles $release $selectorRows
+    $selectorNames=@($selectorRows | ForEach-Object {$_.path})
+    $required += @($selectorNames | ForEach-Object {$_.Replace('/','\')})
+}
+function Test-PackageRuntimeAsset([string]$Relative) {
+    return (Test-PlaytestRuntimeAsset $Relative) -or ($selectorNames -ccontains $Relative.Replace('\','/'))
+}
 $assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
 $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach-Object {
     $relative = 'assets/' + $_.FullName.Substring($assetRoot.Length+1).Replace('\','/')
-    if (Test-PlaytestRuntimeAsset $relative) {
+    if (Test-PackageRuntimeAsset $relative) {
         [pscustomobject]@{ Source = $_.FullName; Relative = $relative }
     }
 })
@@ -117,7 +131,7 @@ foreach ($name in $runtimeDlls) {
 }
 $required = @($required) + @($runtimeDlls)
 foreach ($item in $required | Where-Object { $_ -like 'assets\*' }) {
-    if (!(Test-PlaytestRuntimeAsset $item)) { throw "Asset policy excluded required file: $item" }
+    if (!(Test-PackageRuntimeAsset $item)) { throw "Asset policy excluded required file: $item" }
 }
 if ($PrivateJukeboxWav) {
     if (!$TitleMenu -or $InventoryOnly) { throw 'Supplied track is only for this private title-menu test archive' }
@@ -306,9 +320,18 @@ validation_layers = false
             ($_ -match '\.obj$' -and $_ -notmatch '^Poker3D/assets/')
         })
         $prohibited += @($entries | Where-Object {
-            $_ -clike 'Poker3D/assets/*' -and !(Test-PlaytestRuntimeAsset $_.Substring('Poker3D/'.Length))
+            $_ -clike 'Poker3D/assets/*' -and !(Test-PackageRuntimeAsset $_.Substring('Poker3D/'.Length))
         })
         if ($prohibited.Count) { throw "ZIP contains prohibited files: $($prohibited -join ', ')" }
+        foreach ($row in $selectorRows) {
+            $entry=$zip.GetEntry('Poker3D/'+$row.path)
+            if (!$entry) {throw "ZIP missing roulette selector art: $($row.path)"}
+            $stream=$entry.Open(); $sha=[Security.Cryptography.SHA256]::Create()
+            try {
+                $actual=([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-','').ToLowerInvariant()
+                if ($actual -cne $row.sha256) {throw "ZIP selector art SHA mismatch: $($row.path)"}
+            } finally {$stream.Dispose();$sha.Dispose()}
+        }
         "Verified $($entries.Count) packaged files."
     } finally { $zip.Dispose() }
     if (Test-Path -LiteralPath $archive) { throw "Archive appeared during packaging: $archive" }
