@@ -52,7 +52,10 @@ int main(){
     const auto ground=flood(w,{Layout::lobbySpawn.x,IV::eyeHeight,Layout::lobbySpawn.z});
     const auto top=flood(w,Layout::shellOrigin+glm::vec3(-8.55f,ReservePlan::floor+IV::eyeHeight,8.5f));
     bool okay=true;const auto all=JS::layout(true);
+    assert(all.size()==5 && JS::layout(false).size()==1);
+    unsigned upstairs=0;
     for(unsigned i=0;i<all.size();++i) {
+        if(all[i].prop.floorOrigin.y>0) ++upstairs;
         const auto& s=all[i];w.eye=s.prop.floorOrigin+glm::vec3(1.6f*std::sin(s.yaw),IV::eyeHeight,1.6f*std::cos(s.yaw));
         const auto origin=w.eye;
         const auto& routes=s.prop.floorOrigin.y>0?top:ground;
@@ -62,12 +65,15 @@ int main(){
         const bool sameRoom=JS::sharesRoom(s,origin);
         unsigned sharing=0;
         for(const auto& other:all) if(JS::sharesRoom(other,origin)) ++sharing;
-        const bool every=reachable&&target&&floor&&sameRoom&&sharing==1;
+        const auto otherFloor=origin+glm::vec3(0.f,s.prop.floorOrigin.y>0?-ReservePlan::floor:ReservePlan::floor,0.f);
+        const bool every=reachable&&target&&floor&&sameRoom&&sharing==1 && !JS::sharesRoom(s,otherFloor);
+        for(const auto& other:all) if(&other!=&s) assert(!JS::sharesRoom(s,other.prop.floorOrigin+glm::vec3(0.f,IV::eyeHeight,0.f)));
         okay&=every;
         const auto p=origin-Layout::shellOrigin;
         std::cout<<s.name<<": "<<(every?"PASS":"FAIL")<<" approach ("<<p.x<<","<<p.y<<","<<p.z
                  <<") floor="<<floor<<" connected="<<reachable<<" aim="<<target<<" room="<<sameRoom<<" audibleAreas="<<sharing<<'\n';
     }
+    assert(upstairs==2);
     for(auto kind:{GS::Cashier,GS::Prize})for(unsigned i=0;i<2;++i){
         const auto p=GS::approach(true,kind,i,1.6f);
         const auto fromBack=GS::approach(true,kind,i,-1.4f);

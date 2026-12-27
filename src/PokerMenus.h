@@ -5,6 +5,8 @@
 #include "NeutralHud.h"
 #include "TitleV010.h"
 #include "PauseV010.h"
+#include "SettingsV002.h"
+#include <functional>
 #include <algorithm>
 #include <array>
 #include <charconv>
@@ -57,12 +59,20 @@ inline MenuIdError validateMenuSteamIds(const std::array<std::string,3>& fields,
 }
 
 class PokerMenus {
-    enum class Page { Closed, Title, HostForm, JoinForm, Pause };
+    enum class Page { Closed, Title, HostForm, JoinForm, Pause, Settings };
     using HudAnchor = Caldera::Engine::HudAnchor;
     NeutralHud hud_;
 #ifdef POKER3D_SCREEN_SPRITES
     TitleV010 titleV010_;
     PauseV010::View pauseV010_;
+    SettingsV002::View settingsView_;
+    SettingsV002::Model settingsModel_;
+    std::function<SettingsV002::Snapshot()> readSettings_;
+    std::function<void(const SettingsV002::Snapshot&)> applySettings_;
+    Page settingsReturn_=Page::Title;
+    unsigned settingsReturnRow_{};
+    bool settingsDrag_=false;
+    std::array<int,4> settingsSize_{};
 #endif
     bool steamPending_=false;
     Page page_ = Page::Closed;
@@ -78,11 +88,37 @@ class PokerMenus {
         "poker.menu.row3","poker.menu.row4","poker.menu.hint","poker.menu.status"
     };
 
+    bool settingsAvailable()const{
+#ifdef POKER3D_SCREEN_SPRITES
+        return readSettings_&&applySettings_&&settingsView_.ready()&&titleV010_.settingsReady()&&pauseV010_.settingsReady();
+#else
+        return false;
+#endif
+    }
+    bool settingsEnabled()const{return settingsAvailable()&&!steamPending_;}
+#ifdef POKER3D_SCREEN_SPRITES
+    void enterSettings(){
+        if(!settingsEnabled())return;
+        settingsReturn_=page_;settingsReturnRow_=selected_;
+        settingsModel_.open(readSettings_());
+        go(Page::Settings);
+    }
+    void settingsResult(SettingsV002::Result result){
+        using R=SettingsV002::Result;
+        if(result==R::Apply||result==R::ApplyBack)applySettings_(settingsModel_.draft());
+        if(result==R::Back||result==R::ApplyBack){
+            const auto page=settingsReturn_;const auto row=settingsReturnRow_;
+            go(page);selected_=row;
+        }
+    }
+#endif
     void go(Page page) {
 #ifdef POKER3D_SCREEN_SPRITES
         titleV010_.clear();
         pauseV010_.clear();
+        settingsView_.clear();settingsDrag_=false;settingsSize_={};
 #endif
+        for(const auto* key:keys_)hud_.remove(key);
         page_=page;
         selected_=0;
         syncInput_=true;
@@ -94,21 +130,24 @@ class PokerMenus {
         case Page::Title: return 4;
         case Page::HostForm: return 5;
         case Page::JoinForm: return 3;
-        case Page::Pause: return 4;
+        case Page::Pause: return 5;
         default: return 0;
         }
     }
     bool rowEnabled(unsigned row,bool steam) const {
         if (page_==Page::Pause && row==3) return canInvite_;
-        if (page_==Page::Title) return row!=2 && (row>=2 || steam);
+        if(page_==Page::Pause && row==PauseV010::settingsRow)return settingsEnabled();
+        if (page_==Page::Title) return row==2?settingsEnabled():(row>=2||steam);
         return true;
     }
     void navigate(int delta,bool steam) {
 #ifdef POKER3D_SCREEN_SPRITES
         if(page_==Page::Pause && pauseV010_.ready()) {
-            const auto order=PauseV010::order(canInvite_);
+            const auto authored=PauseV010::settingsOrder(canInvite_,settingsEnabled());
+            std::vector<unsigned> order;
+            for(const auto row:authored)if(row!=PauseV010::noRow)order.push_back(row);
             const auto found=std::find(order.begin(),order.end(),selected_);
-            const int n=canInvite_?4:3;
+            const int n=static_cast<int>(order.size());
             const auto current=found==order.end()?0:static_cast<int>(found-order.begin());
             selected_=order[(current+delta+n)%n];
             return;
@@ -129,9 +168,18 @@ class PokerMenus {
             }
             if (selected_==0) return {MenuAction::Host,{}};
             else if (selected_==1) return {MenuAction::Join,{}};
+#ifdef POKER3D_SCREEN_SPRITES
+            else if(selected_==2){enterSettings();break;}
+#endif
             else if (selected_==3) return {MenuAction::Exit,{}};
             break;
         case Page::Pause:
+            if(selected_==PauseV010::settingsRow){
+#ifdef POKER3D_SCREEN_SPRITES
+                enterSettings();
+#endif
+                break;
+            }
             return {selected_==0 ? MenuAction::Resume :
                     selected_==1 ? MenuAction::LeaveToTitle :
                     selected_==2 ? MenuAction::Exit : canInvite_ ? MenuAction::Invite : MenuAction::None,{}};
@@ -188,10 +236,10 @@ class PokerMenus {
         case Page::Title:
             heading="Poker3D";
             items={steam ? "Host" : "Host (Steam required)",
-                   steam ? "Join" : "Join (Steam required)","Settings (disabled)","Exit",""};
+                   steam ? "Join" : "Join (Steam required)",settingsEnabled()?"Settings":"Settings (disabled)","Exit",""};
             break;
         case Page::Pause:
-            heading="Pause"; items={"Resume","Leave to title","Exit game",canInvite_ ? "Invite Steam friends" : "",""};
+            heading="Pause"; items={"Resume","Leave to title","Exit game",canInvite_ ? "Invite Steam friends" : "",settingsEnabled()?"Settings":""};
             hint="Esc to resume / Menu does not pause others";
             break;
         case Page::HostForm:
@@ -214,8 +262,9 @@ class PokerMenus {
 
     void draw(const HudViewport& viewport,bool steam) {
 #ifdef POKER3D_SCREEN_SPRITES
-        if(page_==Page::Title && titleV010_.draw(viewport,steam,steamPending_,selected_,status_)) return;
-        if(page_==Page::Pause && pauseV010_.draw(viewport,canInvite_,selected_,status_)) return;
+        if(page_==Page::Title && titleV010_.draw(viewport,steam,steamPending_,selected_,status_,settingsEnabled())) return;
+        if(page_==Page::Pause && pauseV010_.draw(viewport,canInvite_,selected_,status_,settingsEnabled())) return;
+        if(page_==Page::Settings){settingsView_.draw(viewport,settingsModel_);return;}
 #endif
         using T=NeutralHud::Tone;
         const auto text=labels(steam);
@@ -233,9 +282,16 @@ class PokerMenus {
 public:
     explicit PokerMenus(Caldera::Engine::Engine& engine):hud_(engine)
 #ifdef POKER3D_SCREEN_SPRITES
-        ,titleV010_(engine),pauseV010_(engine)
+        ,titleV010_(engine),pauseV010_(engine),settingsView_(engine)
 #endif
     {}
+    void bindSettings(std::function<SettingsV002::Snapshot()> read,std::function<void(const SettingsV002::Snapshot&)> apply){
+#ifdef POKER3D_SCREEN_SPRITES
+        readSettings_=std::move(read);applySettings_=std::move(apply);
+#else
+        (void)read;(void)apply;
+#endif
+    }
     void openTitle(std::string status = {}) { go(Page::Title); status_=std::move(status); }
     void openPause(bool canInvite=false) { canInvite_=canInvite; go(Page::Pause); }
     void status(std::string value) { status_=std::move(value); }
@@ -263,6 +319,9 @@ public:
         const bool up=edge(GLFW_KEY_UP);
         const bool down=edge(GLFW_KEY_DOWN);
         const bool tab=edge(GLFW_KEY_TAB);
+#ifdef POKER3D_SCREEN_SPRITES
+        const bool left=edge(GLFW_KEY_LEFT),right=edge(GLFW_KEY_RIGHT);
+#endif
         const bool esc=edge(GLFW_KEY_ESCAPE);
         const bool enter=edge(GLFW_KEY_ENTER);
         const bool padEnter=edge(GLFW_KEY_KP_ENTER);
@@ -278,6 +337,41 @@ public:
         const bool click=glfwGetMouseButton(native,GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS;
         const bool clicked=click&&!mouseDown_&&!sync&&focused;
         mouseDown_=click;
+#ifdef POKER3D_SCREEN_SPRITES
+        if(page_==Page::Settings) {
+            using F=SettingsV002::Focus;using R=SettingsV002::Result;
+            const auto l=SettingsV002::Layout::make(viewport.width,viewport.height);
+            const std::array<int,4> size{viewport.width,viewport.height,viewport.logicalWidth,viewport.logicalHeight};
+            const bool changedSize=size!=settingsSize_;settingsSize_=size;
+            if(!focused||!click||changedSize||sync||esc||settingsModel_.modal())settingsDrag_=false;
+            auto result=R::None;
+            if(esc)result=settingsModel_.back();
+            else if(focused&&!sync){
+                if(tab){
+                    const bool shift=glfwGetKey(native,GLFW_KEY_LEFT_SHIFT)==GLFW_PRESS||
+                                     glfwGetKey(native,GLFW_KEY_RIGHT_SHIFT)==GLFW_PRESS;
+                    settingsModel_.navigate(shift?-1:1);
+                }else if(up||down){
+                    const auto fc=settingsModel_.focus();
+                    if(SettingsV002::Model::categoryFocus(fc))settingsModel_.categoryStep(up?-1:1);
+                    else settingsModel_.navigate(up?-1:1);
+                }else if(left||right)settingsModel_.sliderArrow(left?-1:1);
+                if(click&&viewport.hasPointer()&&!changedSize){
+                    double x=0,y=0;glfwGetCursorPos(native,&x,&y);
+                    const auto point=viewport.toFramebuffer(x,y);
+                    if(clicked){
+                        const auto hit=l.hit(settingsModel_,point.x,point.y);
+                        if(hit==F::Volume){settingsModel_.focusOnly(hit);settingsDrag_=true;}
+                        else result=settingsModel_.select(hit);
+                    }
+                    if(settingsDrag_)settingsModel_.slider(l.slider(point.x));
+                }else if(enter||padEnter)result=settingsModel_.activate();
+            }
+            settingsResult(result);
+            if(viewport.valid())draw(viewport,steamEnabled);
+            return {};
+        }
+#endif
         if (page_==Page::Title && !rowEnabled(selected_,steamEnabled)) navigate(1,steamEnabled);
 
         MenuRequest request;
@@ -328,7 +422,7 @@ public:
                     if(page_==Page::Title && titleV010_.ready())
                         inside=TitleV010::hit(row,viewport.width,viewport.height,mouse.x,mouse.y);
                     if(page_==Page::Pause && pauseV010_.ready())
-                        inside=PauseV010::Layout::make(viewport.width,viewport.height,canInvite_).hit(mouse.x,mouse.y)==row;
+                        inside=PauseV010::Layout::make(viewport.width,viewport.height,canInvite_,settingsEnabled()).hit(mouse.x,mouse.y)==row;
 #endif
                     if(!rowEnabled(row,steamEnabled) || !inside) continue;
                     selected_=row;

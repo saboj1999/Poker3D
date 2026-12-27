@@ -8,6 +8,27 @@ static_assert(!casinoStations.empty() && casinoStations.size()<=JukeboxRoom::sou
 constexpr std::span<const Station> layout(bool casino) {
     return casino?std::span<const Station>(casinoStations):std::span<const Station>(starterStation);
 }
+constexpr std::optional<unsigned> slotForSource(std::span<const Station> stations,unsigned wireSource) {
+    for(unsigned slot=0;slot<stations.size();++slot)
+        if(stations[slot].wireSource==wireSource) return slot;
+    return {};
+}
+static_assert([] {
+    for(unsigned slot=0;slot<casinoStations.size();++slot) {
+        const unsigned source=casinoStations[slot].wireSource;
+        if(source>=JukeboxRoom::sources || slotForSource(casinoStations,source)!=slot) return false;
+    }
+    return true;
+}());
+inline std::optional<unsigned> acceptState(JukeboxRoom::Guest& guest,std::span<const Station> stations,
+                                            std::string_view bytes) {
+    std::optional<unsigned> slot;
+    const auto accepted=guest.acceptActiveSource(bytes,[&](unsigned source){
+        slot=slotForSource(stations,source);
+        return slot.has_value();
+    });
+    return accepted?slot:std::nullopt;
+}
 inline InteractionBounds bounds(const Station& s) {
     const float c=std::abs(std::cos(s.yaw)),a=std::abs(std::sin(s.yaw));
     const auto h=s.prop.halfSize;

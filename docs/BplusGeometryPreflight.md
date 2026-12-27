@@ -15,3 +15,6 @@ Matching game/Caldera SDK, exact approved finish/source asset versions (v032 upp
 
 ## Release 4842c4 catch-up
 Preserves Rev03 ground games, all upstairs Reserve assets/placement, and table-following lighting. Removes obsolete ground satellite mounts from our prior private candidate because Jake removed them. Four static sealed bottles follow new backbar root; source exact shelf support remains y=1.3835 (36 ray samples). Main bar beams and hidden shelf smoke camera follow the approved shell-local roots. Protocol 0x24 remains reserved, not a final merged wire.
+
+## Release 535e53b non-rewriting branch update
+Merged actual release 535e53b with existing public B+ geometry head. Preserved current active slot cabinet footprints, host role/escrow traffic and transactional installer; wire 0x30 reserved for this independent B+ stack. Slots require rerun of the exact same 255-file installer manifest for the new compatibility token; both package gates remain enabled as appropriate.
