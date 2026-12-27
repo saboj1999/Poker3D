@@ -64,6 +64,12 @@ public:
         if(transport_.isHost()) for(auto* table:authorities_) if(const auto occupied=table->occupancy(p)) return occupied;
         return {};
     }
+    // Only authority may grant a reciprocal slot-role claim; retained card
+    // escrow is independent of physical seat and is never trusted from guest UI.
+    bool walletBusy(unsigned peer) const {
+        if(!transport_.isHost()||peer>=CG::roomCapacity)return false;
+        return std::any_of(authorities_.begin(),authorities_.end(),[&](const auto* a){return a->walletBusy(peer);});
+    }
     bool seated(unsigned peer)const {
         if(transport_.isHost())return bool(seat(peer));
         for(const auto key:allKeys)if(const auto& state=replica_.view(key);state && CW::chairFor(*state,peer))return true;
