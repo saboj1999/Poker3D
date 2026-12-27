@@ -1,7 +1,7 @@
 {
   "base_commit": "4e17f6c7c74d928870dae84a3767db9e1962689e",
-  "marker": "POKER3D_UPPER_WALL_V032_AND_PHYSICAL_PORTAL_SEAM_V001_PROTOCOL_0X39",
-  "protocol": "0x39",
+  "marker": "POKER3D_UPPER_WALL_V032_AND_PHYSICAL_PORTAL_SEAM_V001_PROTOCOL_0X3A",
+  "protocol": "0x3A",
   "required_assets": {
     "assets/models/white-house-interior/white-house-upper-east-caldera.glb": {
       "sha256": "8c21d59a83335beffe8878f136f49f2f67e579bfd50cb21e189547566588932a",
