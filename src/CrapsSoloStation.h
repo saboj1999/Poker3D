@@ -8,14 +8,14 @@ namespace Poker3D::CrapsSolo {
 // Shared controller for the actual standing table (and future independent
 // cabinet presentation). Only the local authority supplies eligibility/RNG.
 struct Keys {
-    bool enter{},leave{},increase{},decrease{},pass{},dont{},undo{},roll{};
-    std::array<bool,8> bits()const{return {enter,leave,increase,decrease,pass,dont,undo,roll};}
+    bool enter{},leave{},increase{},decrease{},pass{},dont{},undo{},roll{},left{},right{},place{},remove{};
+    std::array<bool,12> bits()const{return {enter,leave,increase,decrease,pass,dont,undo,roll,left,right,place,remove};}
 };
 inline const char* statusText(CrapsRound::Status value) {
     using S=CrapsRound::Status;
     switch(value){
     case S::Applied:return "Confirmed";
-    case S::Locked:return "Point ON - wagers locked";
+    case S::Locked:return "Bet not available now";
     case S::Empty:return "Place a chip first";
     case S::Insufficient:return "Not enough chips";
     case S::BalanceLimit:return "Chip limit reached";
@@ -27,9 +27,10 @@ inline const char* statusText(CrapsRound::Status value) {
 template<class WalletOwner>
 class Station {
     Host<WalletOwner> host_;
-    std::array<bool,8> previous_{};
+    std::array<bool,12> previous_{};
     std::optional<unsigned> stand_;
     unsigned denomination_=1;
+    Bet selected_=Bet::Pass;
     bool enterFence_{};
     std::string notice_;
 public:
@@ -38,6 +39,7 @@ public:
     bool busy()const{return host_.busy();}
     bool consumeEnter() const{return active()||enterFence_;}
     unsigned amount()const{return CrapsRound::denominations[denomination_];}
+    Bet selected()const{return selected_;}
     const auto& state()const{return host_.state();}
     const auto& notice()const{return notice_;}
     auto stand()const{return stand_;}
@@ -57,29 +59,41 @@ public:
             if(permitted && near && *near<CrapsRound::seats && aimed && edge[0] && host_.claim(true)){
                 stand_=near;
                 enterFence_=true;
-                notice_=host_.reservedGross()?"Resume your earlier roll":"Choose a line, then roll";
+                notice_=host_.reservedGross()?"Resume your earlier roll":"Choose a bet, then roll";
             }
             return; // never place/roll on the claim frame
         }
         using namespace CrapsRound;
         if(edge[2] && !edge[3] && denomination_+1<denominations.size())++denomination_;
         if(edge[3] && !edge[2] && denomination_>0)--denomination_;
-        const unsigned actions=unsigned(edge[4])+unsigned(edge[5])+unsigned(edge[6])+unsigned(edge[7]);
+        auto options=host_.state().menu();
+        auto it=std::find(options.begin(),options.end(),selected_);
+        if(it==options.end()){selected_=options.front();it=options.begin();}
+        if(edge[8]!=edge[9]){
+            auto i=static_cast<unsigned>(it-options.begin());
+            i=edge[8]?(i+options.size()-1)%options.size():(i+1)%options.size();selected_=options[i];
+        }
+        const unsigned actions=unsigned(edge[4])+unsigned(edge[5])+unsigned(edge[6])+unsigned(edge[7])+unsigned(edge[10])+unsigned(edge[11]);
         if(actions!=1)return; // ambiguous simultaneous money actions ignored
+        if(edge[4])selected_=Bet::Pass;
+        if(edge[5])selected_=Bet::DontPass;
         const auto v=host_.state().version();
-        const auto result=edge[4]?host_.place(v,Side::Pass,amount(),true,otherGross):
-            edge[5]?host_.place(v,Side::DontPass,amount(),true,otherGross):
+        const auto result=(edge[4]||edge[5]||edge[10])?host_.placeBet(v,selected_,amount(),true,otherGross):
             edge[6]?host_.undo(v,true,otherGross):
+            edge[11]?host_.takeDown(v,selected_,true,otherGross):
             host_.roll(v,true,otherGross,std::forward<Draw>(draw));
         notice_=statusText(result);
         if(result==Status::Applied && edge[7]){
             const auto& round=host_.state();
-            if(round.point())notice_="Point "+std::to_string(round.point())+" ON - roll again";
-            else {
-                const auto& payout=round.lastResult().payouts[0];
-                notice_=payout.net>0?"Win +"+std::to_string(payout.net):
-                    payout.net<0?"Loss "+std::to_string(payout.net):"Even / push";
-            }
+            const auto& r=round.report();
+            if(r.net>0)notice_="Win +"+std::to_string(r.net);
+            else if(r.net<0)notice_="Loss "+std::to_string(r.net);
+            else if(r.resolvedStake||r.returned)notice_="Even / push";
+            else if(round.point())notice_="Point "+std::to_string(round.point())+" ON - roll again";
+            else notice_="No bets settled";
+            if(r.autoRemoved)notice_+="; cap: place down";
+            options=round.menu();
+            if(std::find(options.begin(),options.end(),selected_)==options.end())selected_=options.front();
         }
     }
 };

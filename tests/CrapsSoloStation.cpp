@@ -44,5 +44,23 @@ int main(){
  step({.enter=true},true,1);assert(station.active());
  dice={6,6};step({},true,1);step({.roll=true},true,1);assert(w.localStack()==1010&&station.notice()=="Even / push");
  assert(w.prizes.value==17);
+
+ // Actual standing key edges reach every new category, using denomination
+ // multiples, precise live balances, partial resolution and return-to-walk.
+ Wallet w2;CrapsSolo::Station expanded(w2);D next{2,2};unsigned rolls=0;
+ auto run=[&](K k={},bool permit=true){expanded.update(k,permit,0,true,0,[&]{++rolls;return next;});};
+ auto tap=[&](K k){run();run(k);};
+ run({.enter=true});tap({.right=true});tap({.right=true});tap({.right=true});
+ assert(expanded.selected()==CrapsSolo::Bet::Field);tap({.place=true});assert(w2.localStack()==995);
+ tap({.roll=true});assert(expanded.state().point()==4&&w2.localStack()==1005&&rolls==1);
+ tap({.left=true});assert(expanded.selected()==CrapsSolo::Bet::Come);tap({.place=true});
+ next={3,3};tap({.roll=true});assert(expanded.state().come(6)==5&&w2.localStack()==1000);
+ tap({.right=true});tap({.right=true});assert(expanded.selected()==CrapsSolo::Bet::Place4);
+ tap({.place=true});assert(expanded.state().amount(CrapsSolo::Bet::Place4)==25&&w2.localStack()==975);
+ tap({.enter=true});assert(!expanded.active()&&expanded.busy());tap({.enter=true});assert(expanded.active());
+ next={2,2};tap({.roll=true});assert(!expanded.state().point()&&w2.localStack()==1020);
+ next={3,3};tap({.roll=true});assert(expanded.state().come(6)==0&&w2.localStack()==1030);
+ tap({.remove=true});assert(w2.localStack()==1055&&!expanded.state().hasWagers());
+ tap({.enter=true});assert(!expanded.active()&&!expanded.busy()&&w2.prizes.value==17);
  std::cout<<"Craps solo standing controls PASS: neutral entry and release, edge-only actions, ambiguous key rejection, point lock, leave/resume escrow, wrong stand leave, exact win and push, unchanged tickets\n";
 }

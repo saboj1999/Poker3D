@@ -178,6 +178,16 @@ public:
 #endif
         engine_.screenHud().set(std::move(key),{std::move(text),anchor,x,y});
     }
+    // Opt-in only, used by the regular Craps play view. Larger glyphs and
+    // real corner inset; ordinary HUD/trackers retain their exact prior layout.
+    void setGameText(std::string key,std::string text,HudAnchor anchor,float x,float y,float fontScale) {
+        set(key,std::move(text),anchor,x,y);
+#ifdef POKER3D_SCREEN_SPRITES
+        for(auto& line:lines_)if(line.key==key&&line.gameFontScale!=fontScale){line.gameFontScale=fontScale;dirty_=true;break;}
+#else
+        (void)fontScale;
+#endif
+    }
     // Tracker-only stable panel width and centered rows. Never changes
     // ordinary wallet, action, interaction, or waypoint HUD presentation.
     void setTracker(std::string key,std::string text,HudAnchor anchor,float x,float y,Tone tone=Tone::Normal) {
@@ -253,6 +263,19 @@ public:
             if(line.panel && decoReady()){drawPanel(line,*line.panel,width,height);continue;}
             const auto prefix=line.icon==Icon::None?0.f:iconPrefix;
             auto b=HudStyleLayout::box(line.text,line.anchor,line.x,line.y,width,height,prefix,decoReady(),line.trackerCentered?328.f:(prefix>0&&decoReady()?walletBadgeWidth:0.f));
+            const bool game=line.gameFontScale>0.f;
+            const float font=game?line.gameFontScale:1.f;
+            const float paddingX=game?24.f:padX,paddingY=game?24.f:padY;
+            if(game){
+                float longest=0.f,a=0.f;unsigned rows=1;
+                for(char c:line.text){if(c=='\n'){longest=std::max(longest,a);a=0;++rows;}else a+=advance(c,decoReady());}
+                longest=std::max(longest,a);
+                const float dw=2*paddingX+longest*font,dh=2*paddingY+(glyphHeight+lineAdvance*(rows-1))*font;
+                const float sc=std::min({1.f,width/1280.f,height/900.f,width/dw,height/dh});
+                float xx=line.x*sc,yy=line.y*sc;
+                if(line.anchor==HudAnchor::BottomLeft) yy+=height-dh*sc;
+                b={std::clamp(xx,0.f,std::max(0.f,width-dw*sc)),std::clamp(yy,0.f,std::max(0.f,height-dh*sc)),dw*sc,dh*sc,sc};
+            }
             if(line.waypoint) {
                 const auto mark=*line.waypoint;
                 const auto fitted=HudStyleLayout::waypointBox(b,mark.x,mark.y,mark.scale,width,height);
@@ -288,8 +311,9 @@ public:
                     stamp(line,96,b.x+inset,b.y+inset,b.w-2*inset,b.h-2*inset);
                 }
             }
-            const auto y0=b.y+padY*b.scale;
-            const auto x0=b.x+padX*b.scale;
+            const auto y0=b.y+paddingY*b.scale;
+            const auto x0=b.x+paddingX*b.scale;
+            const float inkScale=b.scale*font;
             if(line.icon!=Icon::None) drawIcon(line,x0,y0,b.scale);
             auto rowX=[&](size_t start){
                 if(!line.trackerCentered)return x0+prefix*b.scale;
@@ -300,20 +324,20 @@ public:
             float x=rowX(0),y=y0;
             for(size_t i=0;i<line.text.size();++i) {
                 uint8_t c=static_cast<uint8_t>(line.text[i]);
-                if(c=='\n') { x=rowX(i+1); y+=lineAdvance*b.scale; continue; }
+                if(c=='\n') { x=rowX(i+1); y+=lineAdvance*inkScale; continue; }
                 if(c!=' ') {
                     if(decoReady()) {
                         const auto tex=DecoHudArt::inkGlyph(c,tone);
-                        textured(line,decoGlyphs_,x,y+DecoHudArt::opticalY*b.scale,DecoHudArt::inkWidth(c)*b.scale,glyphHeight*b.scale,
+                        textured(line,decoGlyphs_,x,y+DecoHudArt::opticalY*inkScale,DecoHudArt::inkWidth(c)*inkScale,glyphHeight*inkScale,
                                  tex.u,tex.v,tex.u1,tex.v1);
                     } else {
                         if(c=='|') c='/';
                         if(c>='a' && c<='z') c-=32;
                         if(c<32 || c>95) c='?';
-                        stamp(line,c-32,x,y,glyphWidth*b.scale,glyphHeight*b.scale,glyphTone);
+                        stamp(line,c-32,x,y,glyphWidth*inkScale,glyphHeight*inkScale,glyphTone);
                     }
                 }
-                x+=advance(static_cast<char>(c),decoReady())*b.scale;
+                x+=advance(static_cast<char>(c),decoReady())*inkScale;
             }
         }
 #else
@@ -326,7 +350,7 @@ private:
     struct Fade {TableHudFade state;bool required=false; double lifetime=TableHudFade::holdSeconds+TableHudFade::fadeSeconds;unsigned step=4;};
     std::map<std::string,Fade> fades_;
 #ifdef POKER3D_SCREEN_SPRITES
-    struct Line { std::string key,text; HudAnchor anchor; float x,y; Tone tone; Icon icon; size_t count; unsigned coverage=4; std::optional<Panel> panel={}; std::optional<Waypoint> waypoint={}; bool trackerCentered=false; };
+    struct Line { std::string key,text; HudAnchor anchor; float x,y; Tone tone; Icon icon; size_t count; unsigned coverage=4; std::optional<Panel> panel={}; std::optional<Waypoint> waypoint={}; bool trackerCentered=false; float gameFontScale=0.f; };
     std::vector<Line> lines_;
     uint32_t atlas_=INVALID_ID;
     uint32_t inventoryAtlas_=INVALID_ID;

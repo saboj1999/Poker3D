@@ -25,13 +25,23 @@ int main(int argc,char**argv){
  step({.enter=true});step();step({.pass=true});step();step({.roll=true});
  struct Sample{std::string name;CrapsSoloHud::Text text;int balance;};
  std::vector<Sample> sample;
- auto record=[&](std::string name){sample.push_back({std::move(name),CrapsSoloHud::active(station.state(),station.amount(),station.notice()),owner.chips});};
- record("point");assert(sample.back().text.status.find("POINT 4")!=std::string::npos&&sample.back().text.status.find("Dice 2 + 2 = 4")!=std::string::npos&&sample.back().text.status.find("PASS 5 | DON'T 0")!=std::string::npos);
+ auto record=[&](std::string name){sample.push_back({std::move(name),CrapsSoloHud::active(station.state(),station.amount(),station.notice(),station.selected()),owner.chips});};
+ record("point");assert(sample.back().text.status.find("POINT 4")!=std::string::npos&&sample.back().text.status.find("Dice 2 + 2 = 4")!=std::string::npos&&sample.back().text.status.find("LIVE CHIPS 5")!=std::string::npos && sample.back().text.selection.find("Held 5")!=std::string::npos);
  step();step({.roll=true});record("win");assert(sample.back().text.status.find("Win +5")!=std::string::npos);
  step();step({.pass=true});step();dice={1,1};step({.roll=true});record("loss");assert(sample.back().text.status.find("Loss -5")!=std::string::npos);
  step();step({.dont=true});step();dice={6,6};step({.roll=true});record("push");assert(sample.back().text.status.find("Even / push")!=std::string::npos);
+ // Actual rule-state samples for the new menu; all rendered by same code.
+ CrapsSolo::Rules rich;CrapsRound::Ledger ledger{};ledger[0]={1,500000,0,true};
+ using B=CrapsSolo::Bet;using S=CrapsRound::Status;
+ auto add=[&](B b,unsigned chip){assert(rich.placeBet(rich.version(),0,1,b,chip,ledger)==S::Applied);};
+ auto roll=[&](D d){assert(rich.hostRoll(rich.version(),d,ledger)==S::Applied);};
+ auto rec=[&](std::string name,B b,std::string notice){sample.push_back({std::move(name),CrapsSoloHud::active(rich,5000,notice,b),static_cast<int>(ledger[0].chips)});};
+ add(B::Pass,5000);roll({2,2});add(B::Come,1000);roll({3,3});add(B::ComeOdds6,1000);
+ add(B::Field,5000);add(B::Place6,5000);
+ rec("field",B::Field,"Confirmed");rec("place",B::Place6,"Confirmed");rec("comeodds",B::ComeOdds6,"Confirmed");
+ roll({3,3});rec("richwin",B::Place6,"Win +"+std::to_string(rich.report().net));
  unsigned checks=0;
- for(auto [w,h]:{std::pair{1920,1080},std::pair{1280,720},std::pair{720,960}})for(const auto& state:sample){
+ for(auto [w,h]:{std::pair{1920,1080},std::pair{1280,720},std::pair{720,960},std::pair{1024,768},std::pair{2560,1080},std::pair{800,600}})for(const auto& state:sample){
   Caldera::Engine::Engine e;NeutralHud hud(e);LocalWallet wallet;WalletHud money(hud,wallet);
   money.refreshBalances(5000,state.balance,17,true);
   // Actual game-tracker panel treatment and current right-side slot layout.
@@ -48,7 +58,7 @@ int main(int argc,char**argv){
   // top y=height-80 scaled. Include hint under slots.
   const float hw=(53.f+66.f*4)*scale;
   Box hotbar{(w-hw)*.5f,h-80*scale,(w+hw)*.5f,float(h)};
-  for(auto key:{"craps.status","craps.controls"}){
+  for(auto key:{"craps.status","craps.selection","craps.controls"}){
    assert(groups.count(key));assert(!groups[key].overlaps(hotbar));
    for(auto [other,b]:groups)if(other!=key)assert(!groups[key].overlaps(b));
   }

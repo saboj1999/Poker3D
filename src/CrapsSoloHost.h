@@ -1,5 +1,5 @@
 #pragma once
-#include "CrapsRound.h"
+#include "CrapsSoloRules.h"
 #include <utility>
 
 namespace Poker3D::CrapsSolo {
@@ -9,7 +9,7 @@ namespace Poker3D::CrapsSolo {
 template<class WalletOwner>
 class Host {
     WalletOwner& wallet_;
-    CrapsRound::Round round_;
+    Rules round_;
     bool standing_{};
     using Status=CrapsRound::Status;
     template<class Action>
@@ -37,10 +37,18 @@ public:
     void leave(){standing_=false;} // unresolved stake remains; app blocks new game
     bool busy()const{return standing_||round_.reservedGross(0)!=0;}
     std::uint64_t reservedGross()const{return round_.reservedGross(0);}
-    const CrapsRound::Round& state()const{return round_;}
+    const Rules& state()const{return round_;}
     Status place(CrapsRound::Version v,CrapsRound::Side side,unsigned amount,bool eligible,std::uint64_t otherGross){
         if(!standing_||!eligible)return Status::Unavailable;
         return change(otherGross,true,[&](auto& r,auto& l){return r.place(v,0,1,side,amount,l);});
+    }
+    Status placeBet(CrapsRound::Version v,Bet bet,unsigned amount,bool eligible,std::uint64_t otherGross){
+        if(!standing_||!eligible)return Status::Unavailable;
+        return change(otherGross,true,[&](auto& r,auto& l){return r.placeBet(v,0,1,bet,amount,l);});
+    }
+    Status takeDown(CrapsRound::Version v,Bet bet,bool eligible,std::uint64_t otherGross){
+        if(!standing_||!eligible)return Status::Unavailable;
+        return change(otherGross,true,[&](auto& r,auto& l){return r.takeDown(v,bet,l);});
     }
     Status undo(CrapsRound::Version v,bool eligible,std::uint64_t otherGross){
         if(!standing_||!eligible)return Status::Unavailable;
