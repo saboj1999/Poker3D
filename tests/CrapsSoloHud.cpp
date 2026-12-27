@@ -1,0 +1,65 @@
+#define POKER3D_SCREEN_HUD 1
+#define POKER3D_SCREEN_SPRITES 1
+#include "CrapsSoloHud.h"
+#include "CrapsSoloStation.h"
+#include "WalletHud.h"
+#include <cassert>
+#include <iostream>
+#include <string_view>
+#include <fstream>
+#include <map>
+using namespace Poker3D;
+struct Wallet{
+ struct Prize{int tickets(){return 17;}} prize;
+ int chips=1000;int localStack()const{return chips;}
+ bool handActive()const{return false;}
+ Prize& soloPrizes(){return prize;}
+ bool applyRouletteBalance(int n,int t){if(t!=17)return false;chips=n;return true;}
+};
+struct Box{float x=1e9f,y=1e9f,r=-1e9f,b=-1e9f; bool overlaps(Box q)const{return x<q.r && r>q.x && y<q.b && b>q.y;}};
+int main(int argc,char**argv){
+ Wallet owner;CrapsSolo::Station station(owner);
+ using K=CrapsSolo::Keys;using D=CrapsRound::Dice;
+ D dice{2,2};
+ auto step=[&](K k={}){station.update(k,true,0,true,0,[&]{return dice;});};
+ step({.enter=true});step();step({.pass=true});step();step({.roll=true});
+ struct Sample{std::string name;CrapsSoloHud::Text text;int balance;};
+ std::vector<Sample> sample;
+ auto record=[&](std::string name){sample.push_back({std::move(name),CrapsSoloHud::active(station.state(),station.amount(),station.notice()),owner.chips});};
+ record("point");assert(sample.back().text.status.find("POINT 4")!=std::string::npos&&sample.back().text.status.find("Dice 2 + 2 = 4")!=std::string::npos&&sample.back().text.status.find("PASS 5 | DON'T 0")!=std::string::npos);
+ step();step({.roll=true});record("win");assert(sample.back().text.status.find("Win +5")!=std::string::npos);
+ step();step({.pass=true});step();dice={1,1};step({.roll=true});record("loss");assert(sample.back().text.status.find("Loss -5")!=std::string::npos);
+ step();step({.dont=true});step();dice={6,6};step({.roll=true});record("push");assert(sample.back().text.status.find("Even / push")!=std::string::npos);
+ unsigned checks=0;
+ for(auto [w,h]:{std::pair{1920,1080},std::pair{1280,720},std::pair{720,960}})for(const auto& state:sample){
+  Caldera::Engine::Engine e;NeutralHud hud(e);LocalWallet wallet;WalletHud money(hud,wallet);
+  money.refreshBalances(5000,state.balance,17,true);
+  // Actual game-tracker panel treatment and current right-side slot layout.
+  hud.setTracker("tracker.zero","Prior game ended\nResult confirmed",HudAnchor::TopRight,-18,350);
+  hud.setTracker("tracker.one","Prior game ended\nResult confirmed",HudAnchor::TopRight,-358,350);
+  CrapsSoloHud::draw(hud,true,false,true,state.text);hud.draw(w,h);
+  std::map<std::string,Box> groups;
+  for(const auto& [k,s]:e.s.sprites){
+   assert(s.x>=0&&s.y>=0&&s.x+s.w<=w+.01&&s.y+s.h<=h+.01);
+   auto& b=groups[k.substr(0,k.find(".styled."))];b.x=std::min(b.x,s.x);b.y=std::min(b.y,s.y);b.r=std::max(b.r,s.x+s.w);b.b=std::max(b.b,s.y+s.h);
+  }
+  const auto scale=HudViewport::scale(w,h);
+  // Exact InventoryReference::drawHotbar extent: 5 slots, 53 side, 66 step,
+  // top y=height-80 scaled. Include hint under slots.
+  const float hw=(53.f+66.f*4)*scale;
+  Box hotbar{(w-hw)*.5f,h-80*scale,(w+hw)*.5f,float(h)};
+  for(auto key:{"craps.status","craps.controls"}){
+   assert(groups.count(key));assert(!groups[key].overlaps(hotbar));
+   for(auto [other,b]:groups)if(other!=key)assert(!groups[key].overlaps(b));
+  }
+  if(argc>1){
+   std::ofstream out(std::string(argv[1])+"/"+state.name+"-"+std::to_string(w)+".tsv");
+   for(const auto& [k,s]:e.s.sprites){std::string texture;for(auto [name,id]:e.textures)if(id==s.tex)texture=name;
+    out<<k<<"\t"<<texture<<"\t"<<s.x<<"\t"<<s.y<<"\t"<<s.w<<"\t"<<s.h<<"\t"<<s.u<<"\t"<<s.v<<"\t"<<s.u1<<"\t"<<s.v1<<"\n";}
+  }
+  CrapsSoloHud::draw(hud,false,false,false,{});hud.draw(w,h);
+  for(auto [k,s]:e.s.sprites)assert(!k.starts_with("craps."));
+  ++checks;
+ }
+ std::cout<<"Craps exact source NeutralHud: "<<checks<<" state/viewports, live point pair and line wagers, exact win/loss/push, no overlap with wallet, tracker or hotbar, complete removal\n";
+}

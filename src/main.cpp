@@ -33,6 +33,7 @@
 #include "CrapsSoloStation.h"
 #include "CrapsStandLayout.h"
 #include "CrapsDiceVisual.h"
+#include "CrapsSoloHud.h"
 #include "RoulettePlacement.h"
 #include "RouletteSeatPose.h"
 #include "RouletteBettingPreview.h"
@@ -599,7 +600,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         addStaticBox(body,box.center,box.half);
                     }
                     crapsPreview=true;
-                    std::cout<<"Regular Craps v003: East South scenery only (no playable station).\n";
+                    std::cout<<"Regular Craps v003: East South art and collision loaded.\n";
                 }
             }
             unsigned vipCount=0,vipBoxes=0;
@@ -1408,6 +1409,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             }
         }
         if(crapsSoloSmoke && !crapsSolo)throw std::runtime_error("Craps solo smoke requires full original assets and dice meshes");
+        if(crapsPreview)std::cout<<(crapsSolo?"Regular Craps: opted-in solo station ready.":"Regular Craps: scenery only (solo mode not enabled).")<<"\n";
         const int crapsFixtureChips=crapsSoloSmoke?holdem->localStack():0;
         const int crapsFixtureTickets=crapsSoloSmoke?holdem->soloPrizes().tickets():0;
         bool crapsFixturePassed=false;
@@ -3238,6 +3240,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
         std::array<SoloRouletteTable,Roulette::tableCount> rouletteSolo;
         std::mt19937 rouletteRandom(std::random_device{}());
+        std::optional<std::mt19937> crapsRandom;
+        if(crapsSolo)crapsRandom.emplace(std::random_device{}());
         const auto rouletteStartTime=std::chrono::steady_clock::now();
         if(rouletteSmoke) {
             walk.eye=Roulette::localToWorld(rouletteSeats[1],rouletteSecondSmoke?1u:0u)+glm::vec3(0,1.464f,.54f);
@@ -4673,8 +4677,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     keyDown(GLFW_KEY_P),keyDown(GLFW_KEY_O),keyDown(GLFW_KEY_BACKSPACE),keyDown(GLFW_KEY_ENTER)},
                     permitted,near,aimed,0,[&]{if(crapsSoloSmoke)return Poker3D::CrapsRound::Dice{2,2};
                         std::uniform_int_distribution<unsigned> d(1,6);
-                        return Poker3D::CrapsRound::Dice{static_cast<std::uint8_t>(d(rouletteRandom)),
-                                                       static_cast<std::uint8_t>(d(rouletteRandom))};});
+                        return Poker3D::CrapsRound::Dice{static_cast<std::uint8_t>(d(*crapsRandom)),
+                                                       static_cast<std::uint8_t>(d(*crapsRandom))};});
                 crapsBusy=crapsSolo->busy();
                 crapsCapture=wasActive || crapsSolo->consumeEnter();
                 boothWasOpen|=crapsCapture;
@@ -4694,9 +4698,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                             throw std::runtime_error("Craps smoke did not present exact source dice");
                         crapsFixturePassed=true;}
                 }
-                using A=Caldera::Engine::HudAnchor;
                 const auto& round=crapsSolo->state();
-                const auto stake=*round.stake(0);
                 // Exact authoritative last dice, presented as nonphysical
                 // geometry on the felt. No separate visual random draw.
                 const auto shown=round.lastDice();
@@ -4711,23 +4713,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         crapsDiceValues[i]=values[i];
                     }
                 }
-                if(crapsSolo->active()) {
-                    const auto dice=round.lastDice();
-                    std::string outcome=dice.valid() ? "Dice "+std::to_string(dice.first)+" + "+
-                        std::to_string(dice.second)+" = "+std::to_string(dice.total()) : "Awaiting roll";
-                    roomHud.set("craps.status","CRAPS | "+std::string(round.point()?"POINT "+std::to_string(round.point()):"POINT OFF")+
-                        "\n"+outcome+" | PASS "+std::to_string(stake.pass)+" | DON'T "+std::to_string(stake.dont)+
-                        "\n"+crapsSolo->notice(),A::TopLeft,24.f,64.f);
-                    roomHud.set("craps.controls",round.point()?
-                        "ENTER Roll again | E / ESC Leave":
-                        "UP/DOWN Chip "+std::to_string(crapsSolo->amount())+
-                        " | P Pass | O Don't\nBACKSPACE Undo | ENTER Roll | E Leave",A::BottomLeft,24.f,-160.f);
-                    roomHud.remove("craps.prompt");roomHud.remove("craps.away");
-                } else {
-                    roomHud.remove("craps.status");roomHud.remove("craps.controls");
-                    roomHud.set("craps.prompt",permitted&&near&&aimed?"E: Play Craps":"",A::Center,0.f,130.f);
-                    roomHud.set("craps.away",crapsBusy?"Craps round pending | Return to table to finish":"",A::TopLeft,24.f,104.f);
-                }
+                Poker3D::CrapsSoloHud::draw(roomHud,crapsSolo->active(),permitted&&near&&aimed,crapsBusy,
+                    Poker3D::CrapsSoloHud::active(round,crapsSolo->amount(),crapsSolo->notice()));
             }
             const bool cardStakeBlocked=rouletteWalletBusy || ownPokerEscrow || crapsBusy;
             const bool slotStakeBlocked=cardStakeBlocked || otherCardEscrow;

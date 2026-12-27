@@ -43,3 +43,5 @@ for t in CrapsRound CrapsRoomHost CrapsSoloHost CrapsStandLayout CrapsPreview Cr
 done
 ```
 All seven passed against 0e9f5e11 plus this candidate, including 252 dice/point combinations, actual room adapter, source stand/collision clearance, neutral inputs, retained escrow, exact settlement, unchanged tickets and 36 visual face witnesses. Native matching SDK compile/render and independent review of reciprocal main-path admission and UI placement are required before GPR. Shared host adapter is still not connected to Steam, and Bubble is explicitly separate, not an alias of this table.
+
+Independent review correction: optional activation now fails closed without the HUD SDK; reciprocal booleans are neutral outside that conditional. Exact source HUD proof uses `tests/CrapsSoloHud.cpp` against the retained renderer stub and existing Deco atlas, four round states at 1920×1080, 1280×720, and 720×960, verifies bounds and separation from the actual wallet, tracker-style rows and hotbar reservation. Dice RNG has its own local engine, separate from roulette. No native run claimed.
