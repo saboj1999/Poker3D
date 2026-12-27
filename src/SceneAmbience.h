@@ -10,9 +10,9 @@ namespace Poker3D::SceneAmbience {
 enum class Scene : std::uint8_t { Silent, Hall, Night };
 enum class Level : std::uint8_t { Off, Quiet, Standard };
 constexpr Level parse(std::string_view setting) {
-    if(setting=="off") return Level::Off;
+    if(setting=="quiet") return Level::Quiet;
     if(setting=="standard") return Level::Standard;
-    return Level::Quiet;
+    return Level::Off;
 }
 constexpr Scene select(bool casino,bool outdoor) {
     return !casino?Scene::Silent:outdoor?Scene::Night:Scene::Hall;

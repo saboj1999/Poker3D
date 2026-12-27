@@ -783,7 +783,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         std::array<WheelSound::Trace,WheelSound::wheelCount> wheelSoundTrace;
         namespace Ambience=Poker3D::SceneAmbience;
         const char* ambienceEnv=std::getenv("POKER3D_AMBIENCE");
-        WheelSound::Player wheelFoley(Ambience::parse(ambienceEnv?ambienceEnv:"quiet"));
+        WheelSound::Player wheelFoley(Ambience::parse(ambienceEnv?ambienceEnv:"off"));
         Ambience::Envelope smokeAmbience;
         unsigned smokeAmbienceMask=0;
         const auto clearWheelFoley=[&]{

@@ -69,7 +69,7 @@ recordings. They are optional 24 kHz, 16-bit mono PCM loops. The game fades
 between the actual casino scenes over 650 ms, independently of jukebox
 streams, wheel effects, and other game cues.
 
-Set the process environment variable POKER3D_AMBIENCE to off, quiet (default),
+Set the process environment variable POKER3D_AMBIENCE to off (default), quiet,
 or standard before starting Poker3D. Windows example:
     $env:POKER3D_AMBIENCE = 'off'
     .\Poker3D.exe

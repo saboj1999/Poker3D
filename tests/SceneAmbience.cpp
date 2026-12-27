@@ -8,7 +8,7 @@ int main() {
     namespace A=Poker3D::SceneAmbience;
     using S=A::Scene;using L=A::Level;
     static_assert(A::parse("off")==L::Off && A::parse("quiet")==L::Quiet &&
-                  A::parse("standard")==L::Standard && A::parse("")==L::Quiet && A::parse("bad")==L::Quiet);
+                  A::parse("standard")==L::Standard && A::parse("")==L::Off && A::parse("bad")==L::Off);
     static_assert(A::select(false,true)==S::Silent && A::select(true,false)==S::Hall && A::select(true,true)==S::Night);
     A::Envelope envelope;
     envelope.aim(S::Night,L::Quiet);
