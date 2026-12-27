@@ -36,6 +36,14 @@ struct World {
 };
 namespace Poker3D {
 struct PlayerDeathFixture {
+    static bool equipNeutralDuck(OnlineItemRoom& host,Link& link,unsigned slot) {
+        const auto player=link.authenticatedPeer(slot);
+        const auto duck=host.authority_->grantItem(player,"rubber-duck");
+        if(!duck) return false;
+        for(unsigned i=0;i<PrizeSession::slotCount;++i)
+            if(host.authority_->hotbarId(player,i)==duck) return host.authority_->selectSlot(player,i);
+        return false;
+    }
     template<class Cue> static void confirmed(OnlineItemRoom& host,Link& link,unsigned slot,Cue cue) {
         // Synthetic already-confirmed zero health. No item actions, hit
         // detection, projectiles, or damage calculations are run in this test.
@@ -54,6 +62,7 @@ int main(){
         link.sent[1].clear();
     };
     host.tick(link,world,.05f,40,40,0,{},hc);deliver();
+    assert(PlayerDeathFixture::equipNeutralDuck(host,link,1) && host.publicEquipped(link,1)==Net::EquippedVisual::RubberDuck);
     PlayerDeathFixture::confirmed(host,link,1,hc);deliver();
     assert(host.down(1)&&!host.down(2)&&hostEvents.size()==1);
     assert(guestEvents==hostEvents && guestEvents[0].hp==0 && guestEvents[0].actor==1);
@@ -80,6 +89,9 @@ int main(){
     open=true;
     const auto accepted=send(token,1);
     assert(link.placed==1 && !host.down(1) && guestEvents.back().effect==Effect::Respawn);
+    assert(link.poses()[1].equipped==Net::EquippedVisual::RubberDuck);
+    Net::Room restored{};
+    assert(Net::decodeRoom(Net::encodeRoom(link.poses()),restored) && restored[1].equipped==Net::EquippedVisual::RubberDuck);
     assert(guestEvents.back().point==(std::array<float,3>{xyz.x,xyz.y,xyz.z}));
     assert(host.fromPeer(link,world,1,accepted,40,40,0,{},hc));send(token,1);
     assert(link.placed==1);

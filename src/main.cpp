@@ -1525,6 +1525,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
             roomHud.set("prize.gag","Pffft!",Caldera::Engine::HudAnchor::Center,0.f,95.f);
         };
         ItemVisual heldItem;
+        const auto resetHeldModelCache=[](ItemVisual& item) {
+            if(item.object) item.object->destroy();
+            if(item.trim) item.trim->destroy();
+            item={};
+        };
         std::array<Poker3D::CosmeticProps::Clock::time_point,Poker3D::Net::capacity> houseAccentStarted{};
         struct OrdinaryAccent {Poker3D::PrizeKind kind=Poker3D::PrizeKind::Count;Poker3D::CosmeticProps::Clock::time_point at{};};
         std::array<OrdinaryAccent,Poker3D::Net::capacity> ordinaryAccent{};
@@ -1663,6 +1668,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
             }
             else if(event.effect==Effect::Respawn) {
                 avatars.clearFloorFall(event.actor);
+                if(event.actor<remoteHeldItems.size() && event.actor!=localSlot) {
+                    avatars.resetHeldPresentationAfterRespawn(event.actor);
+                    resetHeldModelCache(remoteHeldItems[event.actor]);
+                }
                 if(event.actor==localSlot && death.finish(event.item.id))
                     respawning=Death::Spawn{{event.point[0],event.point[1],event.point[2]},
                         event.scene==Poker3D::Net::PoseScene::Interior};
@@ -1902,7 +1911,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
         const auto drawRemoteHeldItems=[&](const Poker3D::Net::Room* poses) {
             for(unsigned slot=0;slot<remoteHeldItems.size();++slot) {
                 const auto visual=Poker3D::Net::remoteEquipped(poses,slot,localSlot);
-                const auto kind=avatars.propReleased(slot)?PrizeKind::Count:Poker3D::Net::kindFor(visual);
+                const auto kind=!avatars.heldPresentationReady(slot) || avatars.propReleased(slot)?
+                    PrizeKind::Count:Poker3D::Net::kindFor(visual);
                 const auto& palm=avatars.heldItemSocket(slot);
                 presentItem(remoteHeldItems[slot],kind,ordinaryItemPose(palm,slot,kind),true,hammerHeadScale(slot));
             }
@@ -1920,6 +1930,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
 #endif
         const auto drawHeldInventory=[&](bool show) {
+            show=show && avatars.heldPresentationReady(localSlot);
             const auto* item=show && holdem ? holdem->soloPrizes().inventory().held(Poker3D::SoloPrizes::localPlayer):nullptr;
 #ifdef POKER3D_STEAM_PLAYTEST
             if(show && !holdem) item=onlineItems.held(0);
@@ -3111,6 +3122,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
             // avatar is placed back in the public aisle, not another chair.
             vitals.respawn();partyToys.restoreHealth(0);
             avatars.clearFloorFall(localSlot);
+            avatars.resetHeldPresentationAfterRespawn(localSlot);
+            resetHeldModelCache(heldItem);
             seated=false;pendingSeat.reset();seatWait=seatNoticeTime=0.f;
             rouletteSeat=-1;rouletteMenu=false;rouletteJustSat=false;
             rouletteBlend=0.f;rouletteCinematic={};rouletteBets={};
@@ -3190,6 +3203,22 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 [](auto){return false;});
             if(!spawn) throw std::runtime_error("No valid bar-front spawn in the casino collision scene");
             camera.position=spawn->feet+glm::vec3(0,1.464f,2.f);camera.yaw=-90.f;camera.pitch=0;camera.updateVectors();
+            if(!holdem) throw std::runtime_error("Respawn cosmetic fixture needs solo inventory");
+            constexpr auto player=Poker3D::SoloPrizes::localPlayer;
+            auto& inventory=holdem->soloPrizes().itemAuthority();
+            const auto duck=inventory.grantItem(player,"rubber-duck");
+            std::optional<unsigned> duckSlot;
+            for(unsigned i=0;i<Poker3D::PrizeSession::slotCount;++i)
+                if(inventory.hotbarId(player,i)==duck) duckSlot=i;
+            if(!duck || !duckSlot || !inventory.selectSlot(player,*duckSlot))
+                throw std::runtime_error("Could not select neutral held prop for respawn fixture");
+            avatars.setItemHeld(localSlot,true);
+            const auto oldFeet=spawn->feet+glm::vec3(1.f,0.f,1.f);
+            avatars.advance(.05f,false,oldFeet,0.f,Poker3D::Motion::Idle,0.f,0.f,localSlot);
+            drawHeldInventory(true);
+            if(!heldItem.object || !heldItem.object->hasModel())
+                throw std::runtime_error("Missing authored neutral held mesh before respawn");
+            const auto oldGrip=heldItem.object->getModelMatrix()[3];
             observeHealth(0,1,Death::Cause::Other);
             unsigned deathSprites=0;
             for(unsigned i=0;i<18;++i) {
@@ -3207,7 +3236,44 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(!death.finish(1) || death.finish(1)) throw std::runtime_error("Matching respawn grant was not single-use");
             deathHud.input(native,false,false);deathHud.draw(native,death);
             applySpawn(*spawn);
+            drawHeldInventory(true);
+            if(heldItem.object || avatars.heldPresentationReady(localSlot) ||
+               inventory.selectedSlot(player)!=duckSlot || inventory.hotbarId(player,*duckSlot)!=duck)
+                throw std::runtime_error("Respawn changed selected item or reused stale hand/model");
+            avatars.setItemHeld(localSlot,true);
+            avatars.advance(.05f,false,spawn->feet,hostYaw,Poker3D::Motion::Idle,0.f,0.f,localSlot);
+            drawHeldInventory(true);
+            if(!heldItem.object || !heldItem.object->hasModel() || !heldItem.object->isRenderable() ||
+               glm::distance(glm::vec3(oldGrip),glm::vec3(heldItem.object->getModelMatrix()[3]))<.4f)
+                throw std::runtime_error("Selected authored duck did not rebind to the new local palm");
+#ifdef POKER3D_STEAM_PLAYTEST
+            Poker3D::Net::Room testPeers{};
+            testPeers[1]={oldFeet.x,oldFeet.y,oldFeet.z,0.f,0.f,0,true};
+            testPeers[1].equipped=Poker3D::Net::EquippedVisual::RubberDuck;
+            avatars.setItemHeld(1,true);
+            avatars.advance(.05f,false,spawn->feet,hostYaw,Poker3D::Motion::Idle,0.f,0.f,localSlot,&testPeers);
+            drawRemoteHeldItems(&testPeers);
+            if(!remoteHeldItems[1].object || !remoteHeldItems[1].object->hasModel())
+                throw std::runtime_error("Replica could not render an equipped neutral prop");
+            avatars.beginPropThrow(1,false);avatars.finishPropThrow(1,true);
+            if(!avatars.propReleased(1)) throw std::runtime_error("Could not stage stale replica presentation");
+            avatars.resetHeldPresentationAfterRespawn(1);
+            resetHeldModelCache(remoteHeldItems[1]);
+            drawRemoteHeldItems(&testPeers);
+            if(remoteHeldItems[1].object || avatars.propReleased(1))
+                throw std::runtime_error("Replica retained its corpse-era grip or release overlay");
+            testPeers[1].x=spawn->feet.x-1.f;testPeers[1].z=spawn->feet.z;
+            Poker3D::Net::Room received{};
+            if(!Poker3D::Net::decodeRoom(Poker3D::Net::encodeRoom(testPeers),received))
+                throw std::runtime_error("Respawn equipped replica packet did not round-trip");
+            avatars.advance(.05f,false,spawn->feet,hostYaw,Poker3D::Motion::Idle,0.f,0.f,localSlot,&received);
+            drawRemoteHeldItems(&received);
+            if(!remoteHeldItems[1].object || !remoteHeldItems[1].object->hasModel() ||
+               glm::distance(glm::vec3(remoteHeldItems[1].object->getModelMatrix()[3]),glm::vec3(avatars.heldItemSocket(1)[3]))>.15f)
+                throw std::runtime_error("Replica duck failed to rebind to its fresh palm");
+#endif
             engine->draw();
+            std::cout<<"Held respawn PASS: retained neutral selection, discarded stale grip, authored local and replica duck resolve on fresh pose.\n";
             if(vitals.health()!=100.f || vitals.stamina()!=100.f || walk.eye.x!=spawn->feet.x || walk.eye.z!=spawn->feet.z)
                 throw std::runtime_error("Respawn did not restore the player and move to the validated bar pad");
             std::cout<<"Death HUD PASS: explicit-only death, stale grant rejected, "<<deathSprites<<

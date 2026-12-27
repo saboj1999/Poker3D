@@ -112,7 +112,7 @@ public:
             auto& player = players[slot];
             if(isLocal || !peers) player.remoteBaseline=false;
             if (peers && !isLocal && !(*peers)[slot].active) {
-                player.remoteBaseline=false;
+                player.remoteBaseline=false;player.heldPresentationReady=false;
                 clearFloorFall(static_cast<unsigned>(slot));
                 if (player.visible) {
                     const auto hidden=glm::translate(glm::mat4(1.f),glm::vec3(0,-40,0));
@@ -315,7 +315,7 @@ public:
                 player.eyes[eye].setModelMatrix(player.zoomEyes.atSocket(poses[StickRig::HeadBone],eyeMounts[eye]));
             // Each held visual follows its own world palm, unaffected by head-only gaze.
             player.heldItemSocket=CarryPose::gripSocket(poses[CarryPose::dominantHand]);
-            player.heldItemFacing=heading;
+            player.heldItemFacing=heading;player.heldPresentationReady=true;
             if (isLocal) {
                 headPivot=glm::vec3(baseHead*glm::vec4(0,1.464f,0,1));
                 localViewSlot=slot;
@@ -331,6 +331,21 @@ public:
     void clearFloorFall(unsigned slot) {
         if(slot<players.size()) {players[slot].requestedFloor.reset();players[slot].fall.clear();}
     }
+    // A respawn is a presentation discontinuity, not an inventory command.
+    void resetHeldPresentationAfterRespawn(unsigned slot) {
+        if(slot>=players.size()) return;
+        auto& p=players[slot];
+        p.remoteBaseline=false;
+        p.heldPresentationReady=false;
+        p.holdWeight=p.holdTime=p.carryStance=0.f;
+        // Never replay a completed release at a new spawn. An unfinished
+        // authoritative prop action still owns its windup/timing.
+        p.propReleased=false;
+        if(!p.propWindup) {p.itemClip=-1;p.itemTime=0.f;}
+    }
+    bool heldPresentationReady(unsigned slot) const {
+        return slot<players.size() && players[slot].visible && players[slot].heldPresentationReady;
+    }
     bool floorFallActive(unsigned slot) const {return slot<players.size() && players[slot].fall.active();}
     float floorFallJointError(unsigned slot) const {return players.at(slot).fall.lengthError();}
     const auto& colliderGuides() const noexcept {return colliderGuides_;}
@@ -341,7 +356,7 @@ public:
             player.requestedFloor.reset();player.fall.clear();
             for(auto& part:player.parts) part.setModelMatrix(hidden);
             for(auto& eye:player.eyes) eye.setModelMatrix(hidden);
-            player.visible=false;player.remoteBaseline=false;
+            player.visible=false;player.remoteBaseline=false;player.heldPresentationReady=false;
             player.itemClip=-1;
             player.propWindup=player.releasePose=player.propReleased=false;
             player.petTime=0.f;
@@ -387,7 +402,7 @@ private:
         int itemClip=-1;
         float itemTime{}, holdTime{}, holdWeight{}, carryStance{};
         bool holdingItem=false, propWindup=false, releasePose=false, propReleased=false;
-        bool visible=true, remoteBaseline=false;
+        bool visible=true, remoteBaseline=false, heldPresentationReady=false;
         std::vector<Caldera::Engine::CalderaObject> parts, eyes;
     };
     std::array<Player,4> players;

@@ -179,8 +179,11 @@ class OnlineItemRoom {
             auto& life=lives_[slot];
             if(!life.active() || life.token!=r.item) return;
             const D token{life.token,1,PrizeKind::TestCube};
-            const auto pose=respawnPlacement_?respawnPlacement_(slot):std::nullopt;
+            auto pose=respawnPlacement_?respawnPlacement_(slot):std::nullopt;
             if constexpr(requires {room.hostRespawn(slot,Net::Pose{});}) {
+                // The spawn replaces movement and pose atomically. Compose
+                // the retained authoritative equipment before publishing it.
+                if(pose) pose->equipped=publicEquipped(room,slot);
                 if(pose && room.hostRespawn(slot,*pose)) {
                     life.finish(token.id);
                     toys_.restoreHealth(slot);
