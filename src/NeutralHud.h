@@ -100,7 +100,7 @@ public:
 #endif
     }
 #ifdef POKER3D_SCREEN_HUD
-    enum class PanelAnchor { TopLeft, TopCenter, BottomCenter, BottomRight, BottomCenterLow };
+    enum class PanelAnchor { TopLeft, TopCenter, BottomCenter, BottomRight, BottomCenterLow, PokerActionRow, PokerUtilityRow };
     struct PanelItem {
         std::string label, key;
         Tone tone=Tone::Normal;
@@ -138,7 +138,8 @@ public:
             p.anchor==PanelAnchor::BottomRight?HudAnchor::BottomRight:HudAnchor::Center;
         const auto x=p.anchor==PanelAnchor::TopLeft?28.f:p.anchor==PanelAnchor::BottomRight?-28.f:0.f;
         const auto y=p.anchor==PanelAnchor::TopLeft?50.f:p.anchor==PanelAnchor::BottomRight?-28.f:
-            p.anchor==PanelAnchor::BottomCenter?414.f:p.anchor==PanelAnchor::BottomCenterLow?480.f:-450.f;
+            p.anchor==PanelAnchor::BottomCenter?414.f:p.anchor==PanelAnchor::BottomCenterLow?480.f:
+            p.anchor==PanelAnchor::PokerActionRow?392.f:p.anchor==PanelAnchor::PokerUtilityRow?462.f:-450.f;
         set(std::move(key),std::move(text),anchor,x,y);
     }
     // Opt-in only: wallet, health, hotbar and required input remain independent.
@@ -343,13 +344,24 @@ private:
         combined+=gap*static_cast<float>(p.items.size()-1);
         const float w=std::max({p.minimumWidth,2.f*pad+combined,2.f*pad+labelWidth(p.header,.92f)});
         const float h=header?96.f:(p.anchor==PanelAnchor::TopCenter?49.f:56.f);
-        const float s=std::min({HudViewport::scale(width,height),width/(w+56.f),height/(h+56.f)});
+        const bool pokerRow=p.anchor==PanelAnchor::PokerActionRow || p.anchor==PanelAnchor::PokerUtilityRow;
+        // Only poker's short, separate rows may use the spare width of a wide
+        // or 720p viewport to keep text at 12 physical px when it fits.
+        // Both rows share the same vertical slot scale even if one unusually
+        // long label needs an extra horizontal fit.
+        const float rowScale=pokerRow?std::min({std::max(HudViewport::scale(width,height),.75f),
+            width/1100.f,height/232.f}):HudViewport::scale(width,height);
+        const float s=std::min({rowScale,width/(w+56.f),height/(h+56.f)});
         if(s<=0.f)return;
         float x=(float(width)-w*s)*.5f,y=50.f*s;
         if(p.anchor==PanelAnchor::TopLeft)x=28.f*s;
         if(p.anchor==PanelAnchor::BottomRight){x=float(width)-(w+28.f)*s;y=float(height)-(h+28.f)*s;}
         if(p.anchor==PanelAnchor::BottomCenter)y=float(height)-(h+96.f)*s;
         if(p.anchor==PanelAnchor::BottomCenterLow)y=float(height)-(h+28.f)*s;
+        // Only the two poker rows opt into these offsets; all other layouts
+        // and existing panel measurements stay byte-for-byte unchanged.
+        if(p.anchor==PanelAnchor::PokerActionRow)y=float(height)-118.f*rowScale-h*s;
+        if(p.anchor==PanelAnchor::PokerUtilityRow)y=float(height)-48.f*rowScale-h*s;
         const auto panelTile=[&](Tile tile,float xx,float yy,float ww,float hh){
             DecoHudArt::slice(tile,x+xx*s,y+yy*s,ww*s,hh*s,s,
                 [&](float a,float b,float c,float d,float u,float v,float u1,float v1){

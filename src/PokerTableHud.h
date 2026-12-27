@@ -32,13 +32,17 @@ inline void setPokerTableControls(NeutralHud& hud,std::string_view prefix,std::v
                                   bool hand,bool board,bool available=false,std::string idle={}) {
     using A=NeutralHud::PanelAnchor;
     const std::string key(prefix);
-    hud.remove(key+".views");
-    if(!available){hud.remove(key+".actions");return;}
+    if(!available){hud.remove(key+".actions");hud.remove(key+".views");return;}
+    // Keep the current status/legality separate from always-available views.
+    // Each panel is independently centered: no unkeyed status consumes the
+    // horizontal spacing of the H/K/I keycaps.
     if(actions.empty()&&!idle.empty()) actions.push_back({std::move(idle),{},NeutralHud::Tone::Muted});
-    if(hand)actions.push_back({"Hold: Hand","H",NeutralHud::Tone::Muted});
-    if(board)actions.push_back({"Hold: Board","K",NeutralHud::Tone::Muted});
-    actions.push_back({"Inventory","I",NeutralHud::Tone::Muted});
-    hud.setPanel(key+".actions",{A::BottomCenterLow,{},std::move(actions)});
+    hud.setPanel(key+".actions",{A::PokerActionRow,{},std::move(actions)});
+    std::vector<PokerHudItem> utilities;
+    if(hand)utilities.push_back({"Hold for hand","H",NeutralHud::Tone::Muted});
+    if(board)utilities.push_back({"Hold for board","K",NeutralHud::Tone::Muted});
+    utilities.push_back({"Inventory","I",NeutralHud::Tone::Muted});
+    hud.setPanel(key+".views",{A::PokerUtilityRow,{},std::move(utilities)});
 }
 inline void setPokerLeave(NeutralHud& hud,bool visible,bool queued) {
     if(!visible) {hud.remove("room.poker-leave"); return;}
