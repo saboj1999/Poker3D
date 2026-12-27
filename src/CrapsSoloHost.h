@@ -58,7 +58,7 @@ public:
     Status roll(CrapsRound::Version v,bool eligible,std::uint64_t otherGross,Draw&& draw){
         if(!standing_||!eligible)return Status::Unavailable;
         if(v!=round_.version())return Status::Stale;
-        if(!round_.hasWagers())return Status::Empty;
+        if(!round_.hasWagers()&&!round_.point())return Status::Empty;
         return change(otherGross,true,[&](auto& r,auto& l){return r.hostRoll(v,draw(),l);});
     }
     // Host/solo session shutdown only, not a player action during locked point.

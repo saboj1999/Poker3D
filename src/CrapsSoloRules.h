@@ -158,7 +158,11 @@ public:
  }
  Status hostRoll(Version expected,Dice d,Ledger& l){
     if(expected!=version_)return Status::Stale;
-    if(!d.valid())return Status::Invalid;if(!hasWagers())return Status::Empty;
+    if(!d.valid())return Status::Invalid;
+    // Field-only loss or take-down can leave an established point without
+    // escrow. An explicit free continuation may resolve that point; a wholly
+    // idle come-out still requires a bet. No automatic roll or payment.
+    if(!hasWagers()&&!point_)return Status::Empty;
     if(auto s=identity(l,false);s!=Status::Applied)return s;
     const auto main=CrapsRound::decide(point_,d);if(!main||!canBump(main->resolved()))return Status::Unavailable;
     if(!fits(l[0].chips,l[0].otherGross,reservedGross(0)))return Status::BalanceLimit;

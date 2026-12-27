@@ -85,6 +85,17 @@ int main(){
   assert(l[0].chips==chipLimit&&r.report().autoRemoved&&!r.hasWagers());}
  {Rules r;auto l=ledger();add(r,l,Bet::Pass);l[0].generation=99;const auto v=r.version();const auto before=l;
   assert(r.hostRoll(v,{3,4},l)==Status::GenerationMismatch&&l==before&&r.version()==v);}
+ // No-wager continuation of an established point only; no free idle
+ // come-out, no payout, no exposure, no fabricated reward.
+ {Rules r;auto l=ledger();assert(r.hostRoll(r.version(),sum(6),l)==Status::Empty);
+  add(r,l,Bet::Field);roll(r,l,sum(6));assert(r.point()==6&&!r.hasWagers()&&l[0].chips==995);
+  const auto before=l;roll(r,l,sum(5));assert(r.point()==6&&l==before&&!r.report().returned&&!r.report().net);
+  roll(r,l,sum(6));assert(!r.point()&&l==before&&!r.report().returned&&!r.report().net);
+  assert(r.hostRoll(r.version(),sum(7),l)==Status::Empty&&l==before);
+  add(r,l,Bet::DontPass);roll(r,l,sum(4));assert(r.takeDown(r.version(),Bet::DontPass,l)==Status::Applied);
+  assert(r.point()==4&&!r.hasWagers());roll(r,l,sum(7));assert(!r.point()&&l==before);
+  add(r,l,Bet::Place6,1);roll(r,l,sum(8));assert(r.takeDown(r.version(),Bet::Place6,l)==Status::Applied);
+  assert(r.point()==8&&!r.hasWagers());roll(r,l,sum(8));assert(!r.point()&&l==before);}
  // Deterministic randomized accounting: every operation must preserve cap,
  // exact debt position, and either complete or leave state/ledger/version intact.
  std::mt19937 rng(0x367);Rules r;auto l=ledger(500000);unsigned randomCases=0;

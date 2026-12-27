@@ -62,5 +62,18 @@ int main(){
  next={3,3};tap({.roll=true});assert(expanded.state().come(6)==0&&w2.localStack()==1030);
  tap({.remove=true});assert(w2.localStack()==1055&&!expanded.state().hasWagers());
  tap({.enter=true});assert(!expanded.active()&&!expanded.busy()&&w2.prizes.value==17);
+ // Field-only loss establishes a point; no wager is necessary to
+ // finish it, even after leave/reclaim. Idle come-out consumes no RNG.
+ Wallet w3;CrapsSolo::Station free(w3);D freeDice{3,3};unsigned freeDraws=0;
+ auto f=[&](K k={}){free.update(k,true,0,true,0,[&]{++freeDraws;return freeDice;});};
+ auto ftap=[&](K k){f();f(k);};
+ f({.enter=true});ftap({.roll=true});assert(!freeDraws);
+ ftap({.right=true});ftap({.right=true});ftap({.right=true});ftap({.place=true});ftap({.roll=true});
+ assert(freeDraws==1&&free.state().point()==6&&!free.state().hasWagers()&&w3.localStack()==995);
+ ftap({.enter=true});assert(!free.active()&&!free.busy());ftap({.enter=true});assert(free.active());
+ assert(free.notice()=="ENTER: free point roll");
+ freeDice={2,3};ftap({.roll=true});assert(free.state().point()==6&&freeDraws==2&&w3.localStack()==995);
+ freeDice={3,3};ftap({.roll=true});assert(free.state().point()==0&&freeDraws==3&&w3.localStack()==995&&free.notice()=="No bets settled");
+ ftap({.roll=true});assert(freeDraws==3&&w3.localStack()==995&&w3.prizes.value==17);
  std::cout<<"Craps solo standing controls PASS: neutral entry and release, edge-only actions, ambiguous key rejection, point lock, leave/resume escrow, wrong stand leave, exact win and push, unchanged tickets\n";
 }

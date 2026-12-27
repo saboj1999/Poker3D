@@ -40,6 +40,13 @@ int main(int argc,char**argv){
  add(B::Field,5000);add(B::Place6,5000);
  rec("field",B::Field,"Confirmed");rec("place",B::Place6,"Confirmed");rec("comeodds",B::ComeOdds6,"Confirmed");
  roll({3,3});rec("richwin",B::Place6,"Win +"+std::to_string(rich.report().net));
+ // Free continuation is clearly labeled with no pretend wager/payout.
+ CrapsSolo::Rules emptyPoint;CrapsRound::Ledger ep{};ep[0]={1,1000,0,true};
+ assert(emptyPoint.placeBet(emptyPoint.version(),0,1,B::Field,5,ep)==S::Applied);
+ assert(emptyPoint.hostRoll(emptyPoint.version(),{3,3},ep)==S::Applied);
+ auto freeText=CrapsSoloHud::active(emptyPoint,5,"ENTER: free point roll",B::Pass);
+ assert(freeText.controls.find("ENTER Free roll")!=std::string::npos&&freeText.selection.find("No chips at risk")!=std::string::npos);
+ sample.push_back({"freeroll",freeText,995});
  unsigned checks=0;
  for(auto [w,h]:{std::pair{1920,1080},std::pair{1280,720},std::pair{720,960},std::pair{1024,768},std::pair{2560,1080},std::pair{800,600}})for(const auto& state:sample){
   Caldera::Engine::Engine e;NeutralHud hud(e);LocalWallet wallet;WalletHud money(hud,wallet);

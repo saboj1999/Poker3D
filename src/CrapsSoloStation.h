@@ -59,7 +59,7 @@ public:
             if(permitted && near && *near<CrapsRound::seats && aimed && edge[0] && host_.claim(true)){
                 stand_=near;
                 enterFence_=true;
-                notice_=host_.reservedGross()?"Resume your earlier roll":"Choose a bet, then roll";
+                notice_=host_.reservedGross()?"Resume your earlier roll":host_.state().point()?"ENTER: free point roll":"Choose a bet, then roll";
             }
             return; // never place/roll on the claim frame
         }
@@ -89,7 +89,7 @@ public:
             if(r.net>0)notice_="Win +"+std::to_string(r.net);
             else if(r.net<0)notice_="Loss "+std::to_string(r.net);
             else if(r.resolvedStake||r.returned)notice_="Even / push";
-            else if(round.point())notice_="Point "+std::to_string(round.point())+" ON - roll again";
+            else if(round.point())notice_=round.hasWagers()?"Point "+std::to_string(round.point())+" ON - roll again":"ENTER: free point roll";
             else notice_="No bets settled";
             if(r.autoRemoved)notice_+="; cap: place down";
             options=round.menu();

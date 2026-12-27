@@ -23,7 +23,7 @@ inline Text active(const CrapsSolo::Rules& round,unsigned chip,const std::string
         "Held "+std::to_string(round.amount(bet));
     auto help=round.help(bet);
     if(bet==Bet::Field)help="2/12 pay 2:1\n3/4/9/10/11 pay 1:1";
-    else if(bet==Bet::Pass&&round.point())help="Point wins; 7 loses\nContract locked";
+    else if(bet==Bet::Pass&&round.point())help=round.hasWagers()?"Point wins; 7 loses\nContract locked":"ENTER: free point roll\nNo chips at risk";
     else if(bet==Bet::Come&&round.point())help="7/11 win; 2/3/12 lose\nOther point numbers travel";
     else if(bet==Bet::DontPass&&!round.point())help="2/3 win; 12 pushes\n7/11 lose";
     else help+="\n"+(round.removable(bet)?std::string("X takes this bet down"):std::string(" "));
@@ -31,7 +31,8 @@ inline Text active(const CrapsSolo::Rules& round,unsigned chip,const std::string
         "\n"+(round.allowed(bet)?"ADD "+std::to_string(std::uint64_t(chip)*round.unit(bet)):"BET LOCKED")+"  |  "+held+
         "\n"+help;
     return {status,selection,
-        "LEFT / RIGHT Bet   UP / DOWN Size\nB Place   X Take down   BACKSPACE Undo\nENTER Roll   E / ESC Leave"};
+        std::string("LEFT / RIGHT Bet   UP / DOWN Size\nB Place   X Take down   BACKSPACE Undo\n")+
+         (!round.hasWagers()&&round.point()?"ENTER Free roll   E / ESC Leave":"ENTER Roll   E / ESC Leave")};
 }
 #ifdef POKER3D_SCREEN_HUD
 inline void draw(NeutralHud& hud,bool standing,bool prompt,bool busy,const Text& text){
