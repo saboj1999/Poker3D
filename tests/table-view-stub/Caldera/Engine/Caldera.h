@@ -22,7 +22,14 @@ struct CalderaObject {
     void setTexture(unsigned texture) {(*pool)[id].texture=texture;}
     void destroy() {(*pool)[id].visible=false;}
 };
+struct ScreenSprite {unsigned texture;HudAnchor anchor;float x,y,w,h,u,v,u1,v1;};
+class ScreenSprites {
+public:
+    void set(std::string,ScreenSprite) {}
+    void remove(std::string_view) {}
+};
 class Engine {
+    ScreenSprites sprites_;
     ScreenHud hud_;
 public:
     std::vector<std::string> textures;
@@ -37,5 +44,7 @@ public:
         return {&objects,objects.size()-1};
     }
     ScreenHud& screenHud() {return hud_;}
+    ScreenSprites& screenSprites() {return sprites_;}
 };
 }
+using Caldera::Engine::HudAnchor;

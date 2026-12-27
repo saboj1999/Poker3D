@@ -2,6 +2,7 @@
 #include "SeatedGaze.h"
 #include "ZoomEyes.h"
 #include "CarryPose.h"
+#include "AvatarArticulation.h"
 
 #include <Caldera/Engine/Caldera.h>
 #include "PokerWire.h"
@@ -23,9 +24,11 @@ namespace Poker3D {
 // sampled rigid deltas for this scene preview; the separately exported GLB is skinned.
 enum class Motion { Idle, Walk, Run, Sit, Takeoff, Fall, Land };
 static_assert(static_cast<unsigned>(Motion::Sit)==Net::seatedPoseMotion);
+static_assert(AvatarArticulation::boneCount==StickRig::BoneCount);
 static_assert(std::size(StickRig::Clips) == 13, "Expected seven locomotion clips and six item clips");
 
 class AvatarPreview {
+    friend struct CapturedLookNativeSmoke;
 public:
     AvatarPreview(Caldera::Engine::Engine& engine, uint32_t eyeModel, uint32_t stoolModel, bool networked = false) {
         std::array<uint32_t, StickRig::PartCount> meshes{};
@@ -53,6 +56,30 @@ public:
 
     // These are cosmetic, per-avatar overlays. Simulation and networking own acceptance.
     void playItemThrow(unsigned slot, bool seated) { playItemClip(slot,seated ? 8 : 7); }
+    // The first fully extended frame immediately after the forward swing.
+    static constexpr float releaseTime(bool seated) { return (seated ? 5.f : 6.f)/StickRig::SampleRate; }
+    void beginPropThrow(unsigned slot, bool seated) {
+        if(slot>=players.size()) return;
+        playItemThrow(slot,seated);
+        players[slot].propWindup=true;
+    }
+    std::optional<glm::mat4> propReleaseSocket(unsigned slot) const {
+        if(slot>=players.size() || !players[slot].releasePose) return {};
+        return players[slot].heldItemSocket;
+    }
+    void finishPropThrow(unsigned slot,bool placed) {
+        if(slot>=players.size() || !players[slot].propWindup) return;
+        auto& p=players[slot];
+        if(placed) p.itemTime=std::max(p.itemTime,releaseTime(p.itemClip==8));
+        else p.itemClip=-1;
+        p.propWindup=false;
+        p.releasePose=false;
+        p.propReleased=placed;
+    }
+    bool propThrowActive(unsigned slot) const {return slot<players.size() && players[slot].propWindup;}
+    bool propReleased(unsigned slot) const {
+        return slot<players.size() && players[slot].propReleased && players[slot].itemClip>=0;
+    }
     void playItemHit(unsigned slot, bool seated) { playItemClip(slot,seated ? 10 : 9); }
 
     void setItemHeld(unsigned slot,bool held) {
@@ -83,13 +110,17 @@ public:
         for (std::size_t slot = 0; slot < players.size(); ++slot) {
             const bool isLocal = slot == localSlot;
             auto& player = players[slot];
+            if(isLocal || !peers) player.remoteBaseline=false;
             if (peers && !isLocal && !(*peers)[slot].active) {
+                player.remoteBaseline=false;
+                clearFloorFall(static_cast<unsigned>(slot));
                 if (player.visible) {
                     const auto hidden=glm::translate(glm::mat4(1.f),glm::vec3(0,-40,0));
                     for(auto& part:player.parts) part.setModelMatrix(hidden);
                     for(auto& eye:player.eyes) eye.setModelMatrix(hidden);
                     player.visible=false;
                     player.itemClip=-1;
+                    player.propWindup=player.releasePose=player.propReleased=false;
                     player.petTime=0.f;
                     player.gaze={};
                     player.holdingItem=false;
@@ -108,14 +139,17 @@ public:
                 const auto& pose=(*peers)[slot];
                 const glm::vec3 goal(pose.x,pose.y,pose.z);
                 const float alpha=1.f-std::exp(-18.f*dt);
-                if(!player.visible || glm::distance(goal,player.smoothed)>1.8f) {
+                // Render parts initially exist so they can be hidden, but that
+                // doesn't make a default-zero heading an authoritative sample.
+                const bool firstRemote=!player.remoteBaseline;
+                if(firstRemote || !player.visible || glm::distance(goal,player.smoothed)>1.8f) {
                     player.smoothed=goal; player.heading=pose.yaw;
                 } else {
                     player.smoothed=glm::mix(player.smoothed,goal,alpha);
                     player.heading+=alpha*std::remainder(pose.yaw-player.heading,6.2831853f);
                 }
-                if(!player.visible || player.remoteMotion!=pose.motion) player.clock=0.f;
-                player.clock+=dt; player.remoteMotion=pose.motion;
+                if(firstRemote || !player.visible || player.remoteMotion!=pose.motion) player.clock=0.f;
+                player.clock+=dt; player.remoteMotion=pose.motion; player.remoteBaseline=true;
                 anchor=player.smoothed; heading=player.heading; phase=pose.phase; remoteTime=player.clock;
                 const float remoteTarget=pose.motion<=static_cast<unsigned>(Motion::Walk)?pose.phase:0.f;
                 player.crouch+=alpha*(remoteTarget-player.crouch);
@@ -142,8 +176,14 @@ public:
             const float itemBlend=item ? glm::smoothstep(0.f,2.f,itemFrame)*
                 (1.f-glm::smoothstep(itemMaxFrame-4.f,itemMaxFrame,itemFrame)) : 0.f;
             if(item) {
-                player.itemTime+=dt;
-                if(player.itemTime*StickRig::SampleRate>=itemMaxFrame+1.f) player.itemClip=-1;
+                if(player.propWindup) {
+                    const float marker=releaseTime(itemIndex==8);
+                    player.releasePose=player.itemTime>=marker;
+                    player.itemTime=std::min(player.itemTime+dt,marker);
+                } else {
+                    player.itemTime+=dt;
+                    if(player.itemTime*StickRig::SampleRate>=itemMaxFrame+1.f) player.itemClip=-1;
+                }
             }
             const float maxFrame = static_cast<float>(clip.frameCount-1);
             const float nativeFrame = (isLocal ? hostTime : remoteTime)*StickRig::SampleRate;
@@ -190,8 +230,8 @@ public:
                     local.position=glm::mix(local.position,low.position,crouch);
                     local.rotation=glm::normalize(glm::slerp(local.rotation,low.rotation,crouch));
                 }
-                if(holding && bone>=11 && bone<=13) {
-                    const auto& target=carryTargets[bone-11];
+                if(holding && bone>=CarryPose::dominantShoulder && bone<=CarryPose::dominantHand) {
+                    const auto& target=carryTargets[bone-CarryPose::dominantShoulder];
                     const float weight=glm::smoothstep(0.f,1.f,player.holdWeight);
                     local.position=glm::mix(local.position,target.position,weight);
                     local.rotation=glm::normalize(glm::slerp(local.rotation,target.rotation,weight));
@@ -199,15 +239,13 @@ public:
                 // Keep the locomotion pelvis and legs unchanged, especially while seated.
                 if(item && itemBlend>0.f && ((bone>=2 && bone<=7) ||
                                              (bone>=11 && bone<=13) || bone>=17)) {
-                    const auto& aItem=item->frames[itemFirst][bone];
-                    const auto& bItem=item->frames[itemNext][bone];
-                    const float alpha=itemFrame-float(itemFirst);
-                    const glm::vec3 aPos(aItem.position[0],aItem.position[1],aItem.position[2]);
-                    const glm::vec3 bPos(bItem.position[0],bItem.position[1],bItem.position[2]);
-                    const glm::quat aRot(aItem.quaternionWXYZ[0],aItem.quaternionWXYZ[1],aItem.quaternionWXYZ[2],aItem.quaternionWXYZ[3]);
-                    const glm::quat bRot(bItem.quaternionWXYZ[0],bItem.quaternionWXYZ[1],bItem.quaternionWXYZ[2],bItem.quaternionWXYZ[3]);
-                    local.position=glm::mix(local.position,glm::mix(aPos,bPos,alpha),itemBlend);
-                    local.rotation=glm::normalize(glm::slerp(local.rotation,glm::slerp(aRot,bRot,alpha),itemBlend));
+                    const bool throwing=itemIndex==7 || itemIndex==8;
+                    const auto authoredBone=throwing?CarryPose::mirroredActionBone(static_cast<unsigned>(bone)):bone;
+                    auto action=CarryPose::sample(item->frames[itemFirst][authoredBone],
+                                                 item->frames[itemNext][authoredBone],itemFrame-float(itemFirst));
+                    if(throwing) action=CarryPose::reflectAcrossBody(action);
+                    local.position=glm::mix(local.position,action.position,itemBlend);
+                    local.rotation=glm::normalize(glm::slerp(local.rotation,action.rotation,itemBlend));
                 }
                 if(bone==2 && holding)
                     carryTargets=CarryPose::target({local.position,local.rotation},player.holdTime,player.carryStance);
@@ -217,9 +255,9 @@ public:
                 const float t=1.f-player.petTime/.86f;
                 const float blend=glm::smoothstep(0.f,.28f,t)*(1.f-glm::smoothstep(.65f,1.f,t));
                 // Pet with a free hand; preserve the held prop and its right-arm pose.
-                const bool useLeft=holding || item;
-                const unsigned shoulder=useLeft ? 5 : 11;
-                const float side=useLeft ? -1.f : 1.f;
+                const bool useFreeHand=holding || item;
+                const unsigned shoulder=useFreeHand ? CarryPose::authoredShoulder : CarryPose::dominantShoulder;
+                const float side=useFreeHand ? 1.f : -1.f;
                 const glm::vec3 restShoulder(side*.15f,1.217f,0.f), restElbow(side*.403f,1.217f,0.f),
                                 restHand(side*.606f,1.217f,0.f);
                 const glm::vec3 target=player.petTarget+glm::vec3(0.f,.045f,0.f);
@@ -265,12 +303,18 @@ public:
                 player.gaze.pitch=glm::mix(player.gaze.pitch,target.pitch,blend);
                 poses[StickRig::HeadBone]=player.gaze.headOnly(baseHead);
             } else player.gaze={};
+            if(player.requestedFloor) {
+                if(!heldSeated) player.fall.start(poses,*player.requestedFloor,
+                    {-std::sin(heading),0,-std::cos(heading)});
+                player.requestedFloor.reset();
+            }
+            if(player.fall.active()) {player.fall.advance(dt);player.fall.render(poses);}
             for (std::size_t part = 0; part < player.parts.size(); ++part)
                 player.parts[part].setModelMatrix(poses[StickRig::Parts[part].bone]);
             for (std::size_t eye = 0; eye < eyeMounts.size(); ++eye)
                 player.eyes[eye].setModelMatrix(player.zoomEyes.atSocket(poses[StickRig::HeadBone],eyeMounts[eye]));
             // Each held visual follows its own world palm, unaffected by head-only gaze.
-            player.heldItemSocket=CarryPose::gripSocket(poses[13]);
+            player.heldItemSocket=CarryPose::gripSocket(poses[CarryPose::dominantHand]);
             if (isLocal) {
                 headPivot=glm::vec3(baseHead*glm::vec4(0,1.464f,0,1));
                 localViewSlot=slot;
@@ -279,15 +323,26 @@ public:
         hasPose = true;
     }
 
+    void requestFloorFall(unsigned slot,float floor) {
+        if(slot<players.size() && std::isfinite(floor) && !players[slot].fall.active())
+            players[slot].requestedFloor=floor;
+    }
+    void clearFloorFall(unsigned slot) {
+        if(slot<players.size()) {players[slot].requestedFloor.reset();players[slot].fall.clear();}
+    }
+    bool floorFallActive(unsigned slot) const {return slot<players.size() && players[slot].fall.active();}
+    float floorFallJointError(unsigned slot) const {return players.at(slot).fall.lengthError();}
     const auto& colliderGuides() const noexcept {return colliderGuides_;}
     void hideAll() {
         colliderGuides_={};
         const auto hidden=glm::translate(glm::mat4(1.f),glm::vec3(0,-40,0));
         for(auto& player:players) {
+            player.requestedFloor.reset();player.fall.clear();
             for(auto& part:player.parts) part.setModelMatrix(hidden);
             for(auto& eye:player.eyes) eye.setModelMatrix(hidden);
-            player.visible=false;
+            player.visible=false;player.remoteBaseline=false;
             player.itemClip=-1;
+            player.propWindup=player.releasePose=player.propReleased=false;
             player.petTime=0.f;
             player.gaze={};
             player.zoomEyes.reset();
@@ -316,6 +371,8 @@ private:
         {-.072f,1.464f,.127f}, {.072f,1.464f,.127f}
     }};
     struct Player {
+        AvatarArticulation::Solver fall;
+        std::optional<float> requestedFloor;
         ZoomEyes zoomEyes;
         glm::vec3 anchor{}, smoothed{},petTarget{};
         glm::mat4 heldItemSocket{1.f};
@@ -325,8 +382,8 @@ private:
         unsigned remoteMotion{};
         int itemClip=-1;
         float itemTime{}, holdTime{}, holdWeight{}, carryStance{};
-        bool holdingItem=false;
-        bool visible=true;
+        bool holdingItem=false, propWindup=false, releasePose=false, propReleased=false;
+        bool visible=true, remoteBaseline=false;
         std::vector<Caldera::Engine::CalderaObject> parts, eyes;
     };
     std::array<Player,4> players;
@@ -335,6 +392,7 @@ private:
         if(slot>=players.size()) return;
         players[slot].itemClip=clip;
         players[slot].itemTime=0.f;
+        players[slot].propWindup=players[slot].releasePose=players[slot].propReleased=false;
     }
     float elapsed = 0.f;
     bool wasReplay = false, hasPose = false;

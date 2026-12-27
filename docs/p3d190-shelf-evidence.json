@@ -1,0 +1,257 @@
+{
+  "bundle_sha256": "6b720411c96610d87b8c589bbaa8aa6775a4a03366e228de854c7f6f6f0d315e",
+  "files": {
+    "assets/models/bottles/coarse-light-caldera-frosted.glb": {
+      "bytes": 265372,
+      "sha256": "e3ce6a07a113aed9ed4a85334f62ba4ec84226de8531e9517b4d3e3c1b365c54"
+    },
+    "assets/models/bottles/gilded-ember-caldera-frosted.glb": {
+      "bytes": 189108,
+      "sha256": "c4351e7365a8a5c401e5ad206852b2b637f217709cae361083d1f05db5bc3ce6"
+    },
+    "assets/models/bottles/red-heavy-caldera-frosted.glb": {
+      "bytes": 249196,
+      "sha256": "650c6c3feff477b74492e7e0b5eea7cd33a6d85b20a71239b248dbbc38209eff"
+    },
+    "assets/models/bottles/wh-beer-amber-caldera-frosted.glb": {
+      "bytes": 249216,
+      "sha256": "cfbaafefac76dd8812a4e92b15c7c906b5cce4a06ff0e75515b020063d5e970d"
+    },
+    "assets/textures/coarse-light-cap-spec.png": {
+      "bytes": 1251,
+      "sha256": "91af21bc0fe64bb0ceec41df58b9dab127c4be33f8ac97ffcffc1be55d90091d"
+    },
+    "assets/textures/coarse-light-frosted-body-spec.png": {
+      "bytes": 86,
+      "sha256": "13f5178ddd1ab5f375faa4469a0bc69d1c35a9f049d6e161d804b43c92d7db56"
+    },
+    "assets/textures/coarse-light-frosted-label-spec.png": {
+      "bytes": 58339,
+      "sha256": "d4c037efb59bb8ba540b6b438ec6079b4072d4c5f8264be7493238b8c9064389"
+    },
+    "assets/textures/coarse-light-liquid-spec.png": {
+      "bytes": 86,
+      "sha256": "e0d9a5c4641b39045ab9aff7f71586a1d43d5ce8ff5f9689f9120d72ed1ae5c7"
+    },
+    "assets/textures/gilded-ember-cap-spec.png": {
+      "bytes": 1001,
+      "sha256": "625d3f9368fd6af6e22753cceb62a795654f657155191bb0258bc7e971dbb63c"
+    },
+    "assets/textures/gilded-ember-frosted-body-spec.png": {
+      "bytes": 86,
+      "sha256": "30625483f8f5f6f0c202e5922a48591240af854436a36defbaf6dcd3180d2ccf"
+    },
+    "assets/textures/gilded-ember-frosted-label-spec.png": {
+      "bytes": 99125,
+      "sha256": "e0559ffa4f13732347c33ab9ffcd99b7c350efc97c307189ce1e522661b9fa78"
+    },
+    "assets/textures/gilded-ember-liquid-spec.png": {
+      "bytes": 86,
+      "sha256": "40ac944785a713c59b89474e2761e9231e01bce0f1042ad9dd727343a8b68177"
+    },
+    "assets/textures/red-heavy-cap-spec.png": {
+      "bytes": 1604,
+      "sha256": "5fe694617658600f0106b797ac1a3b2b09fa5cba4a05a62643a54e85d36968de"
+    },
+    "assets/textures/red-heavy-frosted-body-spec.png": {
+      "bytes": 86,
+      "sha256": "f7073341c05e5f2c246c856f67e3899a8894829b69cac70f703f24440e35282a"
+    },
+    "assets/textures/red-heavy-frosted-label-spec.png": {
+      "bytes": 71520,
+      "sha256": "fc8de7328c3a6976d252fc318a41b333441d4332c62498dc4375ae3081b992f9"
+    },
+    "assets/textures/red-heavy-liquid-spec.png": {
+      "bytes": 86,
+      "sha256": "249e87c3bee93940be2f406afa1ab76582fb75132676d024307bd56f6767344c"
+    },
+    "assets/textures/wh-beer-amber-cap-spec.png": {
+      "bytes": 748,
+      "sha256": "1fa9528ceaccffc3d119b5f2c24c8792c66230219bf5de66569860fcd8f17aea"
+    },
+    "assets/textures/wh-beer-amber-frosted-body-spec.png": {
+      "bytes": 86,
+      "sha256": "f7073341c05e5f2c246c856f67e3899a8894829b69cac70f703f24440e35282a"
+    },
+    "assets/textures/wh-beer-amber-frosted-label-spec.png": {
+      "bytes": 72476,
+      "sha256": "d5a0b9657b806cc63e676757cb7777502d5fc3dc0dd86c387334aa32f46ddeb3"
+    },
+    "assets/textures/wh-beer-amber-liquid-spec.png": {
+      "bytes": 86,
+      "sha256": "249e87c3bee93940be2f406afa1ab76582fb75132676d024307bd56f6767344c"
+    },
+    "assets/textures/wh-cork-grain-v006-spec.png": {
+      "bytes": 91044,
+      "sha256": "b4bfc8af5635113c38a561e310afc47a00acd54ef5d5279d50c34419e9c2cb1e"
+    },
+    "assets/textures/wh-opening-shared-0-spec.png": {
+      "bytes": 86,
+      "sha256": "c67df5c206fdbfab49e1b40eb42e47a9922b8f7131af723bdf260f6353042dd9"
+    },
+    "assets/textures/wh-opening-shared-1-spec.png": {
+      "bytes": 86,
+      "sha256": "50ccbd6f08a0d683057171da38611dc8ba3f120729e6878021ce428ec8e58467"
+    }
+  },
+  "fixture_geometry_sha256": {
+    "grand-bar-backbar-functional-caldera.glb": "968188e511a873a2c35f6bb83536b68dc74605a2c7aef456d7f102122f5c639b",
+    "grand-bar-counter-functional-caldera.glb": "76d0233295c85af746b389da68598721e75f850188a385c7c9d7f8c031692b81",
+    "grand-bar-tap-bank-caldera.glb": "a80223df4a4ae5a1a54dfe1957e096b9e67b03e492f032ee954201889c8ccda3",
+    "grand-bar-workstation-caldera.glb": "ee61bc7ae6c9ba162f7cc5625367c7078389e3eda73362b0c3cf241206e97110"
+  },
+  "models": {
+    "coarse-light": {
+      "bundle": "White-House-Guest-Beers-v003-REVIEW.zip",
+      "material_mode": "OPAQUE",
+      "model": "assets/models/bottles/coarse-light-caldera-frosted.glb",
+      "textures": [
+        "assets/textures/coarse-light-frosted-label-spec.png",
+        "assets/textures/coarse-light-frosted-body-spec.png",
+        "assets/textures/coarse-light-cap-spec.png",
+        "assets/textures/coarse-light-liquid-spec.png",
+        "assets/textures/wh-opening-shared-1-spec.png"
+      ]
+    },
+    "gilded-ember": {
+      "bundle": "White-House-Bottles-v006-CLOSURES-REVIEW.zip",
+      "material_mode": "OPAQUE",
+      "model": "assets/models/bottles/gilded-ember-caldera-frosted.glb",
+      "textures": [
+        "assets/textures/gilded-ember-frosted-label-spec.png",
+        "assets/textures/gilded-ember-frosted-body-spec.png",
+        "assets/textures/gilded-ember-cap-spec.png",
+        "assets/textures/gilded-ember-liquid-spec.png",
+        "assets/textures/wh-opening-shared-0-spec.png",
+        "assets/textures/wh-cork-grain-v006-spec.png"
+      ]
+    },
+    "red-heavy": {
+      "bundle": "White-House-Guest-Beers-v003-REVIEW.zip",
+      "material_mode": "OPAQUE",
+      "model": "assets/models/bottles/red-heavy-caldera-frosted.glb",
+      "textures": [
+        "assets/textures/red-heavy-frosted-label-spec.png",
+        "assets/textures/red-heavy-frosted-body-spec.png",
+        "assets/textures/red-heavy-cap-spec.png",
+        "assets/textures/red-heavy-liquid-spec.png",
+        "assets/textures/wh-opening-shared-1-spec.png"
+      ]
+    },
+    "wh-beer-amber": {
+      "bundle": "White-House-Bottles-v006-CLOSURES-REVIEW.zip",
+      "material_mode": "OPAQUE",
+      "model": "assets/models/bottles/wh-beer-amber-caldera-frosted.glb",
+      "textures": [
+        "assets/textures/wh-beer-amber-frosted-label-spec.png",
+        "assets/textures/wh-beer-amber-frosted-body-spec.png",
+        "assets/textures/wh-beer-amber-cap-spec.png",
+        "assets/textures/wh-beer-amber-liquid-spec.png",
+        "assets/textures/wh-opening-shared-1-spec.png"
+      ]
+    }
+  },
+  "note": "Exact shipped CPU geometry proof; no visible or native GPU frame in this proof.",
+  "positions": [
+    {
+      "bounds_on_shelf": [
+        [
+          -0.320316,
+          1.3841,
+          0.045684
+        ],
+        [
+          -0.263684,
+          1.6191,
+          0.102316
+        ]
+      ],
+      "clear_guest_rays": 3,
+      "headroom_m": 0.2274,
+      "mesh_sha256": "650c6c3feff477b74492e7e0b5eea7cd33a6d85b20a71239b248dbbc38209eff",
+      "model": "assets/models/bottles/red-heavy-caldera-frosted.glb",
+      "shelf_local_origin": [
+        -0.292,
+        1.3840999999999999,
+        0.074
+      ],
+      "surface_rays": 9,
+      "triangles": 10016
+    },
+    {
+      "bounds_on_shelf": [
+        [
+          -0.129677,
+          1.3841,
+          0.044323
+        ],
+        [
+          -0.070323,
+          1.6031,
+          0.103677
+        ]
+      ],
+      "clear_guest_rays": 3,
+      "headroom_m": 0.2434,
+      "mesh_sha256": "e3ce6a07a113aed9ed4a85334f62ba4ec84226de8531e9517b4d3e3c1b365c54",
+      "model": "assets/models/bottles/coarse-light-caldera-frosted.glb",
+      "shelf_local_origin": [
+        -0.1,
+        1.3840999999999999,
+        0.074
+      ],
+      "surface_rays": 9,
+      "triangles": 10736
+    },
+    {
+      "bounds_on_shelf": [
+        [
+          0.071684,
+          1.3841,
+          0.045684
+        ],
+        [
+          0.128316,
+          1.6191,
+          0.102316
+        ]
+      ],
+      "clear_guest_rays": 3,
+      "headroom_m": 0.2274,
+      "mesh_sha256": "cfbaafefac76dd8812a4e92b15c7c906b5cce4a06ff0e75515b020063d5e970d",
+      "model": "assets/models/bottles/wh-beer-amber-caldera-frosted.glb",
+      "shelf_local_origin": [
+        0.1,
+        1.3840999999999999,
+        0.074
+      ],
+      "surface_rays": 9,
+      "triangles": 10016
+    },
+    {
+      "bounds_on_shelf": [
+        [
+          0.242781,
+          1.3841,
+          0.039242
+        ],
+        [
+          0.341219,
+          1.6031,
+          0.108758
+        ]
+      ],
+      "clear_guest_rays": 3,
+      "headroom_m": 0.2434,
+      "mesh_sha256": "c4351e7365a8a5c401e5ad206852b2b637f217709cae361083d1f05db5bc3ce6",
+      "model": "assets/models/bottles/gilded-ember-caldera-frosted.glb",
+      "shelf_local_origin": [
+        0.292,
+        1.3840999999999999,
+        0.074
+      ],
+      "surface_rays": 9,
+      "triangles": 6912
+    }
+  ]
+}

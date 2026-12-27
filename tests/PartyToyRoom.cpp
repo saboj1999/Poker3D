@@ -110,8 +110,9 @@ int main() {
     assert(a.equip("novelty-cigarette-pack-tiger"));pump(1,a,aa,ca);sync();
     auto oldPack=a.hotbarId(0,*a.selectedSlot(0));
     a.useHeld();pump(1,a,aa,ca);sync();
-    assert(a.held(0)->sku=="novelty-cigarette-tiger"&&a.hotbarId(0,*a.selectedSlot(0))==oldPack);
-    assert(Net::kindFor(host.publicEquipped(link,1))==PrizeKind::TigerStick);
+    assert(a.held(0)->sku=="novelty-cigarette-pack-tiger"&&a.hotbarId(0,*a.selectedSlot(0))==oldPack);
+    assert(a.slotted(0,2) && a.slotted(0,2)->sku=="novelty-cigarette-tiger");
+    assert(Net::kindFor(host.publicEquipped(link,1))==PrizeKind::TigerPack);
     assert(!a.equip("novelty-cigarette-tiger"));
     a.buy({5,"novelty-confetti-popper"},true);pump(1,a,aa,ca);sync();
     assert(a.takePurchaseResult()==PrizeResult::Applied);
@@ -119,6 +120,6 @@ int main() {
     a.useHeld();pump(1,a,aa,ca);sync();
     assert(!a.held(0)&&he.size()==9&&ae==he&&be==he);
     assert(he.back().effect==RoomItemWire::Effect::NoveltyFx&&he.back().item.kind==PrizeKind::Confetti);
-    std::cout<<"Prize pack host and replicas passed pack ownership conversion and harmless confetti consumption.\n";
+    std::cout<<"Prize pack host and replicas passed stable pack ownership and individual extraction and harmless confetti consumption.\n";
     std::cout<<"Authenticated host and two replicas agree on accepted hit/miss FX, cooldown, dedup, and moved/held detonation locations.\n";
 }

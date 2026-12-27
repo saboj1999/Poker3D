@@ -79,6 +79,9 @@ public:
     bool stand(){return request(wire::Action::Stand);}
     bool move(Move m){return wire::validMove(m) && request(wire::Action::MovePiece,0,m);}
     bool rematch(){return request(wire::Action::Rematch);}
+    void forceStand(unsigned slot) {
+        if(transport_.isHost() && slot<roomCapacity) host_.stand(static_cast<Player>(slot+1));
+    }
     void depart(unsigned slot) {
         if(!transport_.isHost() || slot>=roomCapacity)return;
         host_.disconnect(static_cast<Player>(slot+1));

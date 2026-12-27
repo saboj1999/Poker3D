@@ -6,6 +6,7 @@
 namespace Poker3D::TableSeatWire {
 inline constexpr unsigned tableLimit=Phase2::RoomPokerTables::tableLimit;
 inline constexpr unsigned noSeat=tableLimit*Net::capacity;
+inline constexpr unsigned queueLeave=noSeat+1, cancelLeave=noSeat+2;
 inline constexpr auto seatRequest=static_cast<Net::Msg>(19), seatState=static_cast<Net::Msg>(20);
 inline constexpr auto action=static_cast<Net::Msg>(21), snapshot=static_cast<Net::Msg>(22);
 using Map=std::array<unsigned,Net::capacity>;
@@ -18,7 +19,7 @@ constexpr unsigned stool(unsigned key) {return key<noSeat ? key%Net::capacity : 
 inline constexpr Map standing=[] {Map out{}; out.fill(noSeat); return out;}();
 
 inline std::string encodeRequest(unsigned key) {
-    if(key>noSeat) return {};
+    if(key>cancelLeave) return {};
     auto packet=Net::begin(seatRequest);
     packet.push_back(static_cast<char>(key));
     return packet;
@@ -26,7 +27,7 @@ inline std::string encodeRequest(unsigned key) {
 inline bool decodeRequest(std::string_view packet,unsigned& key) {
     if(!Net::type(packet,seatRequest) || packet.size()!=1) return false;
     const auto value=static_cast<unsigned char>(packet.front());
-    if(value>noSeat) return false;
+    if(value>cancelLeave) return false;
     key=value; return true;
 }
 inline bool valid(const Map& keys) {
@@ -59,11 +60,18 @@ inline Net::SeatMap primaryProjection(const Map& keys) {
 class Authority {
 public:
     Map keys=standing;
+    std::array<bool,Net::capacity> leaving{};
+    bool setLeave(unsigned peer,bool enabled) {
+        if(peer>=keys.size() || keys[peer]==noSeat) return false;
+        leaving[peer]=enabled;
+        return true;
+    }
+
     bool change(unsigned peer,unsigned key) {
         if(peer>=keys.size() || key>noSeat || key==keys[peer]) return false;
         if(key<noSeat && (keys[peer]<noSeat || std::find(keys.begin(),keys.end(),key)!=keys.end()))
             return false;
-        keys[peer]=key;
+        keys[peer]=key; leaving[peer]=false;
         return true;
     }
 };

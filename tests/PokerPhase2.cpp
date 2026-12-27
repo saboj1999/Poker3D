@@ -29,13 +29,16 @@ int main() {
     CHECK(s.dealer==1 && s.smallBlind==3 && s.bigBlind==0 && s.actor==2);
     // Physical departure neither folds nor releases a participant's hand slot.
     CHECK(t.permitsSeatClaim(2,3) && !t.permitsSeatClaim(2,1) && !t.permitsSeatClaim(3,3));
+    const auto beforeAway=t.snapshot(2);
     auto away=stools; away[2]=-1;
-    CHECK(!t.sync(all,away) && t.snapshot(0).players[0].stool==2);
+    CHECK(t.sync(all,away) && t.snapshot(0).players[0].stool==2);
+    CHECK(t.snapshot(2).revision>beforeAway.revision && !t.snapshot(2).ownHole[0].rank);
     const auto beforeReturn=t.snapshot(2);
     CHECK(beforeReturn.actor==2 && beforeReturn.players[2].inHand && !beforeReturn.players[2].folded);
     CHECK(!t.submit(2,{beforeReturn.revision,Action::Call,0}));
     CHECK(t.snapshot(2).revision==beforeReturn.revision && !t.permitsSeatClaim(3,3));
-    CHECK(!t.sync(all,stools) && t.snapshot(2).ownHole==beforeReturn.ownHole);
+    CHECK(t.sync(all,stools) && t.snapshot(2).ownHole==beforeAway.ownHole);
+    s=t.snapshot(0);
     Poker3D::SeatCardControls peek;
     CHECK((peek.update(true,true,true)==std::pair{true,true}));
     CHECK((peek.update(false,true,true)==std::pair{false,false}));

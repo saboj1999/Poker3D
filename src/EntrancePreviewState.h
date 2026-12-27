@@ -27,6 +27,9 @@ class Transition {
 public:
     static constexpr float halfSeconds=.12f;
     Scene scene() const {return scene_;}
+    void restore(Scene scene) noexcept {
+        scene_=scene; elapsed_=0.f; running_=swapped_=armed_=false;
+    }
     bool busy() const {return running_;}
     float shade() const {
         return running_ ? std::clamp(1.f-std::abs(elapsed_-halfSeconds)/halfSeconds,0.f,1.f) : 0.f;

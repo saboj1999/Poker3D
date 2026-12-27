@@ -125,12 +125,13 @@ public:
     }
     // Opt-in only: wallet, health, hotbar and required input remain independent.
     void setPassive(std::string key,std::string text,HudAnchor anchor,float x,float y,
-                    std::string semantic,bool required=false,Tone tone=Tone::Normal) {
+                    std::string semantic,bool required=false,Tone tone=Tone::Normal,double lifetime=TableHudFade::holdSeconds+TableHudFade::fadeSeconds) {
         if(text.empty()) {remove(key);return;}
         set(key,std::move(text),anchor,x,y,tone);
         auto& fade=fades_[key];
         fade.state.observe(std::move(semantic),clock_());
         fade.required=required;
+        fade.lifetime=lifetime;
     }
     void set(std::string key,std::string text,HudAnchor anchor,float x,float y,Tone tone=Tone::Normal,Icon icon=Icon::None) {
         if(text.empty()) { remove(key); return; }
@@ -146,6 +147,22 @@ public:
         }
 #endif
         engine_.screenHud().set(std::move(key),{std::move(text),anchor,x,y});
+    }
+#ifdef POKER3D_SCREEN_SPRITES
+    struct Waypoint {float x{},y{},scale{};unsigned coverage{};bool operator==(const Waypoint&) const = default;};
+    void setWaypoint(std::string key,std::string text,Waypoint anchor,Tone tone) {
+        if(atlas_==INVALID_ID && !decoReady()) return;
+        set(key,std::move(text),HudAnchor::Center,0.f,0.f,tone);
+        for(auto& line:lines_) if(line.key==key && line.waypoint!=anchor) {
+            line.waypoint=anchor;dirty_=true;break;
+        }
+    }
+#endif
+    void clearFade(std::string_view key) {
+        if(!fades_.erase(std::string(key))) return;
+#ifdef POKER3D_SCREEN_SPRITES
+        dirty_=true;
+#endif
     }
     void remove(std::string_view key) {
         fades_.erase(std::string(key));
@@ -164,10 +181,10 @@ public:
         return false;
 #endif
     }
-    void draw(int width,int height,bool visible=true) {
+    void draw(int width,int height,bool visible=true,bool waypoints=false) {
         const double now=clock_();
         for(auto& [key,fade]:fades_) {
-            const float coverage=fade.state.coverage(now,fade.required);
+            const float coverage=fade.state.coverage(now,fade.required,fade.lifetime);
             // Four coverage steps; the SDK has no per-sprite alpha.
             const unsigned step=static_cast<unsigned>(std::ceil(coverage*4.f));
             if(step!=fade.step) {
@@ -182,19 +199,26 @@ public:
         }
 #ifdef POKER3D_SCREEN_SPRITES
         if((atlas_==INVALID_ID && !decoReady()) || width<=0 || height<=0) return;
-        if(!dirty_ && width_==width && height_==height && visible_==visible) return;
-        width_=width; height_=height; visible_=visible; dirty_=false;
+        if(!dirty_ && width_==width && height_==height && visible_==visible && waypoints_==waypoints) return;
+        width_=width; height_=height; visible_=visible; waypoints_=waypoints; dirty_=false;
         using namespace HudStyleLayout;
         for(auto& line:lines_) {
             // Reinsert each label as one ordered unit: panel before its glyphs.
             eraseSprites(line);
-            if(!visible) continue;
+            if(!visible || (line.waypoint && !waypoints)) continue;
             const auto fade=fades_.find(line.key);
             line.coverage=fade==fades_.end()?4:fade->second.step;
+            if(line.waypoint) line.coverage=line.waypoint->coverage;
             if(!line.coverage) continue;
             if(line.panel && decoReady()){drawPanel(line,*line.panel,width,height);continue;}
             const auto prefix=line.icon==Icon::None?0.f:iconPrefix;
-            const auto b=HudStyleLayout::box(line.text,line.anchor,line.x,line.y,width,height,prefix,decoReady(),prefix>0&&decoReady()?walletBadgeWidth:0.f);
+            auto b=HudStyleLayout::box(line.text,line.anchor,line.x,line.y,width,height,prefix,decoReady(),prefix>0&&decoReady()?walletBadgeWidth:0.f);
+            if(line.waypoint) {
+                const auto mark=*line.waypoint;
+                b.w*=mark.scale;b.h*=mark.scale;b.scale*=mark.scale;
+                b.x=std::clamp((mark.x+1.f)*width*.5f-b.w*.5f,0.f,std::max(0.f,width-b.w));
+                b.y=std::clamp((1.f-mark.y)*height*.5f-b.h*.5f,0.f,std::max(0.f,height-b.h));
+            }
             const unsigned tone=static_cast<unsigned>(line.tone);
             // Emphasis/warning atlas glyphs are dark ink intended for light
             // panels. Inventory panels stay dark: put their accent on the box,
@@ -246,16 +270,16 @@ public:
             }
         }
 #else
-        (void)width; (void)height; (void)visible;
+        (void)width; (void)height; (void)visible; (void)waypoints;
 #endif
     }
 private:
     Caldera::Engine::Engine& engine_;
     Clock clock_;
-    struct Fade {TableHudFade state;bool required=false;unsigned step=4;};
+    struct Fade {TableHudFade state;bool required=false; double lifetime=TableHudFade::holdSeconds+TableHudFade::fadeSeconds;unsigned step=4;};
     std::map<std::string,Fade> fades_;
 #ifdef POKER3D_SCREEN_SPRITES
-    struct Line { std::string key,text; HudAnchor anchor; float x,y; Tone tone; Icon icon; size_t count; unsigned coverage=4; std::optional<Panel> panel={}; };
+    struct Line { std::string key,text; HudAnchor anchor; float x,y; Tone tone; Icon icon; size_t count; unsigned coverage=4; std::optional<Panel> panel={}; std::optional<Waypoint> waypoint={}; };
     std::vector<Line> lines_;
     uint32_t atlas_=INVALID_ID;
     uint32_t inventoryAtlas_=INVALID_ID;
@@ -264,7 +288,7 @@ private:
     uint32_t cashIcon_=INVALID_ID,chipsIcon_=INVALID_ID;
     bool triedCash_=false,triedChips_=false;
     int width_=0,height_=0;
-    bool dirty_=true,visible_=true;
+    bool dirty_=true,visible_=true,waypoints_=false;
     static std::string spriteKey(const Line& line,size_t i) { return line.key+".styled."+std::to_string(i); }
     void eraseSprites(Line& line) {
         for(size_t i=0;i<line.count;++i) engine_.screenSprites().remove(spriteKey(line,i));

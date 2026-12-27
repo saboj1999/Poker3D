@@ -17,6 +17,11 @@ private:
     SeatMap physical_{};
     unsigned count_;
     bool valid(unsigned table) const {return table<count_;}
+    bool everyoneSeated(unsigned i) const {
+        for(int p=0;p<capacity;++p)
+            if(connected_[p] && (!physical_[p] || physical_[p]->table!=i)) return false;
+        return true;
+    }
 public:
     explicit RoomPokerTables(unsigned count=1) : count_(std::clamp(count,1u,tableLimit)) {}
     RoomPokerTables(const RoomPokerTables&)=delete;
@@ -61,14 +66,14 @@ public:
         for(unsigned i=0;i<count_;++i) tables_[i].peerDisconnected(peer);
         connected_[peer]=false; physical_[peer].reset(); bankroll_.resetPeer(peer,0);
     }
+    void armFullRoomCooldowns(Clock::time_point now) {
+        for(unsigned i=0;i<count_;++i)
+            if(everyoneSeated(i)) tables_[i].armFullRoomCooldown(now);
+    }
     bool updateAutoStart(Clock::time_point now,std::optional<std::uint32_t> seed={}) {
         bool dealt=false;
-        for(unsigned i=0;i<count_;++i) {
-            bool everyoneSeated=true;
-            for(int p=0;p<capacity;++p)
-                if(connected_[p] && (!physical_[p] || physical_[p]->table!=i)) everyoneSeated=false;
-            dealt=tables_[i].updateAutoStart(now,seed,everyoneSeated)||dealt;
-        }
+        for(unsigned i=0;i<count_;++i)
+            dealt=tables_[i].updateAutoStart(now,seed,everyoneSeated(i))||dealt;
         return dealt;
     }
     bool active(unsigned table=0) const {return valid(table)&&tables_[table].active();}

@@ -7,7 +7,15 @@
 namespace Poker3D::JukeboxRoom {
 inline constexpr auto stateMsg=static_cast<Net::Msg>(18);
 inline constexpr std::size_t maxId=24;
-inline constexpr unsigned sources=2;
+inline constexpr unsigned sources=24;
+constexpr unsigned sourceTag(unsigned source) {
+    return source<2?0xf4u+source:0x80u+source;
+}
+constexpr std::optional<unsigned> sourceIndex(unsigned tag) {
+    if(tag>=0xf4u && tag<=0xf5u) return tag-0xf4u;
+    if(tag>=0x82u && tag<0x80u+sources) return tag-0x80u;
+    return {};
+}
 inline constexpr std::uint32_t maxAge=86400000;
 inline bool validId(std::string_view id) {
     return !id.empty() && id.size()<=maxId &&
@@ -29,7 +37,7 @@ inline std::string encode(const State& s) {
     auto out=Net::begin(stateMsg);
     for(auto value:{s.revision,s.elapsedMs})
         for(unsigned i=0;i<4;++i) out.push_back(static_cast<char>((value>>(i*8))&255));
-    out.push_back(static_cast<char>(0xf4u+s.source));
+    out.push_back(static_cast<char>(sourceTag(s.source)));
     return out+s.id;
 }
 inline std::optional<State> decode(std::string_view s) {
@@ -41,13 +49,18 @@ inline std::optional<State> decode(std::string_view s) {
     };
     const auto revision=unpack(),elapsed=unpack();
     const auto tag=static_cast<unsigned char>(s.front());s.remove_prefix(1);
-    if(tag!=0xf4u && tag!=0xf5u) return {};
-    State out{revision,elapsed,std::string(s),unsigned(tag-0xf4u)};
+    const auto source=sourceIndex(tag);
+    if(!source) return {};
+    State out{revision,elapsed,std::string(s),*source};
     if(!valid(out)) return {};
     return out;
 }
 class Host {
-    std::array<State,sources> state_{{{1,0,{},0},{1,0,{},1}}};
+    std::array<State,sources> state_=[]{
+        std::array<State,sources> all{};
+        for(unsigned i=0;i<all.size();++i) all[i]={1,0,{},i};
+        return all;
+    }();
     std::array<std::uint64_t,sources> began_{};
 public:
     bool select(std::string_view id,std::uint64_t nowMs,unsigned source=0) {
@@ -66,9 +79,9 @@ public:
 class Guest {
     std::array<State,sources> state_{};
 public:
-    std::optional<unsigned> acceptSource(std::string_view payload) {
+    std::optional<unsigned> acceptSource(std::string_view payload,unsigned activeSources=sources) {
         auto next=decode(payload);
-        if(!next || next->revision<=state_[next->source].revision) return {};
+        if(!next || next->source>=activeSources || next->revision<=state_[next->source].revision) return {};
         const auto source=next->source;
         state_[source]=std::move(*next);return source;
     }

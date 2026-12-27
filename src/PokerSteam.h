@@ -1,6 +1,7 @@
 #pragma once
 #include <memory>
 #include "CatWire.h"
+#include "GuestPoseStream.h"
 #include "CasinoTableWire.h"
 #include "ChessWire.h"
 #include "LobbyPolicy.h"
@@ -127,8 +128,19 @@ public:
     void setSeatsChanged(std::function<void()> handler) { seatsChanged=std::move(handler); }
     bool sendTableIntent(const std::string& payload) {
         return !hosting && !disconnected && localSlot<capacity &&
-            !payload.empty() && payload.size()<=MaxTablePacket &&
+            !payload.empty() && payload.size()<=MaxTablePacket && flushGuestCheckpoints() &&
             send(upstream,payload,k_nSteamNetworkingSend_ReliableNoNagle);
+    }
+    void checkpointGuestPose(Pose pose) {
+        if(hosting || disconnected || localSlot>=capacity || !valid(pose) || !pose.active ||
+           pose.scene==PoseScene::Legacy) return;
+        if(!guestPoses.enqueue(pose)) {
+            failure="Movement connection stalled. Rejoin the room to recover.";
+            sockets->CloseConnection(upstream,RejectedUnavailable,failure,false);
+            disconnected=true;upstream=0;room={};
+            return;
+        }
+        flushGuestCheckpoints();
     }
     bool sendTableState(unsigned slot,const std::string& payload) {
         return slot>0 && peerReady(slot) && !payload.empty() &&
@@ -150,6 +162,28 @@ public:
                sendSeatRequest(TableSeatWire::tag(table,stool));
     }
     bool releaseSeat() { return sendSeatRequest(TableSeatWire::noSeat); }
+    bool hostRespawn(unsigned peer,Pose spawn) {
+        if(!peerReady(peer) || !spawn.active || spawn.motion!=0 || !valid(spawn) || spawn.scene==PoseScene::Exterior)
+            return false;
+        room[peer]=spawn;
+        if(peer!=0) awaitRespawnPose_[peer]=spawn;
+        if(seatState.change(peer,TableSeatWire::noSeat)) {
+            if(seatsChanged) seatsChanged();
+            publishSeats();
+        }
+        return true;
+    }
+    bool leavePokerAfterHand(bool enabled) {
+        return sendSeatRequest(enabled ? TableSeatWire::queueLeave : TableSeatWire::cancelLeave);
+    }
+    void completePokerLeaves(const std::function<bool(unsigned)>& handActive) {
+        if(!hosting) return;
+        for(unsigned peer=0;peer<capacity;++peer) {
+            const auto key=seatState.keys[peer];
+            if(seatState.leaving[peer] && key<TableSeatWire::noSeat && !handActive(TableSeatWire::table(key)))
+                applySeatRequest(peer,TableSeatWire::noSeat);
+        }
+    }
     // Loopback exercises the real tagged wire through the primary-table view.
     static std::string encodeSeatRequest(unsigned stool) {
         return TableSeatWire::encodeRequest(stool<capacity ? TableSeatWire::tag(0,stool) : TableSeatWire::noSeat);
@@ -170,6 +204,7 @@ public:
         if(hosting && valid(own)) room[0]=own;
         pump();
         if (localSlot>=capacity || disconnected) return;
+        if(!hosting) flushGuestCheckpoints();
         // pump() can replace peer poses with movement-only intents every frame.
         // Recompute presentation metadata even between outgoing snapshot ticks.
         if(hosting) refreshEquipped(room,[&](unsigned i) {
@@ -182,8 +217,12 @@ public:
             const auto packet=encodeRoom(room);
             for(unsigned i=1;i<capacity;++i)
                 if(ready[i]) send(peers[i],packet,k_nSteamNetworkingSend_UnreliableNoDelay);
-        } else if(valid(own)) {
-            send(upstream, encodePose(own), k_nSteamNetworkingSend_UnreliableNoDelay);
+        } else if(valid(own) && own.active) {
+            if(guestPoses.needsCheckpoint(own)) checkpointGuestPose(own);
+            else if(!guestPoses.pending()) {
+                guestPoses.observe(own);
+                send(upstream, encodePose(own), k_nSteamNetworkingSend_UnreliableNoDelay);
+            }
         }
     }
     // Hidden app fixture only: no listen endpoint, SteamID or invitation.
@@ -493,6 +532,20 @@ public:
            !publishRouletteTest({.1f,.03f,-.1f,1.5f})) return false;
         std::cout<<"Roulette Steam socket pairs: two seats, debits, synchronized countdown/wheel/result, and standing during the spin passed.\n";
 
+        if(!wheelTable.resetResult() || !wheelTable.open(time)) return false;
+        for(unsigned peer=0;peer<capacity;++peer) {
+            wallets[peer]={50000,0};
+            for(unsigned i=0;i<RR::MaxActions;++i)
+                if(!wheelTable.place(time,peer,peer==1?0u:i%RW::zones,
+                    RR::chipAmounts[(i+peer)%RR::chipAmounts.size()],wallets[peer])) return false;
+        }
+        if(!publishRouletteTest({}) || replicas[2].current()->shownChips(0,1)!=RR::MaxActions) return false;
+        const auto fullWire=RW::encode(*replicas[2].current());
+        if(fullWire.size()<=MaxTablePacket || !isExtendedTableState(fullWire)) return false;
+        std::cout<<"Roulette full stacks Steam PASS: both guests decoded the full height and denomination order, "
+                 <<fullWire.size()<<" bytes through the extended state path.\n";
+
+
         return true;
     }
 private:
@@ -538,6 +591,18 @@ private:
     std::array<HSteamNetConnection,capacity> peers{};
     std::array<bool,capacity> ready{};
     std::array<std::int64_t,capacity> receivedSeq{};
+    GuestPoseStream guestPoses;
+    bool flushGuestCheckpoints() {
+        return guestPoses.flush([&](const std::string& checkpoint) {
+            SteamNetConnectionRealTimeStatus_t status{};
+            if(!upstream || !sockets || sockets->GetConnectionRealTimeStatus(upstream,&status,0,nullptr)!=k_EResultOK ||
+               std::int64_t(status.m_cbPendingReliable)+status.m_cbSentUnackedReliable+
+                    static_cast<std::int64_t>(checkpoint.size())>GuestPoseStream::steamBacklogBytes)
+                return false;
+            return send(upstream,checkpoint,k_nSteamNetworkingSend_ReliableNoNagle);
+        });
+    }
+    std::array<std::optional<Pose>,capacity> awaitRespawnPose_{};
 
     static void changed(SteamNetConnectionStatusChangedCallback_t* c) {
         // The SDK delivers this callback only when pumped on our owner thread.
@@ -616,7 +681,7 @@ private:
             for(auto& record:awaitLobby) if(record.connection==connection) record={};
             for(unsigned i=1;i<capacity;++i) if(peers[i]==connection) {
                 const bool admitted=ready[i];
-                ready[i]=false;peers[i]=0;room[i]={};receivedSeq[i]=0;helloDeadline[i]={};
+                ready[i]=false;peers[i]=0;room[i]={};receivedSeq[i]=0;helloDeadline[i]={};awaitRespawnPose_[i].reset();
                 if(seatState.change(i,TableSeatWire::noSeat)) {if(seatsChanged) seatsChanged(); publishSeats();}
                 if(admitted && peerDeparture) peerDeparture(i);
                 if(lobbyAdmission) slots.allowed[i-1]=0;
@@ -666,14 +731,22 @@ private:
                             break;
                         }
                         Pose incoming{};
-                        if(msg->m_nMessageNumber>receivedSeq[i] && decodePose(payload,incoming)) {
-                            if(poseAdmission_ ? poseAdmission_(i,room[i],incoming) :
-                               incoming.scene==PoseScene::Legacy) {
-                                if(!room[i].active || incoming.scene==room[i].scene ||
-                                   seatFor(i)>=capacity)
-                                    room[i]=incoming;
+                        if(decodePose(payload,incoming)) {
+                            // The grant rebases the host; discard pre-grant movement without
+                            // retiring its sequence numbers or poisoning admitted checkpoints.
+                            if(const auto& wait=awaitRespawnPose_[i]) {
+                                const auto x=incoming.x-wait->x,y=incoming.y-wait->y,z=incoming.z-wait->z;
+                                if(!incoming.active || incoming.scene!=wait->scene || x*x+y*y+z*z>=.4f*.4f)
+                                    break;
                             }
-                            receivedSeq[i]=msg->m_nMessageNumber;
+                            if(acceptGuestPose(msg->m_nMessageNumber,incoming,receivedSeq[i],room[i],
+                                [&](const Pose& prior,const Pose& next) {
+                                    if(prior.active && next.scene!=prior.scene && seatFor(i)<capacity)
+                                        return false;
+                                    return poseAdmission_ ? poseAdmission_(i,prior,next) :
+                                                           next.scene==PoseScene::Legacy;
+                                }))
+                                awaitRespawnPose_[i].reset();
                         } else {
                             unsigned key=TableSeatWire::noSeat;
                             if(TableSeatWire::decodeRequest(payload,key)) {
@@ -733,14 +806,16 @@ private:
         if(lobbyAdmission) slots.allowed[i-1]=0;
     }
     bool sendSeatRequest(unsigned key) {
-        if(localSlot>=capacity || disconnected || key>TableSeatWire::noSeat) return false;
+        if(localSlot>=capacity || disconnected || key>TableSeatWire::cancelLeave) return false;
         // Use the same connection ordering as the request; the host proximity
         // policy works against the last pose sent in the normal tick.
         if(hosting) return applySeatRequest(localSlot,key);
-        return send(upstream,TableSeatWire::encodeRequest(key),k_nSteamNetworkingSend_ReliableNoNagle);
+        return flushGuestCheckpoints() &&
+            send(upstream,TableSeatWire::encodeRequest(key),k_nSteamNetworkingSend_ReliableNoNagle);
     }
     bool applySeatRequest(unsigned player,unsigned key) {
-        if(player>=capacity || key>TableSeatWire::noSeat || (seatsLocked && seatsLocked())) return false;
+        if(player>=capacity || key>TableSeatWire::cancelLeave || (seatsLocked && seatsLocked())) return false;
+        if(key>TableSeatWire::noSeat) return seatState.setLeave(player,key==TableSeatWire::queueLeave);
         if(key<TableSeatWire::noSeat) {
             const auto table=TableSeatWire::table(key), stool=TableSeatWire::stool(key);
             if(table>=configuredTables || !room[player].active ||

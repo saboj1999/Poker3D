@@ -1,5 +1,6 @@
 
 #include "RoomPokerTables.h"
+#include "RouletteFeedback.h"
 #include "RouletteWire.h"
 #include <cassert>
 #include <iostream>
@@ -52,9 +53,9 @@ int main(){
            RR::chipAt(decoded->shownStack(0,1),0)==2 &&
            RR::chipAt(decoded->shownStack(1,2),0)==1);
     auto truncated=RW::encode(stacked);truncated.pop_back();assert(!RW::decodeState(truncated));
-    auto bad=stacked;bad.pile[0][0]=7;assert(RW::encode(bad).empty());
+    auto bad=stacked;bad.pile[0][0].packed[0]=7;assert(RW::encode(bad).empty());
     assert(send(0,RW::command(4,1,RW::Action::Undo),242)==RW::Result::Accepted);
-    assert(table.zoneChipCount(0,0)==1 && table.zoneStaked(0,0)==10 && table.zoneChipStack(0,0)==3);
+    assert(table.zoneChipCount(0,0)==1 && table.zoneStaked(0,0)==10 && RR::chipAt(table.zoneChipStack(0,0),0)==3);
     assert(room.cashierState(0)->chips==starting-10);
     assert(!table.tick(15199));
     assert(table.tick(15200));
@@ -85,6 +86,29 @@ int main(){
     assert(guestReplica.current()->wallet.chips==static_cast<unsigned>(starting+175));
     assert(guestReplica.current()->wallet.tickets==3 && guestReplica.current()->seat[1]==RW::noSeat);
     assert(lateReplica.current()->wallet.chips==guestReplica.current()->wallet.chips);
+    // Feed only decoded recipient state, even though the winners are not seated.
+    ActiveGamesHud hud;
+    const auto& winner=*guestReplica.current();
+    const auto& loser=*thirdReplica.current();
+    const auto stakes=[](const RW::State& state) {
+        unsigned total=0; for(unsigned amount:state.own) total+=amount; return total;
+    };
+    const auto observe=[&](unsigned table,const RW::State& result,double now) {
+        return RouletteFeedback::observe(hud,table,result.round,result.phase,stakes(result),result.award,now);
+    };
+    assert(observe(1,winner,1.) && hud.text(ActiveGamesHud::Roulette2,1.)==
+           "Roulette 2: +175 chips won / +3 tickets");
+    assert(!observe(1,winner,2.) && hud.entries[ActiveGamesHud::Roulette2].resultAt==1.);
+    assert(observe(0,winner,3.) && hud.text(ActiveGamesHud::Roulette1,3.)==
+           "Roulette 1: +175 chips won / +3 tickets");
+    assert(hud.text(ActiveGamesHud::Roulette2,11.).empty());
+    auto loss=loser; ++loss.round;
+    assert(!observe(0,loss,12.) && hud.text(ActiveGamesHud::Roulette1,12.)==
+           "Roulette 1: No chip payout / +1 ticket");
+    assert(!observe(0,winner,13.) && hud.entries[ActiveGamesHud::Roulette1].resultAt==12.);
+    ++loss.round; loss.award.chips=1;
+    assert(!observe(0,loss,14.) && hud.text(ActiveGamesHud::Roulette1,14.)==
+           "Roulette 1: 1 chip returned / +1 ticket");
     std::cout<<"ROULETTE_ROOM_LEDGER_PASS: same pocket 00, host "<<hostReplica.current()->wallet.chips
              <<", guest "<<guestReplica.current()->wallet.chips<<", guest tickets "<<guestReplica.current()->wallet.tickets<<"\n";
 }

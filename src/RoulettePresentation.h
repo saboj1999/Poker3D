@@ -1,4 +1,5 @@
 #pragma once
+#include "ChipLookTextures.h"
 
 #include "RouletteBettingPreview.h"
 #include "RoulettePlacement.h"
@@ -26,11 +27,12 @@ class Chips {
         std::array<std::optional<Object>,2> objects{};
     };
     struct Marker {
-        std::array<Layer,RouletteRound::maxShownChips> layers{};
+        std::vector<Layer> layers;
         RouletteRound::ChipStack stack{};
+        ChipLook look=ChipLook::Standard;
     };
     std::optional<MeshPair> mesh_;
-    std::array<std::optional<MeshPair>,RouletteRound::chipAmounts.size()> textures_{};
+    std::optional<ChipLookTextures> textures_;
     std::vector<std::array<Marker,RoulettePreview::zones.size()>> markers_=std::vector<std::array<Marker,RoulettePreview::zones.size()>>(RouletteRound::SeatCount);
     unsigned count_{};
 public:
@@ -40,17 +42,20 @@ public:
         const auto code=RouletteRound::chipAt(markers_[peer][zone].stack,layer);
         return code ? RouletteRound::chipAmounts[code-1] : 0u;
     }
-    void update(Caldera::Engine::Engine& engine,const Stakes& stakes,unsigned table=0) {
-        static constexpr std::array<const char*,6> colors{"ivory","red","blue","emerald","violet","charcoal"};
+    void update(Caldera::Engine::Engine& engine,const Stakes& stakes,unsigned table=0,
+                const std::array<ChipLook,RouletteRound::SeatCount>& looks={}) {
         for(unsigned peer=0;peer<stakes.size();++peer) {
             for(unsigned zone=0;zone<stakes[peer].size();++zone) {
-                const auto stack=stakes[peer][zone];
+                const auto& stack=stakes[peer][zone];
                 auto& marker=markers_[peer][zone];
-                if(stack==marker.stack) continue;
-                for(unsigned layer=0;layer<RouletteRound::maxShownChips;++layer) {
+                const auto look=looks[peer];
+                if(stack==marker.stack && look==marker.look) continue;
+                const auto newHeight=RouletteRound::chipLayers(stack);
+                marker.layers.resize(std::max<std::size_t>(marker.layers.size(),newHeight));
+                for(unsigned layer=0;layer<marker.layers.size();++layer) {
                     const auto prior=RouletteRound::chipAt(marker.stack,layer);
                     const auto code=RouletteRound::chipAt(stack,layer);
-                    if(prior==code) continue;
+                    if(prior==code && (!code || marker.look==look)) continue;
                     auto& objects=marker.layers[layer].objects;
                     if(!code) {
                         for(auto& o:objects) if(o) {o->destroy();o.reset();}
@@ -67,22 +72,19 @@ public:
                             if(pair[j]==INVALID_ID) throw std::runtime_error("Roulette chip mesh unavailable");
                         }
                     }
-                    auto& tex=textures_[code-1];
-                    if(!tex) {
-                        const auto stem=std::string("poker3d-chip-")+colors[code-1];
-                        tex=MeshPair{engine.addTexture(stem+"-face.png"),engine.addTexture(stem+"-side.png")};
-                        for(auto id:*tex) if(id==INVALID_ID) throw std::runtime_error("Roulette chip texture unavailable");
-                    }
+                    if(!textures_) textures_.emplace(engine);
+                    const auto tex=textures_->get(look,code-1);
                     for(unsigned j=0;j<objects.size();++j) {
                         auto& o=objects[j];
-                        if(o) o->setMesh((*mesh_)[j],(*tex)[j]);
-                        else o=engine.addObject((*mesh_)[j],(*tex)[j]);
+                        if(o) o->setTexture(tex[j]);
+                        else o=engine.addObject((*mesh_)[j],tex[j]);
                         if(!o->hasMesh()) throw std::runtime_error("Roulette chip renderable unavailable");
                         o->setPosition(chipCenter(zone,peer,table)+glm::vec3(0.f,layer*(tableProps::chipT+.00015f),0.f));
                     }
                     if(!prior) ++count_;
                 }
-                marker.stack=stack;
+                marker.layers.resize(newHeight);
+                marker.stack=stack;marker.look=look;
             }
         }
     }
@@ -110,7 +112,6 @@ public:
         if(prior_) {
             if(*prior_!=phase || round_!=round) {
                 if(phase==Phase::Betting) play("booth-open");
-                else if(phase==Phase::Spinning) play("deal");
                 else if(phase==Phase::Result) play(chipsWon?"win":"check");
             }
             if(phase==Phase::Betting && total>(round_==round?total_:0u)) play("bet");

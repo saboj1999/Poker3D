@@ -9,11 +9,29 @@ namespace Poker3D::CarryPose {
 struct Transform { glm::vec3 position{}; glm::quat rotation{1,0,0,0}; };
 using Arm=std::array<Transform,3>;
 
-// Existing skeleton's +X arm bind pivots, and existing held-item mount.
-inline constexpr glm::vec3 shoulder{.10f,1.217f,0.f};
-inline constexpr glm::vec3 elbow{.365f,1.217f,0.f};
-inline constexpr glm::vec3 wrist{.625f,1.217f,0.f};
-inline constexpr glm::vec3 grip{.675f,1.250f,0.f};
+// Gameplay avatars face +Z. Caldera's camera right is forward x up,
+// i.e. -X in that bind space, even though the exported part names are
+// labeled from the opposite side. Existing action clips use the +X arm.
+inline constexpr unsigned dominantShoulder=5, authoredShoulder=11;
+inline constexpr unsigned dominantHand=dominantShoulder+2;
+inline constexpr glm::vec3 shoulder{-.10f,1.217f,0.f};
+inline constexpr glm::vec3 elbow{-.365f,1.217f,0.f};
+inline constexpr glm::vec3 wrist{-.625f,1.217f,0.f};
+inline constexpr glm::vec3 grip{-.675f,1.250f,0.f};
+
+inline Transform reflectAcrossBody(Transform t) {
+    t.position.x=-t.position.x;
+    // Apply S*R*S to the bone rotation, not a negative scale to the mesh.
+    t.rotation.y=-t.rotation.y;
+    t.rotation.z=-t.rotation.z;
+    return t;
+}
+
+inline constexpr unsigned mirroredActionBone(unsigned bone) {
+    if(bone>=dominantShoulder && bone<=dominantHand) return authoredShoulder+bone-dominantShoulder;
+    if(bone>=authoredShoulder && bone<=authoredShoulder+2) return dominantShoulder+bone-authoredShoulder;
+    return bone;
+}
 
 inline glm::vec3 point(const Transform& d,glm::vec3 bindPoint) { return d.position+d.rotation*bindPoint; }
 inline Transform sample(const StickRig::Pose& a,const StickRig::Pose& b,float t) {
@@ -44,8 +62,8 @@ inline Arm authored(float time,bool seated) {
     const auto first=static_cast<std::size_t>(frame);
     Arm arm{};
     for(std::size_t i=0;i<arm.size();++i) {
-        auto p=sample(clip.frames[first][11+i],clip.frames[first+1][11+i],frame-float(first));
-        arm[i]={inverse*(p.position-torso.position),inverse*p.rotation};
+        auto p=sample(clip.frames[first][authoredShoulder+i],clip.frames[first+1][authoredShoulder+i],frame-float(first));
+        arm[i]=reflectAcrossBody({inverse*(p.position-torso.position),inverse*p.rotation});
     }
     return arm;
 }

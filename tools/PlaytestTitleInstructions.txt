@@ -1,61 +1,50 @@
 POKER3D - PRIVATE WINDOWS STEAM PLAYTEST
 
-Everyone uses the exact same ZIP and keeps the extracted folder together.
-Use Windows x64, a Vulkan-capable driver, and a signed-in Steam desktop
-client. Each tester needs a separate Steam account, friended with the host.
-This is the Spacewar development App ID (480), not a public release.
+Everyone uses the same extracted build. Use Windows x64, a Vulkan-capable
+driver, and a signed-in Steam desktop client. Each tester needs a separate
+Steam account friended with the host. This is a development playtest with
+Spacewar App ID 480, not a public release; no chips or tickets have real value.
 
-1. Open Start-PrivatePlaytest.cmd to enable the supplied jukebox track, or Poker3D.exe for no music. Host selects Host. Friends select Join to discover the
-   room, or accept an invite sent through the host's Steam Overlay. If the
-   overlay is unavailable, try friends-only Join instead. No SteamID entry.
-2. You start standing. WASD and mouse move/look; Shift runs; Space jumps;
-   V switches views; hold right mouse to zoom. E sits or stands at a stool.
-3. Two eligible seated players with chips start a 15-second countdown.
-   Dropping below the minimum cancels it. You may stand mid-hand; return
-   to your seat to act. C checks/calls, F folds, R raises, up/down adjust
-   the raise, and A goes all-in. Hold H for your cards or K for the board.
-4. At the cashier, exchange play money and chips. At the prize booth, spend
-   earned tickets. Press I for inventory, 1–5 for hotbar, G to throw and E
-   to pick up. Compare the same item and each player's private balance.
-5. Esc opens Pause. Leaving the room returns that player to title; when
-   the host leaves, guests return to title.
+START
+Extract the whole folder. Use Start-PrivatePlaytest.cmd if it is included;
+it enables the supplied jukebox catalog. Otherwise open Poker3D.exe.
+Nothing should autoplay. One player selects Host; friends use Join or
+accept a Steam invite. Do not mix this build with any older playtest ZIP.
 
-Check with host + two or three guests:
-- Start standing, choose distinct seats, verify the automatic countdown and
-  that only you see your own cards. Stand on your turn; verify the prompt,
-  reseat, and finish the hand. Compare the pot result; verify blind rotation.
-- Exchange at the cashier, check preview vs confirmed balances, redeem a
-  duck, toss upward and verify the same path and hit reaction on both ends.
-  Two players trying to pick up the same item should see only one winner.
-- Rejoin and verify the latest room state. Have the host leave and confirm
-  remaining guests exit to title.
+CONTROLS
+WASD/mouse: move/look. Shift: sprint. Space: jump. V: switch view.
+Hold right mouse to zoom. E interacts or leaves a seat. I opens inventory;
+1-5 select a hotbar slot. G throws ordinary held items. Esc pauses in the
+room; it does not quit from title. F1 shows rigid-body shapes, F2 shows
+interaction zones, and F5 shows large scene walk boundaries.
 
-This private edition includes only the supplied Crackmas Tree track plus
-reviewed game cues. The launcher configures playback only for its process.
-Use E at the jukebox and select the track; nothing autoplays. No other songs,
-personal catalog or wall artwork is included. Cue notices are in licenses. Game chips/tickets have no real value. Share only with invited
-testers. Do not repost or publish this build.
+FRIEND CHECK: DO THIS FIRST
+1. Have the guest go from the exterior through the main doors, return
+   outside, then enter again. Both players should agree on the guest's
+   position throughout. Repeat a tight turn around an upstairs table.
+   Note the corner, who was affected, and whether movement resumed.
+2. Sit at poker. Check that only you can peek at your hand (H); K shows
+   the board. Press L to queue Leave after hand, or L again to cancel.
+   The room should show the next-hand window and release only the queued
+   player when the hand settles. Watch the pot chips collide and settle,
+   then follow payout from the pile. Note if clacks are masked or loud.
+3. Wager at Roulette 2, then stand. The wheel sound should follow the
+   ball from roll to pocket and stop rolling on result. Confirm that the
+   winner and your balance are updated away from the table and that
+   Roulette 1 stayed independent. F1 should show a sphere for the ball.
+4. Try Blackjack and Baccarat seated without overhead focus, then
+   toggle focus to compare cameras. Verify accepted stakes, cards,
+   wallet and away settlement. Check that no private card shows to
+   the wrong player. Confirm the other table remains independent.
+5. Try the cashier's exact amount entry and both prize booths. Buy with
+   a full inventory; the purchase should drop once without a double
+   debit. Throw a bouncy ball outside, have both players try to pick it
+   up, and verify only one owns it and no interior copy appears.
+6. Confirm the death screen waits for Respawn. On acceptance the player
+   should appear by the main bar with movement and vitals restored.
+   Check that stale movement does not pull the guest back to the old
+   scene and that inventory and round commitments are not wiped.
 
-OPTIONAL TWO-TABLE CHECK (four players):
-Everybody must use the same build and the same mode. From Command Prompt
-in the extracted Poker3D folder, run:
-  set POKER3D_TEST_TWO_TABLES=1
-  Start-PrivatePlaytest.cmd
-Then use Host/Join. Seat two players at each table; check independent
-countdowns and hands. F2 shows all eight seat triggers, four per table. Check that cancelling one countdown does so without
-affecting the other. Verify hole card privacy, turn notices and payouts.
-For the default one-table game, omit the environment variable.
-Build ID (executable SHA256 prefix): 53911C32E82A.
-
-ROULETTE MULTIPLAYER CHECK
-Enter the casino and go around the grand staircase to the roulette table.
-E sits at a free stool. The first accepted bet starts the 15-second timer.
-Undoing all bets before the lock resets the timer. B opens or closes the
-roulette view: bet from overhead during betting, and watch the
-wheel orbit once betting closes. Up/Down picks chip size; left-click places
-a chip on the selected square; Backspace undoes the last bet before lock.
-Close the roulette view with B or Esc to look around, switch POV (V), and
-equip (1–5), use (left-click) or throw (G) an item while seated.
-Use E to stand; a placed wager stays live. Compare both screens' stacks,
-countdown, ball and winning pocket. The winning square highlights on the felt.
-All players must use this updated ZIP.
+Report the build ID, room/table, host vs. guest, and what each screen
+showed. If upper trim flickers, a short clip with precise hallway and
+viewing direction is more useful than a generic rendering report.

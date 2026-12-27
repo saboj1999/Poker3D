@@ -95,7 +95,9 @@ private:
     bool tableSeated_=false;
     TableSoundEdge tableCue_;
     Phase2::TossReplay tossReplay_;
+    PokerPresentation::PayoutEdge payoutEdge_;
     std::optional<BetChips> chips_;
+    std::array<ChipLook,4> chipLooks_{};
     bool presentationFocused_;
     CueSink cueSink_;
     static void defaultCue(std::string_view cue) { playEffect(cue); }
@@ -119,18 +121,20 @@ private:
         for(unsigned i=0;i<s.players.size();++i)if(s.players[i].payout>0){
             paid+=s.players[i].payout;
             if(!winners.empty())winners+=" / ";
-            winners+="P"+std::to_string(i+1)+" +"+std::to_string(s.players[i].payout);
+            winners+=(static_cast<int>(i)==s.recipient?"You":"P"+std::to_string(i+1))+std::string(" +")+std::to_string(s.players[i].payout);
         }
-        const std::string turn=ownTurn?"Your turn":OnlineVisual::stool(s.actor)?"P"+std::to_string(s.actor+1)+"'s turn":"Waiting";
+        const std::string turn=ownTurn?"Your turn":OnlineVisual::stool(s.actor)?"P"+std::to_string(s.actor+1)+" to act":s.countdownSeconds?"Starts in "+std::to_string(s.countdownSeconds)+"s":"Waiting for players";
         setPokerTableStatus(hud_,"online",tableSeated_,complete,OnlineVisual::streetName(s.street),complete?paid:s.pot,
                             turn,ownTurn,std::move(winners));
         std::vector<PokerHudItem> actions;
         if(tableSeated_ && controlsEnabled_ && ownTurn) {
-            actions.push_back({s.toCall?"Call "+std::to_string(s.toCall):"Check","C"});
+            actions.push_back({PokerPresentation::callLabel(s.toCall,s.players[s.actor].stack),"C",NeutralHud::Tone::Emphasis});
             actions.push_back({"Fold","F"});
             if(s.canRaise){
-                actions.push_back({std::string(s.street==Street::Preflop || s.toCall>0?"Raise ":"Bet ")+std::to_string(raiseTo_),"R"});
-                actions.push_back({"Amount","Up/Dn"});
+                const bool facingBet=s.toCall>0 || s.raiseToMax>s.players[s.actor].stack;
+                actions.push_back({PokerPresentation::betLabel(facingBet,raiseTo_),"R"});
+                const bool up=raiseTo_<s.raiseToMax,down=raiseTo_>s.minRaiseTo;
+                if(up || down) actions.push_back({"Size",up&&down?"Up/Dn":up?"Up":"Down",NeutralHud::Tone::Muted});
                 actions.push_back({"All-in","A"});
             }
         }
@@ -172,6 +176,7 @@ public:
         turnNotice_.reset();
         tableCue_.reset();
         tossReplay_={};
+        payoutEdge_={};
         if(chips_) chips_->clear();
         snapshot_.reset();
         drawn_.reset();
@@ -180,7 +185,12 @@ public:
         if(presentationFocused_) clearHud();
     }
 
-    void apply(const Snapshot& s) {
+    void apply(const Snapshot& s,const std::array<ChipLook,4>& peerLooks={}) {
+        std::array<ChipLook,4> newLooks{};
+        for(unsigned peer=0;peer<peerLooks.size();++peer)
+            if(OnlineVisual::stool(s.players[peer].stool)) newLooks[s.players[peer].stool]=peerLooks[peer];
+        const bool changedLooks=newLooks!=chipLooks_;
+        chipLooks_=newLooks;table_.setChipLooks(chipLooks_);
         const auto tableSound=tableCue_.observe(s.soundRevision,s.sound);
         emit(clipName(tableSound));
         if(snapshot_ && (s.handId>snapshot_->handId || s.boardCount>snapshot_->boardCount))
@@ -197,11 +207,19 @@ public:
         for(unsigned stool=0;stool<anchors_.size();++stool) {
             if(toss.amount[stool]<=0) continue;
             if(!chips_) chips_.emplace(engine_,layout_);
-            chips_->launch(anchors_[stool],toss.amount[stool]);
+            chips_->launch(anchors_[stool],toss.amount[stool],chipLooks_[stool]);
+        }
+        if(payoutEdge_.observe(s.handId,s.street>=Street::Preflop && s.street<=Street::River,
+                               s.street==Street::Complete)) {
+            std::array<int,4> amounts{};
+            for(const auto& p:s.players) if(OnlineVisual::stool(p.stool)) amounts[p.stool]=p.payout;
+            if(!chips_ && std::any_of(amounts.begin(),amounts.end(),[](int n){return n>0;}))
+                chips_.emplace(engine_,layout_);
+            if(chips_) chips_->award(anchors_,amounts,s.showdown,chipLooks_);
         }
         if(turnNotice_.observe(OnlineVisual::acting(s),static_cast<int>(s.street))) emit("turn");
         const auto projection=OnlineVisual::project(s);
-        if(!drawn_ || projection!=*drawn_ || (snapshot_ && s.handId>snapshot_->handId)) {
+        if(changedLooks || !drawn_ || projection!=*drawn_ || (snapshot_ && s.handId>snapshot_->handId)) {
             if(snapshot_ && s.handId>snapshot_->handId) table_.beginVisualHand();
             Holdem scene;
             scene.street=projection.street;
@@ -231,7 +249,7 @@ public:
     }
 
     std::optional<Phase2::ActionRequest> tick(float dt,const std::function<float(int)>& key,
-                                              bool controlsEnabled,bool tableSeated) {
+                                              bool controlsEnabled,bool tableSeated,bool contactsAudible) {
         controlsEnabled=controlsEnabled && presentationFocused_;
         tableSeated=tableSeated && presentationFocused_;
         if(controlsEnabled_!=controlsEnabled || tableSeated_!=tableSeated) {
@@ -240,7 +258,7 @@ public:
             refreshHud();
         }
         table_.tick(dt);
-        if(chips_) chips_->update(dt);
+        if(chips_) chips_->update(dt,contactsAudible);
         // Track edges even when paused or out of turn; held keys won't bet on resume.
         const auto edge=[&](unsigned i,int k) {
             const bool now=key(k)!=0.f;
