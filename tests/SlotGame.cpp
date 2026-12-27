@@ -41,6 +41,7 @@ int main(){
     assert(exec(0,{0,2,4,own.ownToken,Spin,25},1)==Busy);
     h.update(1800);auto result=h.snapshot(0,0,1800).value();assert(result.hasResult&&result.gross==100&&result.stake==25&&wallet[0]==1075&&writes==1);assert(replica.accept(0,result));
     assert(exec(0,{0,2,5,own.ownToken,Leave,0},1801)==Applied);
+    assert(exec(1,{0,2,2,{g1,0},Claim,0},1801)==Busy);
     assert(h.depart(0,g));wallet[0]=1000;auto gNew=h.connect(0);assert(gNew!=g); // invalid generation
     assert(h.consume(0,{0,2,6,own.ownToken,Spin,25},1801,permit,read,commit,draw)==Invalid);
     assert(wallet[0]==1000&&writes==1);h.update(4000);
@@ -48,10 +49,10 @@ int main(){
     assert(exec(2,{21,1,2,t2,Spin,5000},4000)==Limit&&draws==1&&writes==1);
     assert(exec(3,{2,1,1,{g3,0},Claim,0},4000)==Applied);auto t3=h.snapshot(3,2,4000)->ownToken;
     assert(exec(3,{2,1,2,t3,Spin,1},4000)==Unaffordable&&draws==1);
-    assert(exec(1,{5,1,2,{g1,0},Claim,0},4000)==Applied);auto t1=h.snapshot(1,5,4000)->ownToken;
-    failWrite=true;assert(exec(1,{5,1,3,t1,Spin,5},4000)==WalletUnavailable&&wallet[1]==1000&&writes==1);failWrite=false;
-    permission=false;assert(exec(1,{5,1,4,t1,Spin,5},4000)==Denied);permission=true;
-    outcome={Cherry,Lemon,Bar};assert(exec(1,{5,1,5,t1,Spin,5},4000)==Applied&&wallet[1]==995&&writes==2);assert(h.depart(1,g1));wallet[1]=1000;auto new1=h.connect(1);assert(new1!=g1);h.update(5800);assert(wallet[1]==1000&&writes==2); // committed result never touches replaced identity
+    assert(exec(1,{5,1,3,{g1,0},Claim,0},4000)==Applied);auto t1=h.snapshot(1,5,4000)->ownToken;
+    failWrite=true;assert(exec(1,{5,1,4,t1,Spin,5},4000)==WalletUnavailable&&wallet[1]==1000&&writes==1);failWrite=false;
+    permission=false;assert(exec(1,{5,1,5,t1,Spin,5},4000)==Denied);permission=true;
+    outcome={Cherry,Lemon,Bar};assert(exec(1,{5,1,6,t1,Spin,5},4000)==Applied&&wallet[1]==995&&writes==2);assert(h.depart(1,g1));wallet[1]=1000;auto new1=h.connect(1);assert(new1!=g1);h.update(5800);assert(wallet[1]==1000&&writes==2); // committed result never touches replaced identity
     // Actual existing room ledger bridge: no separate wallet; exact shared chip write.
     Phase2::RoomPokerTables ledger;std::array<bool,Phase2::capacity> online{{true,false,false,false}};Phase2::RoomPokerTables::SeatMap seats{};ledger.sync(online,seats);
     S::Host live;auto lg=live.connect(0);S::SharedWallet shared(ledger,live);assert(shared.read(0,lg)==1000);assert(shared.commit(0,lg,1000,1050));assert(ledger.cashierState(0)->chips==1050);assert(!shared.commit(0,lg,1000,1050));assert(!shared.commit(0,lg,1050,1000001));assert(!shared.read(0,lg+1));

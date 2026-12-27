@@ -116,7 +116,7 @@ public:
         if(i.sequence<=p.lastSeq)return Result::Replay;p.lastSeq=i.sequence;
         if(i.round!=m.round)return Result::Stale;
         if(i.action==Action::Claim){
-            if(p.machine||m.occupant!=noPeer||m.phase==Phase::Spinning||!advanced(nextSeat_)||!advanced(m.revision))return Result::Busy;
+            if(p.machine||m.occupant!=noPeer||m.phase!=Phase::Idle||!advanced(nextSeat_)||!advanced(m.revision))return Result::Busy;
             if(!permit(peer,i.machine))return Result::Denied;
             p.machine=i.machine;p.token={i.token.peerGeneration,++nextSeat_};m.occupant=peer;++m.revision;return Result::Applied;
         }
