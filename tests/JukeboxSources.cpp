@@ -33,6 +33,34 @@ int main(){
     auto invalid=W::encode(host.snapshot(2300,0));invalid[13]=static_cast<char>(0x80);
     assert(!W::decode(invalid)); // no aliased alternate tags for legacy station zero.
 
+    constexpr std::array<unsigned,5> currentSources{1,4,5,10,12};
+    const auto casino=S::layout(true),demo=S::layout(false);
+    assert(casino.size()==currentSources.size() && demo.size()==1 && demo[0].wireSource==0);
+    W::Host casinoHost;
+    W::Guest casinoGuest,demoGuest,casinoLate;
+    for(unsigned source=0;source<W::sources;++source) {
+        assert(casinoHost.select("track-"+std::to_string(source),1000,source));
+        const auto packet=W::encode(casinoHost.snapshot(1500,source));
+        const auto found=std::find(currentSources.begin(),currentSources.end(),source);
+        const auto slot=S::acceptState(casinoGuest,casino,packet);
+        assert(bool(slot)==(found!=currentSources.end()));
+        assert(bool(S::acceptState(demoGuest,demo,packet))==(source==0));
+        if(slot) {
+            assert(casino[*slot].wireSource==source && casinoGuest.state(source).id=="track-"+std::to_string(source));
+            assert(!S::acceptState(casinoGuest,casino,packet)); // no restart on repeat
+            assert(S::acceptState(casinoLate,casino,W::encode(casinoHost.snapshot(2000,source)))==slot);
+            assert(casinoLate.state(source).elapsedMs==1000);
+        } else {
+            assert(!casinoGuest.state(source).revision);
+        }
+    }
+    assert(casinoHost.select({},2100,10));
+    assert(S::acceptState(casinoGuest,casino,W::encode(casinoHost.snapshot(2200,10)))==3);
+    assert(casinoGuest.state(10).id.empty() && casinoGuest.state(12).id=="track-12");
+    auto oldRoom=W::encode(casinoHost.snapshot(2200,12));
+    oldRoom[3]=static_cast<char>(0x22);
+    assert(!S::acceptState(casinoGuest,casino,oldRoom));
+
     constexpr auto lobby=S::at("Lobby",{0.f,0.f,0.f},{{-2.f,-3.f},{4.f,3.f}});
     constexpr auto upper=S::at("Upstairs",{0.f,5.44f,0.f},{{-2.f,-3.f},{4.f,3.f}},1.5707963f);
     const glm::vec3 lobbyEar{0.f,1.464f,1.3f},upperEar=lobbyEar+glm::vec3(0.f,5.44f,0.f);

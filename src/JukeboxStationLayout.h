@@ -17,10 +17,11 @@ struct Station {
     RoomProp prop;
     GuestArea area{};
     float yaw{};
+    unsigned wireSource{};
 };
-constexpr Station at(std::string_view name,glm::vec3 floorOrigin,GuestArea bounds={},float yawRadians=0.f) {
+constexpr Station at(std::string_view name,glm::vec3 floorOrigin,GuestArea bounds={},float yawRadians=0.f,unsigned wireSource=0) {
     auto prop=roomProps[1];prop.floorOrigin=floorOrigin;
-    return {name,prop,bounds,yawRadians};
+    return {name,prop,bounds,yawRadians,wireSource};
 }
 // A walking eye is 1.464 m above its support surface. Compare that
 // world-space support band with the cabinet's support, including stairs.

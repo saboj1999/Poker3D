@@ -1430,6 +1430,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 camera.updateVectors();
             };
             Poker3D::JukeboxRoom::Guest jukeboxGuest;
+            if(jukebox.sourceCount()!=5 || JukeStations::layout(false).size()!=1)
+                throw std::runtime_error("Unexpected casino or starter jukebox count");
             for(unsigned source=0;source<jukebox.sourceCount();++source) {
                 pointJukebox(source);
                 const auto music=[&](Input in,bool interact=false) {
@@ -1447,15 +1449,15 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(source%2) {music(Input{.next=true});music({});}
                 music(Input{.confirm=true});
                 const auto state=jukebox.roomState(source);
-                if(state.source!=source || state.id!=demo[source%2].id || state.revision<=before ||
-                    !jukeboxGuest.accept(Poker3D::JukeboxRoom::encode(state)))
+                if(state.source!=jukeboxStations[source].wireSource || state.id!=demo[source%2].id || state.revision<=before ||
+                    JukeStations::acceptState(jukeboxGuest,jukeboxStations,Poker3D::JukeboxRoom::encode(state))!=source)
                     throw std::runtime_error("Jukebox selected wrong source or did not publish action");
                 music(Input{.back=true});music({});music({});
                 if(jukebox.active()) throw std::runtime_error("Jukebox did not close");
             }
             for(unsigned source=0;source<jukebox.sourceCount();++source)
                 if(jukebox.roomState(source).id!=demo[source%2].id ||
-                   jukeboxGuest.state(source).id!=demo[source%2].id)
+                   jukeboxGuest.state(jukeboxStations[source].wireSource).id!=demo[source%2].id)
                     throw std::runtime_error("Jukebox selection replaced another source");
             std::cout<<"Room station menus PASS: both prize buys with one wallet; "<<jukebox.sourceCount()
                 <<" independent jukeboxes on wire with silent fixture; "<<draws<<" Vulkan draws.\\n";
@@ -2831,6 +2833,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
             });
             room.setTableHandlers(
                 [&](unsigned peer,std::string_view packet) {
+                    // Jukebox state is host-to-guest only; no peer can start a cabinet.
+                    auto jukeboxPacket=packet;
+                    if(Poker3D::Net::type(jukeboxPacket,Poker3D::JukeboxRoom::stateMsg)) return;
                     if(auto cmd=RW::decodeCommand(packet)) {if(!onlineItems.down(peer)) handleRoulette(peer,*cmd);return;}
                     if(steamRoom && peer<Poker3D::Net::capacity) {
                         const auto& p=steamRoom->poses()[peer];

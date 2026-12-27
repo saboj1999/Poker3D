@@ -47,7 +47,7 @@ class JukeboxMenu {
         if(mode_==Jukebox::Mode::Guest) {
             const auto catalog=catalogPlayer_.catalog();
             for(unsigned side=0;side<stations_.size();++side) {
-                const auto& state=guest_.state(side);
+                const auto& state=guest_.state(stations_[side].wireSource);
                 if(!state.revision) continue;
                 if(state.id.empty()) {
                     if(guestStreaming_[side]) stop(side);
@@ -72,7 +72,7 @@ class JukeboxMenu {
         } else if(mode_==Jukebox::Mode::Host) {
             for(unsigned side=0;side<stations_.size();++side)
                 if(auto& p=players_[side];p && p->finished(hostCommand_[side])) {
-                    hostCommand_[side]=0;host_.select({},now,side);
+                    hostCommand_[side]=0;host_.select({},now,stations_[side].wireSource);
                 }
         }
     }
@@ -113,10 +113,10 @@ public:
         hostCommand_={}; menuStation_=0;
         guestStreaming_={};stopAll();
     }
-    JukeboxRoom::State roomState(unsigned side) const {return host_.snapshot(nowMs(),side);}
+    JukeboxRoom::State roomState(unsigned side) const {return host_.snapshot(nowMs(),stations_[side].wireSource);}
     bool acceptRoomState(std::string_view bytes) {
         if(mode_!=Jukebox::Mode::Guest) return false;
-        const auto side=guest_.acceptSource(bytes,sourceCount());
+        const auto side=JukeboxStations::acceptState(guest_,stations_,bytes);
         if(!side) return false;
         receivedMs_[*side]=nowMs();
         return true;
@@ -201,7 +201,7 @@ public:
             cursor(window,result.cursor);
         } else if(result.activated==Jukebox::stopTrack && mode_!=Jukebox::Mode::Guest) {
             stop(menuStation_);
-            if(mode_==Jukebox::Mode::Host) {hostCommand_[menuStation_]=0;host_.select({},nowMs(),menuStation_);}
+            if(mode_==Jukebox::Mode::Host) {hostCommand_[menuStation_]=0;host_.select({},nowMs(),stations_[menuStation_].wireSource);}
         } else if(result.activated==Jukebox::volume) {
             gains_[menuStation_].cycle();
         } else if(result.activated==Jukebox::mute) {
@@ -209,7 +209,7 @@ public:
         } else if(result.activated && *result.activated>=Jukebox::firstTrack) {
             const auto item=*result.activated-Jukebox::firstTrack+1;
             if(item<=tracks.size() && mode_!=Jukebox::Mode::Guest &&
-               (mode_==Jukebox::Mode::Solo || (!tracks[item-1].id.empty() && host_.select(tracks[item-1].id,nowMs(),menuStation_)))) {
+               (mode_==Jukebox::Mode::Solo || (!tracks[item-1].id.empty() && host_.select(tracks[item-1].id,nowMs(),stations_[menuStation_].wireSource)))) {
                 if(!testInput) hostCommand_[menuStation_]=stream(menuStation_).request(item);
             }
         }
@@ -227,7 +227,7 @@ public:
             auto now=missingMatch_[menuStation_]?std::string("Room track unavailable locally"):
                 Jukebox::nowPlaying(status(menuStation_),tracks);
             if(mode_==Jukebox::Mode::Guest && now=="Now Playing: None")
-                if(const auto item=Jukebox::localTrack(tracks,guest_.state(menuStation_).id))
+                if(const auto item=Jukebox::localTrack(tracks,guest_.state(stations_[menuStation_].wireSource).id))
                     now=tracks[*item-1].title;
             if(now=="Now Playing: None") now="Nothing playing";
             else if(now.starts_with("Now Playing: ")) now.erase(0,13);
