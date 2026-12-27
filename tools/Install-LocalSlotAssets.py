@@ -134,7 +134,7 @@ def main():
     p.add_argument("--game-root", type=Path, required=True)
     args = p.parse_args()
     manifest_path = Path(__file__).resolve().parent / "LocalSlotAssets-v007.json"
-    manifest_bytes = manifest_path.read_bytes()
+    manifest_bytes = manifest_path.read_bytes().replace(b"\r\n", b"\n")
     manifest = json.loads(manifest_bytes)
     count = install(args.authorized_runtime_root, args.game_root, manifest,
                     hashlib.sha256(manifest_bytes).hexdigest())
