@@ -2,6 +2,7 @@
 #ifdef POKER3D_SCREEN_SPRITES
 #include <Caldera/Engine/ScreenSprites.h>
 #include "DecoHudArt.h"
+#include "BuildVersion.h"
 #include "HudViewport.h"
 #include <array>
 #include <string>
@@ -13,7 +14,7 @@ class TitleV010 {
     using Anchor=Caldera::Engine::HudAnchor;
     using UV=InventoryTileUv;
     Caldera::Engine::Engine& engine_;
-    decltype(std::declval<Caldera::Engine::Engine&>().addTexture("")) art_,glyphs_,deco_;
+    decltype(std::declval<Caldera::Engine::Engine&>().addTexture("")) art_,glyphs_,deco_,dark_;
     int count_=0;
     bool drawn_=false,available_=false,pending_=false,settingsEnabled_=false;
     unsigned selected_=0;
@@ -37,7 +38,7 @@ class TitleV010 {
     static constexpr float top(unsigned row) {return 371.f+94.f*row;}
 public:
     explicit TitleV010(Caldera::Engine::Engine& e):engine_(e),
-        art_(e.addTexture("hud-title-v010.png")),glyphs_(e.addTexture(DecoHudArt::glyphAtlas)),deco_(e.addTexture(DecoHudArt::atlas)) {}
+        art_(e.addTexture("hud-title-v010.png")),glyphs_(e.addTexture(DecoHudArt::glyphAtlas)),deco_(e.addTexture(DecoHudArt::atlas)),dark_(e.addTexture("hud-station-dark-glyphs-v010.png")) {}
     bool ready() const {return art_!=INVALID_ID && glyphs_!=INVALID_ID;}
     bool settingsReady()const{return ready()&&deco_!=INVALID_ID;}
     static bool hit(unsigned row,int w,int h,float x,float y) {
@@ -72,23 +73,54 @@ public:
         quad(744,0,1176,1080,0,0,1176,1080);
         quad(0,0,744,260,1180,0,744,260);
         quad(77,277,585,31,1180,available||pending?268.f:304.f,585,31);
-        quad(77,365,585,82,1180,available&&!pending?(selected==0?346.f:1280.f):690.f,585,82);
-        quad(77,459,585,82,1180,available&&!pending?(selected==1?1366.f:432.f):776.f,585,82);
-        if(settingsEnabled&&settingsReady()){
-            // Existing Deco tiles and glyphs: no new textures required. The
-            // baked row is disabled art and must not be shown as actionable.
-            DecoHudArt::slice(selected==2&&!pending?DecoHudArt::Tile::BtnFocus:DecoHudArt::Tile::BtnNormal,
-                77,553,585,82,1.f,[&](float x,float y,float w,float h,float u,float v,float u1,float v1){
-                    sprite(deco_,l.x+x*l.s,l.y+y*l.s,w*l.s,h*l.s,{u,v,u1,v1});
-                });
-            float x=106.f;
-            for(const unsigned char c:std::string_view("SETTINGS")){
-                sprite(glyphs_,l.x+x*l.s,l.y+(594.f-20.f)*l.s,DecoHudArt::inkWidth(c)*2.f*l.s,32.f*l.s,
-                       DecoHudArt::inkGlyph(c,selected==2&&!pending?2:0));
-                x+=2.f*DecoHudArt::advance(c);
+        const auto label=[&](std::string_view text,float cx,float cy,float size,unsigned tone,bool dark=false,bool centered=true,float horizontal=1.f) {
+            const float xSize=size*horizontal;
+            float width=0.f;for(const unsigned char c:text)width+=DecoHudArt::advance(c)*xSize;
+            float x=centered?cx-(width-2.f*xSize)*.5f:cx;
+            const float y=cy-8.f*size+DecoHudArt::opticalY*size;
+            for(const unsigned char c:text){
+                if(c!=' '){
+                    auto uv=DecoHudArt::inkGlyph(c,tone);
+                    if(dark){uv.v*=4.f;uv.v1*=4.f;}
+                    sprite(dark?dark_:glyphs_,l.x+x*l.s,l.y+y*l.s,DecoHudArt::inkWidth(c)*xSize*l.s,16.f*size*l.s,uv);
+                }
+                x+=DecoHudArt::advance(c)*xSize;
             }
-        }else quad(77,553,585,82,1180,518,585,82);
-        quad(77,647,585,82,1180,selected==3&&!pending?862.f:604.f,585,82);
+        };
+        // One row geometry for all four entries. For Settings reuse the exact
+        // shipping Exit button background, including normal/focused border.
+        // Blank only its old centered label with a same-row interior sample.
+        // This avoids the mismatched Deco card/left-aligned all-caps treatment.
+        const auto row=[&](unsigned index,float sourceY,bool settings=false,bool hot=false){
+            const float y=365.f+94.f*index;
+            quad(77,y,585,82,1180,sourceY,585,82);
+            if(settings){
+                color(240,y+18,259,46,1280,sourceY+40.f);
+                label("Settings",369.5f,y+41.f,1.6f,hot&&dark_==INVALID_ID?2u:0u,hot&&dark_!=INVALID_ID,true,.8f);
+            }
+        };
+        row(0,available&&!pending?(selected==0?346.f:1280.f):690.f);
+        row(1,available&&!pending?(selected==1?1366.f:432.f):776.f);
+        if(settingsEnabled&&settingsReady()&&!pending){
+            const bool hot=selected==2;
+            row(2,hot&&dark_!=INVALID_ID?862.f:604.f,true,hot);
+        }else row(2,518.f);
+        row(3,selected==3&&!pending?862.f:604.f);
+        const auto keycap=[&](float x,float y,float w,std::string_view keyText){
+            if(deco_!=INVALID_ID)DecoHudArt::slice(DecoHudArt::Tile::BtnNormal,x,y,w,30.f,1.f,
+                [&](float xx,float yy,float ww,float hh,float u,float v,float u1,float v1){
+                    sprite(deco_,l.x+xx*l.s,l.y+yy*l.s,ww*l.s,hh*l.s,{u,v,u1,v1});
+                });
+            label(keyText,x+w*.5f,y+15.f,1.05f,0);
+        };
+        const auto hints=[&](float y){
+            keycap(77,y,45,"UP");keycap(127,y,68,"DOWN");keycap(200,y,50,"TAB");
+            label("Navigate",263,y+15.f,1.18f,1,false,false);
+            keycap(375,y,81,"ENTER");
+            label("Select",469,y+15.f,1.18f,1,false,false);
+        };
+        // Build version remains separate from status cards (which end at y=971).
+        label(BuildVersion::label(),77.f,1033.f,1.15f,1,false,false);
         constexpr std::array<std::string_view,6> referenceNotices{
             "Steam lobby request cancelled.",
             "Join cancelled.",
@@ -102,8 +134,10 @@ public:
             const auto i=static_cast<unsigned>(notice-referenceNotices.begin());
             quad(77,756,585,215,590.f*(i%2),1344.f+220.f*(i/2),585,215);
         } else if(status.empty()) {
-            if(available) quad(77,778,585,31,1180,948,585,31);
-            else quad(77,778,585,64,1180,984,585,64);
+            // Escape on the idle title is not Exit in the current release.
+            // Represent only actual navigation and select inputs, with keycaps.
+            if(available)hints(778.f);
+            else {label("Host and Join require Steam.",77.f,789.f,1.25f,1,false,false);hints(815.f);}
         } else if(status=="Joining friends lobby... Esc cancels") {
             quad(77,756,585,215,1180,1052,585,215);
         } else if(status=="Creating friends lobby... Esc cancels") {

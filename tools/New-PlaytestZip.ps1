@@ -80,6 +80,7 @@ $required = @(
     'assets\textures\hud-neutral-atlas.png',
     'assets\textures\hud-inventory-atlas.png',
     'assets\textures\poker3d-holdem-atlas.png',
+    'assets\textures\hud-poker-card-atlas.png',
     'assets\textures\avatar-red-player-color.png',
     'assets\textures\avatar-blue-player-color.png',
     'assets\textures\avatar-yellow-player-color.png',
@@ -110,7 +111,7 @@ if ($IncludeSlotsV007) {
     $slotDigest = '4a142a97b055011f330ec20c0804bb5dac85df58c71316997b001ebc82295bbb'
     $marker = @(Get-Content -LiteralPath (Join-Path $release $slotMarker))
     if ($slots.Count -ne 255 -or $marker.Count -ne 2 -or $marker[0] -cne $slotDigest -or
-        $marker[1] -cne 'slot-v007-gameplay-protocol=0x2C') { throw 'Install the exact Slots v007 runtime first.' }
+        $marker[1] -cne 'slot-v007-gameplay-protocol=0x34') { throw 'Install the exact Slots v007 runtime first.' }
     $slotPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($slot in $slots) {
         if ($slot.path -cnotmatch '^assets/(models/slots-v007-dynamic/[a-z0-9-]+\.glb|textures/(slot-v007-|wh-slot-v007-)[a-z0-9-]+\.png)$' -or
@@ -156,6 +157,18 @@ if ($MapV004) {
     $playtestRuntimeNames += $mapExpected
     $required += @($mapExpected | ForEach-Object { $_.Replace('/','\') })
 }
+
+# Dedicated HUD atlas must match the reviewed public-derived RGB/alpha asset.
+$hudCardManifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'PokerHudCardAtlas.json') -Raw | ConvertFrom-Json
+$hudCardAsset = Join-Path $release $hudCardManifest.output
+if ((Get-FileHash -LiteralPath $hudCardAsset -Algorithm SHA256).Hash -ne $hudCardManifest.outputSha256) {
+    throw 'HUD card atlas missing or differs from reviewed opaque-face derivative.'
+}
+$worldCardAsset = Join-Path $release $hudCardManifest.source
+if ((Get-FileHash -LiteralPath $worldCardAsset -Algorithm SHA256).Hash -ne $hudCardManifest.sourceSha256) {
+    throw 'World card atlas changed; preserve its matte/specular mask.'
+}
+
 $assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
 $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach-Object {
     $relative = 'assets/' + $_.FullName.Substring($assetRoot.Length+1).Replace('\','/')

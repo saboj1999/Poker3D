@@ -10,7 +10,7 @@ import tempfile
 from pathlib import Path
 
 MARKER = Path("assets/models/slots-v007-dynamic/runtime-installed.sha256")
-GAMEPLAY = "slot-v007-gameplay-protocol=0x2C"
+GAMEPLAY = "slot-v007-gameplay-protocol=0x34"
 LOCK = ".slot-v007-install.lock"
 ASSET = re.compile(r"assets/(models/slots-v007-dynamic/[a-z0-9-]+\.glb|textures/(?:slot-v007-|wh-slot-v007-)[a-z0-9-]+\.png)")
 SHA = re.compile(r"[0-9a-f]{64}")
@@ -139,7 +139,7 @@ def main():
     count = install(args.authorized_runtime_root, args.game_root, manifest,
                     hashlib.sha256(manifest_bytes).hexdigest())
     print(f"Verified and installed {count} v007 slot runtime assets.")
-    print("Requires the matching separate v007 gameplay build, protocol 0x2C, and POKER3D_ENABLE_SLOTS=1 on matching peers.")
+    print("Requires the matching separate v007 gameplay build, protocol 0x34, and POKER3D_ENABLE_SLOTS=1 on matching peers.")
 
 
 if __name__ == "__main__":
