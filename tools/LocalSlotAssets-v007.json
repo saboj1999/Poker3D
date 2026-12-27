@@ -46,7 +46,7 @@
   },
   {
     "path": "assets/models/slots-v007-dynamic/01-cherry-circuit-shell-caldera.glb",
-    "sha256": "0c41093e0f4898bfbb4fb4bac8dd2c283a50e735604204489fcc74f1c2b10de0",
+    "sha256": "ab3513bd3583cde1267abe0d83f7908a72be5ffc500c81db0172e5f475d4c6f5",
     "bytes": 200844
   },
   {
@@ -141,12 +141,12 @@
   },
   {
     "path": "assets/models/slots-v007-dynamic/02-gilt-heritage-reserve-shell-caldera.glb",
-    "sha256": "ade639fe0272191d2ba3e55d191ed8eff38250200686e338ec20230c3c737d21",
+    "sha256": "df6a012ad0718ed0b50d6362b7c3a34fab1f7c09c2f12af6e864894c183d1b0c",
     "bytes": 177480
   },
   {
     "path": "assets/models/slots-v007-dynamic/02-gilt-heritage-shell-caldera.glb",
-    "sha256": "44ed718f57711a272100dec30a88afb074bbf118485cb71cdc12b567db247241",
+    "sha256": "b733103048120dbfb1d0640042b329e2cd612322c0fd9ba34798794aaec50228",
     "bytes": 164588
   },
   {
