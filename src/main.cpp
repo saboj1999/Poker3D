@@ -1288,7 +1288,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
             cardArtReady=allowBoard&&trackerCards.ready()&&Poker3D::HudViewport::scale(vp.width,vp.height)>=.6f;
             trackerCards.begin();
 #endif
-            auto cards=Poker3D::GameTrackerLayout::plan(activeGames,now,boardReady,4,cardArtReady);
+            const auto minimap=Poker3D::PlayerMapV004::miniBounds(vp.width,vp.height);
+            const auto columns=Poker3D::GameTrackerLayout::columnsAvailable(vp.width,
+                Poker3D::HudViewport::scale(vp.width,vp.height),minimap.w>0.f?minimap.x+minimap.w+8.f:0.f);
+            auto cards=Poker3D::GameTrackerLayout::plan(activeGames,now,boardReady,columns,cardArtReady);
             std::array<std::array<bool,4>,ActiveGames::Count> visible{};
             const auto trackerKey=[&](unsigned slot,unsigned part){return std::string(activeGameKeys[slot])+(part?".continuation"+std::to_string(part):"");};
             bool boardDrawn=false;

@@ -5,6 +5,7 @@
 #include "ActiveGameMiniBoard.h"
 #include "ActiveGameCards.h"
 #include "PersistentGameDetails.h"
+#include "PlayerMapV004.h"
 #include <cassert>
 #include <iostream>
 using namespace Poker3D;
@@ -92,5 +93,29 @@ int main(){
     assert(h.display(H::Poker1,13.9).find("Last:")!=std::string::npos);
     assert(h.display(H::Poker1,14).find("Last:")==std::string::npos);
     h.clear(H::Poker1);assert(h.display(H::Poker1,5).empty());
+    // At the supported narrow 640x400 minimum, the minimap has a larger
+    // minimum scale than the general HUD. Four wide detailed columns used
+    // to cover it; keep all station summaries in the remaining strip.
+    H narrow;
+    narrow.live(H::Roulette1,1,"Roulette 1: Bet accepted | Closes in 15s\n0 10000");
+    narrow.live(H::Roulette2,1,"Roulette 2: Bet accepted | Closes in 15s\n0 10000");
+    for(unsigned i=H::Poker1;i<H::Count;++i)
+        narrow.live(static_cast<H::Slot>(i),1,"Game: Live action | Your turn\nStake 10000\nYou AS 2S\nBoard QC KS 10D\nAn extra line");
+    for(auto [w,v]:{std::pair{640,400},std::pair{720,480},std::pair{1280,720},std::pair{1920,1080}}) {
+        namespace M=PlayerMapV004;
+        const auto mini=M::miniBounds(w,v);
+        const auto scale=HudViewport::scale(w,v);
+        const auto cols=T::columnsAvailable(w,scale,mini.x+mini.w+8.f);
+        assert((w==640&&cols==3)||(w>640&&cols>=3));
+        const auto fixed=T::plan(narrow,0,true,cols,true);
+        check(fixed,w,v);
+        std::array<bool,H::Count> found{};
+        for(const auto& c:fixed){
+            found[c.slot]=true;
+            const auto b=HudStyleLayout::box(c.text,Caldera::Engine::HudAnchor::TopRight,c.x,c.y,w,v,0.f,true,T::panelWidth);
+            assert(!M::intersects(mini,{b.x,b.y,b.w,b.h}));
+        }
+        for(unsigned i=H::Roulette1;i<H::Count;++i)assert(found[i]);
+    }
     std::cout<<"Tracker layout: all 50 exact bets, five viewport scales, nine occupied stations with live+result, actual 64-square sprite position and last-move highlights, no overlap, explicit overflow PASS\n";
 }

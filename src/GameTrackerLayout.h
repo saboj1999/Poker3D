@@ -6,6 +6,15 @@
 namespace Poker3D::GameTrackerLayout {
 inline constexpr float right=18.f,top=350.f,bottom=930.f,column=340.f,gap=10.f;
 inline constexpr float miniature=208.f,miniReserve=220.f,panelWidth=328.f,cardRowReserve=46.f;
+inline int columnsAvailable(int width,float scale,float reservedLeft) {
+    if(!std::isfinite(scale)||scale<=0.f)return 2;
+    const float usable=(float(width)-std::max(0.f,reservedLeft))/scale;
+    // Nine minimum summaries fit in two columns at the common HUD scale.
+    // Reserve a walking-map strip before using the detailed columns.
+    int count=2;
+    while(count<4 && right+panelWidth+column*float(count)<=usable)++count;
+    return count;
+}
 struct CardArt {unsigned rank{},suit{};};
 using CardArtRow=std::vector<CardArt>;
 inline std::vector<CardArtRow> artRows(std::string_view text){
