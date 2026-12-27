@@ -77,6 +77,16 @@ public:
     SteamRoom& operator=(const SteamRoom&)=delete;
     unsigned slot() const { return localSlot; }
     const Room& poses() const { return room; }
+    // Presentation-only accepted pose sequence. Host uses per-peer admission;
+    // a guest can observe only freshness of authenticated host snapshots.
+    std::optional<std::int64_t> mapPoseSequence(unsigned peer) const {
+        if(disconnected || localSlot>=capacity || peer>=capacity || peer==localSlot || !room[peer].active)
+            return {};
+        if(hosting && !peerReady(peer)) return {};
+        const auto seq=receivedSeq[hosting?peer:0];
+        return seq>0 ? std::optional<std::int64_t>{seq} : std::nullopt;
+    }
+
     bool lostHost() const { return disconnected; }
     const char* joinIssue() const { return failure; }
     bool connecting() const { return !hosting && !disconnected && localSlot>=capacity; }
