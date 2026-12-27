@@ -761,7 +761,6 @@ $playtestRuntimeNames += @(
 
 # Exact upstairs Reserve cashier v002; no exchange handler or ledger rule.
 $playtestRuntimeNames += @(
-    'assets/models/reserve-cashier-upstairs/WH-reserve-cashier-upstairs-combined-v002-caldera.glb'
     'assets/textures/wh-reserve-cashier-upstairs-v002-0424e42fec1ec9e289f9.png'
     'assets/textures/wh-reserve-cashier-upstairs-v002-0d45388eb5a65ab52382.png'
     'assets/textures/wh-reserve-cashier-upstairs-v002-1fca3c9d76565e064607.png'
