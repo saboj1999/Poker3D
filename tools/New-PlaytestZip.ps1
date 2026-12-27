@@ -12,7 +12,8 @@ param(
     [switch] $IncludeSlotsV007,
     [switch] $IncludeCardDecksV004,
     [switch] $IncludeChipLooksV003High,
-    [switch] $RouletteSelector
+    [switch] $RouletteSelector,
+    [switch] $BplusGeometry
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -118,6 +119,22 @@ foreach ($path in $guntherPaths) {
     if ($actual -cne $pin[0].sha256) { throw "Gunther cache/atlas mismatch: $path. Install the matching authorized release pair before packaging." }
 }
 
+# Require the matching binary and exact private assets; refuse to package an asset-incomplete bar binary.
+$bplus = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'BplusRuntimeAssets.json') -Raw | ConvertFrom-Json
+$exeBytes = [IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe'))
+$hasBplus = [Text.Encoding]::ASCII.GetString($exeBytes).Contains($bplus.marker)
+if (!$hasBplus -or !$BplusGeometry) { throw 'B+ cabinet stock requires the matching binary and -BplusGeometry flag.' }
+if ($BplusGeometry) {
+    foreach ($asset in $bplus.required_assets.PSObject.Properties) {
+        $bplusPath = Join-Path $release $asset.Name
+        if (!(Test-Path -LiteralPath $bplusPath -PathType Leaf) -or
+            (Get-FileHash -LiteralPath $bplusPath -Algorithm SHA256).Hash -ne $asset.Value) {
+            throw "B+ geometry asset missing or differs: $($asset.Name)"
+        }
+        if (!(Test-PlaytestRuntimeAsset $asset.Name)) { throw "B+ asset policy excluded: $($asset.Name)" }
+        $required += $asset.Name.Replace('/','\')
+    }
+}
 if ($IncludeSlotsV007) {
     if (!$TitleMenu -or $OfflinePreview -or $InventoryOnly) { throw 'Slots require the private Steam title-menu build.' }
     $slots = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'LocalSlotAssets-v007.json') -Raw | ConvertFrom-Json)
@@ -125,7 +142,7 @@ if ($IncludeSlotsV007) {
     $slotDigest = '4a142a97b055011f330ec20c0804bb5dac85df58c71316997b001ebc82295bbb'
     $marker = @(Get-Content -LiteralPath (Join-Path $release $slotMarker))
     if ($slots.Count -ne 255 -or $marker.Count -ne 2 -or $marker[0] -cne $slotDigest -or
-        $marker[1] -cne 'slot-v007-gameplay-protocol=0x36') { throw 'Install the exact Slots v007 runtime first.' }
+        $marker[1] -cne 'slot-v007-gameplay-protocol=0x38') { throw 'Install the exact Slots v007 runtime first.' }
     $slotPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($slot in $slots) {
         if ($slot.path -cnotmatch '^assets/(models/slots-v007-dynamic/[a-z0-9-]+\.glb|textures/(slot-v007-|wh-slot-v007-)[a-z0-9-]+\.png)$' -or
@@ -194,7 +211,7 @@ if ($IncludeChipLooksV003High) {
 $assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
 $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach-Object {
     $relative = 'assets/' + $_.FullName.Substring($assetRoot.Length+1).Replace('\','/')
-    if (Test-PackageRuntimeAsset $relative) {
+    if ((Test-PackageRuntimeAsset $relative) -and ($bplus.replaced_runtime_paths -cnotcontains $relative)) {
         [pscustomobject]@{ Source = $_.FullName; Relative = $relative }
     }
 })
@@ -426,6 +443,22 @@ validation_layers = false
                     throw "Gunther cache/atlas ZIP hash mismatch: $name"
                 }
             } finally { $stream.Dispose() }
+        }
+        if ($BplusGeometry) {
+            foreach ($asset in $bplus.required_assets.PSObject.Properties) {
+                $entry = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ceq ('Poker3D/'+$asset.Name) })
+                if ($entry.Count -ne 1) { throw "B+ asset missing or duplicate in ZIP: $($asset.Name)" }
+                $stream = $entry[0].Open()
+                try {
+                    $sha = [Security.Cryptography.SHA256]::Create()
+                    try { $digest = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') }
+                    finally { $sha.Dispose() }
+                    if ($digest -ne $asset.Value) { throw "B+ ZIP hash failed: $($asset.Name)" }
+                } finally { $stream.Dispose() }
+            }
+            foreach ($obsolete in $bplus.replaced_runtime_paths) {
+                if ($entries -ccontains "Poker3D/$obsolete") { throw "B+ ZIP includes obsolete geometry: $obsolete" }
+            }
         }
         if (!$OfflinePreview) {
             $requiredSteam = if ($TitleMenu) {

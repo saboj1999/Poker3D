@@ -61,7 +61,7 @@ struct CasinoGameplayLayout {
         "assets/models/white-house-interior/white-house-grand-stair-rail-02-caldera.glb",
         "assets/models/white-house-interior/white-house-grand-stair-rail-03-caldera.glb",
         "assets/models/white-house-interior/white-house-grand-stair-rail-04-caldera.glb",
-        "assets/models/white-house-interior/white-house-lower-shell-caldera.glb",
+        "assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb",
         "assets/models/white-house-interior/white-house-secondary-rail-01-caldera.glb",
         "assets/models/white-house-interior/white-house-secondary-rail-02-caldera.glb",
         "assets/models/white-house-interior/white-house-secondary-rail-03-caldera.glb",
