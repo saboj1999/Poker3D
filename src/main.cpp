@@ -7788,6 +7788,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #ifdef POKER3D_STEAM_PLAYTEST
         if(cardOnlineSmoke && cardFixtureStep==cardFixtureCount) return 0;
 #endif
+#ifdef POKER3D_SCREEN_HUD
+        if(slotNativeSmoke) return slotFixtureCompleted==2u ? 0 : 4;
+#endif
         return frames && (!frameLimit || frames == frameLimit) ? 0 : 4;
     } catch (const std::exception& e) {
         std::cerr << "Poker3D: " << e.what() << '\n';
