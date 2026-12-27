@@ -1,4 +1,5 @@
 #define POKER3D_PINBALL_TEST
+#include "PinballMidnight.h"
 #include "PinballPresentation.h"
 #include <cassert>
 #include <iostream>
@@ -12,7 +13,7 @@ int main(){
  visual.load(engine,[&](glm::vec3 center,glm::vec3 half){
   ++boxes;assert(half.x>0&&half.y>0&&half.z>0);assert(center.x==PinballPlacement::origin.x);
  });
- assert(boxes==1&&engine.objects.size()==43&&engine.meshes.size()==10);
+ assert(boxes==1&&engine.objects.size()==P::parts.size()+9&&engine.meshes.size()==10);
  auto record=[&](const char* n){return engine.objects[P::partIndex(n)];};
  auto xyz=[](const auto& o){return glm::vec3(o->matrix[3]);};
  auto shown=[&](const char* n){return xyz(record(n)).y>-500;};
@@ -26,7 +27,7 @@ int main(){
  assert(glm::length(xyz(record("flipper-left"))-(PinballPlacement::origin+P::parts[P::partIndex("flipper-left")].pivot))<1.e-6f);
  const auto basis=record("flipper-left")->matrix;
  assert(std::abs(basis[0].z)>.01f);
- unsigned digits=0;for(unsigned i=34;i<43;++i)if(xyz(engine.objects[i]).y>-500)++digits;
+ unsigned digits=0;for(unsigned i=P::parts.size();i<P::parts.size()+9;++i)if(xyz(engine.objects[i]).y>-500)++digits;
  assert(digits==4);
  visual.update(game.view(),.10);visual.update(game.view(),.10);visual.update(game.view(),.10);
  assert(shown("pop-1")&&!shown("pop-1-hit"));
@@ -39,5 +40,5 @@ int main(){
  assert(PinballPlacement::blocksWalk(true,PinballPlacement::origin));
  assert(!PinballPlacement::blocksWalk(false,PinballPlacement::origin));
  assert(!PinballPlacement::blocksWalk(true,PinballPlacement::origin+glm::vec3(0,5.44f,0)));
- std::cout<<"Pinball presentation source fixture PASS: 34 actual module paths, 9 physical score digits, clockwise meshes, ball/hinge/plunger transforms, hit alternate and phase return, focus-safe release, ground-only approach and one collider. API stand-in, not native renderer.\n";
+ std::cout<<"Pinball presentation source fixture PASS: 36 actual module paths, 9 physical score digits, clockwise meshes, ball/hinge/plunger transforms, hit alternate and phase return, focus-safe release, ground-only approach and one collider. API stand-in, not native renderer.\n";
 }

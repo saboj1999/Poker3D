@@ -25,6 +25,7 @@
 #include "SlotCabinetPresentation.h"
 #include "SlotCabinetRuntimeStamp.h"
 #include "PinballPresentation.h"
+#include "PinballNativeEvents.h"
 #endif
 #include "BarShelfDisplay.h"
 #include "CasinoInteriorStairs.h"
@@ -632,7 +633,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     addStaticBox(collider,center,half);
                 });
                 pinballPreview=true;
-                std::cout<<"POKER3D_PINBALL_MIDNIGHT_V002 local free-play visual ready.\n";
+                std::cout<<"POKER3D_PINBALL_MIDNIGHT_V003 local free-play visual and event interface ready; developer ball physics port pending.\n";
             }
 #endif
             constexpr const char* glassPath="assets/models/pint-glass/pint-shaker-wh.glb";
@@ -2488,12 +2489,18 @@ int runRoom(int argc, char** argv,unsigned resets) {
         std::optional<decltype(camera)> slotSavedCamera;
         Poker3D::NeutralInputRelease pinballJumpRelease;
 #ifdef POKER3D_SCREEN_HUD
-        Poker3D::PinballMidnight::Game pinballGame;
+        Poker3D::PinballNativeEvents::Session pinballGame;
+        // DEV PHYSICS PORT: Jake supplies native body/solver/sensor adapter
+        // implementing PhysicsPort here. Null means only real machine input,
+        // visuals and score/event state exist; ball never silently simulates.
+        std::unique_ptr<Poker3D::PinballNativeEvents::PhysicsPort> pinballPhysics;
+        const auto syncPinballPhysics=[&](double elapsed=0.){Poker3D::PinballNativeEvents::sync(pinballPhysics.get(),pinballGame,elapsed);};
         std::optional<decltype(camera)> pinballSavedCamera;
         bool pinballKeysArmed=false,pinballRestartWas=false;
+        Poker3D::NeutralInputRelease pinballExitRelease;
         const auto closePinball=[&](bool recapture) {
             if(pinballSavedCamera){camera=*pinballSavedCamera;pinballSavedCamera.reset();if(recapture)setGameplayCursor(true);}
-            pinballGame.suspendInputs();pinballKeysArmed=false;
+            pinballGame.close();syncPinballPhysics();pinballKeysArmed=false;pinballExitRelease.suppress();
             if(pinballVisual)pinballVisual->update(pinballGame.view(),0.);
             for(const char* key:{"pinball.score","pinball.bank","pinball.event","pinball.controls","pinball.prompt"})roomHud.remove(key);
             walletHud.suppress(false);
@@ -4643,9 +4650,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     PP::approach(true,slotFeet,camera.forward);
                 const bool wasPlaying=pinballSavedCamera.has_value();
                 bool ownsFrame=wasPlaying;
-                if(candidate && slotE) {
+                if(candidate && slotE && pinballGame.open()) {
                     pinballSavedCamera=camera;setGameplayCursor(false);
-                    pinballGame.suspendInputs();pinballKeysArmed=false;ownsFrame=true;
+                    pinballExitRelease.suppress();
+                    syncPinballPhysics();pinballKeysArmed=false;ownsFrame=true;
                 }
                 roomHud.set("pinball.prompt",candidate&&!ownsFrame?"E: Play Midnight Express (free)":"",Mount::Center,0.f,130.f);
                 if(ownsFrame) {
@@ -4658,7 +4666,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
                     pinballJumpRelease.suppress();
                 }
-                if(pinballSavedCamera && (!eligible || (wasPlaying && (escapeEdge || slotE)))) {
+                if(!focus)pinballExitRelease.suppress();
+                const bool exitReady=pinballExitRelease.ready(focus,rawSlotE||escape);
+                if(pinballSavedCamera && (!eligible || (wasPlaying && focus && exitReady && (escapeEdge || slotE)))) {
                     const bool restoreWalking=inside&&!menuBlocks&&!death.active()&&!inventory.active()&&!cashier.active()&&!prizeBooth.active()&&!jukebox.active();
                     closePinball(restoreWalking);
                     if(!restoreWalking)ownsFrame=false; // preserve the actual modal/death handler.
@@ -4671,35 +4681,43 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         const bool left=glfwGetKey(native,GLFW_KEY_LEFT_SHIFT)==GLFW_PRESS;
                         const bool right=glfwGetKey(native,GLFW_KEY_RIGHT_SHIFT)==GLFW_PRESS;
                         const bool restart=glfwGetKey(native,GLFW_KEY_R)==GLFW_PRESS;
-                        if(!focus){pinballGame.suspendInputs();pinballKeysArmed=false;}
+                        pinballGame.focus(focus);
+                        if(!focus){pinballKeysArmed=false;}
                         else if(!pinballKeysArmed){
+                            // Suppress actual held input until all four control
+                            // keys have returned neutral, but tick lamp timers.
+                            pinballGame.advanceInput(dt,{});
                             if(!launch&&!left&&!right&&!restart)pinballKeysArmed=true;
                         } else {
                             if(restart&&!pinballRestartWas&&pinballGame.view().phase==PM::Phase::GameOver)pinballGame.restart();
-                            pinballGame.advance(std::clamp(double(dt),0.,.10),{launch,left,right});
+                            pinballGame.advanceInput(dt,{launch,left,right});
                         }
                         pinballRestartWas=restart;
+                        // Port receives actuator angles, held state, normalized
+                        // release and current visit/ball stamp. It alone owns
+                        // physical position/velocity and sends accepted events.
+                        syncPinballPhysics(focus?double(dt):0.);
                         const auto& v=pinballGame.view();
                         pinballVisual->update(v,focus?dt:0.f);
                         roomHud.set("pinball.score","SCORE "+std::to_string(v.score)+" | BEST "+std::to_string(v.best)+
                             " | BALL "+std::to_string(v.ballNumber)+"/3",Mount::TopLeft,24.f,24.f);
-                        if(v.phase==PM::Phase::Ready)
-                            roomHud.set("pinball.event","HOLD SPACE: POWER "+std::to_string(unsigned(v.charge*100))+"%",Mount::TopRight,-24.f,24.f);
+                        if(v.phase==PM::Phase::Ready) {
+                            const auto last=Poker3D::PinballNativeEvents::feedback(v);
+                            roomHud.set("pinball.event",
+                                v.charge==0 && last=="BALL DRAINED"?"BALL DRAINED | HOLD SPACE FOR NEXT":
+                                "HOLD SPACE: POWER "+std::to_string(unsigned(v.charge*100))+"%"+
+                                (pinballPhysics?"":" | PHYSICS PENDING"),Mount::TopRight,-24.f,24.f);
+                        }
+                        else if(v.phase==PM::Phase::AwaitingLaunch)
+                            roomHud.set("pinball.event",pinballPhysics?"WAITING FOR BALL LAUNCH":"DEV PHYSICS NOT CONNECTED | E: LEAVE",Mount::TopRight,-24.f,24.f);
                         else if(v.phase==PM::Phase::GameOver)
                             roomHud.set("pinball.event","GAME OVER | R: RESTART",Mount::TopRight,-24.f,24.f);
                         else {
-                            const auto event=v.eventSerial?v.events[(v.eventSerial-1)%v.events.size()]:PM::Event{};
-                            std::string feedback=event.serial==v.eventSerial?
-                                std::string(PM::label(event.kind))+(event.awarded?" +"+std::to_string(event.awarded):""):"";
-                            if((event.kind==PM::EventKind::TargetBank||event.kind==PM::EventKind::LaneBank)&&v.eventSerial>1){
-                                const auto prior=v.events[(v.eventSerial-2)%v.events.size()];
-                                if(prior.serial==v.eventSerial-1&&prior.awarded)
-                                    feedback=std::string(PM::label(prior.kind))+" +"+std::to_string(prior.awarded)+" | "+feedback;
-                            }
+                            const auto feedback=Poker3D::PinballNativeEvents::feedback(v);
                             roomHud.set("pinball.event",feedback,Mount::TopRight,-24.f,24.f);
                         }
                         roomHud.set("pinball.bank","STATIONS "+std::to_string(std::popcount(unsigned(v.targetMask)))+"/5 | TOP LANES "+
-                            std::to_string(std::popcount(unsigned(v.laneMask)))+"/3",Mount::TopLeft,24.f,60.f);
+                            std::to_string(std::popcount(unsigned(v.laneMask)))+"/3",Mount::TopLeft,24.f,70.f);
                         roomHud.set("pinball.controls","L SHIFT / R SHIFT: FLIPPERS | SPACE: PLUNGER | E / ESC: LEAVE",Mount::BottomLeft,24.f,-45.f);
                         walletHud.suppress(true);
                     }
@@ -8360,6 +8378,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(!liveLight || liveLight->applied()!=3) throw std::runtime_error("Live lighting acceptance missed an edit");
             std::cout<<"Live light PASS: add, move/aim/retune, reject invalid edit, off, same process.\n";
         }
+#ifdef POKER3D_SCREEN_HUD
+        if(pinballSavedCamera)closePinball(false);
+#endif
         clearWires();
         clearSceneCollision();
         if(cashierSmoke) {

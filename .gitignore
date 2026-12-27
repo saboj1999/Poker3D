@@ -62,3 +62,7 @@
 # Pinball v002 exact private runtime only
 /assets/models/pinball-midnight-express-v002/
 /assets/textures/wh-pinball-v002-*
+
+# Pinball v003 exact private runtime only
+/assets/models/pinball-midnight-express-v003/
+/assets/textures/wh-pinball-v003-*
