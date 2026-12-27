@@ -22,3 +22,6 @@
 /assets/models/slots-v007-dynamic/
 /assets/textures/wh-slot-v007-*
 /assets/textures/slot-v007-*
+
+# Approved optional twelve-deck runtime (see CARDS-V004-ASSETS.md)
+/assets/textures/card-decks-v004/

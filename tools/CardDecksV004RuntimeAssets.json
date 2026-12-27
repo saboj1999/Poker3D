@@ -1,0 +1,242 @@
+[
+  {
+    "path": "assets/textures/card-decks-v004/A-classic/poker3d-holdem-atlas.png",
+    "bytes": 348428,
+    "sha256": "deda862d71a8298eb1f86744cd5be1e743366d1fd25e68467e7d3564dd2e7dfd"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/A-classic/poker3d-card-back.png",
+    "bytes": 39758,
+    "sha256": "a667e66b785e30a9bdf795f19eb4e68ee57855f7a63e049fe6f4a61774d85986"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/A-classic/poker3d-card-ace-heart.png",
+    "bytes": 21674,
+    "sha256": "6735948a2a5cd20a7fc8f9ee23e25c9c0b40936317dd7d5ccd8a9feb6118ed0b"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/A-classic/poker3d-card-ace-spade.png",
+    "bytes": 185779,
+    "sha256": "2fb47b333ccbacf0027e2086c70bb3f7d33095b852531eb0eff4ea457ad4265c"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/B-deco/poker3d-holdem-atlas.png",
+    "bytes": 304696,
+    "sha256": "2ec357aa65613e6b7697a42ef49b1e3ca2e8bc7c84b7d0918ed620bbd4276fec"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/B-deco/poker3d-card-back.png",
+    "bytes": 44435,
+    "sha256": "d7c7d4c649480ca1676e7bff5b27cb85d65a68948fe096f1fbbf6ded737fa7a4"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/B-deco/poker3d-card-ace-heart.png",
+    "bytes": 16853,
+    "sha256": "e66375102eede706781d98ce8c5b162fea2bcdcf1c0565ce2c767f4a9587b4a9"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/B-deco/poker3d-card-ace-spade.png",
+    "bytes": 196316,
+    "sha256": "a54d4825ecfb3cc869cd02850729cdb32697b07bcb4437da51d958d97aa9ef41"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/C-jumbo/poker3d-holdem-atlas.png",
+    "bytes": 267719,
+    "sha256": "4fef6f2edebc3606698c022d3047ffb9ff1714b5e341ce9bc07182255df65225"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/C-jumbo/poker3d-card-back.png",
+    "bytes": 25243,
+    "sha256": "68e66e99d5d406978a40ce9bac708c859e0e24171baef85cd316e5f3c4f16519"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/C-jumbo/poker3d-card-ace-heart.png",
+    "bytes": 10978,
+    "sha256": "072450bb99fc5a7026698f6bf7011648b6236a99e84f529a9f1a23bd3b9cad0a"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/C-jumbo/poker3d-card-ace-spade.png",
+    "bytes": 181561,
+    "sha256": "366be5909e30f8125e3971e38bd9365cd98675fc43db729e03b72317c79c2ebb"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/D-jumbo-deco/poker3d-holdem-atlas.png",
+    "bytes": 269694,
+    "sha256": "ee2f74ce0a8f3b37b235f68266c5c8be143e1fb122ede04bc349f729a1fce4ca"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/D-jumbo-deco/poker3d-card-back.png",
+    "bytes": 44435,
+    "sha256": "d7c7d4c649480ca1676e7bff5b27cb85d65a68948fe096f1fbbf6ded737fa7a4"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/D-jumbo-deco/poker3d-card-ace-heart.png",
+    "bytes": 10978,
+    "sha256": "072450bb99fc5a7026698f6bf7011648b6236a99e84f529a9f1a23bd3b9cad0a"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/D-jumbo-deco/poker3d-card-ace-spade.png",
+    "bytes": 185019,
+    "sha256": "5cdf54932ce882c895cf7374a6c40bd32eb70ce578f2dd1a5639fa41ae099016"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/E-casino-red/poker3d-holdem-atlas.png",
+    "bytes": 345561,
+    "sha256": "9c068743cd916aa4d4e6ecd2551e3f02cb9715c1805ee70f8875ae9fa8740259"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/E-casino-red/poker3d-card-back.png",
+    "bytes": 108990,
+    "sha256": "eb0db6797a55aa96a1ca5a901b070587afca71f25cb8b0a3af9069849c02db1f"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/E-casino-red/poker3d-card-ace-heart.png",
+    "bytes": 10182,
+    "sha256": "c44539e64fe374575cbf97026dcf96b187cc2bccc9ed465c6a5746871a070d26"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/E-casino-red/poker3d-card-ace-spade.png",
+    "bytes": 182917,
+    "sha256": "749aa4481433769b7386f7bd811688ad050e2637b7089ae700a9b68703bde1c3"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/F-casino-blue/poker3d-holdem-atlas.png",
+    "bytes": 344769,
+    "sha256": "9c3c81b48a2bc132fcbbd2772d7134f92e554f746ef71375680305f81d6cc8fc"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/F-casino-blue/poker3d-card-back.png",
+    "bytes": 108871,
+    "sha256": "72a0ffa9e7ec31536c8e578e218609d950176c5cff88cb7cac6120a45fb40531"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/F-casino-blue/poker3d-card-ace-heart.png",
+    "bytes": 10182,
+    "sha256": "c44539e64fe374575cbf97026dcf96b187cc2bccc9ed465c6a5746871a070d26"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/F-casino-blue/poker3d-card-ace-spade.png",
+    "bytes": 177607,
+    "sha256": "23fe4adcdade2df22ea8deb1ec3d9f76e1559055a579fd009e30f42718674f83"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/G-reserve-navy/poker3d-holdem-atlas.png",
+    "bytes": 361959,
+    "sha256": "5ed3151d56584f87196dfbb74bdb8196567ab0b34f9e6cf4d4f91dd732660a50"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/G-reserve-navy/poker3d-card-back.png",
+    "bytes": 84361,
+    "sha256": "399803449d147cfcf653e1c6367566fd732e5b9c5bacd4614dcd79e18edbf24f"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/G-reserve-navy/poker3d-card-ace-heart.png",
+    "bytes": 13498,
+    "sha256": "00c3e09120ebcbdf0b77f66094e88d8b45e38d28ea2a2d7891b176695444daa1"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/G-reserve-navy/poker3d-card-ace-spade.png",
+    "bytes": 196500,
+    "sha256": "42ce3f1b28c5b539564538ab29f2b6403ee2bb4d388fe700444fc07660c80344"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/H-reserve-burgundy/poker3d-holdem-atlas.png",
+    "bytes": 359775,
+    "sha256": "404a320bdd5051c64a77a0c21995985521ee889ef4f89e98d6a4432e729e5ffb"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/H-reserve-burgundy/poker3d-card-back.png",
+    "bytes": 89961,
+    "sha256": "88b9544d3bbe63a3274acf88fc15114a24274c214979632be9a812623add9907"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/H-reserve-burgundy/poker3d-card-ace-heart.png",
+    "bytes": 13498,
+    "sha256": "00c3e09120ebcbdf0b77f66094e88d8b45e38d28ea2a2d7891b176695444daa1"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/H-reserve-burgundy/poker3d-card-ace-spade.png",
+    "bytes": 197198,
+    "sha256": "413ea65613887b3b96facd1734b7ca89cdb97d7ec142d405c4821bba037ac79a"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/I-club-forest/poker3d-holdem-atlas.png",
+    "bytes": 345878,
+    "sha256": "8882587de4e80c3d367c7a0b0b66fc640ca89af127286e6800763a16891151ab"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/I-club-forest/poker3d-card-back.png",
+    "bytes": 353948,
+    "sha256": "caeed805911821a7e155a358415aa35375295ae46d77c8663b16f1d19c9894cc"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/I-club-forest/poker3d-card-ace-heart.png",
+    "bytes": 10182,
+    "sha256": "c44539e64fe374575cbf97026dcf96b187cc2bccc9ed465c6a5746871a070d26"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/I-club-forest/poker3d-card-ace-spade.png",
+    "bytes": 183969,
+    "sha256": "aabebd89a5b213acfd47e48d7c22d2da2278c32abec6e7d97715e6b59fafdc6c"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/J-club-charcoal/poker3d-holdem-atlas.png",
+    "bytes": 346241,
+    "sha256": "dc58dc310234cec2ca9ce6aa35fdc2814d79f6c69fb6c2a8f17dacbe6a9c9384"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/J-club-charcoal/poker3d-card-back.png",
+    "bytes": 211071,
+    "sha256": "0c32c36bdaadf2f14b5d27511b81e7ffe37f74767109a19bfa8f04c45396c02e"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/J-club-charcoal/poker3d-card-ace-heart.png",
+    "bytes": 10182,
+    "sha256": "c44539e64fe374575cbf97026dcf96b187cc2bccc9ed465c6a5746871a070d26"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/J-club-charcoal/poker3d-card-ace-spade.png",
+    "bytes": 183939,
+    "sha256": "065d5db1f824e65d68f7f49b469443bec9b34a4b322912d057254bc1599fdae3"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/K-imperial-black/poker3d-holdem-atlas.png",
+    "bytes": 361488,
+    "sha256": "278cfaa0c7942b3939d3ba66c1704ce29f327762faaa39d5ae2ac71139ab89b4"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/K-imperial-black/poker3d-card-back.png",
+    "bytes": 283626,
+    "sha256": "1879eb8b698c708cccac4e2da13c5f9a3f009f4ad8f904e915e509fe59c1fa00"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/K-imperial-black/poker3d-card-ace-heart.png",
+    "bytes": 13498,
+    "sha256": "00c3e09120ebcbdf0b77f66094e88d8b45e38d28ea2a2d7891b176695444daa1"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/K-imperial-black/poker3d-card-ace-spade.png",
+    "bytes": 194415,
+    "sha256": "c7cbaa9cf04f3a282066eeef7b09404e99a4e43ec587b6348c931fbb4239d801"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/L-royal-violet/poker3d-holdem-atlas.png",
+    "bytes": 359682,
+    "sha256": "91962d094067b64356afd90e14720d056a357871c2b008609908faaaca190788"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/L-royal-violet/poker3d-card-back.png",
+    "bytes": 280661,
+    "sha256": "27655f5c12b6c562038f6b75451607c40ecb9af013c9b6a48a53decabcc87445"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/L-royal-violet/poker3d-card-ace-heart.png",
+    "bytes": 13498,
+    "sha256": "00c3e09120ebcbdf0b77f66094e88d8b45e38d28ea2a2d7891b176695444daa1"
+  },
+  {
+    "path": "assets/textures/card-decks-v004/L-royal-violet/poker3d-card-ace-spade.png",
+    "bytes": 194429,
+    "sha256": "62075188ee8a85714ca0463251b01d85a86b0d46a15c69c9d5954caa2b783864"
+  }
+]

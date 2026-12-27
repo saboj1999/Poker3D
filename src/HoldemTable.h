@@ -15,7 +15,7 @@ class HoldemTable {
     const TableVisualAnchor layout_;
     BankrollStacks bankroll;
     std::array<ChipLook,4> chipLooks_{};
-    unsigned atlas{},back{},backs{};
+    unsigned atlas{},back{},backs{},markerAtlas{};
     std::array<unsigned,52> faces{};
     std::array<unsigned,3> marker{};
     std::vector<Caldera::Engine::CalderaObject> objects;
@@ -47,8 +47,10 @@ class HoldemTable {
     }
 public:
     explicit HoldemTable(Caldera::Engine::Engine& e,TableVisualAnchor layout={}):engine(e),layout_(layout),bankroll(e,layout) {
-        atlas=engine.addTexture(atlasName); back=engine.addTexture(backName);
-        if(atlas==INVALID_ID || back==INVALID_ID) throw std::runtime_error("Hold'em card textures unavailable");
+        const auto family=CardDecks::resolve(engine,CardDecks::forStation(CardDecks::Game::Poker,layout_.cardTable),INVALID_ID);
+        atlas=family.ids[CardDecks::Atlas];back=family.ids[CardDecks::Back];
+        markerAtlas=family.actual==CardDecks::Deck::Legacy?atlas:engine.addTexture(atlasName);
+        if(markerAtlas==INVALID_ID) throw std::runtime_error("Original Hold’em marker atlas unavailable");
         for(unsigned suit=0;suit<4;++suit) for(unsigned i=0;i<13;++i) {
             tableProps::Batches b;
             tableProps::card(b,glm::vec3(0),0.f,atlasName,false,tile(i*152,suit*212,152,212));
@@ -154,9 +156,9 @@ public:
         project(cards);
         // Roles sit in a short row above each hand. Dealer stays left when heads-up
         // and also serving as SB; SB and BB never overlap cards or stacks.
-        if(game.dealer>=0 && game.dealer<4) add(marker[0],atlas,at(game.dealer,-.031f,.079f),yaw[game.dealer]);
-        if(smallBlind>=0 && smallBlind<4) add(marker[1],atlas,at(smallBlind,.031f,.079f),yaw[smallBlind]);
-        if(bigBlind>=0 && bigBlind<4) add(marker[2],atlas,at(bigBlind,.031f,.079f),yaw[bigBlind]);
+        if(game.dealer>=0 && game.dealer<4) add(marker[0],markerAtlas,at(game.dealer,-.031f,.079f),yaw[game.dealer]);
+        if(smallBlind>=0 && smallBlind<4) add(marker[1],markerAtlas,at(smallBlind,.031f,.079f),yaw[smallBlind]);
+        if(bigBlind>=0 && bigBlind<4) add(marker[2],markerAtlas,at(bigBlind,.031f,.079f),yaw[bigBlind]);
     }
 };
 } // namespace Poker3D

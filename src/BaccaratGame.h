@@ -38,6 +38,12 @@ class BaccaratGame {
     std::array<std::uint32_t,2> chipMesh_{INVALID_ID,INVALID_ID};
     std::array<std::uint32_t,2> chipTexture_{INVALID_ID,INVALID_ID};
     std::uint32_t cardTex_=INVALID_ID,backMesh_=INVALID_ID,backTex_=INVALID_ID;
+    const CardDecks::Deck deck_;
+    void loadDeck(){
+        if(cardTex_!=INVALID_ID) return;
+        const auto family=CardDecks::resolve(engine_,deck_,INVALID_ID);
+        cardTex_=family.ids[CardDecks::Atlas];backTex_=family.ids[CardDecks::Back];
+    }
     CardMotionRenderer<6> cardMotion_;
     std::uint64_t visualRevision_=0,visualRound_=1;
     void drawCards(){
@@ -49,7 +55,7 @@ class BaccaratGame {
                 tableProps::card(b,{},0.f,back,true);
                 const auto& batch=b.at(back);
                 backMesh_=engine_.addMesh(batch.vertices,batch.indices);
-                backTex_=engine_.addTexture(back);
+                loadDeck();
             }
             return std::pair{backMesh_,backTex_};
         },[&](glm::vec3 p){return origin_+p;});
@@ -86,7 +92,7 @@ class BaccaratGame {
     std::pair<std::uint32_t,std::uint32_t> faceMesh(unsigned code) {
         constexpr char atlas[]="poker3d-holdem-atlas.png";
         const unsigned n=code-1,col=n%13,suit=n/13;
-        if(cardTex_==INVALID_ID) cardTex_=engine_.addTexture(atlas);
+        loadDeck();
         if(cards_.at(n)==INVALID_ID) {
             tableProps::Batches b;
             const glm::vec4 tile{(152.f*col+1.5f)/2048.f,(212.f*suit+1.5f)/1024.f,149.f/2048.f,209.f/1024.f};
@@ -173,10 +179,10 @@ public:
     static constexpr std::array<glm::vec3,4> seats{{
         {-1.5186f,0,.70787f},{-.58342f,0,1.23449f},{.58342f,0,1.23449f},{1.5186f,0,.70787f}
     }};
-    BaccaratGame(Caldera::Engine::Engine& e,NeutralHud& h,glm::vec3 origin,bool smoke=false)
+    BaccaratGame(Caldera::Engine::Engine& e,NeutralHud& h,glm::vec3 origin,bool smoke=false,CardDecks::Deck deck=CardDecks::Deck::Legacy)
         :engine_(e),hud_(h),controls_(e,"baccarat.ui."),origin_(origin),
          table_(Baccarat::Rules{.bettingMs=smoke?15000:5000}),
-         shoe_(smoke?0xBACCAu:std::random_device{}()),smoke_(smoke){cards_.fill(INVALID_ID);}
+         shoe_(smoke?0xBACCAu:std::random_device{}()),smoke_(smoke),deck_(deck){cards_.fill(INVALID_ID);}
     // Only accepted, recipient-specific room projections reach this view.
     template<class State>
     void observeOnlineCards(const State& state,bool resolved,int chair) {

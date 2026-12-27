@@ -1,5 +1,6 @@
 #pragma once
 #include <Caldera/Engine/Caldera.h>
+#include "CardDecks.h"
 #include <array>
 #include <cmath>
 #include <map>
@@ -31,8 +32,7 @@ struct Batch {
 };
 using Batches=std::map<std::string,Batch>;
 
-inline void card(Batches& batches,glm::vec3 origin,float radians,const char* face,bool down, glm::vec4 tile={0.f,0.f,1.f,1.f}) {
-    constexpr char back[]="poker3d-card-back.png";
+inline void card(Batches& batches,glm::vec3 origin,float radians,const char* face,bool down, glm::vec4 tile={0.f,0.f,1.f,1.f},const char* back="poker3d-card-back.png") {
     constexpr unsigned arcSteps=5, n=4*(arcSteps+1);
     std::array<glm::vec2,n> outline{};
     constexpr float w=cardW/2, l=cardL/2;
@@ -89,16 +89,18 @@ inline void chip(Batches& batches,glm::vec3 origin,float angle,const char* color
     }
 }
 
-inline void place(Caldera::Engine::Engine& engine,bool displaySample=true,glm::vec3 origin={},bool regularV007=false) {
+inline void place(Caldera::Engine::Engine& engine,bool displaySample=true,glm::vec3 origin={},bool regularV007=false,CardDecks::Deck deck=CardDecks::Deck::Legacy) {
     Batches b;
-    constexpr char spades[]="poker3d-card-ace-spade.png";
-    constexpr char hearts[]="poker3d-card-ace-heart.png";
+    const auto family=CardDecks::resolve(engine,deck,INVALID_ID);
+    const auto spades=family.names[CardDecks::Spade].c_str();
+    const auto hearts=family.names[CardDecks::Heart].c_str();
+    const auto back=family.names[CardDecks::Back].c_str();
     constexpr float y=feltY+.00020f;
     if(displaySample) {
-    card(b,{-.095f,y,.08f},-.19f,spades,false);
-    card(b,{-.025f,y+.0009f,.117f},.21f,hearts,false);
+    card(b,{-.095f,y,.08f},-.19f,spades,false,{0,0,1,1},back);
+    card(b,{-.025f,y+.0009f,.117f},.21f,hearts,false,{0,0,1,1},back);
     for(unsigned i=0;i<7;++i)
-        card(b,{-.155f+.00024f*i,y+cardT*i,-.045f-.00018f*i},-.13f,spades,true);
+        card(b,{-.155f+.00024f*i,y+cardT*i,-.045f-.00018f*i},-.13f,spades,true,{0,0,1,1},back);
     struct DisplayStack {const char* name; float x,z; unsigned count;};
     constexpr std::array<DisplayStack,6> onFelt{{
         {"red",.06f,.105f,5}, {"ivory",.115f,.070f,6},
@@ -128,10 +130,12 @@ inline void place(Caldera::Engine::Engine& engine,bool displaySample=true,glm::v
     for(unsigned well=0;well<deckCenters.size();++well) for(unsigned i=0;i<deckSizes[well];++i) {
         const float shift=i%2 ? .00035f : -.00035f;
         card(b,{deckCenters[well]+shift,(regularV007 ? .7462f : .7402f)+cardT*i,-.406f},.021f*(static_cast<int>(well)-1),
-             spades,true);
+             spades,true,{0,0,1,1},back);
     }
     for(auto& [texture,data]:b) {
-        const auto material=engine.addTexture(texture);
+        auto material=static_cast<unsigned>(INVALID_ID);
+        for(unsigned i=0;i<family.names.size();++i) if(texture==family.names[i]) material=family.ids[i];
+        if(material==INVALID_ID) material=engine.addTexture(texture);
         const auto mesh=engine.addMesh(data.vertices,data.indices);
         if(material==INVALID_ID || mesh==INVALID_ID) throw std::runtime_error("Couldn't load tabletop asset: "+texture);
         auto obj=engine.addObject(mesh,material);

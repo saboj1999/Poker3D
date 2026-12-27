@@ -9,7 +9,8 @@ param(
     [switch] $SkipRuntimeCheck,
     [switch] $InventoryOnly,
     [string] $PrivateJukeboxWav,
-    [switch] $IncludeSlotsV007
+    [switch] $IncludeSlotsV007,
+    [switch] $IncludeCardDecksV004
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -132,6 +133,30 @@ if ((Get-FileHash -LiteralPath $hudCardAsset -Algorithm SHA256).Hash -ne $hudCar
 $worldCardAsset = Join-Path $release $hudCardManifest.source
 if ((Get-FileHash -LiteralPath $worldCardAsset -Algorithm SHA256).Hash -ne $hudCardManifest.sourceSha256) {
     throw 'World card atlas changed; preserve its matte/specular mask.'
+}
+
+if ($IncludeCardDecksV004) {
+    $cardManifest = Join-Path $PSScriptRoot 'CardDecksV004RuntimeAssets.json'
+    if ((Get-FileHash -LiteralPath $cardManifest -Algorithm SHA256).Hash.ToLowerInvariant() -cne '0170b78d4b4240a96aaf31fb142268cfad84ad73bbea24a0d86968fc94d6d4ec') {
+        throw 'Cards v004 manifest differs from the approved catalogue.'
+    }
+    $cardAssets = @(Get-Content -LiteralPath $cardManifest -Raw | ConvertFrom-Json)
+    $cardPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    if ($cardAssets.Count -ne 48) { throw 'Cards v004 requires all twelve complete deck families.' }
+    foreach ($asset in $cardAssets) {
+        if ($asset.path -cnotmatch '^assets/textures/card-decks-v004/(A-classic|B-deco|C-jumbo|D-jumbo-deco|E-casino-red|F-casino-blue|G-reserve-navy|H-reserve-burgundy|I-club-forest|J-club-charcoal|K-imperial-black|L-royal-violet)/poker3d-(holdem-atlas|card-back|card-ace-heart|card-ace-spade)\.png$' -or
+            !$cardPaths.Add($asset.path)) { throw 'Unexpected Cards v004 manifest path.' }
+        $file = Get-Item -LiteralPath (Join-Path $release $asset.path)
+        if ($file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+            $file.Length -ne $asset.bytes -or
+            (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne $asset.sha256) {
+            throw "Cards v004 runtime differs: $($asset.path)"
+        }
+    }
+    $exeText = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe')))
+    if (!$exeText.Contains('CardDecksV004 presentation ready.')) { throw 'Build matching Cards v004 source before packaging.' }
+    $playtestRuntimeNames += @($cardAssets | ForEach-Object { $_.path })
+    $required += @($cardAssets | ForEach-Object { $_.path.Replace('/','\') })
 }
 
 $assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
@@ -325,6 +350,22 @@ validation_layers = false
         foreach ($file in $required) {
             if ($entries -notcontains ('Poker3D/'+$file.Replace('\','/'))) { throw "ZIP missing required file: $file" }
         }
+
+        if ($IncludeCardDecksV004) {
+            foreach ($asset in $cardAssets) {
+                $name = 'Poker3D/' + $asset.path
+                $matches = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })
+                if ($matches.Count -ne 1 -or $matches[0].FullName.Replace('\','/') -cne $name -or $matches[0].Length -ne $asset.bytes) {
+                    throw "Cards v004 ZIP entry missing, misnamed or duplicate: $name"
+                }
+                $stream=$matches[0].Open()
+                $hasher=[Security.Cryptography.SHA256]::Create()
+                try { $digest=([BitConverter]::ToString($hasher.ComputeHash($stream))).Replace('-','').ToLowerInvariant() }
+                finally { $stream.Dispose(); $hasher.Dispose() }
+                if ($digest -cne $asset.sha256) { throw "Cards v004 ZIP entry checksum mismatch: $name" }
+            }
+        }
+
         if (!$OfflinePreview) {
             $requiredSteam = if ($TitleMenu) {
                 @('START_HERE.txt','steam_api64.dll','steam_appid.txt','vcruntime140.dll','msvcp140.dll','licenses/assimp.txt')

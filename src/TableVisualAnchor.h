@@ -9,6 +9,7 @@ namespace Poker3D {
 struct TableVisualAnchor {
     glm::vec3 origin{};
     bool regularV007=false; // presentation-only: leave the legacy room props unchanged
+    unsigned cardTable=0; // stable poker station index, not a gameplay rule
     constexpr glm::vec3 world(glm::vec3 local) const { return local+origin; }
     constexpr glm::vec3 local(glm::vec3 worldPoint) const { return worldPoint-origin; }
 };

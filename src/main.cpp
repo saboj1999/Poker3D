@@ -862,11 +862,13 @@ int runRoom(int argc, char** argv,unsigned resets) {
             secondFelt.setPosition(secondTableOrigin);
             engine->setObjectNormalTextureId(secondFelt.getSceneId(),normal);
 #endif
-            Poker3D::tableProps::place(*engine,false,secondTableOrigin,regularV007);
+            Poker3D::tableProps::place(*engine,false,secondTableOrigin,regularV007,
+                Poker3D::CardDecks::forStation(Poker3D::CardDecks::Game::Poker,1));
         }
         std::cout << "Poker table model loaded.\n" << std::flush;
-        Poker3D::tableProps::place(*engine,!holdemMode && !titleLaunch && !netMode,{},regularV007);
-        std::cout << "Cards and chips: six denominations, eight chip rolls, and three stocked dealer deck slots.\n" << std::flush;
+        Poker3D::tableProps::place(*engine,!holdemMode && !titleLaunch && !netMode,{},regularV007,
+            Poker3D::CardDecks::forStation(Poker3D::CardDecks::Game::Poker,0));
+        std::cout << "Cards and chips: six denominations, eight chip rolls, and three stocked dealer deck slots. CardDecksV004 presentation ready.\n" << std::flush;
         // Keep the dealer side clear; these four floor anchors are player seats.
         const auto stoolModel = engine->loadModel("assets/models/bar-stool/bar-stool-caldera.glb");
         constexpr const auto& seats=Poker3D::PokerTableLayout::localSeats;
@@ -1278,10 +1280,14 @@ int runRoom(int argc, char** argv,unsigned resets) {
         // Models retain many small card objects. Keep station pools off the Windows main stack.
         auto blackjackSoloStorage=std::make_unique<std::array<SoloBlackjackStation,cardTableCopies>>();
         auto& blackjackSolo=*blackjackSoloStorage;
+        for(unsigned t=0;t<blackjackSolo.size();++t)
+            blackjackSolo[t].cards.setDeck(Poker3D::CardDecks::forStation(Poker3D::CardDecks::Game::Blackjack,t));
         unsigned blackjackTable=0;
 #ifdef POKER3D_STEAM_PLAYTEST
         auto blackjackOnlineCardStorage=std::make_unique<std::array<Poker3D::BlackjackCardVisuals,2>>();
         auto& blackjackOnlineCards=*blackjackOnlineCardStorage;
+        for(unsigned t=0;t<blackjackOnlineCards.size();++t)
+            blackjackOnlineCards[t].setDeck(Poker3D::CardDecks::forStation(Poker3D::CardDecks::Game::Blackjack,t));
         std::array<Poker3D::BlackjackWagerVisuals,2> blackjackOnlineWagers;
 #endif
         bool blackjackEWas=false, blackjackSmokePassed=false;
@@ -1326,7 +1332,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
         unsigned baccaratTable=0;
         if(casinoInterior && holdem && !netMode && !titleLaunch && (!frameLimit || baccaratSmoke))
             for(unsigned t=0;t<baccaratSolo.size();++t)
-                baccaratSolo[t].emplace(*engine,roomHud,CasinoLayout::cardTableOrigin(0,t),baccaratSmoke);
+                baccaratSolo[t].emplace(*engine,roomHud,CasinoLayout::cardTableOrigin(0,t),baccaratSmoke,
+                    Poker3D::CardDecks::forStation(Poker3D::CardDecks::Game::Baccarat,t));
 #ifdef POKER3D_STEAM_PLAYTEST
         std::array<std::optional<Poker3D::BaccaratGame>,cardTableCopies> baccaratOnlineVisuals;
 #endif
@@ -2975,7 +2982,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                publicView.ownHole[0].rank || !publicView.players[2].inHand || !publicView.players[3].inHand)
                 throw std::runtime_error("Secondary offline table observer did not get distinct public state");
             onlineViews[1]=std::make_unique<Poker3D::OnlineTableView>(
-                *engine,seats,roomHud,Poker3D::TableVisualAnchor{secondTableOrigin,regularV007},false);
+                *engine,seats,roomHud,Poker3D::TableVisualAnchor{secondTableOrigin,regularV007,1},false);
             onlineViews[1]->apply(publicView);
             if(glm::distance(onlineViews[1]->boardCardsPoint(),
                              Poker3D::HoldemTable::boardPoint+secondTableOrigin)>.001f ||
@@ -5279,7 +5286,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
             for(unsigned t=0;t<cardTableCopies;++t) {
                 auto& visual=baccaratOnlineVisuals[t];
                 if(cardTableRoom && steamRoom && inRoom && inside) {
-                    if(!visual) visual.emplace(*engine,roomHud,CasinoLayout::cardTableOrigin(0,t),true);
+                    if(!visual) visual.emplace(*engine,roomHud,CasinoLayout::cardTableOrigin(0,t),true,
+                        Poker3D::CardDecks::forStation(Poker3D::CardDecks::Game::Baccarat,t));
                     if(const auto& s=cardTableRoom->view({CW::Game::Baccarat,static_cast<std::uint16_t>(t)}))
                         visual->observeOnlineCards(*s,s->phase==CW::Phase::Resolved,
                             CW::chairFor(*s,localSlot).value_or(CW::maxChairs));
@@ -7434,7 +7442,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     auto& view=onlineViews[table];
                     const bool focus=table==focusedTable;
                     if(!view) view=std::make_unique<Poker3D::OnlineTableView>(
-                        *engine,seats,roomHud,Poker3D::TableVisualAnchor{tableOrigin(table),regularV007},false);
+                        *engine,seats,roomHud,Poker3D::TableVisualAnchor{tableOrigin(table),regularV007,table},false);
                     view->setPresentationFocused(focus);
                     const auto& appearances=onlineItems.publicChipLooks();
                     if(onlineSnapshots[table] && (renderedRevision[table]!=onlineSnapshots[table]->revision ||

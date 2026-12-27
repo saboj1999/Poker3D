@@ -24,6 +24,7 @@ class BlackjackCardVisuals {
     };
     std::array<Meshes,BlackjackCards::faceDown+1> meshes_{};
     std::uint32_t atlas_=INVALID_ID,back_=INVALID_ID,faceUpBase_=INVALID_ID;
+    CardDecks::Deck deck_=CardDecks::Deck::Legacy;
     std::array<std::array<Layer,2>,108> layers_{};
     CardMotion::Track<108> motion_;
     std::uint64_t round_=1,revision_=0;
@@ -51,8 +52,10 @@ class BlackjackCardVisuals {
         constexpr char atlas[]="poker3d-holdem-atlas.png", back[]="poker3d-card-back.png";
         const bool hidden=sample.surface!=CardMotion::Surface::Face || sample.face==0 || sample.face>52;
         const unsigned code=hidden?BlackjackCards::faceDown:unsigned(sample.face)-1u;
-        if(back_==INVALID_ID) back_=e.addTexture(back);
-        if(!hidden && atlas_==INVALID_ID) atlas_=e.addTexture(atlas);
+        if(back_==INVALID_ID) {
+            const auto family=CardDecks::resolve(e,deck_,INVALID_ID);
+            atlas_=family.ids[CardDecks::Atlas];back_=family.ids[CardDecks::Back];
+        }
         auto& m=meshes_.at(code);
         if(m.top==INVALID_ID) {
             tableProps::Batches b;
@@ -93,6 +96,10 @@ class BlackjackCardVisuals {
         if(layer.back) layer.back->setModelMatrix(matrix);
     }
 public:
+    void setDeck(CardDecks::Deck deck) {
+        if(back_!=INVALID_ID && deck!=deck_) throw std::logic_error("Cannot change a loaded blackjack deck");
+        deck_=deck;
+    }
     void clear() {
         if(!revision_) return;
         for(auto& perCard:layers_) for(auto& layer:perCard) if(layer.top || layer.back) layer.reset();
