@@ -60,6 +60,24 @@ inline Box box(std::string_view text,HudAnchor anchor,float dx,float dy,int widt
     if(anchor==HudAnchor::Center) { x+=(width-w)*.5f; y+=(height-h)*.5f; }
     return {std::clamp(x,0.f,std::max(0.f,width-w)),std::clamp(y,0.f,std::max(0.f,height-h)),w,h,scale};
 }
+// Waypoints use real screen pixels for a readability floor. Unlike ordinary
+// HUD sizing, distance may shrink a waypoint but never below a 12px glyph.
+// In an extremely narrow/tiny view, omit it instead of clipping/overlapping.
+inline std::optional<Box> waypointBox(Box b,float x,float y,float distanceScale,int width,int height) {
+    constexpr float minGlyphPixels=12.f, margin=4.f;
+    if(width<=2*margin || height<=2*margin || !std::isfinite(b.scale) || b.scale<=0.f ||
+       !std::isfinite(x)||!std::isfinite(y)||!std::isfinite(distanceScale)||distanceScale<=0.f)return {};
+    const float designW=b.w/b.scale,designH=b.h/b.scale;
+    if(!std::isfinite(designW)||!std::isfinite(designH)||designW<=0.f||designH<=0.f)return {};
+    const float maximum=std::min((width*.5f-margin)/designW,(height-2*margin)/designH);
+    const float minimum=minGlyphPixels/glyphHeight;
+    if(maximum<minimum)return {};
+    const float scale=std::clamp(b.scale*distanceScale,minimum,maximum);
+    b={0,0,designW*scale,designH*scale,scale};
+    b.x=std::clamp((x+1.f)*width*.5f-b.w*.5f,margin,width-margin-b.w);
+    b.y=std::clamp((1.f-y)*height*.5f-b.h*.5f,margin,height-margin-b.h);
+    return b;
+}
 }
 #endif
 
@@ -208,16 +226,18 @@ public:
             if(!visible || (line.waypoint && !waypoints)) continue;
             const auto fade=fades_.find(line.key);
             line.coverage=fade==fades_.end()?4:fade->second.step;
-            if(line.waypoint) line.coverage=line.waypoint->coverage;
+            // Distance coverage is for visibility/tone only. Never screen-door
+            // whole letters or backing on a wayfinding label.
+            if(line.waypoint) line.coverage=line.waypoint->coverage?4u:0u;
             if(!line.coverage) continue;
             if(line.panel && decoReady()){drawPanel(line,*line.panel,width,height);continue;}
             const auto prefix=line.icon==Icon::None?0.f:iconPrefix;
             auto b=HudStyleLayout::box(line.text,line.anchor,line.x,line.y,width,height,prefix,decoReady(),prefix>0&&decoReady()?walletBadgeWidth:0.f);
             if(line.waypoint) {
                 const auto mark=*line.waypoint;
-                b.w*=mark.scale;b.h*=mark.scale;b.scale*=mark.scale;
-                b.x=std::clamp((mark.x+1.f)*width*.5f-b.w*.5f,0.f,std::max(0.f,width-b.w));
-                b.y=std::clamp((1.f-mark.y)*height*.5f-b.h*.5f,0.f,std::max(0.f,height-b.h));
+                const auto fitted=HudStyleLayout::waypointBox(b,mark.x,mark.y,mark.scale,width,height);
+                if(!fitted) continue;
+                b=*fitted;
             }
             const unsigned tone=static_cast<unsigned>(line.tone);
             // Emphasis/warning atlas glyphs are dark ink intended for light

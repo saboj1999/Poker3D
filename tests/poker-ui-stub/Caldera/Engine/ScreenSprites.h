@@ -9,7 +9,8 @@ struct ScreenSprites {
  void remove(std::string_view k){sprites.erase(std::string(k));}
 };
 struct Engine {
- ScreenHud h; ScreenSprites s; unsigned addTexture(const std::string&){return 1;}
+ ScreenHud h; ScreenSprites s; std::map<std::string,unsigned> textures;
+ unsigned addTexture(const std::string& name){auto [it,inserted]=textures.emplace(name,static_cast<unsigned>(textures.size()+1));return it->second;}
  ScreenHud& screenHud(){return h;} ScreenSprites& screenSprites(){return s;}
 };
 }
