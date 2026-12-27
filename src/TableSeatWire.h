@@ -75,6 +75,16 @@ public:
         return true;
     }
 };
+// Shared authority-only queue scan; release callback retains transport validation,
+ // seat-change notification and publish behavior in SteamRoom.
+template<class HandActive,class Release>
+inline void completeQueuedLeaves(const Authority& seatState,HandActive&& handActive,Release&& release) {
+    for(unsigned peer=0;peer<Net::capacity;++peer) {
+        const auto key=seatState.keys[peer];
+        if(seatState.leaving[peer] && key<noSeat && !handActive(table(key)))
+            release(peer,noSeat);
+    }
+}
 inline std::string wrap(Net::Msg kind,unsigned tableId,const std::string& body) {
     if(tableId>=tableLimit || body.empty()) return {};
     auto packet=Net::begin(kind);

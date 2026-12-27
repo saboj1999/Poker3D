@@ -13,9 +13,9 @@ class TitleV010 {
     using Anchor=Caldera::Engine::HudAnchor;
     using UV=InventoryTileUv;
     Caldera::Engine::Engine& engine_;
-    decltype(std::declval<Caldera::Engine::Engine&>().addTexture("")) art_,glyphs_;
+    decltype(std::declval<Caldera::Engine::Engine&>().addTexture("")) art_,glyphs_,deco_;
     int count_=0;
-    bool drawn_=false,available_=false,pending_=false;
+    bool drawn_=false,available_=false,pending_=false,settingsEnabled_=false;
     unsigned selected_=0;
     int width_=0,height_=0;
     std::string status_;
@@ -37,8 +37,9 @@ class TitleV010 {
     static constexpr float top(unsigned row) {return 371.f+94.f*row;}
 public:
     explicit TitleV010(Caldera::Engine::Engine& e):engine_(e),
-        art_(e.addTexture("hud-title-v010.png")),glyphs_(e.addTexture(DecoHudArt::glyphAtlas)) {}
+        art_(e.addTexture("hud-title-v010.png")),glyphs_(e.addTexture(DecoHudArt::glyphAtlas)),deco_(e.addTexture(DecoHudArt::atlas)) {}
     bool ready() const {return art_!=INVALID_ID && glyphs_!=INVALID_ID;}
+    bool settingsReady()const{return ready()&&deco_!=INVALID_ID;}
     static bool hit(unsigned row,int w,int h,float x,float y) {
         const auto l=Layout::make(w,h);
         if(l.s<=0.f || row>=4) return false;
@@ -49,13 +50,13 @@ public:
         for(int i=0;i<count_;++i) engine_.screenSprites().remove(key(i));
         count_=0; drawn_=false;
     }
-    bool draw(const HudViewport& viewport,bool available,bool pending,unsigned selected,const std::string& status) {
+    bool draw(const HudViewport& viewport,bool available,bool pending,unsigned selected,const std::string& status,bool settingsEnabled=false) {
         if(!ready()) return false;
         if(drawn_ && width_==viewport.width && height_==viewport.height && selected_==selected &&
-           available_==available && pending_==pending && status_==status) return true;
+           available_==available && pending_==pending && status_==status && settingsEnabled_==settingsEnabled) return true;
         clear(); drawn_=true;
         width_=viewport.width; height_=viewport.height; selected_=selected;
-        available_=available; pending_=pending; status_=status;
+        available_=available; pending_=pending; status_=status;settingsEnabled_=settingsEnabled;
         const auto l=Layout::make(width_,height_);
         const auto quad=[&](float x,float y,float w,float h,float u,float v,float tw,float th) {
             sprite(art_,l.x+x*l.s,l.y+y*l.s,w*l.s,h*l.s,
@@ -73,7 +74,20 @@ public:
         quad(77,277,585,31,1180,available||pending?268.f:304.f,585,31);
         quad(77,365,585,82,1180,available&&!pending?(selected==0?346.f:1280.f):690.f,585,82);
         quad(77,459,585,82,1180,available&&!pending?(selected==1?1366.f:432.f):776.f,585,82);
-        quad(77,553,585,82,1180,518,585,82);
+        if(settingsEnabled&&settingsReady()){
+            // Existing Deco tiles and glyphs: no new textures required. The
+            // baked row is disabled art and must not be shown as actionable.
+            DecoHudArt::slice(selected==2&&!pending?DecoHudArt::Tile::BtnFocus:DecoHudArt::Tile::BtnNormal,
+                77,553,585,82,1.f,[&](float x,float y,float w,float h,float u,float v,float u1,float v1){
+                    sprite(deco_,l.x+x*l.s,l.y+y*l.s,w*l.s,h*l.s,{u,v,u1,v1});
+                });
+            float x=106.f;
+            for(const unsigned char c:std::string_view("SETTINGS")){
+                sprite(glyphs_,l.x+x*l.s,l.y+(594.f-20.f)*l.s,DecoHudArt::inkWidth(c)*2.f*l.s,32.f*l.s,
+                       DecoHudArt::inkGlyph(c,selected==2&&!pending?2:0));
+                x+=2.f*DecoHudArt::advance(c);
+            }
+        }else quad(77,553,585,82,1180,518,585,82);
         quad(77,647,585,82,1180,selected==3&&!pending?862.f:604.f,585,82);
         constexpr std::array<std::string_view,6> referenceNotices{
             "Steam lobby request cancelled.",

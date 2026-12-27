@@ -876,7 +876,7 @@
   },
   {
     "path": "assets/models/room-cat/cat-pose-manifest.json",
-    "sha256": "f256d5a628c34ecf1809db215ad9e75ac15012a3cf423f0fa36f73c5e6705463",
+    "sha256": "1890d1e2cb5c2e79ba4ae1ce0eef43e00e96cb19f305e38b2051d331b2a5bbda",
     "group": "gunther"
   },
   {
@@ -891,7 +891,7 @@
   },
   {
     "path": "assets/models/room-cat/poker-cat-poses.bin",
-    "sha256": "b2b041e8dda6c9195f60df80710342778480751791d2acf3c35852500d1e146a",
+    "sha256": "2e0041919f3320d2d8bef4c57c076c1360077c4ea3799c0a15cc8b1ad1866a59",
     "group": "gunther"
   },
   {
@@ -2116,7 +2116,7 @@
   },
   {
     "path": "assets/textures/poker-cat-atlas.png",
-    "sha256": "a21a9a6c1774be07ff51866232d06dd09d7bb9f8e8918cb912bc2ad8575b177a",
+    "sha256": "a477fc5400b37832dd0f5fcfa667a683961ded1f1928bcc390fe74154d923db1",
     "group": "gunther"
   },
   {

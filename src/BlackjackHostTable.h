@@ -47,6 +47,12 @@ public:
     unsigned actor() const {return actor_;} // physical chair
     unsigned actorSlot() const {return actor_<capacity?chairs_[actor_].key.slot:noSeat;}
     unsigned chairFor(Key who) const {return seatOf(who);}
+    // Current generation's stake/hand is reserved until its settlement commits,
+    // even when a physical chair was released.
+    bool walletBusy(Key who) const {
+        const auto seat=seatOf(who);if(seat>=capacity)return false;
+        const auto& c=chairs_[seat];return !c.paid&&(c.stake>0||c.count>0);
+    }
 
     Reject sit(unsigned table,Key who,unsigned seat) {
         if(table!=table_) return Reject::Table;

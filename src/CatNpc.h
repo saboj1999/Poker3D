@@ -1,5 +1,5 @@
 #pragma once
-#include "CatBehavior.h"
+#include "CatCompactPose.h"
 #include <Caldera/Engine/Caldera.h>
 #include <glm/gtc/matrix_transform.hpp>
 #include <bit>
@@ -22,8 +22,8 @@ public:
         std::array<std::uint32_t,4> header{};
         if(!take(f,header.data(),header.size()) || header[0]!=0x31544143u ||
            !header[1] || header[1]>20000 || !header[2] || header[2]>80000 ||
-           header[2]%3 || header[3]!=catFrames ||
-           (fullGuntherV059 && (header[1]!=9725u || header[2]!=47016u)) ||
+           header[2]%3 || header[1]!=compactCatVertices || header[2]!=compactCatIndices ||
+           header[3]!=compactCatFrames ||
            fileSize != std::streamoff(16+header[1]*8+header[2]*4+header[1]*12*header[3]))
             throw std::runtime_error("Invalid room cat pose cache");
         std::vector<float> uv(2*header[1]);
@@ -58,7 +58,7 @@ public:
         if(visual_) visual_->setModelMatrix(glm::translate(glm::mat4(1.f),glm::vec3(0,-100,0)));
     }
     void drawPose(glm::vec3 position,float yaw,CatMotion motion,float phase) {
-        const auto frame=catFrameIndex(motion,phase);
+        const auto frame=compactCatPoseIndex(motion,phase);
         if(!visual_) visual_=std::make_unique<Caldera::Engine::CalderaObject>(engine_.addObject(meshes_.at(frame),texture_));
         else if(last_!=frame) visual_->setMesh(meshes_.at(frame),texture_);
         last_=frame;

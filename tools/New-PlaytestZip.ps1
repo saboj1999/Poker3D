@@ -8,8 +8,8 @@ param(
     [string] $VcpkgShare,
     [switch] $SkipRuntimeCheck,
     [switch] $InventoryOnly,
-    [switch] $GuntherV059Full,
-    [string] $PrivateJukeboxWav
+    [string] $PrivateJukeboxWav,
+    [switch] $IncludeSlotsV007
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -41,34 +41,6 @@ if (!$OfflinePreview) {
     if ((Get-Content -LiteralPath $steamIdPath -Raw).Trim() -ne '480') {
         throw 'This script only packages the private Spacewar (480) development playtest.'
     }
-}
-# Full Gunther is opt-in and may only be packaged from its matched build.
-$guntherMarker = Join-Path $release 'gunther-profile.txt'
-. (Join-Path $PSScriptRoot 'GuntherFullProfile.ps1')
-$fullGuntherBuild = Test-GuntherV059FullProfile $release
-if ([bool]$GuntherV059Full -ne [bool]$fullGuntherBuild) { throw 'Gunther profile/build mismatch: use the explicit full-cache profiling build and -GuntherV059Full together.' }
-if (!$GuntherV059Full) {
-    $posePath=Join-Path $release 'assets/models/room-cat/poker-cat-poses.bin'
-    if (Test-Path -LiteralPath $posePath -PathType Leaf) {
-        $poseFile=[IO.File]::OpenRead($posePath)
-        try {
-            $reader=[IO.BinaryReader]::new($poseFile)
-            if ($poseFile.Length -ge 16) {
-                $magic=$reader.ReadUInt32();$vertices=$reader.ReadUInt32();$indices=$reader.ReadUInt32();$frames=$reader.ReadUInt32()
-                if ($magic -eq 0x31544143 -and $frames -eq 1596) { throw 'Full v059 cache cannot be packaged in baseline profile.' }
-            }
-        } finally { $poseFile.Dispose() }
-    }
-}
-if ($GuntherV059Full) {
-    $guntherPins = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'LocalCasinoAssets-GuntherV059.json') -Raw | ConvertFrom-Json)
-    foreach ($pin in $guntherPins) {
-        $file = Join-Path $release $pin.path
-        if (!(Test-Path -LiteralPath $file -PathType Leaf) -or (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $pin.sha256) {
-            throw "Missing or different Gunther v059 profiling asset: $($pin.path)"
-        }
-    }
-    $playtestRuntimeNames += @('assets/models/room-cat/CatClipsV059.inl','assets/models/room-cat/cat-pose-manifest.json')
 }
 $required = @(
     'Poker3D.exe', 'caldera.toml',
@@ -130,6 +102,37 @@ foreach ($item in $required) {
     }
 }
 
+
+# The CAT1 UV layout and RGB/spec atlas are an inseparable release pair.
+$guntherPaths = @('assets/models/room-cat/poker-cat-poses.bin','assets/models/room-cat/cat-pose-manifest.json','assets/textures/poker-cat-atlas.png')
+$guntherPins = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'LocalCasinoAssets-v0.1.0.json') -Raw | ConvertFrom-Json | Where-Object { $guntherPaths -ccontains $_.path })
+foreach ($path in $guntherPaths) {
+    $pin = @($guntherPins | Where-Object { $_.path -ceq $path })
+    if ($pin.Count -ne 1) { throw "Missing or duplicate Gunther release pin: $path" }
+    $actual = (Get-FileHash -LiteralPath (Join-Path $release $path) -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actual -cne $pin[0].sha256) { throw "Gunther cache/atlas mismatch: $path. Install the matching authorized release pair before packaging." }
+}
+
+if ($IncludeSlotsV007) {
+    if (!$TitleMenu -or $OfflinePreview -or $InventoryOnly) { throw 'Slots require the private Steam title-menu build.' }
+    $slots = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'LocalSlotAssets-v007.json') -Raw | ConvertFrom-Json)
+    $slotMarker = 'assets/models/slots-v007-dynamic/runtime-installed.sha256'
+    $slotDigest = '4a142a97b055011f330ec20c0804bb5dac85df58c71316997b001ebc82295bbb'
+    $marker = @(Get-Content -LiteralPath (Join-Path $release $slotMarker))
+    if ($slots.Count -ne 255 -or $marker.Count -ne 2 -or $marker[0] -cne $slotDigest -or
+        $marker[1] -cne 'slot-v007-gameplay-protocol=0x2C') { throw 'Install the exact Slots v007 runtime first.' }
+    $slotPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($slot in $slots) {
+        if ($slot.path -cnotmatch '^assets/(models/slots-v007-dynamic/[a-z0-9-]+\.glb|textures/(slot-v007-|wh-slot-v007-)[a-z0-9-]+\.png)$' -or
+            !$slotPaths.Add($slot.path)) { throw 'Unexpected slot manifest path.' }
+        $file = Get-Item -LiteralPath (Join-Path $release $slot.path)
+        if ($file.LinkType -or $file.Length -ne $slot.bytes -or
+            (Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant() -cne $slot.sha256) {
+            throw "Slot package asset differs from the verified catalogue: $($slot.path)"
+        }
+    }
+    $playtestRuntimeNames += @($slots | ForEach-Object { $_.path }) + @($slotMarker)
+}
 $assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
 $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach-Object {
     $relative = 'assets/' + $_.FullName.Substring($assetRoot.Length+1).Replace('\','/')
@@ -191,7 +194,6 @@ function Copy-RuntimeFile([string] $Source, [string] $Relative) {
 }
 try {
     Copy-RuntimeFile (Join-Path $release 'Poker3D.exe') 'Poker3D.exe'
-    if ($GuntherV059Full) { Copy-RuntimeFile $guntherMarker 'gunther-profile.txt' }
     if ($PrivateJukeboxWav) {
         Copy-RuntimeFile $track.FullName 'jukebox\crackmas-tree.wav'
         Copy-RuntimeFile (Join-Path $PSScriptRoot 'Start-PrivatePlaytest.cmd') 'Start-PrivatePlaytest.cmd'
@@ -322,31 +324,19 @@ validation_layers = false
         foreach ($file in $required) {
             if ($entries -notcontains ('Poker3D/'+$file.Replace('\','/'))) { throw "ZIP missing required file: $file" }
         }
-        if ($GuntherV059Full) {
-            # Re-read exact archive bytes; do not trust staging-only filenames or hashes.
-            foreach ($pin in $guntherPins) {
-                $name = 'Poker3D/'+$pin.path
-                $match = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })
-                if ($match.Count -ne 1 -or $match[0].FullName.Replace('\','/') -cne $name) {
-                    throw "ZIP Gunther v059 pin missing, differently cased or duplicate: $name"
-                }
-                $stream=$match[0].Open()
-                try {
-                    if ((Get-FileHash -InputStream $stream -Algorithm SHA256).Hash -ne $pin.sha256) { throw "ZIP Gunther v059 hash mismatch: $name" }
-                } finally {$stream.Dispose()}
+
+        foreach ($pin in $guntherPins) {
+            $name = 'Poker3D/'+$pin.path
+            $match = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })
+            if ($match.Count -ne 1 -or $match[0].FullName.Replace('\','/') -cne $name) {
+                throw "Gunther ZIP entry missing, differently cased or duplicate: $name"
             }
-            $markerEntry=@($zip.Entries | Where-Object {$_.FullName.Replace('\','/') -ieq 'Poker3D/gunther-profile.txt'})
-            if ($markerEntry.Count -ne 1 -or $markerEntry[0].FullName.Replace('\','/') -cne 'Poker3D/gunther-profile.txt') { throw 'ZIP missing or duplicate full Gunther profile marker.' }
-            $stream=$markerEntry[0].Open()
-            $reader=[IO.StreamReader]::new($stream)
-            try {if ($reader.ReadToEnd().Trim() -cne 'v059-full;protocol=0x25') { throw 'ZIP Gunther profile marker mismatch.' }} finally {$reader.Dispose()}
-            # Prove archived executable is byte-identical to the embedded-marker verified input.
-            $exeEntry=@($zip.Entries | Where-Object {$_.FullName.Replace('\','/') -ieq 'Poker3D/Poker3D.exe'})
-            if ($exeEntry.Count -ne 1 -or $exeEntry[0].FullName.Replace('\','/') -cne 'Poker3D/Poker3D.exe') { throw 'ZIP missing or duplicate Gunther executable.' }
-            $stream=$exeEntry[0].Open()
+            $stream = $match[0].Open()
             try {
-                if ((Get-FileHash -InputStream $stream -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath (Join-Path $release 'Poker3D.exe') -Algorithm SHA256).Hash) { throw 'ZIP Gunther executable SHA mismatch.' }
-            } finally {$stream.Dispose()}
+                if ((Get-FileHash -InputStream $stream -Algorithm SHA256).Hash.ToLowerInvariant() -cne $pin.sha256) {
+                    throw "Gunther cache/atlas ZIP hash mismatch: $name"
+                }
+            } finally { $stream.Dispose() }
         }
         if (!$OfflinePreview) {
             $requiredSteam = if ($TitleMenu) {

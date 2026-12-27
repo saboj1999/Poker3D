@@ -1,0 +1,1277 @@
+[
+  {
+    "path": "assets/models/slots-v007-dynamic/01-cherry-circuit-button-1-caldera.glb",
+    "sha256": "7a4051fceb5e5deb791dde193002b800ca26cfedab7d6257950c891d71bae3ef",
+    "bytes": 7964
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/01-cherry-circuit-button-2-caldera.glb",
+    "sha256": "2441a1290f720d5da9d7f18d0800ec39de4d04e35d85e50b76f93ba8910b13b8",
+    "bytes": 7896
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/01-cherry-circuit-button-3-caldera.glb",
+    "sha256": "0958fd9c13e8747ca40326e8f0ad20cae55d2b6d01a86627d014473621b3c94f",
+    "bytes": 8296
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/01-cherry-circuit-button-4-caldera.glb",
+    "sha256": "43d13c33cdc05c58797932993d648bf478019e0a1b2600185a16306931f05593",
+    "bytes": 7860
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/01-cherry-circuit-button-5-caldera.glb",
+    "sha256": "e58e8e6a69984aa86c5cebc9099e15573902a1f28e56b24a2683519b8498c33d",
+    "bytes": 7736
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/01-cherry-circuit-button-6-caldera.glb",
+    "sha256": "9bf8ea485289e69f6ba2a9b519b8b9ee36bc66cd20f75e0b2a0646e0fe6a326b",
+    "bytes": 7860
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/01-cherry-circuit-reel-1-caldera.glb",
+    "sha256": "8ceaf8dd801d6da816371a1a986989ef07f73dfc5bcd4448e2ae63ee42075047",
+    "bytes": 6508
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/01-cherry-circuit-reel-2-caldera.glb",
+    "sha256": "208bb5a787154dbceb985071c4fcce2a2f00d8e50c2a2bc36cac9ba5e7b079de",
+    "bytes": 6508
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/01-cherry-circuit-reel-3-caldera.glb",
+    "sha256": "4727914378901d49b208bb37a5a3ec3cc13c8819a66dba9b32cd1ec8019a541d",
+    "bytes": 6508
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/01-cherry-circuit-shell-caldera.glb",
+    "sha256": "0c41093e0f4898bfbb4fb4bac8dd2c283a50e735604204489fcc74f1c2b10de0",
+    "bytes": 200844
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/02-gilt-heritage-button-1-caldera.glb",
+    "sha256": "8da5159497fed97acfada38bfd3dd6dd7c2702f315e61e488628cb404470b08f",
+    "bytes": 7964
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/02-gilt-heritage-button-2-caldera.glb",
+    "sha256": "d13ad6b257ac6f457542593ccd1f113915612469a007c0c598e8559177e9433c",
+    "bytes": 8056
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/02-gilt-heritage-button-3-caldera.glb",
+    "sha256": "94c0e39d4f7fef27ddf2042572182abcae787b7962d5ab3b441c496aae0b3277",
+    "bytes": 7884
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/02-gilt-heritage-button-4-caldera.glb",
+    "sha256": "c4365bdcfd7704b7a117ec4520fe9c44c562f25b3e10c16a45d4ab258dc8d77b",
+    "bytes": 7796
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/02-gilt-heritage-button-5-caldera.glb",
+    "sha256": "0eab820e8a710de30c0a40cfd34e2d4a44bf45de5884898b4a585fedde072f3a",
+    "bytes": 7356
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/02-gilt-heritage-button-6-caldera.glb",
+    "sha256": "8f4119c712236faa750127a781d317e41dc0d03b848883a98224445cfccd8aed",
+    "bytes": 7448
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/02-gilt-heritage-reel-1-caldera.glb",
+    "sha256": "8c568ad43c0327ffa95d20060455b32a3d78430e43b99f8aba5e20528767490d",
+    "bytes": 6508
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/02-gilt-heritage-reel-2-caldera.glb",
+    "sha256": "266c2cf0f735be266fec843b3acf72e703903739666b786ffa0a7b2d62fe500f",
+    "bytes": 6508
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/02-gilt-heritage-reel-3-caldera.glb",
+    "sha256": "498982b3d0385314783d2820a9e06a5ee4d6b90d781a7af8a611c068efc7444f",
+    "bytes": 6508
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/02-gilt-heritage-reserve-button-1-caldera.glb",
+    "sha256": "94ad22b4251b4fc9f46cef7947cefb9c736c50e474c79b65ebe5b4de198724de",
+    "bytes": 7968
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/02-gilt-heritage-reserve-button-2-caldera.glb",
+    "sha256": "c6e3e8df047b2080f7e56227627c008c1bb26a2763e17b35c8c4356534adb4da",
+    "bytes": 8060
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/02-gilt-heritage-reserve-button-3-caldera.glb",
+    "sha256": "9a272b40da1eac92194f70eba929b95c275d3d867c7ebcfc515f9f0bf423451d",
+    "bytes": 7888
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/02-gilt-heritage-reserve-button-4-caldera.glb",
+    "sha256": "523e7e8d1f6196b32661b78a30218c2fa98a09ad4bfd893e6995f881492378e7",
+    "bytes": 7800
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/02-gilt-heritage-reserve-button-5-caldera.glb",
+    "sha256": "be8e3d78014dcee6b38bfa652fa7b20f8302c4165dbfddd580c27d2e1ea445ae",
+    "bytes": 7360
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/02-gilt-heritage-reserve-button-6-caldera.glb",
+    "sha256": "179b2007b0aad562b9db2a405e639fc992f95662d82ade1fccc3e9082dece90e",
+    "bytes": 7452
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/02-gilt-heritage-reserve-reel-1-caldera.glb",
+    "sha256": "d5d19b6c21c22bfc0b7d2ed2423e7ab9326e355bf6fd93092f73c141e815a8a1",
+    "bytes": 6512
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/02-gilt-heritage-reserve-reel-2-caldera.glb",
+    "sha256": "d6e4cb3e9e7b13e38b92db4cc7f64f3e5306e694fadb10fe0256bd2d3d180668",
+    "bytes": 6512
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/02-gilt-heritage-reserve-reel-3-caldera.glb",
+    "sha256": "4411db597da120b998407ea1ca0b11b271d47cbe9e05b6e44c6af864ae5c9cdd",
+    "bytes": 6512
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/02-gilt-heritage-reserve-shell-caldera.glb",
+    "sha256": "ade639fe0272191d2ba3e55d191ed8eff38250200686e338ec20230c3c737d21",
+    "bytes": 177480
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/02-gilt-heritage-shell-caldera.glb",
+    "sha256": "44ed718f57711a272100dec30a88afb074bbf118485cb71cdc12b567db247241",
+    "bytes": 164588
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/03-mesa-mirage-button-1-caldera.glb",
+    "sha256": "f2455861af9ebe38a8ffcb10a564deed95622777a3329fa90365fb33c97859ac",
+    "bytes": 7796
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/03-mesa-mirage-button-2-caldera.glb",
+    "sha256": "ccaaba1260742c58781e98d9c64199b1213e9f54646f5ac259743cdda39d73ab",
+    "bytes": 7728
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/03-mesa-mirage-button-3-caldera.glb",
+    "sha256": "1884705ebe75e0bb660410fab19c3900409bef38121bcea1c4ddbf4e9e5a3e39",
+    "bytes": 8256
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/03-mesa-mirage-button-4-caldera.glb",
+    "sha256": "6f270a5d8d48aa20b4f525977e981dc83d69cfadcd2d5220631a3791678249ac",
+    "bytes": 7888
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/03-mesa-mirage-button-5-caldera.glb",
+    "sha256": "0f90045c42a243311e6e2fe35ad54d132b803aa4b6d2c687427ea062972faebb",
+    "bytes": 7764
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/03-mesa-mirage-button-6-caldera.glb",
+    "sha256": "e74cb4cfa9c62c816a6d1548640c3003d9a836d4894842bbdb86d3a7dbfaa04d",
+    "bytes": 7760
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/03-mesa-mirage-shell-caldera.glb",
+    "sha256": "c3367c514f1e5ba9a416278920dbe879e136316ed33278ea2aa9bc0aa2326d3d",
+    "bytes": 158240
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/04-emerald-chain-button-1-caldera.glb",
+    "sha256": "e28f7294f2b3626a71838bc50c09830a3e35b2a929016e36bdc2380ba7966a1c",
+    "bytes": 7676
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/04-emerald-chain-button-2-caldera.glb",
+    "sha256": "1ff0626571d32416194781e1a0fefa24c59a45e1e15915a15ec5aab623d9be8e",
+    "bytes": 7736
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/04-emerald-chain-button-3-caldera.glb",
+    "sha256": "9b5a2e7e8e49e384d8c04adb775707dfbc4640796fd26888031977d7a7f77ef9",
+    "bytes": 8552
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/04-emerald-chain-button-4-caldera.glb",
+    "sha256": "4c2eb9d81352ea4301dc51750bccc2509348a0d89a0c6abc7cc50f86e9536e36",
+    "bytes": 7832
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/04-emerald-chain-button-5-caldera.glb",
+    "sha256": "ca1727ab09d759d01e87aac5c1bc53697434c5cae61ffb7fc709db887593c7c5",
+    "bytes": 7548
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/04-emerald-chain-button-6-caldera.glb",
+    "sha256": "9dd5704953c1c9cce025357b4c6ddda7e3a319d07a4eb58c2d024aae58151edd",
+    "bytes": 7480
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/04-emerald-chain-shell-caldera.glb",
+    "sha256": "3f3c2d69b88183f7f5a34c4c252746700b6ba47198fabab60ba241b4edb11f08",
+    "bytes": 169640
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/05-prism-orbit-button-1-caldera.glb",
+    "sha256": "08dac61d5a2f94da37b84088e39ddba457abfb02642c342c987de90aab52e323",
+    "bytes": 8284
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/05-prism-orbit-button-2-caldera.glb",
+    "sha256": "4b20651edd7919c301288705ae2cf6921d8f62126918a55dc18485d1fd50025a",
+    "bytes": 8308
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/05-prism-orbit-button-3-caldera.glb",
+    "sha256": "0627de371c881192a0828a8518a787fb647205fd2ab56cb734e08580d836fa9a",
+    "bytes": 8388
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/05-prism-orbit-button-4-caldera.glb",
+    "sha256": "5d7a1b870bce175859f7a0341879cf74f5f7d561465c5cbe8de2071251e570c8",
+    "bytes": 7796
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/05-prism-orbit-button-5-caldera.glb",
+    "sha256": "7c9e881137d40d2b66ab4e35e323bf460236e935bd316e875104a7007e28ae71",
+    "bytes": 7316
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/05-prism-orbit-button-6-caldera.glb",
+    "sha256": "aa5799e2f17ba8c4e2c59f89fef6403609040b78ce4f3556399dcf1df5945326",
+    "bytes": 7376
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/05-prism-orbit-shell-caldera.glb",
+    "sha256": "7021f4354590331aebfe1f0a528a57ea8159a4f8017ae2b407c5988c43419884",
+    "bytes": 187304
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/06-neon-comet-button-1-caldera.glb",
+    "sha256": "cc3fcb23a71e720b78086be615b63fc30a6cc9564327ca02bfd0e9f79b2fb80a",
+    "bytes": 8312
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/06-neon-comet-button-2-caldera.glb",
+    "sha256": "4353760dfdc7f1d7c89b21e8c342a5f673a82eb5959b164043fffb0a692a6e52",
+    "bytes": 8280
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/06-neon-comet-button-3-caldera.glb",
+    "sha256": "b6d8adea75893886cc2d63ff660d64522fdf12d44f677b9e7983e1d80b773512",
+    "bytes": 7688
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/06-neon-comet-button-4-caldera.glb",
+    "sha256": "b53e38d3f2895eaa543ea4741173da1f57f0090fb4b97cdf75380933637ffdcd",
+    "bytes": 7796
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/06-neon-comet-button-5-caldera.glb",
+    "sha256": "183b78a8dc8cd0a3220650786ff6f135cb7cfe83b0d9bb426797cc5288d2fa76",
+    "bytes": 7156
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/06-neon-comet-button-6-caldera.glb",
+    "sha256": "4a3922d195fe1695b85c017a52cfd7fa409b9c2197522056fadfe30da19fdc3a",
+    "bytes": 7060
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/06-neon-comet-reserve-j-button-1-caldera.glb",
+    "sha256": "c694426574505a2cd2aa4c9deaa9ef9c19eae92336ac897c9020b8a1da9b793a",
+    "bytes": 8324
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/06-neon-comet-reserve-j-button-2-caldera.glb",
+    "sha256": "1310fdba5c0364af0b76a7326c3856bca3332d599ad77805f570bd3cd819742d",
+    "bytes": 8288
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/06-neon-comet-reserve-j-button-3-caldera.glb",
+    "sha256": "fc658616e67a77f964a00ff23adbcfa204e5c2b05f02078d30850f1288c77b53",
+    "bytes": 7696
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/06-neon-comet-reserve-j-button-4-caldera.glb",
+    "sha256": "c416e14167c237dc0346cb1acf13a8e95a88341b39b1963c8fa894cce2c5cc93",
+    "bytes": 7808
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/06-neon-comet-reserve-j-button-5-caldera.glb",
+    "sha256": "d46a817ce805694d892eb7a0b145d8d7044f6b89ff5823cef711587b64457c80",
+    "bytes": 7168
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/06-neon-comet-reserve-j-button-6-caldera.glb",
+    "sha256": "4132af072168fa91dcc626808f5bc9b85e2eecbab7d1ad4fccd338bd14348373",
+    "bytes": 7068
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/06-neon-comet-reserve-j-shell-caldera.glb",
+    "sha256": "af32ae9b61b5f28181ed10bd3a7c1e92d0fa2ef25c13d06f0b5909963e55eaed",
+    "bytes": 189932
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/06-neon-comet-shell-caldera.glb",
+    "sha256": "8b69850896c7a8aa12aafd1c72272be6c0b71d41c4d8739302bcef16143b5d0e",
+    "bytes": 166108
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/07-pearl-reef-button-1-caldera.glb",
+    "sha256": "2503b56f0c9634bdebe538718933c5a02573c6981b81894e6192f1fd88faa1c2",
+    "bytes": 7800
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/07-pearl-reef-button-2-caldera.glb",
+    "sha256": "21a463d4790dbf06ac0381d8484ae255602df9110c8ea0aed248825e15ed7b55",
+    "bytes": 7732
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/07-pearl-reef-button-3-caldera.glb",
+    "sha256": "8638e9eb7aaaa7bd53780f7ac598dead9ba4754aefaeb461ac4e6c02809c43fb",
+    "bytes": 8260
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/07-pearl-reef-button-4-caldera.glb",
+    "sha256": "d8effb035bb0ce5514c942bc17bee22b8d4a70883bda4bc9daca770a9d0aa227",
+    "bytes": 7892
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/07-pearl-reef-button-5-caldera.glb",
+    "sha256": "fd0eab527a653f4d92a17454c9e3fd47bb3068183dedef86308c8b2004ce318f",
+    "bytes": 7768
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/07-pearl-reef-button-6-caldera.glb",
+    "sha256": "6c9356b4be93f2876ed198c1dbe05135a77b64f0b9053f55018a2fe1e2dd7007",
+    "bytes": 7764
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/07-pearl-reef-shell-caldera.glb",
+    "sha256": "ee1dac2d8133feb3c539a7f77e84668a169b8bad0b5547cce9162057c4a6bbce",
+    "bytes": 132776
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/08-copper-rail-button-1-caldera.glb",
+    "sha256": "5452e5cf17af3df4dc19842cdb85b3d4d5209abe4489f8b77a578d67e39ba336",
+    "bytes": 7512
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/08-copper-rail-button-2-caldera.glb",
+    "sha256": "db39f9f7ae096d22d6136c025a38e8ab40046ceef854f45fbab35616ce0f546e",
+    "bytes": 7480
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/08-copper-rail-button-3-caldera.glb",
+    "sha256": "eb1bd4719e837aa355a98e0d38df08ab386dea5da9258cd3ab43e1c3ef2a5596",
+    "bytes": 8296
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/08-copper-rail-button-4-caldera.glb",
+    "sha256": "d7f50af067bbdc7c00cb54bd47806e11f6a907dff9b6552f8c897b67bc24bb4a",
+    "bytes": 8184
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/08-copper-rail-button-5-caldera.glb",
+    "sha256": "7a19bafd8120f62efeec3ae9322b281eb0c13e010646b40c5fc322ba22f6234d",
+    "bytes": 7192
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/08-copper-rail-button-6-caldera.glb",
+    "sha256": "7ece6470701dd2ddbf506b2dd68b57903a2d22aa5c8e6b9e65c533fa837ac521",
+    "bytes": 7156
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/08-copper-rail-shell-caldera.glb",
+    "sha256": "bb84e9db56076bbe68914d87c6c2e4fb5025d9e96f884f3d6f22b9d71277260b",
+    "bytes": 143796
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/09-ember-serpent-button-1-caldera.glb",
+    "sha256": "3159c4e9bc102b585fd43ca9634a9b317a00cc62de49ea2b5ee968649486ce6d",
+    "bytes": 8316
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/09-ember-serpent-button-2-caldera.glb",
+    "sha256": "feda79bbd73273194bce5220d5109de6bcc8edb2c51037a26e3c1635603d6b0d",
+    "bytes": 8280
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/09-ember-serpent-button-3-caldera.glb",
+    "sha256": "748186d9e710fa4864415315dc69a25e628ecc222b0e5f3657f67db1e11ba4f1",
+    "bytes": 7688
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/09-ember-serpent-button-4-caldera.glb",
+    "sha256": "2ec39b3fc01291f98d44596050e94368f9f66abe9be4d87c9d1224a0f3b2e364",
+    "bytes": 7800
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/09-ember-serpent-button-5-caldera.glb",
+    "sha256": "86aa41bdf8110f96ce4514389b43b6e2374457496c4ea67d2a65a89cfa3ecbfb",
+    "bytes": 7160
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/09-ember-serpent-button-6-caldera.glb",
+    "sha256": "87dd7c062e2b35848942e2efecd7b6316b5ef495c41e935f92bb3f66f54d8c0a",
+    "bytes": 7060
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/09-ember-serpent-shell-caldera.glb",
+    "sha256": "774805aa83232570f3eb63d0f232a8d627273eee5f16542503e04c3f7e84490e",
+    "bytes": 168396
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/10-diamond-vault-button-1-caldera.glb",
+    "sha256": "d9152acaabdcdcdf9df5423242024dd4f405bb47784953c67ccc9bd7b4db8ddb",
+    "bytes": 7740
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/10-diamond-vault-button-2-caldera.glb",
+    "sha256": "28655d56e84e2ff5897300c251949028b75b4dd2bcbbe3fad9bb5590ce36923e",
+    "bytes": 7640
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/10-diamond-vault-button-3-caldera.glb",
+    "sha256": "67d7c8307bda8bcf243fb3ac0e5a19f449bd6104b65905185e0dbd2166a265b2",
+    "bytes": 8392
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/10-diamond-vault-button-4-caldera.glb",
+    "sha256": "ee4e09d292aa1bb0b0303da3ced0c6c4fc12f5ab8e5ba778531cdc8a913417dd",
+    "bytes": 7512
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/10-diamond-vault-button-5-caldera.glb",
+    "sha256": "0dd7ce4c86b457d9192902281ed2fc401850f90e2814eaf20a2432743fc57995",
+    "bytes": 7576
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/10-diamond-vault-button-6-caldera.glb",
+    "sha256": "423a233b110ecfe6c68ba3b5a6b33d4b790374a0d7039fa07ca7e9ee57ffcc8d",
+    "bytes": 7672
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/10-diamond-vault-reserve-button-1-caldera.glb",
+    "sha256": "d19a16d830eb9df9c1103469c66dfa342eeb807af8c205c8d215b359511fed63",
+    "bytes": 7752
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/10-diamond-vault-reserve-button-2-caldera.glb",
+    "sha256": "c0ede03c03fd8340c8962d2cdc74a8a7b166c7fa503880f6010685542314f3c8",
+    "bytes": 7648
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/10-diamond-vault-reserve-button-3-caldera.glb",
+    "sha256": "6975d2200128a84b15eda9e28aed55b3348d91c0beecf6200b90de38fb7bb8ce",
+    "bytes": 8404
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/10-diamond-vault-reserve-button-4-caldera.glb",
+    "sha256": "c0f86f8ce77c90866ae565cdd6b17976b89985a917687804469a9ca4ec6bd3d3",
+    "bytes": 7520
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/10-diamond-vault-reserve-button-5-caldera.glb",
+    "sha256": "aad7c52ae0c1d0e4d30945c17a136d11756e5034a800c29b28ff2e287f2f1b77",
+    "bytes": 7588
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/10-diamond-vault-reserve-button-6-caldera.glb",
+    "sha256": "e1bf700471873c3e8f5c8b827dac073bcc7c25f7bd0b0ba79ef445b6559adccc",
+    "bytes": 7680
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/10-diamond-vault-reserve-shell-caldera.glb",
+    "sha256": "fc1b2070ba84e313e73f9d61ec57bec8400cfa30f8b04805a70cfc9525fbc176",
+    "bytes": 184604
+  },
+  {
+    "path": "assets/models/slots-v007-dynamic/10-diamond-vault-shell-caldera.glb",
+    "sha256": "8d877f50852028d3700c87076f5603eefe9d7d6fa72f444203bb6bd9ad43903b",
+    "bytes": 156548
+  },
+  {
+    "path": "assets/textures/slot-v007-digit-0.png",
+    "sha256": "6b4d285e81aa94617e9282f6d44be926bf9cad08c4e41bbc99f942cea54e74af",
+    "bytes": 1689
+  },
+  {
+    "path": "assets/textures/slot-v007-digit-1.png",
+    "sha256": "a539e6fc287b85f21c59be2df5090f18f262627dad836da154ba7f6c09e5aefb",
+    "bytes": 452
+  },
+  {
+    "path": "assets/textures/slot-v007-digit-10.png",
+    "sha256": "4f7da5341864872cef4f10c88e416d655e0459a41f7d8cc5a42a8b7c12a99a1c",
+    "bytes": 193
+  },
+  {
+    "path": "assets/textures/slot-v007-digit-2.png",
+    "sha256": "0818bb64b88734eb95b8ece33bfb867ea94b46c41b596c6528dab79a7e1cf54d",
+    "bytes": 1364
+  },
+  {
+    "path": "assets/textures/slot-v007-digit-3.png",
+    "sha256": "49ff9bfc4c67bed88631588e6fdf31628db307535f038a5cfc105e0ebe5306e0",
+    "bytes": 1577
+  },
+  {
+    "path": "assets/textures/slot-v007-digit-4.png",
+    "sha256": "1d242fb3dcb0101ddceb148bcbd77a6e1ec5bed7597f1767af4dd27756e9c2c9",
+    "bytes": 927
+  },
+  {
+    "path": "assets/textures/slot-v007-digit-5.png",
+    "sha256": "7119e644ab76295d8e1f5469f0fb2528f8889c035f40472bbd8d0df9b558020f",
+    "bytes": 1250
+  },
+  {
+    "path": "assets/textures/slot-v007-digit-6.png",
+    "sha256": "f421c338b2e753339bb77f4f406b3ddbe66ce0f42b89145f68f394c3adeb34db",
+    "bytes": 1850
+  },
+  {
+    "path": "assets/textures/slot-v007-digit-7.png",
+    "sha256": "35e81c077fc134af7237bc166c10f2bd1de1ab0cfaf55ae4b083521364cc0bfc",
+    "bytes": 1029
+  },
+  {
+    "path": "assets/textures/slot-v007-digit-8.png",
+    "sha256": "4a12aa69f21aec0bb629bb4a3011b4a9fb0d2305dc9a20656d11dd94c8ff24a1",
+    "bytes": 1900
+  },
+  {
+    "path": "assets/textures/slot-v007-digit-9.png",
+    "sha256": "873a11a89602384a2fecae9b358ec819596815683b203c41b968624913c4e193",
+    "bytes": 1837
+  },
+  {
+    "path": "assets/textures/slot-v007-panel-01-cherry-circuit.png",
+    "sha256": "02ee8ffbe6dcf0092cb5137a6e595efe997ebca3a27167f86f59c1c646e8486b",
+    "bytes": 6363
+  },
+  {
+    "path": "assets/textures/slot-v007-panel-02-gilt-heritage-reserve.png",
+    "sha256": "a13b8b32a5ec5e1bb466bcf1a45be3aca274c5e886bbf5936b627d847ea5bdde",
+    "bytes": 7490
+  },
+  {
+    "path": "assets/textures/slot-v007-panel-02-gilt-heritage.png",
+    "sha256": "2d1666c5dc570ece1cabe7fc533d474d6427ca0b01efa3eba2c734e04d5988e6",
+    "bytes": 5977
+  },
+  {
+    "path": "assets/textures/slot-v007-panel-03-mesa-mirage.png",
+    "sha256": "fe74b2d753673039147007f6ddb8c16437e02cf37942661329917463c87243c7",
+    "bytes": 10900
+  },
+  {
+    "path": "assets/textures/slot-v007-panel-04-emerald-chain.png",
+    "sha256": "7527fe4ae46d90105e41878e471c711a15a79bee867ece7d87078983affe3eb2",
+    "bytes": 10923
+  },
+  {
+    "path": "assets/textures/slot-v007-panel-05-prism-orbit.png",
+    "sha256": "767895da32799aaa46a050d767b2f936676437c0bcf88b4791a15d8b6c53a13a",
+    "bytes": 11043
+  },
+  {
+    "path": "assets/textures/slot-v007-panel-06-neon-comet-reserve-j.png",
+    "sha256": "d4e8724ff258add2b003fb9e6121836c8b6a86107f5d5d76623319ef611e7471",
+    "bytes": 12033
+  },
+  {
+    "path": "assets/textures/slot-v007-panel-06-neon-comet.png",
+    "sha256": "9042dda639180570e8266785fb33875ba553fbac97f866410c52492f36ab8e1e",
+    "bytes": 10295
+  },
+  {
+    "path": "assets/textures/slot-v007-panel-07-pearl-reef.png",
+    "sha256": "a05de90caef2bac925a497f30fd0faeee4de4f616d9949d4ac857c87941274e9",
+    "bytes": 9388
+  },
+  {
+    "path": "assets/textures/slot-v007-panel-08-copper-rail.png",
+    "sha256": "b68f03204cd4b6ebdbb4fc2904298d7fdc5394535e598827a2dc21445252b59f",
+    "bytes": 10658
+  },
+  {
+    "path": "assets/textures/slot-v007-panel-09-ember-serpent.png",
+    "sha256": "af42456a87f7a6a91585b1901ba0847bc3ca9f241464a08dfba72dca96197a90",
+    "bytes": 10762
+  },
+  {
+    "path": "assets/textures/slot-v007-panel-10-diamond-vault-reserve.png",
+    "sha256": "e5347dcb7025ee533a8ece0ac679679ff6e379b38ffcdbb0069f248630818b18",
+    "bytes": 12750
+  },
+  {
+    "path": "assets/textures/slot-v007-panel-10-diamond-vault.png",
+    "sha256": "8bef17fc5c5c83545739db1eb2354ff9e0d472998d5cd68b8443618b8141d571",
+    "bytes": 11433
+  },
+  {
+    "path": "assets/textures/slot-v007-paytable-classic.png",
+    "sha256": "4a3f84db20cfa7e0cf14b7ffccf977b0b8e86bcc1f926a33bcf28efb0ed7c5ab",
+    "bytes": 22035
+  },
+  {
+    "path": "assets/textures/slot-v007-paytable-video.png",
+    "sha256": "124700f302e978628e24d40da4550144ddebeb8a95c70ee63724230456a94ce6",
+    "bytes": 32076
+  },
+  {
+    "path": "assets/textures/slot-v007-status-0.png",
+    "sha256": "08cea470e552a723d3409d835a5d77fa9c9f4c714e970178b3156459ba8ac450",
+    "bytes": 3368
+  },
+  {
+    "path": "assets/textures/slot-v007-status-1.png",
+    "sha256": "e283ee9edf9ff76c4148be50322749634fd459e47b3ae1bdb47733cc5b38ae56",
+    "bytes": 3596
+  },
+  {
+    "path": "assets/textures/slot-v007-status-2.png",
+    "sha256": "e6a0bad85023a923169c990ca9c87d9e5f301c413c151fb783f38a9d139c7e5f",
+    "bytes": 2819
+  },
+  {
+    "path": "assets/textures/slot-v007-symbol-0.png",
+    "sha256": "b809afff6e515917c09fa7553beece3010e28a60c3263beea55799e33ee012c6",
+    "bytes": 1049
+  },
+  {
+    "path": "assets/textures/slot-v007-symbol-1.png",
+    "sha256": "b0b95bbc9d3c7aaca98cf4610a9e6f068c01a82750847fcfe98baaef3beb054d",
+    "bytes": 894
+  },
+  {
+    "path": "assets/textures/slot-v007-symbol-2.png",
+    "sha256": "d6a72268c6d55012362c5e8532293dd29b90912324f2411ffe1d0d6f3ca44737",
+    "bytes": 948
+  },
+  {
+    "path": "assets/textures/slot-v007-symbol-3.png",
+    "sha256": "90f36b5c6fe42dc356c7e2c6f12e2d8884deeb5093c39cd1ed8e81e92936e3b1",
+    "bytes": 833
+  },
+  {
+    "path": "assets/textures/slot-v007-symbol-4.png",
+    "sha256": "c4f199df192f657363b94a7de6d6095a0871a6e707c585f80d66ffb7b7b83b19",
+    "bytes": 1051
+  },
+  {
+    "path": "assets/textures/slot-v007-symbol-5.png",
+    "sha256": "adc80043725dfc87d293e4a6b447a601029a629ae80faecb3eff3a74b10e7a45",
+    "bytes": 1908
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-01cac7e9186b7346.png",
+    "sha256": "01cac7e9186b7346ae25768711446f7e5e3d049c2d5e721f66f43a764a96acbc",
+    "bytes": 6522
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-01f8dbd9be378e36.png",
+    "sha256": "01f8dbd9be378e36f149c09754634815b5ed156e293c2fac313a47571287c202",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-01fb7ff6b8eb5e61.png",
+    "sha256": "01fb7ff6b8eb5e6195d3995828f2a7163670dd30e108162e9b12afc6cb0a738e",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-0512860180ca5bee.png",
+    "sha256": "0512860180ca5beef0403bb7f6d97b93f909f4c619a21ce1551cd390ee9d6b54",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-06a3884dc5a270fe.png",
+    "sha256": "06a3884dc5a270fef1a65a392f97e68ceaee5a5b89db2dfc11478c0669a3e52a",
+    "bytes": 9889
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-07a58a9aa8ba44d8.png",
+    "sha256": "07a58a9aa8ba44d8b6aa5e09743c1c8bb647fc13634e49a1ab33011362527921",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-09d680944a37f8c0.png",
+    "sha256": "09d680944a37f8c058afbfa1e433d4f1be7c723a8ce28143893582d4f6f93abf",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-10dbe32967e8239c.png",
+    "sha256": "10dbe32967e8239c24f4dcde3209ec6fcfda930c88e5decb8ae3652764874758",
+    "bytes": 5839
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-118a446980ac81a2.png",
+    "sha256": "118a446980ac81a2077d3818e2c5c77cbe90a765059cfe7161b8b0da05731791",
+    "bytes": 33308
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-12662f81c051b49b.png",
+    "sha256": "12662f81c051b49b2d0e3b839b67be15039201396f4f9b061bf345977bb02a47",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-13889d7057ca7c62.png",
+    "sha256": "13889d7057ca7c620fcbd45aae1eb4d6ea0a9240ad8f46c41bb9c1855865e550",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-16f6aad702870c72.png",
+    "sha256": "16f6aad702870c7279445687818d385055c4e660ad8020a0a7f918666728da70",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-1c4616383a8b094f.png",
+    "sha256": "1c4616383a8b094f4fadda06cf4d5971ad2fe253bf359df13a6f183239609c08",
+    "bytes": 34789
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-1ca44d5a24abad3b.png",
+    "sha256": "1ca44d5a24abad3b3915bb2dfc24e7e7f8946a045e7b1ce0709faae6c62e852c",
+    "bytes": 33720
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-1cf3d6be1596f214.png",
+    "sha256": "1cf3d6be1596f21423403c3bb6ded1657ceecc174a51d37112bd0f6bb44395c3",
+    "bytes": 9639
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-21abe573a7b0ee63.png",
+    "sha256": "21abe573a7b0ee63094786baadfcbc7ac427a3ea1511c38253d73410bb5d936a",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-222deb45c1c87b0a.png",
+    "sha256": "222deb45c1c87b0a8998794228207697e408364019e530a1774657c90aaacfc3",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-295c1e4ed43012a5.png",
+    "sha256": "295c1e4ed43012a59959e1e9cf4cbf4cc431587dd874ba97948b9ce038a81e68",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-2e220570def6729d.png",
+    "sha256": "2e220570def6729d8b193c80c5483bc323a5dcd68e4a3c8c84346d1471f02adc",
+    "bytes": 5531
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-309f5fcc28721e1b.png",
+    "sha256": "309f5fcc28721e1b58edac620040201941c5eb5a6d6fc23e3fa615ab2eaa48e9",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-31b344eabc60f868.png",
+    "sha256": "31b344eabc60f868a194904f06b1dc4ffb8837a5a7ee9ded324922af89825686",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-32e58a643b2e7170.png",
+    "sha256": "32e58a643b2e7170f4f1d880fad4d61acd621749372d731768b07a9aabe7cdb7",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-33fd73ba36937b85.png",
+    "sha256": "33fd73ba36937b8567752465e1f55b22dfe118cf3abe4c83af0c258142f92740",
+    "bytes": 31893
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-343de1a83afeb756.png",
+    "sha256": "343de1a83afeb7568f45b39fe2370436fb7e4dbe3c3e33b4d63ad4e6e753137b",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-3838eb2f65c198fc.png",
+    "sha256": "3838eb2f65c198fc03b0cfc98825c655895b160de0b07c7a969bdd6911b077b9",
+    "bytes": 6025
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-3acb1a10dc9c9f6a.png",
+    "sha256": "3acb1a10dc9c9f6af3cddc3acecf3e71ad9c46c276d3ecb85b640cd16e42ac68",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-3bf3e5c3aae209a5.png",
+    "sha256": "3bf3e5c3aae209a5bab270272e27acb36e95dcd22518346873af5b4f2eedf1d0",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-3c43fa0946d444b5.png",
+    "sha256": "3c43fa0946d444b5051b73badba0afd6ee39d0d9bd959627f985cea8d6b1db4c",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-3cde2cbe375c8c18.png",
+    "sha256": "3cde2cbe375c8c18fd8c340cb68f65b13877398e5db2bbd4282b596951635625",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-3d3358213ae28804.png",
+    "sha256": "3d3358213ae28804f2a4989a59b8dc378a583935d0eaf5a252d13bdf13b732fd",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-4805241f5d45daa8.png",
+    "sha256": "4805241f5d45daa8b975f2b86d893b0df57402f8aef4d0efa68c817c6b60d170",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-4b0cdf8d18ae23e8.png",
+    "sha256": "4b0cdf8d18ae23e8a08cfcdd71f4a09c17b0c2e932c2b05af0e421ee40338d6e",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-4f35d3f4ca966c1c.png",
+    "sha256": "4f35d3f4ca966c1cbc229f038b4f43de2817f9066b53e78db590bf3a854c3d7a",
+    "bytes": 32006
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-5830b7f77ea7a9ca.png",
+    "sha256": "5830b7f77ea7a9cafb055bdb13f25518e55b282600998271dfd7da06e6de24ca",
+    "bytes": 9827
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-5b9f5c2517a83da5.png",
+    "sha256": "5b9f5c2517a83da55e4f2f425117010d224c0ce1b12fa33e3ed80a289573d5b3",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-5dd6c0e25803c49f.png",
+    "sha256": "5dd6c0e25803c49f5fe57988d52e28fa995e3c312b6bf5d0747099029f6c646d",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-61e33c684b3c9a4e.png",
+    "sha256": "61e33c684b3c9a4ec0cfb6c400b57b0699c7f5ffb8852f9f1eb21f1b77adb678",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-63c85d91b4c5afd6.png",
+    "sha256": "63c85d91b4c5afd6d53a2e12e4c2b9ba61ef125994b7d506156e194b25a07fa7",
+    "bytes": 5531
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-63d9be4106029d6b.png",
+    "sha256": "63d9be4106029d6b235daa899ec26ac42704cff7e3a223b083c5401cad6dfb0f",
+    "bytes": 42109
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-65e057f996cf5a53.png",
+    "sha256": "65e057f996cf5a5319c36cf8b5f2e9e97307be40e540b6873990bc60447d379e",
+    "bytes": 29204
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-6a5f2eaa398c07bb.png",
+    "sha256": "6a5f2eaa398c07bb4bffaf637ef97a91459c0761f130c37f312120cb7f389930",
+    "bytes": 26887
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-6b80d219e5534537.png",
+    "sha256": "6b80d219e5534537dd40d3925b218a299bc4220df2293ec85663f25ed36b7810",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-6c63a405fec4c248.png",
+    "sha256": "6c63a405fec4c24869bbc3280b1cd15bd3c0fa9f15a5793f3719e50fbfa81bff",
+    "bytes": 6039
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-6d929cb07a2ab5e6.png",
+    "sha256": "6d929cb07a2ab5e60d34dc970c9f45a5eb3e2f7b8635625b6b96e86ecc470e79",
+    "bytes": 6460
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-6ec5102c422836f5.png",
+    "sha256": "6ec5102c422836f5c1094a1959cf62edefb55831c644618ce81b7a5d10023310",
+    "bytes": 3293
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-6fe00110e0624c6c.png",
+    "sha256": "6fe00110e0624c6cd47f30618b9abcf6719c2815f1510a15787de9e51477786b",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-7229be9dde97d55a.png",
+    "sha256": "7229be9dde97d55afbd830db3af5e4c1e270ddfa281474c5ac5cc7526da193da",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-7483dff78f3a0d52.png",
+    "sha256": "7483dff78f3a0d52d1abc0885e342da1e74c22e21d59e1df3d25e06b1fca5319",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-7b25e7c364bf6450.png",
+    "sha256": "7b25e7c364bf6450420ec580a8c52a7b24d4b640777087e7dd16eafe1d7f696c",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-7c918dfdbc1d7cee.png",
+    "sha256": "7c918dfdbc1d7cee07ce8714d4b63a2e2462dcf588e6d70716ce9750c0cbec28",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-8033fd1e35b29d65.png",
+    "sha256": "8033fd1e35b29d6538f7bf793365f93c70848f19f1eb4a88eb12bbdd43c23c8a",
+    "bytes": 3291
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-87cad1b97fbebf5b.png",
+    "sha256": "87cad1b97fbebf5bb34830165ea08c10bccd2f2fbfd26503290ea6f41dcdbb12",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-87e2514bba57bf9d.png",
+    "sha256": "87e2514bba57bf9d62b46234901aacebc166d77102d9d300acb9c3e1dc215d85",
+    "bytes": 36466
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-9561971546a09750.png",
+    "sha256": "9561971546a0975085157fe957dd32bdb23dabbaf1a33bc0fc323e91b3e8b95c",
+    "bytes": 87
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-9ab24ba2bb9761c3.png",
+    "sha256": "9ab24ba2bb9761c3662f3dd2c2f14443c60901eb69e80fc73bf44cc13bef5f2a",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-9edc544fc84731ac.png",
+    "sha256": "9edc544fc84731ac246e88247b8dcd4697caaf3b119f5d4c6b64e02e42b7e2ce",
+    "bytes": 5531
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-9fe523af4b38f8c9.png",
+    "sha256": "9fe523af4b38f8c986c2cdb886f8fafa4ff05cddb3896d256fd56d0c65b203eb",
+    "bytes": 35412
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-a223114efa4a6ce4.png",
+    "sha256": "a223114efa4a6ce42b4ef381ed415f0195c78d913877a976174d114afa5b847a",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-a9d1205bfef4ab5f.png",
+    "sha256": "a9d1205bfef4ab5f10344d20d632e5755d3ef7325f8ec4f82918c4ed7c47fb78",
+    "bytes": 3438
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-ac2c21ab0c796308.png",
+    "sha256": "ac2c21ab0c796308c3a2d2ccd4d0513f0f04c367e965ee428f3728eecf807899",
+    "bytes": 5740
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-af8c0192f6dc68f9.png",
+    "sha256": "af8c0192f6dc68f9b8fd74d5c50600ff011cace8533fb65da3d610a51b8651d0",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-b0ee46e08e25c3e5.png",
+    "sha256": "b0ee46e08e25c3e5329d2a4b80c0e027c48ef30cf4046ee005f58a656a7718b4",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-b2e12c7b516755bf.png",
+    "sha256": "b2e12c7b516755bfa7f4e192fd5f6b4cc6821fe4d9fecec200060ed6e9d5b013",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-b313ee732d571fb8.png",
+    "sha256": "b313ee732d571fb8e75a0c5950c5ae6b6bf7469e398b910fb8591b77823f35af",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-b69e48c9f3e5e213.png",
+    "sha256": "b69e48c9f3e5e213a1fc78e639f87f650c4628793794d2a188de71f47439d1ce",
+    "bytes": 6462
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-ba1b0fe2fc97ecd3.png",
+    "sha256": "ba1b0fe2fc97ecd3bab60bb4c4d26e739a762d67c5176dfd202e881185a03156",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-bbd7cf3e86c03ec5.png",
+    "sha256": "bbd7cf3e86c03ec53cb47bdc623628936f674933e27086955800a0328fcde968",
+    "bytes": 29785
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-be2111a98d0052fb.png",
+    "sha256": "be2111a98d0052fb296b79f00e5eac3f6c5a4cb87e07b467da51d3182cb479d1",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-be9de3a5726f1476.png",
+    "sha256": "be9de3a5726f1476763fe553f32300eb3b4d70c413030c64467dab660b08f9da",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-bf97add1a97ba0d3.png",
+    "sha256": "bf97add1a97ba0d389c68824b0b2a5ea10d4f8d17d6129cc6a6f62ad0ca6bc4e",
+    "bytes": 3402
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-c0ac8282593a42b9.png",
+    "sha256": "c0ac8282593a42b97eb23135eddbc63fc0cf2c6833ecb21007a951abee1aef06",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-c50da50cdfbb7c60.png",
+    "sha256": "c50da50cdfbb7c60185a7c75d00dcbd94b0aa14862be4a13faddbe9ec6cc1bba",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-cf593f9823b58301.png",
+    "sha256": "cf593f9823b58301d88e3dbc7d08699335aa4953b9d2db70319cf246f3de9bce",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-d066c81c45d213dd.png",
+    "sha256": "d066c81c45d213dde8c891e795a9911e451649be0c5824eca4a8b699184029cc",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-d09ac40a4caaf949.png",
+    "sha256": "d09ac40a4caaf949c74c0ea5b02799c5c6afb5d2a152537770c6525c211c317e",
+    "bytes": 5704
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-d0fa6e0eada0eae1.png",
+    "sha256": "d0fa6e0eada0eae1788aac292d08e82afe0ff6d51413d391e2bcd83edce16eb3",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-d44a51b5c765ff71.png",
+    "sha256": "d44a51b5c765ff7140e93637711d0b08a16ae6798fa0014aa611ef4b9c08d513",
+    "bytes": 3408
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-d5052fb0d001870b.png",
+    "sha256": "d5052fb0d001870b896987c44421b2cb4dfa0d67432ff0da2e115d2e21b05b54",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-d9994277204fa066.png",
+    "sha256": "d9994277204fa0668f413ac580861c8cfac513def1a4e8b1730c5a010f4dc152",
+    "bytes": 5883
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-db679116dbaea33b.png",
+    "sha256": "db679116dbaea33b390068083a32747379c0aa55b09981d297072c7c1d78a6d2",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-dcfc47c96cec8e87.png",
+    "sha256": "dcfc47c96cec8e8771ef56aa9582fa0a814f1dda5d5ca1c61838e67ed186ced4",
+    "bytes": 9868
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-ddb73ba83fc96e90.png",
+    "sha256": "ddb73ba83fc96e9043cdc2e2d7f997b32c3576be0953ff8086e17fc841a61d7b",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-e1bef6f560d281c3.png",
+    "sha256": "e1bef6f560d281c3a780f5030a21a28868bab407d9ecebc820b1855b40b3daf0",
+    "bytes": 3337
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-e538d5895f0b95f9.png",
+    "sha256": "e538d5895f0b95f9a8fa09220febe79151454935204a494c2fd88799f1115a77",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-f4061aa297061af5.png",
+    "sha256": "f4061aa297061af54641fad1b1fa8587a25c24375a9057ff505c095e05e585f7",
+    "bytes": 30799
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-base-fe64fab6ff2efbeb.png",
+    "sha256": "fe64fab6ff2efbeb019498fb61777bed50c58b6592befd041ea532717aad5cce",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-0aa899873db31054.png",
+    "sha256": "0aa899873db310543444aecefdd47ef1c7d592ac93b14472ff885f9f7a56ff96",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-0f9c77e43ba0fc36.png",
+    "sha256": "0f9c77e43ba0fc367d9f34c39d4567c118c9e854adf91a6aff9b877943635c77",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-0fde86e2f11e644c.png",
+    "sha256": "0fde86e2f11e644c676e931052ac2e853f17732922e4daff44537dbeb1f07fa5",
+    "bytes": 13880
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-182ea89c48b9958e.png",
+    "sha256": "182ea89c48b9958e556e3c81f95626190072687345c54aa739b1141abc955db2",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-1ac421773f10f025.png",
+    "sha256": "1ac421773f10f0252b157e080752419522c32c7f18ab4557879499d03ba7d8d2",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-2ce76f9c58369367.png",
+    "sha256": "2ce76f9c583693673ab85596968ef04d1e3cb351a986066af71baa89aa39a657",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-2fb144f9c1116fd2.png",
+    "sha256": "2fb144f9c1116fd287ede3bd71d6f2d3e47c9ef6be05ca27d13a8e0d46166701",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-42359e4ae8774696.png",
+    "sha256": "42359e4ae8774696a2689d6909c453a66c60e225fccfc170d7274b63a2a8dcd5",
+    "bytes": 17253
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-58a2c23cc7c4ce58.png",
+    "sha256": "58a2c23cc7c4ce585c24ca256ee7c28c5c011fa58803cfad56ac16625b2999ef",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-5a363f7a7de1a140.png",
+    "sha256": "5a363f7a7de1a1406087a8488f03add4e0e82fc78c817526dd18ac145d7a089c",
+    "bytes": 16501
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-5c7443267047088a.png",
+    "sha256": "5c7443267047088aa9376bc9f739e30b6f27b50082767c4886e72529ca32a950",
+    "bytes": 16080
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-6bc99c90b644b6de.png",
+    "sha256": "6bc99c90b644b6de09553fcb0d6cec9dd614cfedd06cc2c41bf77a9fb8d2da38",
+    "bytes": 18479
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-6e56fd967029c976.png",
+    "sha256": "6e56fd967029c976fea93791924714011f009a54608c17b77236a2a17e31164c",
+    "bytes": 16065
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-6f8379da310d88df.png",
+    "sha256": "6f8379da310d88df71895fbeeb5afdce7da0b83eace106c4417b5062cf748db1",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-6f9228e8a5a29646.png",
+    "sha256": "6f9228e8a5a2964653b3c824657ee7ba11975c9c11ead4f48dfea1a3d0d779cd",
+    "bytes": 14070
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-7af6351f8c58e508.png",
+    "sha256": "7af6351f8c58e508fccee51d2481970edafacd7e2de0943887f058b2dc5f7a86",
+    "bytes": 18081
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-7dd6639ec869c87e.png",
+    "sha256": "7dd6639ec869c87ef9fe85860c147f1fc482474a919622af5cca5ec7b19aafb0",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-81a00b5ccbc42de2.png",
+    "sha256": "81a00b5ccbc42de24acb403ff9c4567e5f0933d76d8a66628019fb96719e3509",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-942bd2ba9180cece.png",
+    "sha256": "942bd2ba9180cece708f3bda11d32e20f4e84d3a27fc1eb9ef3378778f327f74",
+    "bytes": 15585
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-947dabb96d28edc3.png",
+    "sha256": "947dabb96d28edc3935c809017a8e1ff2729289f9614a57c193d0421785f4831",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-a8dcd71a87bf12d4.png",
+    "sha256": "a8dcd71a87bf12d4bfde2706f3f7644cf6a9c8ab439670485e1a466a0e41c31a",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-b64b6e90bea424f1.png",
+    "sha256": "b64b6e90bea424f1e3bd846e5f4ed5392c6cfbe4ad94f6d35d8b31a26757dfdb",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-b9dd3504d129eba1.png",
+    "sha256": "b9dd3504d129eba15dfab1e01d77051e1072c8b875280e88410576fa5ec5e21b",
+    "bytes": 16132
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-bba0e20ecfb2ff5a.png",
+    "sha256": "bba0e20ecfb2ff5a759df0cf8fbe5e697c951dca79ecfca64b10d4ba88a0ee29",
+    "bytes": 16392
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-c0b3faccc29b320f.png",
+    "sha256": "c0b3faccc29b320f8ed5c515d98c3fd121c15bcc1817761480d64d50765149e2",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-cd1e362eacfdfd91.png",
+    "sha256": "cd1e362eacfdfd91a52035fe77490b10b799f983351bcb6c9d6a68c8e1113f67",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-d03a8cd62add2f60.png",
+    "sha256": "d03a8cd62add2f6041ff4c0a12d43034875106c8c5e30b9d2197d59faa6a2058",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-ddf08164cc23f0bd.png",
+    "sha256": "ddf08164cc23f0bd217aa68ccb5ef9233b41bea2d1c783ee9ffd84957840dca6",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-de3c8fe095d32d81.png",
+    "sha256": "de3c8fe095d32d81d97b98f575314df953f15bf03411acc46f9253473f88e7ed",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-ded0bf0edf9700aa.png",
+    "sha256": "ded0bf0edf9700aa7790c13208ec6d9348f9656cd50b70ea7a3afdadc4bd527f",
+    "bytes": 16154
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-deff8f63e0e22268.png",
+    "sha256": "deff8f63e0e222680ac75529209d573916a8e7d463ee4ae2e16e6aa5c5656170",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-e250e351fc666332.png",
+    "sha256": "e250e351fc6663328296a173fa80de4bc2403120e38895ab86d9fc8bebd8c361",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-e9227b5493930192.png",
+    "sha256": "e9227b54939301920fa86f0a0e774a8cedc9ba5e3b315d47138732d4223ea770",
+    "bytes": 86
+  },
+  {
+    "path": "assets/textures/wh-slot-v007-emissive-f2419c4796f023fb.png",
+    "sha256": "f2419c4796f023fbe6209fc4633605a6b6d0e5d7d3b02200e300b040a67415a5",
+    "bytes": 86
+  }
+]
