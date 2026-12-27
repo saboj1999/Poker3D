@@ -7,10 +7,12 @@ int main() {
     Slots invites{{11,22,33}};
     if(invites.forPeer(0)!=capacity || invites.forPeer(44)!=capacity) return 1;
     auto priorHello=hello();
-    priorHello[3]=0x2C;
-    if(static_cast<unsigned char>(hello()[3])!=0x36) return 17;
-    if(!decodeHello(hello()) || decodeHello(priorHello) || !otherProtocol(priorHello) ||
-       decodeHello(hello()+"x") || otherProtocol("junk")) return 16;
+    if(static_cast<unsigned char>(hello()[3])!=0x39) return 17;
+    for(char previous : {char(0x2C), char(0x35), char(0x36), char(0x37), char(0x38)}) {
+        priorHello[3]=previous;
+        if(decodeHello(priorHello) || !otherProtocol(priorHello)) return 16;
+    }
+    if(!decodeHello(hello()) || decodeHello(hello()+"x") || otherProtocol("junk")) return 16;
     Room host{};
     host[0]={0,0,2,0,0,0,true};
     for(unsigned i=1;i<capacity;++i) {

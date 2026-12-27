@@ -1,0 +1,13 @@
+{
+  "source_preflight_sha256": "04a757b07196acea5ce5f79dfa661da2885b20550f49ac71d7e04d1961bed059",
+  "required_assets": {
+    "assets/models/white-house-interior/white-house-upper-east-caldera.glb": "221f96c0253e47b6e804013f66b493edd3dbb22f302864d7658f6146f78521ba",
+    "assets/models/white-house-interior/white-house-upper-west-caldera.glb": "da2bba0e4d8444942bbd53ecbf564b997332b55a913e12b58006bb2598c193f7"
+  },
+  "base_assets": {
+    "assets/models/white-house-interior/white-house-upper-east-caldera.glb": "4c4913a1db9be828f4a7fc2494b39c57713ed5fda03e6574e8610bea3ea6a857",
+    "assets/models/white-house-interior/white-house-upper-west-caldera.glb": "bf0f61ba809afa13235cb1a76663ba0e8f94841118e28f5b7746b72ecf7a9872"
+  },
+  "marker": "POKER3D_UPPER_WALL_V032",
+  "footprint_sha256": "3b6ab4e66e71ee2cbabc9f557d69fd4e7fd21dee2d06e9123bb4e9339501e3f1"
+}
