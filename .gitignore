@@ -21,3 +21,8 @@
 # Private approved roulette selector art overlay (never commit binaries)
 /assets/textures/roulette-v003-b-*.png
 /assets/textures/hud-roulette-chip-*.png
+
+# Optional v007 slot artist runtime (verified external catalogue; see SLOTS-V007-ASSETS.md)
+/assets/models/slots-v007-dynamic/
+/assets/textures/wh-slot-v007-*
+/assets/textures/slot-v007-*

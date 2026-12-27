@@ -27,7 +27,7 @@ int main(){
  auto state=W::makeState(1,0,snapshot,round,gate,wallets[0],{},history.pockets(),0,last);
  auto encoded=W::encode(state);auto observed=last;observed.players[1]={};assert(!encoded.empty()&&W::decodeState(encoded)->outcome==observed);
  auto ownLoss=W::makeState(1,1,snapshot,round,gate,wallets[1],{},history.pockets(),0,last);assert(W::decodeState(W::encode(ownLoss))->outcome.players[1].net()==-1000);
- auto old=encoded;old[3]=0x28;assert(!W::decodeState(old)&&!W::decodeState(encoded.substr(0,encoded.size()-1)));
+ auto old=encoded;old[3]=0x2E;assert(!W::decodeState(old)&&!W::decodeState(encoded.substr(0,encoded.size()-1)));
  auto invalid=state;invalid.outcome.round=2;assert(W::encode(invalid).empty());
  invalid=state;invalid.outcome.pocket=2;assert(W::encode(invalid).empty());
  invalid=state;invalid.outcome.players[3]={0,100};assert(W::encode(invalid).empty());
