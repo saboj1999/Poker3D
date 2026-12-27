@@ -1298,7 +1298,7 @@ int main(int argc, char** argv) {
         std::mt19937 soloSlotRandom{std::random_device{}()};
         std::optional<unsigned> slotClaimPending,slotLeavePending,slotAbandonedClaim;
         Slot::Time slotClaimUntil{},slotLeaveUntil{},slotSpinUntil{};
-        std::optional<Slot::Serial> slotSpinRound;
+        std::optional<Slot::Serial> slotSpinRound,slotRevealRound;
         std::optional<int> slotHeldBalance;
         unsigned slotDenomination=0;
         bool slotEWas=false,slotSpaceWas=false,slotUpWas=false,slotDownWas=false,slotMouseWas=false,slotMaxWas=false,slotPayWas=false,slotCancelClaim=false;
@@ -1319,7 +1319,7 @@ int main(int argc, char** argv) {
         const auto resetSlotApp=[&] {
             closeSlotPaytable();
             soloSlots=Slot::Host{};soloSlotView=Slot::Replica{};
-            slotClaimPending.reset();slotLeavePending.reset();slotAbandonedClaim.reset();slotSpinRound.reset();slotHeldBalance.reset();
+            slotClaimPending.reset();slotLeavePending.reset();slotAbandonedClaim.reset();slotSpinRound.reset();slotRevealRound.reset();slotHeldBalance.reset();
             slotCancelClaim=false;slotNotice.clear();slotDenomination=0;slotSavedCamera.reset();
             slotPresentRevision={};slotPresentSince={};slotLastReels.fill(slotNeutralReels);
         };
@@ -2738,7 +2738,7 @@ int main(int argc, char** argv) {
             auto slotOwn=slotOwnSeat();
             if(!inside) {
                 closeSlotPaytable();
-                slotClaimPending.reset();slotLeavePending.reset();slotHeldBalance.reset();slotSpinRound.reset();
+                slotClaimPending.reset();slotLeavePending.reset();slotHeldBalance.reset();slotSpinRound.reset();slotRevealRound.reset();
                 if(slotSavedCamera) {slotSavedCamera.reset();setGameplayCursor(true);}
             }
             const bool slotFocus=glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE && !menuBlocks;
@@ -2794,7 +2794,7 @@ int main(int argc, char** argv) {
             if(slotPaytableMachine && slotOwn!=slotPaytableMachine) closeSlotPaytable();
             if(!slotOwn && slotSavedCamera) {
                 camera=*slotSavedCamera;slotSavedCamera.reset();setGameplayCursor(true);
-                slotSpinRound.reset();slotHeldBalance.reset();
+                slotSpinRound.reset();slotRevealRound.reset();slotHeldBalance.reset();
             }
             const bool slotOwnInput=inside && (bool(slotOwn)||bool(slotClaimPending)||bool(slotLeavePending)||(slotCandidate&&slotE));
             if(slotOwnInput) {
@@ -2837,14 +2837,21 @@ int main(int argc, char** argv) {
                 // The max selector applies the same conservative worst-case
                 // ledger boundary as Host::consume. It does not issue a wager.
                 const auto canAfford=[&](int stake) {
-                    return active && chips && *chips>=0 && *chips<=Slot::cap && stake<=*chips &&
+                    const auto shown=slotHeldBalance?slotHeldBalance:chips;
+                    return active && shown && *shown>=0 && *shown<=Slot::cap && stake<=*shown &&
                            Slot::allowedStake(*active,stake) &&
-                           std::int64_t(*chips)-stake+std::int64_t(stake)*Slot::sampleRules.maxReturn()<=Slot::cap;
+                           std::int64_t(*shown)-stake+std::int64_t(stake)*Slot::sampleRules.maxReturn()<=Slot::cap;
                 };
-                if(slotSpinRound && view && view->round!=*slotSpinRound && view->phase==Slot::Phase::Result) {
-                    slotSpinRound.reset();slotHeldBalance.reset();slotNotice.clear();
+                if(slotRevealRound && view && view->round!=*slotRevealRound && view->phase!=Slot::Phase::Spinning) {
+                    // An authoritative Result (or a later Idle snapshot after
+                    // a missed Result) reveals the already-committed balance.
+                    slotSpinRound.reset();slotRevealRound.reset();slotHeldBalance.reset();slotNotice.clear();
                 } else if(slotSpinRound && slotTime>=slotSpinUntil && (!view || view->phase!=Slot::Phase::Spinning)) {
-                    slotSpinRound.reset();slotHeldBalance.reset();slotNotice="Spin not confirmed";
+                    // No receipt packet in v1. Never infer a loss or retry
+                    // automatically. Keep the pre-spin display until a
+                    // changed round reveals; same-round manual actions remain
+                    // host-checked and cannot double-settle.
+                    slotSpinRound.reset();slotNotice="Spin not confirmed; may still settle";
                 }
                 // Exactly one action per edge: physical click wins over
                 // concurrent denomination/spin keyboard input; exit is first.
@@ -2863,7 +2870,7 @@ int main(int argc, char** argv) {
                     // Spin already atomically committed its final net change.
                     if(slotRequest(*slotOwn,Slot::Action::Leave)) {
                         closeSlotPaytable();slotLeavePending=slotOwn;slotLeaveUntil=slotTime+3000;
-                        slotHeldBalance.reset();slotSpinRound.reset();
+                        slotHeldBalance.reset();slotSpinRound.reset();slotRevealRound.reset();
                     } else slotNotice="Leave not accepted";
                 } else if(slotOwn && !slotLeavePending && slotFocus && action==4u && view && !slotSpinRound &&
                           view->phase!=Slot::Phase::Spinning) {
@@ -2884,12 +2891,14 @@ int main(int argc, char** argv) {
                     } else if(action==2u) {
                         const int stake=selectedStake(slotDenomination);
                         if(!chips)slotNotice="Wallet syncing";
-                        else if(*chips<stake)slotNotice="Not enough chips";
+                        else if(slotHeldBalance.value_or(*chips)<stake)slotNotice="Not enough chips";
                         else if(!canAfford(stake))slotNotice="Balance limit";
                         else {
                             const auto round=view->round;
                             if(slotRequest(*slotOwn,Slot::Action::Spin,static_cast<unsigned>(stake))) {
-                                slotSpinRound=round;slotSpinUntil=slotTime+3000;slotHeldBalance=chips;slotNotice.clear();
+                                slotSpinRound=round;slotRevealRound=round;slotSpinUntil=slotTime+3000;
+                            if(!slotHeldBalance)slotHeldBalance=chips;
+                            slotNotice.clear();
                             } else slotNotice="Spin not accepted";
                         }
                     }
@@ -2955,7 +2964,7 @@ int main(int argc, char** argv) {
                 paceGameplay(now);continue;
             }
             for(const char* k:{"slots.title","slots.reels","slots.stake","slots.controls","slots.notice"})roomHud.remove(k);
-            slotHeldBalance.reset();slotSpinRound.reset();
+            slotHeldBalance.reset();slotSpinRound.reset();slotRevealRound.reset();
             roomHud.set("slots.prompt",slotCandidate?"E: Play slots":"",Caldera::Engine::HudAnchor::Center,0.f,130.f);
 #endif
 #ifdef POKER3D_STEAM_PLAYTEST
