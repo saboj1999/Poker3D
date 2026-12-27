@@ -166,6 +166,14 @@ public:
 #endif
         engine_.screenHud().set(std::move(key),{std::move(text),anchor,x,y});
     }
+    // Tracker-only stable panel width and centered rows. Never changes
+    // ordinary wallet, action, interaction, or waypoint HUD presentation.
+    void setTracker(std::string key,std::string text,HudAnchor anchor,float x,float y,Tone tone=Tone::Normal) {
+        set(key,std::move(text),anchor,x,y,tone);
+#ifdef POKER3D_SCREEN_SPRITES
+        for(auto& line:lines_)if(line.key==key&&!line.trackerCentered){line.trackerCentered=true;dirty_=true;break;}
+#endif
+    }
 #ifdef POKER3D_SCREEN_SPRITES
     struct Waypoint {float x{},y{},scale{};unsigned coverage{};bool operator==(const Waypoint&) const = default;};
     void setWaypoint(std::string key,std::string text,Waypoint anchor,Tone tone) {
@@ -232,7 +240,7 @@ public:
             if(!line.coverage) continue;
             if(line.panel && decoReady()){drawPanel(line,*line.panel,width,height);continue;}
             const auto prefix=line.icon==Icon::None?0.f:iconPrefix;
-            auto b=HudStyleLayout::box(line.text,line.anchor,line.x,line.y,width,height,prefix,decoReady(),prefix>0&&decoReady()?walletBadgeWidth:0.f);
+            auto b=HudStyleLayout::box(line.text,line.anchor,line.x,line.y,width,height,prefix,decoReady(),line.trackerCentered?328.f:(prefix>0&&decoReady()?walletBadgeWidth:0.f));
             if(line.waypoint) {
                 const auto mark=*line.waypoint;
                 const auto fitted=HudStyleLayout::waypointBox(b,mark.x,mark.y,mark.scale,width,height);
@@ -271,9 +279,16 @@ public:
             const auto y0=b.y+padY*b.scale;
             const auto x0=b.x+padX*b.scale;
             if(line.icon!=Icon::None) drawIcon(line,x0,y0,b.scale);
-            float x=x0+prefix*b.scale,y=y0;
-            for(uint8_t c:line.text) {
-                if(c=='\n') { x=x0+prefix*b.scale; y+=lineAdvance*b.scale; continue; }
+            auto rowX=[&](size_t start){
+                if(!line.trackerCentered)return x0+prefix*b.scale;
+                const auto end=line.text.find('\n',start);
+                const std::string_view row(line.text.data()+start,(end==std::string::npos?line.text.size():end)-start);
+                return b.x+(b.w-HudStyleLayout::textWidth(row,decoReady())*b.scale)*.5f;
+            };
+            float x=rowX(0),y=y0;
+            for(size_t i=0;i<line.text.size();++i) {
+                uint8_t c=static_cast<uint8_t>(line.text[i]);
+                if(c=='\n') { x=rowX(i+1); y+=lineAdvance*b.scale; continue; }
                 if(c!=' ') {
                     if(decoReady()) {
                         const auto tex=DecoHudArt::inkGlyph(c,tone);
@@ -299,7 +314,7 @@ private:
     struct Fade {TableHudFade state;bool required=false; double lifetime=TableHudFade::holdSeconds+TableHudFade::fadeSeconds;unsigned step=4;};
     std::map<std::string,Fade> fades_;
 #ifdef POKER3D_SCREEN_SPRITES
-    struct Line { std::string key,text; HudAnchor anchor; float x,y; Tone tone; Icon icon; size_t count; unsigned coverage=4; std::optional<Panel> panel={}; std::optional<Waypoint> waypoint={}; };
+    struct Line { std::string key,text; HudAnchor anchor; float x,y; Tone tone; Icon icon; size_t count; unsigned coverage=4; std::optional<Panel> panel={}; std::optional<Waypoint> waypoint={}; bool trackerCentered=false; };
     std::vector<Line> lines_;
     uint32_t atlas_=INVALID_ID;
     uint32_t inventoryAtlas_=INVALID_ID;

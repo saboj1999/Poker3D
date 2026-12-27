@@ -17,6 +17,8 @@ int main() {
     hud.finish(H::Roulette1,7,"Late packet",9);
     hud.live(H::Roulette1,9,"Bet accepted (5 chips)");
     assert(hud.text(H::Roulette1,12.9)=="100 chips returned");
+    assert(hud.display(H::Roulette1,12.9)=="Bet accepted (5 chips)\nLast: 100 chips returned");
+    hud.live(H::Roulette1,8,"Stale");assert(hud.display(H::Roulette1,12.9).starts_with("Bet accepted"));
     assert(hud.text(H::Roulette1,13)=="Bet accepted (5 chips)");
     assert(hud.text(H::Chess,13)=="Your move when you return");
     hud.finish(H::Chess,4,"White wins",14);
