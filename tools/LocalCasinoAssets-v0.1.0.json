@@ -870,8 +870,68 @@
     "group": "casino"
   },
   {
-    "path": "assets/models/reserve-cashier-upstairs/WH-reserve-cashier-upstairs-combined-v002-caldera.glb",
-    "sha256": "24bf39767bca0669130d65740f534696ae0d1e00823947b1288c0716a8142050",
+    "path": "assets/models/reserve-cashier-upstairs-v008/WH-reserve-cashier-upstairs-combined-v008-caldera.glb",
+    "sha256": "11e786c399536c096003616b79e94061d84360c8c3e8d4077b70f65c93212725",
+    "group": "casino"
+  },
+  {
+    "path": "assets/models/reserve-cashier-upstairs-v008/reserve-staff-door-caldera.glb",
+    "sha256": "201add90ce1ee58a39842334fdde6943b386626510604eac95e16dd179854680",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-cashier-stock-v010-reserve-amber-face-spec.png",
+    "sha256": "b4d51aa7c3d2e1eb80b83ef2148617c380e0b81a80e8639503eb9b204527f46b",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-cashier-stock-v010-reserve-amber-stack-edge-spec.png",
+    "sha256": "fb8b03febdc9596d5e68f639e197ebe2cd5950a53a3e00dc0f2a192b16172726",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-cashier-stock-v010-reserve-charcoal-face-spec.png",
+    "sha256": "0a695684d0455222b85d8f18a30a4681bae5f3a707d040f889c47964294ce549",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-cashier-stock-v010-reserve-charcoal-stack-edge-spec.png",
+    "sha256": "1eb98a6bf650221e3e5e2ca0bc83e389a99b9cdcd5fc6e8caaeccf0a36ac1d48",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-cashier-stock-v010-reserve-plum-face-spec.png",
+    "sha256": "dc7fca500583738d850033ab204e633f3eaa11635d4bffd7ce696bdb383e9ddc",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-cashier-stock-v010-reserve-plum-stack-edge-spec.png",
+    "sha256": "0254e6c9fdfb1f905e2ca5caf132c7d978f17697f3fcfcfa02704b97857f02f0",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-cashier-stock-v010-reserve-porcelain-face-spec.png",
+    "sha256": "3f0d6cbc8c600751bbf5ef180c4706d74a4e9c5436823af8d567117ed4c1ba46",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-cashier-stock-v010-reserve-porcelain-stack-edge-spec.png",
+    "sha256": "d88f4d1ae388b52bd3539c80803f80e436586a0ad42bad9af81712ad02456975",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-cashier-stock-v010-reserve-rose-face-spec.png",
+    "sha256": "25fe70a0bb34395683b25b9618a76f182f202e4ca1f4b224dac83b06898fa118",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-cashier-stock-v010-reserve-rose-stack-edge-spec.png",
+    "sha256": "eac94641ed9078bfd357ed2fafdd30ddc3210b12e3503eeb6f17cf8009301594",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-reserve-cashier-v008-djt-plaque-spec.png",
+    "sha256": "bc413bea95cb4a456e917bbaae5f0eb4d3a42969b5ec5c3bd312b0163dbc243b",
     "group": "casino"
   },
   {

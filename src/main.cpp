@@ -717,6 +717,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
             auto visual=engine->addModel(model,Reserve::origin);
             if(!visual.hasModel()) throw std::runtime_error("Reserve visual cashier failed to instantiate");
             visual.setRotation({0.f,Reserve::yaw,0.f});
+            const auto doorModel=engine->loadModel(Reserve::doorModel);
+            if(doorModel==INVALID_ID) throw std::runtime_error("Reserve cashier visual door failed to load");
+            auto doorVisual=engine->addModel(doorModel,Reserve::doorOrigin);
+            if(!doorVisual.hasModel()) throw std::runtime_error("Reserve cashier visual door failed to instantiate");
+            doorVisual.setRotation({0.f,Reserve::doorYaw,0.f});
+            std::cout<<Reserve::runtimeMarker<<" visual only, unchanged cashier guard\n";
         }
         if(casinoInterior && !tableLab) {
             namespace Cage=Poker3D::GroundCashier;
