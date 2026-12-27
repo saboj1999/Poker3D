@@ -2889,16 +2889,17 @@ int main(int argc, char** argv) {
                     slotSavedCamera=camera;setGameplayCursor(false);
                     aimCardSeat(Slot::Cabinet::closeupEye(*slotOwn),Slot::Cabinet::closeupTarget(*slotOwn));
                 }
-                std::optional<unsigned> control;
-                if(slotOwn && slotSavedCamera && slotClick && slotFocus && viewport.hasPointer()) {
+                std::optional<unsigned> hoveredControl;
+                if(slotOwn && slotSavedCamera && slotFocus && viewport.hasPointer()) {
                     double x=0,y=0;glfwGetCursorPos(native,&x,&y);
                     if(x>=0 && y>=0 && x<viewport.logicalWidth && y<viewport.logicalHeight) {
                         const float t=std::tan(glm::radians(slotFov)*.5f);
                         const auto ray=camera.forward+camera.right*(float(2*x/viewport.logicalWidth-1)*t*float(viewport.width)/viewport.height)+
                             camera.up*(float(1-2*y/viewport.logicalHeight)*t);
-                        control=Slot::Cabinet::pickControl(*slotOwn,camera.position,ray);
+                        hoveredControl=Slot::Cabinet::pickControl(*slotOwn,camera.position,ray);
                     }
                 }
+                const auto control=slotClick?hoveredControl:std::nullopt;
                 std::optional<int> chips=holdem?std::optional<int>(holdem->localStack()):std::nullopt;
                 std::optional<int> money=holdem?std::optional<int>(wallet.cash(0)):std::nullopt;
                 std::optional<unsigned> tickets=holdem?std::optional<unsigned>(holdem->soloPrizes().tickets()):std::nullopt;
@@ -3008,7 +3009,11 @@ int main(int argc, char** argv) {
                 // The small status is a chip receipt, not a detached reel panel.
                 roomHud.set("slots.reels",resultStatus,Mount::BottomLeft,24.f,-90.f);
                 roomHud.set("slots.stake","Stake: "+std::to_string(stake)+" chips",Mount::BottomLeft,24.f,-45.f);
-                roomHud.set("slots.controls","Click deck  |  E/ESC leave",Mount::BottomRight,-24.f,-45.f);
+                constexpr std::array<const char*,6> slotControlNames{{"BET -","BET +","SPIN","MAX BET","PAYTABLE","CASH OUT / LEAVE"}};
+                std::string slotHint="UP/DOWN stake | SPACE spin | M max | P paytable | E/ESC leave";
+                if(hoveredControl && *hoveredControl<slotControlNames.size())
+                    slotHint=std::string("Click: ")+slotControlNames[*hoveredControl]+" | E/ESC leave";
+                roomHud.set("slots.controls",slotHint,Mount::BottomRight,-24.f,-45.f);
                 roomHud.set("slots.notice",slotNotice,Mount::BottomRight,-24.f,-90.f);
                 for(const char* k:{"room.cashier","room.prize","room.jukebox","room.cat-pet","inventory.pickup","casino.cards.prompt","chess.prompt","roulette.prompt"})roomHud.remove(k);
                 walletHud.suppress(false);
