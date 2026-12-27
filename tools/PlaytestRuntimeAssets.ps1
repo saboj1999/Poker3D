@@ -147,6 +147,7 @@ $playtestRuntimeNames = @(
     'assets/textures/poker3d-chip-violet-side.png'
     'assets/textures/poker3d-cube.png'
     'assets/textures/poker3d-floor.png'
+    'assets/textures/hud-poker-card-atlas.png'
     'assets/textures/poker3d-holdem-atlas.png'
     'assets/textures/poker3d-room-ceiling.png'
     'assets/textures/poker3d-room-panel.png'

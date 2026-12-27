@@ -1,5 +1,6 @@
 #pragma once
 #include "InventorySkin.h"
+#include "PokerResultUi.h"
 #include <optional>
 #include <string>
 #include <vector>
@@ -25,7 +26,7 @@ class InventoryReference {
         }
     };
     Caldera::Engine::Engine& engine_;
-    uint32_t skin_,glyphs_,deco_,prizes_;
+    uint32_t skin_,glyphs_,deco_,prizes_,cards_;
     std::vector<Stamp> shown_,desired_;
     const std::string prefix_;
     float scale_=1.f, ox_=0.f, oy_=0.f;
@@ -71,6 +72,65 @@ class InventoryReference {
             x+=s*DecoHudArt::advance(c);
         }
     }
+    void fitLabel(std::string_view text,float x,float y,float preferred,float maxWidth,int tone=0,bool right=false) {
+        float units=0.f;
+        for(unsigned char c:text)units+=DecoHudArt::advance(c)/16.f;
+        const float size=units>0.f?std::min(preferred,maxWidth/units):preferred;
+        label(text,x,y,size,tone,right);
+    }
+    void card(Card c,float x,float y,float w,float h,bool used=false) {
+        box(used?2:1,x-3,y-3,w+6,h+6);
+        if(!PokerResultUi::known(c)){label("--",x+w*.22f,y+h*.38f,16,1);return;}
+        if(cards_!=INVALID_ID){
+            const float u=(c.rank-2)*152.f,v=c.suit*212.f;
+            stamp(cards_,x,y,w,h,{(u+1.5f)/2048.f,(v+1.5f)/1024.f,(u+150.5f)/2048.f,(v+210.5f)/1024.f});
+        } else {
+            constexpr std::array ranks{"2","3","4","5","6","7","8","9","10","J","Q","K","A"};
+            constexpr std::array suits{"C","D","H","S"};
+            label(std::string(ranks[c.rank-2])+suits[c.suit],x+5,y+h*.30f,14,0);
+        }
+        if(used)label("USED",x+3,y+h+6,12,2);
+    }
+    static std::string action(const PokerResultUi::Context& c) {
+        if(c.actor<0)return "Waiting";
+        return c.actor==c.local?"Action: You":"Action: Player "+std::to_string(c.actor+1);
+    }
+    void drawGameContext(const PokerResultUi::Context& c,InventoryVitals vitals) {
+        box(0,0,0,550,808);label("Poker table",24,30,32);
+        label(c.stateKnown?PokerResultUi::streetName(c.street):"Awaiting table state",24,73,17,2);
+        label(c.street==Street::Complete?"Hand complete":action(c),526,73,17,0,true);
+        const auto* own=c.local>=0&&c.local<4?&c.players[c.local]:nullptr;
+        label("POT",24,108,14,2);label("COMMITTED",194,108,14,2);label("TO CALL",366,108,14,2);
+        fitLabel(c.stateKnown?std::to_string(c.pot):"--",24,130,28,150);
+        fitLabel(own&&own->committed?std::to_string(*own->committed):"--",194,130,28,150);
+        fitLabel(c.toCall?std::to_string(*c.toCall):"--",366,130,28,160);
+        fill(5,24,173,502,1);
+        label("YOUR HAND",24,190,15,2);
+        const auto best=PokerResultUi::visibleRank(c,c.own);
+        bool highlight=false;
+        if(c.street==Street::Complete)for(const auto& a:PokerResultUi::awards(c))
+            if(a.player==c.local&&a.contested&&a.best.used==best.used)highlight=true;
+        for(unsigned i=0;i<2;++i)card(c.own[i],27+i*72.f,222,58,81,highlight&&(best.used&(1u<<i)));
+        const auto rank=PokerResultUi::rankName(best.score);
+        if(!rank.empty())label(rank,200,237,22);
+        if(own&&c.street==Street::Complete){
+            if(own->committed){const int net=own->payout-*own->committed;label("Net "+std::string(net>=0?"+":"")+std::to_string(net),200,272,19,net>0?2:0);}
+            label("Paid "+std::to_string(own->payout),200,299,16,1);
+        }
+        label("COMMUNITY CARDS",24,336,15,2);
+        for(unsigned i=0;i<5;++i)card(i<c.boardCount?c.board[i]:Card{},27+i*94.f,366,70,98,highlight&&(best.used&(1u<<(i+2))));
+        fill(5,24,491,502,1);label("PLAYER",24,510,15,2);label("COMMITTED",320,510,12,1,true);label("STATUS",526,510,12,1,true);
+        for(unsigned i=0;i<4;++i){
+            const auto& p=c.players[i];const float y=544+i*43.f;
+            label(i==static_cast<unsigned>(c.local)?"You":"Player "+std::to_string(i+1),24,y,19);
+            fitLabel(p.committed?std::to_string(*p.committed):"--",320,y,19,160,0,true);
+            const std::string status=!c.stateKnown?"Unknown":p.inHand?(p.folded?"Folded":c.street==Street::Complete?(p.payout>0?"Paid":"Complete"):c.actor==static_cast<int>(i)?"Acting":"Waiting"):p.occupied?"Seated":"Empty";
+            label(status,526,y,17,1,true);
+        }
+        fill(5,24,723,502,1);
+        label(c.countdown?"Next hand in "+std::to_string(c.countdown)+"s":"I / Esc  Close inventory",24,740,16,1);
+        label("Health "+std::to_string(vitals.health)+"  /  Stamina "+std::to_string(vitals.stamina),24,778,16,1);
+    }
     static std::string number(std::optional<long long> n) {
         if(!n) return "--";
         auto v=std::to_string(*n);
@@ -102,7 +162,7 @@ public:
     explicit InventoryReference(Caldera::Engine::Engine& engine,std::string prefix="inventory.reference.")
         :engine_(engine),skin_(engine.addTexture("hud-inventory-reference.png")),
          glyphs_(engine.addTexture(DecoHudArt::glyphAtlas)),deco_(engine.addTexture(DecoHudArt::atlas)),
-         prizes_(engine.addTexture(PrizeIconArt::texture.data())),prefix_(std::move(prefix)) {}
+         prizes_(engine.addTexture(PrizeIconArt::texture.data())),cards_(engine.addTexture("hud-poker-card-atlas.png")),prefix_(std::move(prefix)) {}
     bool ready() const { return skin_!=INVALID_ID && glyphs_!=INVALID_ID && deco_!=INVALID_ID; }
     void clear() { if(!shown_.empty()) flush(); }
 
@@ -156,14 +216,45 @@ public:
         flush();
     }
 
+    // Independent result overlay uses the exact existing in-game card atlas.
+    void drawPokerResult(const HudViewport& vp,const PokerResultUi::Context& c,bool visible) {
+        if(!visible||c.street!=Street::Complete||!vp.valid()||!ready()) {clear();return;}
+        const auto result=PokerResultUi::awards(c);
+        if(result.empty()){clear();return;}
+        constexpr float width=820.f,rowHeight=145.f;
+        const float height=72.f+rowHeight*result.size();
+        scale_=std::min(Layout::overlayScale(vp),vp.height/(height+200.f));
+        ox_=(vp.width-width*scale_)*.5f;oy_=32.f*scale_;
+        box(0,0,0,width,height);
+        label(c.showdown?"SHOWDOWN":"HAND COMPLETE",22,20,20,2);label("PAID "+std::to_string(c.pot),width-24,20,20,0,true);
+        if(c.countdown)label("Next hand in "+std::to_string(c.countdown)+"s",22,47,15,1);
+        for(unsigned j=0;j<result.size();++j){
+            const auto& a=result[j];const float y=64.f+j*rowHeight;
+            const auto lines=PokerResultUi::awardLines(a);
+            constexpr float lineY[]{5.f,33.f,64.f,94.f};
+            for(unsigned n=0;n<lines.size();++n)
+                if(!lines[n].empty())label(lines[n],22,y+lineY[n],PokerResultUi::awardLineSizes[n],n==2||a.contested&&n==1?2:n==3?1:0);
+            if(a.contested&&a.best.score) {
+                label("BOARD",271,y+4,12,1);label("HOLE",650,y+4,12,1);
+                for(unsigned i=0;i<5;++i)card(c.board[i],274+i*61.f,y+25,49,69,a.best.used&(1u<<(i+2)));
+                for(unsigned i=0;i<2;++i)card(a.hole[i],653+i*61.f,y+25,49,69,a.best.used&(1u<<i));
+            }
+            if(j+1<result.size())fill(5,22,y+rowHeight-6,width-44,1);
+        }
+        flush();
+    }
+
     template<class Model>
     void draw(const HudViewport& vp,const Model& state,PrizeSession::PlayerId player,
               std::size_t selected,std::optional<Layout::Target> hover,const PrizeDefinition* tip,
-              const PrizeDefinition* ghost,HudViewport::Point mouse,InventoryVitals vitals,InventoryBalances balances) {
+              const PrizeDefinition* ghost,HudViewport::Point mouse,InventoryVitals vitals,InventoryBalances balances,
+              const PokerResultUi::Context* poker=nullptr) {
         if(!vp.valid() || !ready()) {clear(); return;}
         scale_=Layout::overlayScale(vp);
         ox_=32.f*scale_; oy_=Layout::topInset(vp);
         using Tile=DecoHudArt::Tile;
+        if(poker)drawGameContext(*poker,vitals);
+        else {
         box(0,0,18,383,413);
         label("Player stats",24,48,29);
         label("VITALS",24,88,15,2);
@@ -186,6 +277,7 @@ public:
             stamp(deco_,25,y-2,19,19,DecoHudArt::uv(symbols[i]));
             label(names[i],55,y,20,1);
             label(number(amounts[i]),359,y-2,23,0,true);
+        }
         }
         ox_=Layout::rightPanelX(vp);
         box(0,0,0,616,808);
