@@ -106,7 +106,24 @@ inline std::vector<Card> plan(const ActiveGamesHud& games,double now,bool allowB
         }
         return true;
     };
-    if(!pack(false,allowCards)&&!pack(false,false))pack(true,false);
+    if(!pack(false,allowCards)&&!pack(false,false)&&!pack(true,false)) {
+        // Extreme simultaneous values must not silently drop any station.
+        // A guaranteed bounded status-only summary remains authoritative.
+        list.clear();float y=top;int col=0;
+        constexpr std::array names{"Chess","Roulette 1","Roulette 2","Poker 1","Poker 2","Baccarat 1","Baccarat 2","Blackjack 1","Blackjack 2"};
+        for(unsigned i=0;i<ActiveGamesHud::Count;++i){
+            auto slot=static_cast<ActiveGamesHud::Slot>(i);
+            const auto& e=games.entries[i];const bool live=!e.live.empty(),result=games.hasResult(slot,now);
+            if(!live&&!result)continue;
+            std::string summary=names[i];summary+="\n";
+            summary+=live?(result?"Live + last result":"Live"):"Result";
+            summary+="\nDetails at table";
+            const auto h=height(summary);
+            if(y+h>bottom){++col;y=top;}
+            list.push_back({slot,0,std::move(summary),-right-column*float(col),y,0.f,false,{}});
+            y+=h+gap;
+        }
+    }
     return list;
 }
 }

@@ -83,8 +83,14 @@ int main(){
     cards=T::plan(h,3,true);std::array<bool,H::Count> seen{};
     for(auto& c:cards){seen[c.slot]=true;assert(c.text.find("Details at table")!=std::string::npos);}
     for(bool s:seen)assert(s);check(cards,1920,1080);check(cards,1280,720);check(cards,720,960);
-    assert(h.display(H::Poker1,11.9).find("Last:")!=std::string::npos);
-    assert(h.display(H::Poker1,12).find("Last:")==std::string::npos);
+    for(unsigned i=0;i<H::Count;++i){
+        auto slot=static_cast<H::Slot>(i);
+        h.finish(slot,40,"Game "+std::to_string(i)+": Chips returned 4294967295 | Net -4294967295",4);
+        h.live(slot,41,"Game "+std::to_string(i)+": Bet accepted 4294967295 | Closes in 4294967295s | Pot 4294967295 | Action: Player 4\n"+PersistentGameDetails::bets(wagers));
+    }
+    cards=T::plan(h,5,true,4,true);seen={};for(auto& c:cards)seen[c.slot]=true;for(bool s:seen)assert(s);check(cards,1920,1080);check(cards,1280,720);
+    assert(h.display(H::Poker1,13.9).find("Last:")!=std::string::npos);
+    assert(h.display(H::Poker1,14).find("Last:")==std::string::npos);
     h.clear(H::Poker1);assert(h.display(H::Poker1,5).empty());
     std::cout<<"Tracker layout: all 50 exact bets, five viewport scales, nine occupied stations with live+result, actual 64-square sprite position and last-move highlights, no overlap, explicit overflow PASS\n";
 }
