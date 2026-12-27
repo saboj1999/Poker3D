@@ -1,0 +1,17 @@
+{
+  "base_commit": "4e17f6c7c74d928870dae84a3767db9e1962689e",
+  "marker": "POKER3D_PHYSICAL_PORTAL_SEAM_V001_PROTOCOL_0X37",
+  "protocol": "0x37",
+  "required_assets": {
+    "assets/models/white-house-interior/white-house-upper-east-caldera.glb": {
+      "sha256": "7f8b5ad5b3004a00f335b85e6fc712077fe16ddf2b8f6d6561a2d3188b82a52a",
+      "bytes": 50640,
+      "prior_sha256": "4c4913a1db9be828f4a7fc2494b39c57713ed5fda03e6574e8610bea3ea6a857"
+    },
+    "assets/models/white-house-interior/white-house-upper-west-caldera.glb": {
+      "sha256": "7233280b7766d6ff8beafa02b7104a862b36e42aba7dc472f5756392a722cb74",
+      "bytes": 66332,
+      "prior_sha256": "bf0f61ba809afa13235cb1a76663ba0e8f94841118e28f5b7746b72ecf7a9872"
+    }
+  }
+}

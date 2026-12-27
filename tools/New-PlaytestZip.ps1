@@ -114,7 +114,7 @@ if ($IncludeSlotsV007) {
     $slotDigest = '4a142a97b055011f330ec20c0804bb5dac85df58c71316997b001ebc82295bbb'
     $marker = @(Get-Content -LiteralPath (Join-Path $release $slotMarker))
     if ($slots.Count -ne 255 -or $marker.Count -ne 2 -or $marker[0] -cne $slotDigest -or
-        $marker[1] -cne 'slot-v007-gameplay-protocol=0x36') { throw 'Install the exact Slots v007 runtime first.' }
+        $marker[1] -cne 'slot-v007-gameplay-protocol=0x37') { throw 'Install the exact Slots v007 runtime first.' }
     $slotPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($slot in $slots) {
         if ($slot.path -cnotmatch '^assets/(models/slots-v007-dynamic/[a-z0-9-]+\.glb|textures/(slot-v007-|wh-slot-v007-)[a-z0-9-]+\.png)$' -or
@@ -187,6 +187,23 @@ $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach
         [pscustomobject]@{ Source = $_.FullName; Relative = $relative }
     }
 })
+# Physical floor and shared movement bake must be the matching release pair.
+$portalSeam = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'UpperPortalSeamRuntimeAssets.json') -Raw | ConvertFrom-Json
+$portalSeamFiles = @($portalSeam.required_assets.PSObject.Properties)
+if ($portalSeamFiles.Count -ne 2) { throw 'Invalid physical portal seam contract.' }
+if (!$InventoryOnly) {
+    if (-not ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe'))).Contains($portalSeam.marker))) {
+        throw 'Package requires the matching physical portal seam executable.'
+    }
+    foreach ($asset in $portalSeamFiles) {
+        $entry = @($runtimeFiles | Where-Object { $_.Relative -ceq $asset.Name })
+        if ($entry.Count -ne 1) { throw "Physical portal seam asset missing or duplicate: $($asset.Name)" }
+        $file = Get-Item -LiteralPath $entry[0].Source
+        if ($file.LinkType -or $file.Length -ne $asset.Value.bytes -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne $asset.Value.sha256) {
+            throw "Physical portal seam asset differs from authoritative bake: $($asset.Name)"
+        }
+    }
+}
 $runtimeDlls = @('assimp-vc143-mt.dll','glfw3.dll','kubazip.dll','minizip.dll','poly2tri.dll',
                  'pugixml.dll','vulkan-1.dll','zlib1.dll')
 foreach ($name in $runtimeDlls) {
@@ -427,6 +444,17 @@ validation_layers = false
                 $actual=([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-','').ToLowerInvariant()
                 if ($actual -cne $row.sha256) {throw "ZIP selector art SHA mismatch: $($row.path)"}
             } finally {$stream.Dispose();$sha.Dispose()}
+        }
+        foreach ($asset in $portalSeamFiles) {
+            $entry = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ceq ('Poker3D/'+$asset.Name) })
+            if ($entry.Count -ne 1 -or $entry[0].Length -ne $asset.Value.bytes) { throw "Physical portal seam ZIP asset missing, duplicate or wrong length: $($asset.Name)" }
+            $stream = $entry[0].Open()
+            try {
+                $sha = [Security.Cryptography.SHA256]::Create()
+                try { $digest = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','').ToLowerInvariant() }
+                finally { $sha.Dispose() }
+                if ($digest -cne $asset.Value.sha256) { throw "Physical portal seam ZIP hash failed: $($asset.Name)" }
+            } finally { $stream.Dispose() }
         }
         "Verified $($entries.Count) packaged files."
     } finally { $zip.Dispose() }

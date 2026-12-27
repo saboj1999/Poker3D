@@ -75,17 +75,17 @@ int main(){
         for(const auto& e:S::grandBranchEdges)path.push_back({sign*(e.ix+e.ox)*.5f,(e.iz+e.oz)*.5f});
         path.push_back({sign*8.55f,6.45f});controllerRoute(path,0,5.44f);std::reverse(path.begin(),path.end());controllerRoute(path,5.44f,0);
     }
-    // Explicitly retain the exact baseline six enclosed raster gaps at
-    // mirrored portals until the owner/developer chooses physical treatment.
+    // The paired physical floor repair now closes the exact six old raster
+    // gaps. Keep both client support and host validation consistent.
     for(float sign:{-1.f,1.f})for(unsigned q=0;q<3;++q){
         const V center{sign*(15.48f+.4f*q),-18.08f+.72f*q};
-        assert(S::surfaceAt(center.x,center.y,S::deckRows,S::deckRuns)==0.f);
-        assert(S::treadAt(center.x,center.y,5.44f)==0.f);
-        assert(!S::support(eye(center,5.44f),eye(center,5.44f)));
+        assert(std::abs(S::surfaceAt(center.x,center.y,S::deckRows,S::deckRuns)-5.44f)<.001f);
+        assert(std::abs(S::treadAt(center.x,center.y,5.44f)-5.44f)<.001f);
+        assert(S::support(eye(center,5.44f),eye(center,5.44f)));
         auto root=eye(center,5.44f)-glm::vec3(0,S::eyeHeight,0);
-        assert(!S::advertisedGround(root,0,0));
+        assert(S::advertisedGround(root,0,0));
     }
-    std::cout<<walkSteps<<" actual 60Hz controller steps; six baseline portal gaps still rejected consistently by local/host PASS\n";
+    std::cout<<walkSteps<<" actual 60Hz controller steps; six physically repaired portal positions accepted consistently by local/host PASS\n";
     // No support is created across the open stairwell or between the two west flights.
     assert(!S::followsRaisedRoute(eye({-42.f,-9.62f},1.23f),1.23f,eye({-42.f,-12.08f},4.21f),4.21f));
     assert(!S::followsRaisedRoute(eye({0,4.5f},1.22f),1.22f,eye({0,4.5f},5.44f),5.44f));
