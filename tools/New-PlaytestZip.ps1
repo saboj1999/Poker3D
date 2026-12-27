@@ -10,6 +10,7 @@ param(
     [switch] $InventoryOnly,
     [string] $PrivateJukeboxWav,
     [switch] $IncludeSlotsV007,
+    [switch] $IncludeDecisionPlaquesV001,
     [switch] $IncludeCardDecksV004,
     [switch] $IncludeChipLooksV003High,
     [switch] $RouletteSelector,
@@ -159,6 +160,26 @@ if ($IncludeSlotsV007) {
     }
     $playtestRuntimeNames += @($slots | ForEach-Object { $_.path }) + @($slotMarker)
     $required += @($slots | ForEach-Object { $_.path.Replace('/','\') }) + @($slotMarker.Replace('/','\'))
+}
+# Three optional decision-wayfinding plaques, independently reviewed on both
+# current released lower shell and the separate v006 visual-finish candidate.
+if ($IncludeDecisionPlaquesV001) {
+    $plaqueManifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'DecisionPlaquesV001Manifest.json') -Raw | ConvertFrom-Json
+    $plaques = @($plaqueManifest.required_assets)
+    $plaqueShell = $plaqueManifest.required_shell
+    if ($plaques.Count -ne 6 -or $plaqueShell.path -cne 'assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb' -or @($plaqueShell.accepted).Count -ne 2) { throw 'Unexpected decision plaque manifest.' }
+    $plaquePaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($asset in $plaques) {
+        if ($asset.path -cnotmatch '^assets/(models/decision-wayfinding/wh-decision-plaque-(west|east|south)-v001-caldera\.glb|textures/wh-decision-plaque-(west|east|south)-v001\.png)$' -or !$plaquePaths.Add($asset.path)) { throw 'Unknown decision plaque path.' }
+        $file = Get-Item -LiteralPath (Join-Path $release $asset.path)
+        if ($file.LinkType -or $file.Length -ne $asset.bytes -or (Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant() -cne $asset.sha256) { throw "Plaque file differs: $($asset.path)" }
+    }
+    $plaqueShellFile = Get-Item -LiteralPath (Join-Path $release $plaqueShell.path)
+    $plaqueShellDigest = (Get-FileHash -LiteralPath $plaqueShellFile.FullName).Hash.ToLowerInvariant()
+    if ($plaqueShellFile.LinkType -or @($plaqueShell.accepted | Where-Object { $_.bytes -eq $plaqueShellFile.Length -and $_.sha256 -ceq $plaqueShellDigest }).Count -ne 1) { throw 'Decision plaque lower shell differs from both audited layouts.' }
+    if (!([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe'))).Contains('DecisionPlaquesV001 three mounted.'))) { throw 'Build matching plaque source before packaging.' }
+    $playtestRuntimeNames += @($plaques | ForEach-Object { $_.path })
+    $required += @($plaques | ForEach-Object { $_.path.Replace('/','\') })
 }
 $selectorBinary = Test-RouletteSelectorBinary (Join-Path $release 'Poker3D.exe')
 if ($selectorBinary -ne [bool]$RouletteSelector) {throw 'Roulette selector feature binary requires explicit -RouletteSelector (and vice versa).'}
@@ -562,6 +583,14 @@ validation_layers = false
             }
             foreach ($obsolete in $bplus.replaced_runtime_paths) {
                 if ($entries -ccontains "Poker3D/$obsolete") { throw "B+ ZIP includes obsolete geometry: $obsolete" }
+            }
+        }
+        if ($IncludeDecisionPlaquesV001) {
+            foreach ($asset in $plaques) {
+                $entry = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ceq ('Poker3D/'+$asset.path) })
+                if ($entry.Count -ne 1 -or $entry[0].Length -ne $asset.bytes) { throw "Plaque ZIP missing or duplicate asset: $($asset.path)" }
+                $stream = $entry[0].Open()
+                try { if ((Get-FileHash -InputStream $stream -Algorithm SHA256).Hash.ToLowerInvariant() -cne $asset.sha256) { throw "Plaque ZIP SHA mismatch: $($asset.path)" } } finally { $stream.Dispose() }
             }
         }
         if ($MapV004) {
