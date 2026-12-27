@@ -4,6 +4,7 @@
 #include <GLFW/glfw3.h>
 #include "NeutralHud.h"
 #include "TitleV010.h"
+#include "BuildVersion.h"
 #include "PauseV010.h"
 #include "SettingsV002.h"
 #include <functional>
@@ -234,7 +235,7 @@ class PokerMenus {
         auto& [items,heading,hint]=out;
         switch (page_) {
         case Page::Title:
-            heading="Poker3D";
+            heading="Poker3D "+BuildVersion::label();
             items={steam ? "Host" : "Host (Steam required)",
                    steam ? "Join" : "Join (Steam required)",settingsEnabled()?"Settings":"Settings (disabled)","Exit",""};
             break;
