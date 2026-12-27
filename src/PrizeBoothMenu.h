@@ -12,7 +12,10 @@
 namespace Poker3D {
 class PrizeBoothMenu {
     using Menu=Caldera::Engine::InteractionMenu;
-    enum : Menu::ActionId {Buy=1,Close=2,Tile=10,Size=30};
+    enum : Menu::ActionId {Buy=1,Close=2,Tile=10};
+    static constexpr unsigned tilesPerPage=6;
+    static_assert(tilesPerPage+2<=Menu::maxActions,"Prize booth tile/actions exceed Caldera menu capacity");
+    enum Extra : int { Previous=-1, None=0, Next=1, FirstSize=2, LastSize=4 };
     Menu menu_;
     using Rect=StationV010::Rect;
     using Tone=StationV010::Tone;
@@ -32,8 +35,9 @@ class PrizeBoothMenu {
     std::size_t selected_=0;
     unsigned ballSize_=0;
     bool wasNext_=false,wasPrev_=false;
-    bool wasPointer_=false,pageFence_=false;
-    int pageCapture_=0;
+    bool wasPointer_=false,extraFence_=false;
+    int extraCapture_=None;
+    std::array<bool,3> sizeHeld_{};
     std::array<int,4> previousSize_{};
     std::string status_;
     static const char* receiptText(PrizeResult result) {
@@ -61,8 +65,8 @@ class PrizeBoothMenu {
 public:
     explicit PrizeBoothMenu(Caldera::Engine::Engine& e):skin_(e,"prize.controls."),chipArt_(e) {}
     bool active() const {return menu_.panel()!=nullptr;}
-    std::size_t page() const {return selected_/6;}
-    static constexpr std::size_t pageCount=(PrizeBoothProducts::cards.size()+5)/6;
+    std::size_t page() const {return selected_/tilesPerPage;}
+    static constexpr std::size_t pageCount=(PrizeBoothProducts::cards.size()+tilesPerPage-1)/tilesPerPage;
     static constexpr InteractionBounds bounds() {
         const auto& prop=roomProps[2];
         return {prop.center(),prop.halfSize+boothAimPadding};
@@ -83,52 +87,81 @@ public:
         if(testInput) input=*testInput;
         const bool next=!testInput&&key(GLFW_KEY_RIGHT),prev=!testInput&&key(GLFW_KEY_LEFT);
         const bool down=input.pointerDown;
-        int arrowHover=0;
+        const std::array<bool,3> sizeKeys{!testInput&&key(GLFW_KEY_1),!testInput&&key(GLFW_KEY_2),!testInput&&key(GLFW_KEY_3)};
+        const bool sizeKeyHeld=std::any_of(sizeKeys.begin(),sizeKeys.end(),[](bool held){return held;});
+        const auto hitSize=[&](int hit){return hit>=FirstSize&&hit<=LastSize;};
+        std::optional<HudViewport::Point> pointer;
         if(active()&&vp.hasPointer()&&!resized) {
             double x=0,y=0;glfwGetCursorPos(window,&x,&y);
-            const auto mouse=testInput&&testPointer?*testPointer:vp.toFramebuffer(x,y);
-            if(StationV010::fit(vp,previous()).contains(mouse)) arrowHover=-1;
-            if(StationV010::fit(vp,nextPage()).contains(mouse)) arrowHover=1;
+            pointer=testInput&&testPointer?*testPointer:vp.toFramebuffer(x,y);
         }
         constexpr bool hasChipLooks=requires(Model& p,ChipLook look) {p.chipLooks();p.buyChipLook(look);p.equipChipLook(look);};
-        constexpr std::size_t lookBase=pageCount*6;
+        constexpr std::size_t lookBase=pageCount*tilesPerPage;
         constexpr std::size_t totalPages=pageCount+(hasChipLooks?1:0);
         constexpr std::size_t endIndex=hasChipLooks?lookBase+ChipLooks::values.size():PrizeBoothProducts::cards.size();
         const auto entryExists=[&](std::size_t index) {
             return index<PrizeBoothProducts::cards.size() || (hasChipLooks && index>=lookBase && index<endIndex);
         };
-        const auto ballPage=[&] {return selected_/6==PrizeBoothProducts::ballCard/6;};
+        const auto ballPage=[&] {return selected_/tilesPerPage==PrizeBoothProducts::ballCard/tilesPerPage;};
         const auto canChooseSize=[&] {return prizes && ballPage() && !pending(*prizes);};
         const auto chipPage=[&] {return hasChipLooks && selected_>=lookBase;};
         const auto lookFor=[](std::size_t index) {return static_cast<ChipLook>(index-lookBase);};
         const auto canPage=[&](int direction) {
-            return direction<0?selected_/6>0:direction>0&&selected_/6+1<totalPages;
+            return direction<0?selected_/tilesPerPage>0:direction>0&&selected_/tilesPerPage+1<totalPages;
         };
-        // Presentation-only arrows leave the SDK's six tiles + Buy/Close intact.
-        // Fence every arrow press (including disabled arrows), through release of
-        // all controls. Disable SDK actions to cancel any pre-existing capture.
-        const bool cancel=resized||!eligible||!focused||!active()||!prizes;
-        if(cancel) {pageCapture_=0;if(down||wasPointer_) pageFence_=true;}
-        if(!cancel&&!pageFence_&&down&&!wasPointer_&&arrowHover) {
-            pageFence_=true;
-            pageCapture_=canPage(arrowHover)?arrowHover:0;
+        // Six tiles, Buy and Close stay in the SDK. Page arrows and size
+        // controls use a single presentation-only capture. A disabled hit
+        // still fences Enter and pointer until release; no fall-through.
+        int extraHover=None;
+        if(pointer) {
+            if(StationV010::fit(vp,previous()).contains(*pointer)) extraHover=Previous;
+            if(StationV010::fit(vp,nextPage()).contains(*pointer)) extraHover=Next;
+            if(ballPage()) for(unsigned v=0;v<sizeKeys.size();++v)
+                if(StationV010::fit(vp,variant(PrizeBoothProducts::ballCard%tilesPerPage,v)).contains(*pointer))
+                    extraHover=FirstSize+static_cast<int>(v);
         }
-        if(!cancel&&pageCapture_&&!down&&wasPointer_) {
-            if(arrowHover==pageCapture_&&canPage(pageCapture_)) {
-                selected_=(selected_/6+pageCapture_)*6;
-                status_.clear();
+        const auto extraEnabled=[&](int hit) {return hitSize(hit)?canChooseSize():canPage(hit);};
+        const auto chooseSize=[&](unsigned sizeIndex) {
+            selected_=PrizeBoothProducts::ballCard;
+            ballSize_=sizeIndex;
+            status_.clear();
+        };
+        const bool cancel=resized||!eligible||!focused||!active()||!prizes||input.back;
+        if(cancel) {
+            extraCapture_=None;
+            if(active()&&(down||wasPointer_||sizeKeyHeld)) extraFence_=true;
+        }
+        if(!cancel&&!extraFence_&&down&&!wasPointer_&&extraHover) {
+            extraFence_=true;
+            extraCapture_=extraEnabled(extraHover)?extraHover:None;
+        }
+        // Cancel a size capture as soon as a remote purchase becomes pending,
+        // even if its receipt arrives before the pointer is released.
+        if(extraCapture_&&!extraEnabled(extraCapture_))extraCapture_=None;
+        if(!cancel&&extraCapture_&&!down&&wasPointer_) {
+            if(extraHover==extraCapture_) {
+                if(hitSize(extraCapture_))chooseSize(static_cast<unsigned>(extraCapture_-FirstSize));
+                else {selected_=(selected_/tilesPerPage+extraCapture_)*tilesPerPage;status_.clear();}
             }
-            pageCapture_=0;
+            extraCapture_=None;
         }
-        const bool fenced=pageFence_||resized;
-        if(pageFence_&&!down&&!input.held()&&!next&&!prev) pageFence_=false;
+        if(!cancel&&!extraFence_&&!down&&!wasPointer_&&PrizeBoothProducts::grouped(selected_))
+            for(unsigned v=0;v<sizeKeys.size();++v) if(sizeKeys[v]&&!sizeHeld_[v]) {
+                extraFence_=true;
+                if(canChooseSize())chooseSize(v);
+                break;
+            }
+        sizeHeld_=sizeKeys;
+        const bool drainingExtra=extraFence_;
+        const bool fenced=drainingExtra||resized;
+        if(extraFence_&&!input.held()&&!next&&!prev&&!sizeKeyHeld) extraFence_=false;
         wasPointer_=down;
         if(active()&&prizes&&eligible&&focused&&!fenced&&!input.pointerDown&&((next&&!wasNext_)||(prev&&!wasPrev_))) {
             do {selected_=(selected_+(next?1:endIndex-1))%endIndex;} while(!entryExists(selected_));
             status_.clear();
         }
         wasNext_=next;wasPrev_=prev;
-        const auto page=selected_/6;
+        const auto page=selected_/tilesPerPage;
         const auto enabled=[&] {
             if(!prizes || pending(*prizes)) return false;
             if constexpr(hasChipLooks) if(chipPage()) {
@@ -144,25 +177,18 @@ public:
             else {
                 // Restore the tile focus before enabling action buttons after an
                 // arrow fence; otherwise keyboard browsing starts from Redeem.
-                for(std::size_t i=0;i<6;++i) menu_.setEnabled(Tile+static_cast<Menu::ActionId>(i),entryExists(page*6+i));
-                for(unsigned v=0;v<3;++v) menu_.setEnabled(Size+v,canChooseSize());
+                for(std::size_t i=0;i<tilesPerPage;++i) menu_.setEnabled(Tile+static_cast<Menu::ActionId>(i),entryExists(page*tilesPerPage+i));
                 menu_.setEnabled(Buy,enabled());
                 menu_.setEnabled(Close,true);
             }
         }
-        if(active()&&vp.hasPointer()&&!resized) {
-            double x=0,y=0;glfwGetCursorPos(window,&x,&y);
-            const auto mouse=testInput&&testPointer?*testPointer:vp.toFramebuffer(x,y);
-            for(std::size_t i=0;i<6;++i)
-                if(entryExists(page*6+i)&&StationV010::fit(vp,tile(i)).contains(mouse))
+        if(extraHover)input.hovered.reset();
+        else if(pointer) {
+            for(std::size_t i=0;i<tilesPerPage;++i)
+                if(entryExists(page*tilesPerPage+i)&&StationV010::fit(vp,tile(i)).contains(*pointer))
                     input.hovered=Tile+static_cast<Menu::ActionId>(i);
-            // Variant controls are nested inside the sole Ball card, and own
-            // their pointer region even when disabled (never activate the card through them).
-            if(ballPage()) for(unsigned v=0;v<3;++v)
-                if(StationV010::fit(vp,variant(PrizeBoothProducts::ballCard%6,v)).contains(mouse))
-                    input.hovered=Size+v;
-            if(StationV010::fit(vp,buy()).contains(mouse)) input.hovered=Buy;
-            if(StationV010::fit(vp,close()).contains(mouse)) input.hovered=Close;
+            if(StationV010::fit(vp,buy()).contains(*pointer)) input.hovered=Buy;
+            if(StationV010::fit(vp,close()).contains(*pointer)) input.hovered=Close;
         }
         const auto cursor=[&](std::optional<Menu::Cursor> mode) {
             if(mode) glfwSetInputMode(window,GLFW_CURSOR,*mode==Menu::Cursor::Captured?GLFW_CURSOR_DISABLED:
@@ -174,8 +200,7 @@ public:
         if(!active()&&!result.consumeGameplay&&prizes&&eligible&&aimed&&focused&&openPressed) {
             selected_=0;ballSize_=0;status_.clear();
             Menu::Panel panel{"Prize Booth","",{}};
-            for(Menu::ActionId i=0;i<6;++i) panel.actions.push_back({Tile+i,"Select item"});
-            for(Menu::ActionId v=0;v<3;++v) panel.actions.push_back({Size+v,"Ball size",canChooseSize()});
+            for(Menu::ActionId i=0;i<tilesPerPage;++i) panel.actions.push_back({Tile+i,"Select item"});
             panel.actions.push_back({Buy,"Buy",enabled()});panel.actions.push_back({Close,"Close"});
             const int mode=glfwGetInputMode(window,GLFW_CURSOR);
             if(const auto opened=menu_.open(std::move(panel),mode==GLFW_CURSOR_DISABLED?Menu::Cursor::Captured:
@@ -185,15 +210,9 @@ public:
         }
         if(result.activated==Close) {result=menu_.close(input);cursor(result.cursor);}
         if(active()&&prizes) {
-            if(result.activated&&*result.activated>=Tile&&*result.activated<Tile+6) {
-                const auto index=page*6+*result.activated-Tile;
+            if(result.activated&&*result.activated>=Tile&&*result.activated<Tile+tilesPerPage) {
+                const auto index=page*tilesPerPage+*result.activated-Tile;
                 if(entryExists(index)) {selected_=index;status_.clear();}
-            }
-            if(result.activated && *result.activated>=Size && *result.activated<Size+3 &&
-               !fenced && canChooseSize()) {
-                selected_=PrizeBoothProducts::ballCard;
-                ballSize_=static_cast<unsigned>(*result.activated-Size);
-                status_.clear();
             }
             if(result.activated==Buy&&!fenced&&enabled()) {
                 bool chipAction=false;
@@ -224,8 +243,8 @@ public:
             skin_.label({-390.f,-288.f,550.f,38.f},chipPage()?"Prize booth: Chip looks":"Prize booth",Tone::Ivory,1.95f);
             skin_.label({174.f,-288.f,216.f,38.f},"Tickets "+std::to_string(prizes->tickets()),Tone::Gold,1.42f,Align::Right);
             skin_.solid({-394.f,-236.f,788.f,1.5f},Cell::Line);
-            for(std::size_t i=0;i<6;++i) {
-                const auto index=(selected_/6)*6+i;
+            for(std::size_t i=0;i<tilesPerPage;++i) {
+                const auto index=(selected_/tilesPerPage)*tilesPerPage+i;
                 if(!entryExists(index)) break;
                 const auto r=tile(i);
                 const auto id=Tile+static_cast<Menu::ActionId>(i);
@@ -251,11 +270,11 @@ public:
                 if(PrizeBoothProducts::grouped(index)) {
                     skin_.label({r.x+9.f,r.y+99.f,r.w-18.f,35.f},"Bouncy Ball",Tone::Ivory,1.12f,Align::Center);
                     for(unsigned v=0;v<3;++v) {
-                        const auto slot=Size+v;
+                        const auto slot=FirstSize+static_cast<int>(v);
                         const auto b=variant(i,v);
                         const bool marked=v==ballSize_;
                         skin_.button(b,std::string(PrizeBoothProducts::sizeLabels[v])+" "+std::to_string(PrizeBoothProducts::cost(v)),
-                            canChooseSize(),menu_.focus()==slot||input.hovered==slot||skin_.pressed(slot),marked);
+                            canChooseSize(),extraHover==slot||extraCapture_==slot,marked);
                     }
                 } else {
                     skin_.label({r.x+9.f,r.y+99.f,r.w-18.f,35.f},entry.name,Tone::Ivory,chosen?1.12f:1.05f,Align::Center);
@@ -284,17 +303,17 @@ public:
             const auto focusedAction=[&](Menu::ActionId id){return menu_.focus()==id||input.hovered==id||skin_.pressed(id);};
             skin_.button(buy(),waiting?"Waiting for host":actionLabel,enabled(),focusedAction(Buy),true);
             skin_.button(close(),"Close",true,focusedAction(Close));
-            skin_.button(previous(),"Previous",canPage(-1),arrowHover==-1||pageCapture_==-1);
-            skin_.button(nextPage(),"Next",canPage(1),arrowHover==1||pageCapture_==1);
+            skin_.button(previous(),"Previous",canPage(-1),extraHover==Previous||extraCapture_==Previous);
+            skin_.button(nextPage(),"Next",canPage(1),extraHover==Next||extraCapture_==Next);
             skin_.arrow({-386.f,238.f,13.f,13.f},false);
             skin_.arrow({365.f,238.f,13.f,13.f},true);
-            skin_.label({-180.f,226.f,360.f,21.f},"Page "+std::to_string(selected_/6+1)+" of "+
+            skin_.label({-180.f,226.f,360.f,21.f},"Page "+std::to_string(selected_/tilesPerPage+1)+" of "+
                 std::to_string(totalPages),Tone::Muted,.93f,Align::Center);
-            skin_.label({-244.f,249.f,488.f,29.f},"Arrows browse / select    Enter activate",Tone::Muted,.78f,Align::Center);
+            skin_.label({-244.f,249.f,488.f,29.f},PrizeBoothProducts::grouped(selected_)?"1 / 2 / 3  Ball size    Enter activate":"Arrows browse / select    Enter activate",Tone::Muted,.78f,Align::Center);
             skin_.label({-392.f,275.f,780.f,20.f},reason,Tone::Muted,.82f);
         }
         skin_.end();
-        return result.consumeGameplay;
+        return result.consumeGameplay||drainingExtra;
     }
 };
 }
