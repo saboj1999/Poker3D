@@ -18,6 +18,7 @@
 #include "SlotCabinetLayout.h"
 #ifdef POKER3D_SCREEN_HUD
 #include "SlotCabinetPresentation.h"
+#include "SlotCabinetRuntimeStamp.h"
 #endif
 #include "CasinoInteriorStairs.h"
 #include "RoulettePlacement.h"
@@ -421,6 +422,7 @@ int main(int argc, char** argv) {
             std::cout<<"Casino bars v010/v007: rear centerpiece, west and east satellites; three transparent glass props placed.\n";
             if(Poker3D::Net::slotFeatureEnabled()) {
 #ifdef POKER3D_SCREEN_HUD
+                Poker3D::Slots::Cabinet::verifyRuntimeInstallation();
                 Poker3D::Slots::Cabinet::load(*engine,[&](glm::vec3 center,glm::vec3 half) {
                     auto collider=engine->addObject(propProxyMesh);
                     collider.setPosition(center);
