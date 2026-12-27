@@ -1296,7 +1296,7 @@ int main(int argc, char** argv) {
         Slot::Host soloSlots;
         Slot::Replica soloSlotView;
         std::mt19937 soloSlotRandom{std::random_device{}()};
-        std::optional<unsigned> slotClaimPending,slotLeavePending;
+        std::optional<unsigned> slotClaimPending,slotLeavePending,slotAbandonedClaim;
         Slot::Time slotClaimUntil{},slotLeaveUntil{},slotSpinUntil{};
         std::optional<Slot::Serial> slotSpinRound;
         std::optional<int> slotHeldBalance;
@@ -1308,6 +1308,8 @@ int main(int argc, char** argv) {
         std::array<Slot::Serial,Slot::machineCount> slotPresentRevision{};
         std::array<Slot::Time,Slot::machineCount> slotPresentSince{};
         std::array<Slot::Reels,Slot::machineCount> slotLastReels{};
+        constexpr Slot::Reels slotNeutralReels{Slot::Symbol::Cherry,Slot::Symbol::Lemon,Slot::Symbol::Plum};
+        slotLastReels.fill(slotNeutralReels);
         const auto slotClock=[] {return static_cast<Slot::Time>(std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::steady_clock::now().time_since_epoch()).count());};
         const auto closeSlotPaytable=[&] {
@@ -1317,9 +1319,9 @@ int main(int argc, char** argv) {
         const auto resetSlotApp=[&] {
             closeSlotPaytable();
             soloSlots=Slot::Host{};soloSlotView=Slot::Replica{};
-            slotClaimPending.reset();slotLeavePending.reset();slotSpinRound.reset();slotHeldBalance.reset();
+            slotClaimPending.reset();slotLeavePending.reset();slotAbandonedClaim.reset();slotSpinRound.reset();slotHeldBalance.reset();
             slotCancelClaim=false;slotNotice.clear();slotDenomination=0;slotSavedCamera.reset();
-            slotPresentRevision={};slotPresentSince={};slotLastReels={};
+            slotPresentRevision={};slotPresentSince={};slotLastReels.fill(slotNeutralReels);
         };
 #ifdef POKER3D_STEAM_PLAYTEST
         Poker3D::Phase2::RoomPokerTables hostTable(tableCount);
@@ -2757,6 +2759,7 @@ int main(int argc, char** argv) {
             }
             if(slotCandidate && slotE) {
                 closeSlotPaytable();slotDenomination=0;slotNotice.clear();slotCancelClaim=false;
+                if(slotAbandonedClaim==slotCandidate)slotAbandonedClaim.reset();
                 if(slotRequest(*slotCandidate,Slot::Action::Claim)) {
                     slotClaimPending=slotCandidate;slotClaimUntil=slotTime+3000;
                 } else slotNotice="Cabinet unavailable";
@@ -2770,9 +2773,21 @@ int main(int argc, char** argv) {
                 }
                 slotCancelClaim=false;
             } else if(slotClaimPending && slotTime>=slotClaimUntil) {
+                // If a reliable claim arrives after the display timeout, return
+                // that abandoned cabinet automatically rather than surprising
+                // the player with a late modal or an ownerless role lock.
+                slotAbandonedClaim=slotClaimPending;
                 slotClaimPending.reset();slotCancelClaim=false;slotNotice="Cabinet did not confirm";
             }
-            if(slotLeavePending && !slotOwn)slotLeavePending.reset();
+            if(slotOwn && slotAbandonedClaim==slotOwn && !slotLeavePending) {
+                if(slotRequest(*slotOwn,Slot::Action::Leave)) {
+                    slotLeavePending=slotOwn;slotLeaveUntil=slotTime+3000;
+                }
+            }
+            if(slotLeavePending && !slotOwn) {
+                if(slotAbandonedClaim==slotLeavePending)slotAbandonedClaim.reset();
+                slotLeavePending.reset();
+            }
             if(slotLeavePending && slotTime>=slotLeaveUntil) {
                 slotLeavePending.reset();slotNotice="Leave not confirmed; try again";
             }
@@ -2786,7 +2801,8 @@ int main(int argc, char** argv) {
                 using Mount=Caldera::Engine::HudAnchor;
                 constexpr float slotFov=55.f;
                 const auto viewport=Poker3D::HudViewport(native);
-                if(slotOwn && !slotSavedCamera) {
+                const bool slotJustOpened=slotOwn && !slotSavedCamera;
+                if(slotJustOpened && !slotLeavePending) {
                     slotSavedCamera=camera;setGameplayCursor(false);
                     aimCardSeat(Slot::Cabinet::closeupEye(*slotOwn),Slot::Cabinet::closeupTarget(*slotOwn));
                 }
@@ -2834,6 +2850,7 @@ int main(int argc, char** argv) {
                 // concurrent denomination/spin keyboard input; exit is first.
                 std::optional<unsigned> action;
                 if(escapeEdge || (slotE && !slotCandidate))action=5;
+                else if(slotJustOpened) {} // Never spend/select on the same edge as entering.
                 else if(slotClick) {if(control && *control<=5)action=*control;}
                 else if(slotPay)action=4;
                 else if(slotMax)action=3;
