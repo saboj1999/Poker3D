@@ -512,6 +512,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             };
             for(const auto& part:Poker3D::CasinoBars::cabinetFixtures) addDisplay(part);
             for(const auto& part:Poker3D::CasinoBars::curatedStock) addDisplay(part);
+            for(const auto& part:Poker3D::CasinoBars::mainBarFinishes) addDisplay(part);
             for(const auto& box:Poker3D::CasinoBars::bodies) {
                 const auto p=box.center+CasinoLayout::shellOrigin;
                 auto bar=engine->addObject(propProxyMesh);
@@ -7815,7 +7816,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 }
 
 int main(int argc,char** argv) {
-    std::cout << "POKER3D_BPLUS_CABINET_STOCK_V004" << std::endl;
+    std::cout << "POKER3D_BPLUS_MAIN_BAR_V004" << std::endl;
     unsigned resets=0;
     for(;;) {
         const auto result=runRoom(argc,argv,resets);

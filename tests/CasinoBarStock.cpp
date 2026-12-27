@@ -23,5 +23,9 @@ int main(){
         if(std::string_view(v.id).find("slider")!=std::string_view::npos)++sliderCount;
     }
     assert(cabinetFixtures.size()==7 && sliderCount==4);
+    assert(mainBarFinishes.size()==10);
+    for(const auto& v:mainBarFinishes) assert(ids.insert(v.id).second);
+    assert(std::abs(mainBarFinishes[0].local.z+38.375f)<.0001f);
+    assert(std::abs(mainBarFinishes[1].local.x-2.25f)<.0001f);
     std::cout<<"67 unique curated stock placements, 3 inverted glasses, 7 fixture instances including 4 closed sliders PASS\n";
 }
