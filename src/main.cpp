@@ -97,6 +97,7 @@
 #endif
 #ifdef POKER3D_SCREEN_HUD
 #include "PokerMenus.h"
+#include "PlayerMapV004.h"
 #endif
 #ifdef POKER3D_STEAM_PLAYTEST
 #include "PokerSteam.h"
@@ -2647,6 +2648,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #ifdef POKER3D_SCREEN_HUD
         Poker3D::PokerMenus menus(*engine);
         menus.bindSettings([&]{return jukebox.settingsGains();},[&](const auto& draft){jukebox.applySettingsGains(draft);});
+#if defined(POKER3D_SCREEN_SPRITES)
+        Poker3D::PlayerMapV004::Model playerMap;
+        std::optional<Poker3D::PlayerMapV004::View> playerMapView;
+        if(casinoInterior && !tableLab && !frameLimit && Poker3D::PlayerMapV004::assetsPresent())playerMapView.emplace(*engine);
+#endif
         if (titleLaunch) { avatars.hideAll(); menus.openTitle(); }
         int turnNoticeHeight=0;
         std::string turnNoticeText;
@@ -3277,7 +3283,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const bool escapeEdge=escape && !wasEsc;
             wasEsc=escape;
             bool menuBlocks=false;
-            const bool boothWasOpen=
+            bool boothWasOpen=
 #ifdef POKER3D_STEAM_PLAYTEST
                 (cardTableRoom && (cardWasSeated || localCardPending || cardSeatFor(localSlot))) ||
 #endif
@@ -3305,6 +3311,50 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     } catch(const std::exception& e) { toTitle(e.what()); }
                 }
                 if(auto issue=lobby.takeIssue(); !issue.empty()) menus.status(std::move(issue));
+            }
+#endif
+#if defined(POKER3D_SCREEN_SPRITES)
+            bool mapConsumes=false;
+            bool minimapVisible=false;
+            if(playerMapView) {
+                const bool wasMap=playerMap.active();
+                const Poker3D::HudViewport mapViewport(native);
+                const auto mapLayout=Poker3D::PlayerMapV004::Layout::make(mapViewport.width,mapViewport.height);
+                double pointerX=0,pointerY=0;glfwGetCursorPos(native,&pointerX,&pointerY);
+                const auto pointer=mapViewport.toFramebuffer(pointerX,pointerY);
+                const auto down=[&](int k){return glfwGetKey(native,k)==GLFW_PRESS;};
+                const auto position=Poker3D::PlayerMapV004::Pose{walk.eye.x,walk.eye.z,walk.eye.y-Door::eyeHeight,camera.forward.x,camera.forward.z,casinoTravel && doorTravel.scene()==Entrance::Scene::Exterior};
+                namespace PM=Poker3D::PlayerMapV004;
+                std::array<std::optional<PM::PeerPose>,4> mapPeers{};
+                unsigned mapOwnSlot=0;
+#ifdef POKER3D_STEAM_PLAYTEST
+                if(steamRoom) {
+                    mapOwnSlot=steamRoom->slot();
+                    for(unsigned peer=0;peer<mapPeers.size();++peer) if(const auto seq=steamRoom->mapPoseSequence(peer)) {
+                        const auto& root=steamRoom->poses()[peer];
+                        using Poker3D::Net::PoseScene;
+                        if(!Poker3D::Net::valid(root) || root.scene==PoseScene::Legacy)continue;
+                        const bool exterior=root.scene==PoseScene::Exterior;
+                        mapPeers[peer]=PM::PeerPose{peer,{root.x,root.z+(exterior?Door::outsideOrigin.z:0.f),root.y,
+                            std::sin(root.yaw),std::cos(root.yaw),exterior},*seq};
+                    }
+                }
+#endif
+                playerMap.updatePeers(mapPeers,mapOwnSlot,std::chrono::duration<double>(now.time_since_epoch()).count());
+                const bool mapAllowed=inRoom&&!menus.active()&&!boothWasOpen&&!seated&&!pendingSeat&&!death.active()&&!doorTravel.busy()&&rouletteSeat<0&&jump.canSit()&&playerMapView->ready()&&mapViewport.valid();
+                const bool mapFocused=glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE;
+                mapConsumes=playerMap.update({mapAllowed,mapFocused,down(GLFW_KEY_M),escape,down(GLFW_KEY_LEFT),down(GLFW_KEY_RIGHT),down(GLFW_KEY_P),
+                    glfwGetMouseButton(native,GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS,mapLayout.unfit({pointer.x,pointer.y}),down(GLFW_KEY_F10)},position);
+                if(wasMap!=playerMap.active()){
+                    if(playerMap.active())setGameplayCursor(false);
+                    else if(inRoom&&!menus.active()&&!boothWasOpen&&!seated&&!pendingSeat&&!death.active()&&!doorTravel.busy())setGameplayCursor(true);
+                }
+                if(playerMap.active()) playerMapView->draw(mapViewport,playerMap,position,Poker3D::Slots::Cabinet::enabled);
+                else {
+                    minimapVisible=playerMap.miniVisible(mapAllowed&&!mapConsumes&&!escapeEdge,mapFocused,mapViewport.width,mapViewport.height);
+                    playerMapView->drawMini(mapViewport,playerMap,position,mapAllowed&&!mapConsumes&&!escapeEdge,mapFocused,Poker3D::Slots::Cabinet::enabled);
+                }
+                boothWasOpen|=mapConsumes;
             }
 #endif
             const bool allowPause=!(holdemSmoke || jumpTest || assetPreview || frameLimit);
@@ -3402,6 +3452,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 continue;
             }
             menuBlocks=menus.active();
+#if defined(POKER3D_SCREEN_SPRITES)
+            menuBlocks|=mapConsumes;
+#endif
             if(!allowPause && !boothWasOpen && escapeEdge) {
                 if(cardGuestSmoke) throw std::runtime_error("Hidden guest did not reach confirmed card modal before Escape.");
                 break;
@@ -7639,35 +7692,6 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 const Way::View view{camera.position,camera.forward,camera.right,camera.up,
                     renderedFov,float(hudWidth)/hudHeight};
                 const auto feet=walk.eye-glm::vec3(0.f,1.464f,0.f);
-                std::array<std::optional<Way::Marker>,Way::stations.size()> marks;
-                for(unsigned i=0;i<marks.size();++i) {
-                    if(i+1==marks.size() && !hasChess) continue;
-                    marks[i]=Way::locate(view,feet,Way::stations[i]);
-                }
-                if(waypointSmoke) {
-                    if(frames==1 && marks[0] && marks[0]->coverage==4) waypointChecks|=1u;
-                    if(frames==6 && marks[0]) waypointChecks|=4u;
-                    if(frames==7 && !marks[0]) waypointChecks|=8u;
-                    if(frames==8 && !marks[0]) waypointChecks|=16u;
-                }
-                // Nearest three, with a conservative text separation on the
-                // projected screen so adjacent stations never pile labels up.
-                std::array<unsigned,Way::stations.size()> order{};
-                for(unsigned i=0;i<order.size();++i) order[i]=i;
-                std::stable_sort(order.begin(),order.end(),[&](unsigned a,unsigned b){
-                    return (marks[a]?marks[a]->distance:Way::range)<(marks[b]?marks[b]->distance:Way::range);
-                });
-                std::array<unsigned,3> picked{};unsigned count=0;
-                for(unsigned i:order) {
-                    if(!marks[i] || count==picked.size()) break;
-                    const auto& m=*marks[i];
-                    bool overlaps=false;
-                    for(unsigned j=0;j<count;++j){
-                        const auto& other=*marks[picked[j]];
-                        overlaps|=std::abs(other.x-m.x)<.30f && std::abs(other.y-m.y)<.13f;
-                    }
-                    if(!overlaps) picked[count++]=i;
-                }
                 // Use public station state only. ActiveGamesHud's per-recipient
                 // cards, stakes and awards are never copied into a walking label.
                 const auto stationStatus=[&](unsigned i)->std::string {
@@ -7721,6 +7745,48 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
                     return state?Poker3D::WorldGameLabels::chessStatus(*state,bool(holdem)):std::string{};
                 };
+                std::array<std::optional<Way::Marker>,Way::stations.size()> marks;
+                for(unsigned i=0;i<marks.size();++i) {
+                    if(i+1==marks.size() && !hasChess) continue;
+                    marks[i]=Way::locate(view,feet,Way::stations[i]);
+                    // Preserve F9 geometry/occlusion and only suppress a displayed
+                    // label when its actual HUD bounds intersect the minimap.
+                    if(minimapVisible && marks[i]) {
+                        const auto& mark=*marks[i];
+                        const auto label=Poker3D::WorldGameLabels::label(Way::stations[i].label,stationStatus(i),mark.distance);
+                        const auto base=Poker3D::HudStyleLayout::box(label,Caldera::Engine::HudAnchor::Center,0.f,0.f,
+                            hudWidth,hudHeight,0.f,roomHud.usesDecoTypography());
+                        const auto snap=[](float v){return std::round(v*480.f)/480.f;};
+                        const auto fitted=Poker3D::HudStyleLayout::waypointBox(base,snap(mark.x),snap(mark.y),
+                            std::round(mark.scale*20.f)/20.f,hudWidth,hudHeight);
+                        if(!fitted || Poker3D::PlayerMapV004::intersects({fitted->x,fitted->y,fitted->w,fitted->h},Poker3D::PlayerMapV004::miniBounds(hudWidth,hudHeight)))
+                            marks[i].reset();
+                    }
+                }
+                if(waypointSmoke) {
+                    if(frames==1 && marks[0] && marks[0]->coverage==4) waypointChecks|=1u;
+                    if(frames==6 && marks[0]) waypointChecks|=4u;
+                    if(frames==7 && !marks[0]) waypointChecks|=8u;
+                    if(frames==8 && !marks[0]) waypointChecks|=16u;
+                }
+                // Nearest three, with a conservative text separation on the
+                // projected screen so adjacent stations never pile labels up.
+                std::array<unsigned,Way::stations.size()> order{};
+                for(unsigned i=0;i<order.size();++i) order[i]=i;
+                std::stable_sort(order.begin(),order.end(),[&](unsigned a,unsigned b){
+                    return (marks[a]?marks[a]->distance:Way::range)<(marks[b]?marks[b]->distance:Way::range);
+                });
+                std::array<unsigned,3> picked{};unsigned count=0;
+                for(unsigned i:order) {
+                    if(!marks[i] || count==picked.size()) break;
+                    const auto& m=*marks[i];
+                    bool overlaps=false;
+                    for(unsigned j=0;j<count;++j){
+                        const auto& other=*marks[picked[j]];
+                        overlaps|=std::abs(other.x-m.x)<.30f && std::abs(other.y-m.y)<.13f;
+                    }
+                    if(!overlaps) picked[count++]=i;
+                }
                 for(unsigned i=0;i<marks.size();++i) {
                     const auto& station=Way::stations[i];
                     const bool shown=std::find(picked.begin(),picked.begin()+count,i)!=picked.begin()+count;
@@ -8064,6 +8130,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
 }
 
 int main(int argc,char** argv) {
+#if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
+    std::cout << "POKER3D_MAP_V004" << std::endl;
+#endif
     unsigned resets=0;
     for(;;) {
         const auto result=runRoom(argc,argv,resets);
