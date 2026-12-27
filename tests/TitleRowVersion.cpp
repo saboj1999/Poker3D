@@ -25,6 +25,7 @@ int main(){
     if(a.tex==glyph&&y>990){++versionGlyphs;assert(x>70&&x+ww<640&&y+hh<1080);}
    }
    assert(rowSprites==4&&settingGlyphs==8&&std::abs((minX+maxX)/2-369.5f)<.05f);
+   assert(std::abs(maxX-minX-103.68f)<.05f);
    assert(darkGlyphs==(selected==2?8u:0u));assert(versionGlyphs==BuildVersion::label().size());
    auto count=e.screenSprites().sprites.size();assert(title.draw(vp,true,false,selected,"",true)&&count==e.screenSprites().sprites.size());
   }

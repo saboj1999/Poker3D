@@ -73,17 +73,18 @@ public:
         quad(744,0,1176,1080,0,0,1176,1080);
         quad(0,0,744,260,1180,0,744,260);
         quad(77,277,585,31,1180,available||pending?268.f:304.f,585,31);
-        const auto label=[&](std::string_view text,float cx,float cy,float size,unsigned tone,bool dark=false,bool centered=true) {
-            float width=0.f;for(const unsigned char c:text)width+=DecoHudArt::advance(c)*size;
-            float x=centered?cx-(width-2.f*size)*.5f:cx;
+        const auto label=[&](std::string_view text,float cx,float cy,float size,unsigned tone,bool dark=false,bool centered=true,float horizontal=1.f) {
+            const float xSize=size*horizontal;
+            float width=0.f;for(const unsigned char c:text)width+=DecoHudArt::advance(c)*xSize;
+            float x=centered?cx-(width-2.f*xSize)*.5f:cx;
             const float y=cy-8.f*size+DecoHudArt::opticalY*size;
             for(const unsigned char c:text){
                 if(c!=' '){
                     auto uv=DecoHudArt::inkGlyph(c,tone);
                     if(dark){uv.v*=4.f;uv.v1*=4.f;}
-                    sprite(dark?dark_:glyphs_,l.x+x*l.s,l.y+y*l.s,DecoHudArt::inkWidth(c)*size*l.s,16.f*size*l.s,uv);
+                    sprite(dark?dark_:glyphs_,l.x+x*l.s,l.y+y*l.s,DecoHudArt::inkWidth(c)*xSize*l.s,16.f*size*l.s,uv);
                 }
-                x+=DecoHudArt::advance(c)*size;
+                x+=DecoHudArt::advance(c)*xSize;
             }
         };
         // One row geometry for all four entries. For Settings reuse the exact
@@ -95,7 +96,7 @@ public:
             quad(77,y,585,82,1180,sourceY,585,82);
             if(settings){
                 color(240,y+18,259,46,1280,sourceY+40.f);
-                label("Settings",369.5f,y+41.f,1.7f,hot&&dark_==INVALID_ID?2u:0u,hot&&dark_!=INVALID_ID);
+                label("Settings",369.5f,y+41.f,1.6f,hot&&dark_==INVALID_ID?2u:0u,hot&&dark_!=INVALID_ID,true,.8f);
             }
         };
         row(0,available&&!pending?(selected==0?346.f:1280.f):690.f);
