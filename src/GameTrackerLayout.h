@@ -5,7 +5,7 @@
 #include <sstream>
 namespace Poker3D::GameTrackerLayout {
 inline constexpr float right=18.f,top=350.f,bottom=930.f,column=340.f,gap=10.f;
-inline constexpr float miniature=208.f,miniReserve=220.f,panelWidth=328.f,cardRowReserve=46.f;
+inline constexpr float miniature=208.f,miniReserve=220.f,panelWidth=328.f,cardLabelHeight=36.f,cardPanelHeight=88.f,cardRowReserve=126.f;
 inline int columnsAvailable(int width,float scale,float reservedLeft) {
     if(!std::isfinite(scale)||scale<=0.f)return 2;
     const float usable=(float(width)-std::max(0.f,reservedLeft))/scale;
@@ -16,26 +16,69 @@ inline int columnsAvailable(int width,float scale,float reservedLeft) {
     return count;
 }
 struct CardArt {unsigned rank{},suit{};};
-using CardArtRow=std::vector<CardArt>;
-inline std::vector<CardArtRow> artRows(std::string_view text){
-    std::vector<CardArtRow> out;
-    while(!text.empty()){
-        auto end=text.find('\n');auto row=text.substr(0,end);
-        if(row.starts_with("You ")||row.starts_with("Board ")||row.starts_with("Dealer ")||row.starts_with("Last confirmed: You ")){
-            std::istringstream words{std::string(row)};std::string token;CardArtRow cards;
+struct CardArtRow {
+    std::string label;
+    std::vector<CardArt> cards;
+    bool empty()const{return cards.empty();}
+    size_t size()const{return cards.size();}
+    const CardArt& operator[](size_t i)const{return cards[i];}
+};
+struct ArtText {std::string text;std::vector<CardArtRow> rows;};
+// Use only recipient-projected card lines. Remove card codes only where a
+// complete understood line is represented visually. Preserve payout/hidden
+// indicators and unknown text; a no-art path retains all original codes.
+inline ArtText separateArt(std::string_view input) {
+    ArtText result;
+    auto append=[&](std::string_view row){if(!result.text.empty())result.text+='\n';result.text+=row;};
+    while(!input.empty()){
+        auto end=input.find('\n');auto row=input.substr(0,end);
+        std::string label;
+        size_t prefix=0;
+        if(row.starts_with("You ")){label="Your hand";prefix=4;}
+        else if(row.starts_with("Board ")){label="Board";prefix=6;}
+        else if(row.starts_with("Dealer ")){label="Dealer";prefix=7;}
+        else if(row.starts_with("Last confirmed: You ")){label="Last confirmed";prefix=20;}
+        if(prefix){
+            auto content=row.substr(prefix);
+            auto suffix=content.find(" | ");
+            std::string_view extras=suffix==content.npos?std::string_view{}:content.substr(suffix+3);
+            if(suffix!=content.npos)content=content.substr(0,suffix);
+            std::istringstream words{std::string(content)};std::string token;CardArtRow cards{label,{}};
+            std::vector<CardArtRow> rows;
+            bool valid=true,split=false,hidden=false,plus=false;
             constexpr std::string_view ranks="23456789TJQKA",suits="CDHS";
             while(words>>token){
-                if(token=="/"&&!cards.empty()){out.push_back(std::move(cards));cards.clear();continue;}
-                if(token.size()!=2)continue;
-                auto r=ranks.find(token[0]),s=suits.find(token[1]);if(r==ranks.npos||s==suits.npos)continue;
-                cards.push_back({unsigned(r)+2,unsigned(s)});
-                if(cards.size()==8){out.push_back(std::move(cards));cards.clear();}
+                if(token=="/"&&!cards.empty()&&!split){
+                    split=true;cards.label=label+" 1";rows.push_back(std::move(cards));
+                    cards={label+" 2",{}};continue;
+                }
+                if(token=="+"&&label=="Dealer"&&!hidden){plus=true;continue;}
+                if(token=="?"&&plus&&!hidden){hidden=true;plus=false;continue;}
+                if(token.size()!=2||plus||hidden){valid=false;break;}
+                auto r=ranks.find(token[0]),su=suits.find(token[1]);
+                if(r==ranks.npos||su==suits.npos){valid=false;break;}
+                cards.cards.push_back({unsigned(r)+2,unsigned(su)});
             }
-            if(!cards.empty())out.push_back(std::move(cards));
-        }
-        if(end==std::string_view::npos)break;text.remove_prefix(end+1);
-    }return out;
+            if(valid&&!plus&&!cards.empty()){
+                if(hidden)cards.label+=" + hidden";
+                rows.push_back(std::move(cards));
+                // Long blackjack hands remain readable in sequential chunks.
+                for(auto& group:rows){
+                    for(size_t i=0;i<group.size();i+=8){
+                        CardArtRow part{group.label+(i?" (cont.)":""),{}};
+                        auto begin=group.cards.begin()+i;
+                        part.cards.assign(begin,group.cards.begin()+std::min(group.size(),i+8));
+                        result.rows.push_back(std::move(part));
+                    }
+                }
+                if(!extras.empty())append(extras);
+            }else append(row);
+        }else append(row);
+        if(end==std::string_view::npos)break;input.remove_prefix(end+1);
+    }return result;
 }
+inline std::vector<CardArtRow> artRows(std::string_view text){return separateArt(text).rows;}
+inline float cardWidth(size_t n){return n?std::min(56.f,(panelWidth-16.f-5.f*float(n-1))/float(n)):0.f;}
 struct Card {ActiveGamesHud::Slot slot{};unsigned part{};std::string text;float x{},y{},boardY{};bool board{};std::vector<CardArtRow> art;};
 // Conservative width: legacy glyphadvance 14px is wider than Deco glyphs.
 // No text column can be clamped into its neighbour on either renderer.
@@ -89,7 +132,13 @@ inline std::vector<Card> plan(const ActiveGamesHud& games,double now,bool allowB
             }
             std::vector<CardArtRow> art;
             if(useArt&&!compact&&i>=ActiveGamesHud::Poker1&&i!=ActiveGamesHud::Baccarat1&&i!=ActiveGamesHud::Baccarat2) {
-                const auto& e=games.entries[i];art=artRows(e.live.empty()?e.result:e.live);
+                const auto& e=games.entries[i];
+                auto projected=separateArt(e.live.empty()?e.result:e.live);
+                art=std::move(projected.rows);
+                if(!art.empty()){
+                    text=std::move(projected.text);
+                    if(!e.live.empty()&&games.hasResult(slot,now))text+="\nLast: "+ActiveGamesHud::resultBody(e.result);
+                }
             }
             // Put the actual game name on a distinct centered header.
             if(auto pos=text.find(": ");pos!=std::string::npos)text.replace(pos,2,"\n");

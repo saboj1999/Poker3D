@@ -1276,6 +1276,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
         const auto clearTrackerArt=[&]{
 #ifdef POKER3D_SCREEN_SPRITES
             trackerChessBoard.clear();trackerCards.clear();
+            for(const auto* base:activeGameKeys)for(unsigned j=0;j<4;++j){
+                const auto key=std::string(base)+(j?".continuation"+std::to_string(j):"");
+                for(unsigned r=0;r<5;++r)roomHud.remove(key+".cards."+std::to_string(r));
+            }
 #endif
         };
         const auto drawActiveGames=[&](double now,bool allowBoard=true) {
@@ -1293,6 +1297,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 Poker3D::HudViewport::scale(vp.width,vp.height),minimap.w>0.f?minimap.x+minimap.w+8.f:0.f);
             auto cards=Poker3D::GameTrackerLayout::plan(activeGames,now,boardReady,columns,cardArtReady);
             std::array<std::array<bool,4>,ActiveGames::Count> visible{};
+            std::array<std::array<unsigned,4>,ActiveGames::Count> visibleArt{};
             const auto trackerKey=[&](unsigned slot,unsigned part){return std::string(activeGameKeys[slot])+(part?".continuation"+std::to_string(part):"");};
             bool boardDrawn=false;
             for(const auto& c:cards){
@@ -1309,11 +1314,21 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(!c.art.empty()){
                     const float s=Poker3D::HudViewport::scale(vp.width,vp.height);
                     const float x=float(vp.width)+(c.x-Poker3D::GameTrackerLayout::panelWidth)*s;
-                    for(unsigned r=0;r<c.art.size();++r)trackerCards.row(c.art[r],x,(c.boardY+r*Poker3D::GameTrackerLayout::cardRowReserve)*s,s);
+                    visibleArt[i][c.part]=unsigned(c.art.size());
+                    for(unsigned r=0;r<c.art.size();++r){
+                        const float yy=c.boardY+r*Poker3D::GameTrackerLayout::cardRowReserve;
+                        roomHud.setTracker(key+".cards."+std::to_string(r),c.art[r].label,
+                            Caldera::Engine::HudAnchor::TopRight,c.x,yy,Tone::Normal);
+                        trackerCards.row(c.art[r],x,(yy+Poker3D::GameTrackerLayout::cardLabelHeight)*s,s);
+                    }
                 }
 #endif
             }
-            for(unsigned i=0;i<visible.size();++i)for(unsigned j=0;j<4;++j)if(!visible[i][j])roomHud.remove(trackerKey(i,j));
+            for(unsigned i=0;i<visible.size();++i)for(unsigned j=0;j<4;++j){
+                const auto key=trackerKey(i,j);
+                if(!visible[i][j])roomHud.remove(key);
+                for(unsigned r=visibleArt[i][j];r<5;++r)roomHud.remove(key+".cards."+std::to_string(r));
+            }
 #ifdef POKER3D_SCREEN_SPRITES
             if(!boardDrawn)trackerChessBoard.clear();
             trackerCards.flush();
@@ -1321,8 +1336,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
         const auto hideActiveGames=[&]{
             for(const auto* key:activeGameKeys){
-                roomHud.remove(key);
-                for(unsigned j=1;j<4;++j)roomHud.remove(std::string(key)+".continuation"+std::to_string(j));
+                for(unsigned j=0;j<4;++j){
+                    const std::string k=std::string(key)+(j?".continuation"+std::to_string(j):"");
+                    roomHud.remove(k);
+                    for(unsigned r=0;r<5;++r)roomHud.remove(k+".cards."+std::to_string(r));
+                }
             }
             clearTrackerArt();
         };
