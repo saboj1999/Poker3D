@@ -43,8 +43,8 @@ int main() {
     auto wrongRecipient=host.snapshot(2,0,S::spinMs);assert(wrongRecipient);assert(toGuest(S::Wire::encode(*wrongRecipient)));
     auto invalid=statePacket;invalid.pop_back();assert(toGuest(invalid));assert(slotStates==3);
     auto unknown=Net::begin(static_cast<Net::Msg>(34));assert(!toHost(unknown)&&!toGuest(unknown));
-    for(unsigned old:{0x22u,0x27u,0x2Cu,0x2Au,0x2Du,0x2Fu,0x32u,0x33u}){auto h=Net::hello();h[3]=char(old);assert(!Net::decodeHello(h)&&Net::otherProtocol(h));}
-    assert(static_cast<unsigned char>(Net::hello()[3])==0x34);assert(Net::decodeHello(Net::hello()));assert(!Net::decodeHello(Net::hello(!Net::slotFeatureEnabled())));
+    for(unsigned old:{0x22u,0x27u,0x2Cu,0x2Au,0x2Du,0x2Fu,0x32u,0x33u,0x34u}){auto h=Net::hello();h[3]=char(old);assert(!Net::decodeHello(h)&&Net::otherProtocol(h));}
+    assert(static_cast<unsigned char>(Net::hello()[3])==0x35);assert(Net::decodeHello(Net::hello()));assert(!Net::decodeHello(Net::hello(!Net::slotFeatureEnabled())));
     assert(slotIntents==2&&slotStates==3&&chipSnapshots==2&&writes==1);
     std::cout<<"ChipLook Msg30 / slot intent32 / state33 exact coexistence: 2 cosmetic snapshots, 2 slot requests, 3 slot snapshots, 1 atomic credit, wrong directions/unknown/old build rejected PASS\n";
 }

@@ -8,7 +8,7 @@ int main() {
     if(invites.forPeer(0)!=capacity || invites.forPeer(44)!=capacity) return 1;
     auto priorHello=hello();
     priorHello[3]=0x2C;
-    if(static_cast<unsigned char>(hello()[3])!=0x34) return 17;
+    if(static_cast<unsigned char>(hello()[3])!=0x35) return 17;
     if(!decodeHello(hello()) || decodeHello(priorHello) || !otherProtocol(priorHello) ||
        decodeHello(hello()+"x") || otherProtocol("junk")) return 16;
     Room host{};
