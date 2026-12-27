@@ -4164,7 +4164,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             };
             const bool actualRound=!rouletteSmoke || rouletteRoundSmoke;
             const auto elapsedRoulette=std::chrono::duration_cast<std::chrono::milliseconds>(now-rouletteStartTime).count();
-            const std::int64_t blackjackNow=blackjackSmoke?
+            const std::int64_t blackjackNow=blackjackEscrowSmoke?std::int64_t(frames)*250:blackjackSmoke?
                 std::int64_t(frames)*250+5000*((frames>=3)+(frames>=7)+(frames>=19)):
                 std::max<std::int64_t>(0,elapsedRoulette);
             if(holdem && !netMode) {
@@ -6113,6 +6113,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         blackjackEscrowChecks|=4u;
                     if(frames==6 && blackjack.clock.pending()==10 &&
                        holdem->localStack()==blackjackEscrowStart+165) blackjackEscrowChecks|=8u;
+                    if(frames==6 && !(blackjackEscrowChecks&8u)) std::cerr<<"Blackjack escrow probe: blocked="<<cardStakeBlocked<<" pending="<<blackjack.clock.pending()<<" chips="<<holdem->localStack()<<" expected="<<(blackjackEscrowStart+165)<<" tableInput="<<tableInput<<"\n";
                 }
                 if(blackjackSmoke && (frames==14 || frames==22)) {
                     const auto rendered=engine->getLastValidDrawnFrameForCurrentSurface();
