@@ -22,7 +22,11 @@ int main(){
                 auto b=HudStyleLayout::box(c.text,Caldera::Engine::HudAnchor::TopRight,c.x,c.y,w,h,0,deco,T::panelWidth);
                 assert(b.x>=-.01&&b.y>=-.01&&b.x+b.w<=w+.01&&b.y+b.h<=h+.01);
                 boxes.push_back(b);
-                for(unsigned r=0;r<c.art.size();++r)boxes.push_back({float(w)+(c.x-T::panelWidth)*scale,(c.boardY+r*T::cardRowReserve)*scale,T::panelWidth*scale,42.f*scale,scale});
+                for(unsigned r=0;r<c.art.size();++r){
+                    const float y=c.boardY+r*T::cardRowReserve;
+                    boxes.push_back(HudStyleLayout::box(c.art[r].label,Caldera::Engine::HudAnchor::TopRight,c.x,y,w,h,0,deco,T::panelWidth));
+                    boxes.push_back({float(w)+(c.x-T::panelWidth)*scale,(y+T::cardLabelHeight)*scale,T::panelWidth*scale,T::cardPanelHeight*scale,scale});
+                }
                 if(c.board)boxes.push_back({float(w)+(c.x-(T::panelWidth+T::miniature)*.5f)*scale,c.boardY*scale,T::miniature*scale,T::miniature*scale,scale});
             }
             for(unsigned i=0;i<boxes.size();++i)for(unsigned j=i+1;j<boxes.size();++j){
@@ -53,12 +57,18 @@ int main(){
     mini.clear();assert(e.s.sprites.empty());
     H poker; poker.live(H::Poker1,7,"Poker 1: Action: You\nYou AS KD\nBoard 2S 3D 4H 5C 6S");
     auto art=T::plan(poker,0,true,4,true);assert(art.size()==1&&art[0].art.size()==2);
+    assert(art[0].text.find("AS KD")==std::string::npos&&art[0].text.find("Board")==std::string::npos);
+    assert(art[0].art[0].label=="Your hand"&&art[0].art[1].label=="Board");
+    const auto bj=T::separateArt("Blackjack 1: Live\nLast confirmed: You AS KD / 5H 2C\nDealer AC + ? | Net -20");
+    assert(bj.rows.size()==3&&bj.rows.back().label=="Dealer + hidden"&&bj.text.find("Net -20")!=std::string::npos);
+    assert(T::separateArt("You Unknown").text=="You Unknown");
+    assert(T::plan(poker,0,true,4,false)[0].text.find("AS KD")!=std::string::npos);
     assert(art[0].art[0][0].rank==14&&art[0].art[0][0].suit==3);
     assert(art[0].art[0][1].rank==13&&art[0].art[0][1].suit==1);
     ActiveGameCards drawCards(e); assert(drawCards.ready());
     drawCards.begin();for(unsigned r=0;r<art[0].art.size();++r)
-        drawCards.row(art[0].art[r],1920+art[0].x-T::panelWidth,art[0].boardY+r*T::cardRowReserve,1.f);
-    drawCards.flush(); unsigned actualCards=0;for(auto& [k,s]:e.s.sprites)if(s.tex==e.textures.at("hud-poker-card-atlas.png"))++actualCards;assert(actualCards==7);
+        drawCards.row(art[0].art[r],1920+art[0].x-T::panelWidth,art[0].boardY+r*T::cardRowReserve+T::cardLabelHeight,1.f);
+    drawCards.flush(); unsigned actualCards=0;for(auto& [k,s]:e.s.sprites)if(s.tex==e.textures.at("hud-poker-card-atlas.png")){++actualCards;assert(s.w>=55.f&&s.h>=77.f);}assert(actualCards==7);
     for(auto [w,v]:{std::pair{1920,1080},std::pair{1280,720}})check(art,w,v);
     drawCards.clear();assert(e.s.sprites.empty());
     // Actual Deco renderer uses a tracker-only centered fixed-width panel.

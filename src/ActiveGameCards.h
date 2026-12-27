@@ -19,14 +19,15 @@ public:
     void begin(){desired_.clear();}
     void row(const GameTrackerLayout::CardArtRow& row,float x,float y,float scale){
         if(!ready()||row.empty()||row.size()>8||scale<=0)return;
-        constexpr float w=24.f,h=33.f,gap=5.f;
+        const float w=GameTrackerLayout::cardWidth(row.size()),h=w*212.f/152.f;
+        constexpr float gap=5.f;
         const float total=w*row.size()+gap*float(row.size()-1),cx=x+(GameTrackerLayout::panelWidth-total)*scale*.5f;
-        if(deco_!=INVALID_ID)DecoHudArt::slice(DecoHudArt::Tile::Panel,x,y,GameTrackerLayout::panelWidth*scale,42.f*scale,scale,
+        if(deco_!=INVALID_ID)DecoHudArt::slice(DecoHudArt::Tile::Panel,x,y,GameTrackerLayout::panelWidth*scale,GameTrackerLayout::cardPanelHeight*scale,scale,
             [&](float sx,float sy,float sw,float sh,float u,float v,float u1,float v1){desired_.push_back({deco_,sx,sy,sw,sh,u,v,u1,v1});});
-        else fill(96,x,y,GameTrackerLayout::panelWidth*scale,42.f*scale);
+        else fill(96,x,y,GameTrackerLayout::panelWidth*scale,GameTrackerLayout::cardPanelHeight*scale);
         for(unsigned i=0;i<row.size();++i){
             const auto c=row[i];if(c.rank<2||c.rank>14||c.suit>3)continue;
-            const float xx=cx+float(i)*(w+gap)*scale,yy=y+4.5f*scale;
+            const float xx=cx+float(i)*(w+gap)*scale,yy=y+(GameTrackerLayout::cardPanelHeight-h)*scale*.5f;
             const float u=(c.rank-2)*152.f,v=c.suit*212.f;
             desired_.push_back({cards_,xx,yy,w*scale,h*scale,(u+1.5f)/2048.f,(v+1.5f)/1024.f,(u+150.5f)/2048.f,(v+210.5f)/1024.f});
         }
