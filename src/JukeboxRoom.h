@@ -79,11 +79,15 @@ public:
 class Guest {
     std::array<State,sources> state_{};
 public:
-    std::optional<unsigned> acceptSource(std::string_view payload,unsigned activeSources=sources) {
+    template<class IsActive>
+    std::optional<unsigned> acceptActiveSource(std::string_view payload,IsActive isActive) {
         auto next=decode(payload);
-        if(!next || next->source>=activeSources || next->revision<=state_[next->source].revision) return {};
+        if(!next || !isActive(next->source) || next->revision<=state_[next->source].revision) return {};
         const auto source=next->source;
         state_[source]=std::move(*next);return source;
+    }
+    std::optional<unsigned> acceptSource(std::string_view payload,unsigned activeSources=sources) {
+        return acceptActiveSource(payload,[activeSources](unsigned source){return source<activeSources;});
     }
     bool accept(std::string_view payload) {return acceptSource(payload).has_value();}
     const State& state(unsigned source=0) const {return state_.at(source);}

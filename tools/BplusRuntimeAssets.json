@@ -1,5 +1,5 @@
 {
-  "base_commit": "4842c4cbccb91d3cc25243a7bf9ad0a29fb1381f",
+  "base_commit": "535e53b62ec34ba8a10146d1fd6626a0fbee829f",
   "scope": "B+ v004 geometry-only; original upper, satellites and other game placements unchanged. No new stock or cabinet closure.",
   "required_assets": {
     "assets/models/main-bar-end-returns/wh-main-counter-end-returns-v004-caldera.glb": "475fa84f5f6d65fd30d8c44ae1775d3497e5bac2b86bffe996ed0e52b8a8ee45",

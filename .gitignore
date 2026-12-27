@@ -17,3 +17,8 @@
 /assets/textures/wh-high-roller-v004-*
 /assets/textures/high-roller-v006-*
 /assets/textures/wh-roulette-*
+
+# Optional v007 slot artist runtime (verified external catalogue; see SLOTS-V007-ASSETS.md)
+/assets/models/slots-v007-dynamic/
+/assets/textures/wh-slot-v007-*
+/assets/textures/slot-v007-*
