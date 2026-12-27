@@ -12,7 +12,11 @@
 
 namespace Poker3D::Net {
 constexpr unsigned capacity = 4;
+#ifdef POKER3D_GUNTHER_V059_FULL
+constexpr std::string_view magic("P3D\x25",4); // separate full-cache compatibility item
+#else
 constexpr std::string_view magic("P3D\x22",4);
+#endif
 enum class Msg : std::uint8_t { Assign=1, Pose=2, Snapshot=3, SeatRequest=4, SeatSnapshot=5, Hello=8, RouletteState=24 };
 // Signed [-127,127] axes relative to the seated torso. -128 is reserved.
 struct SeatLook { std::int8_t yaw{},pitch{}; };

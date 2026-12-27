@@ -93,6 +93,12 @@ public:
         const auto t=std::clamp(elapsed/.05f,0.f,1.f);
         out.pos=glm::mix(from.pos,to.pos,t);
         out.yaw=from.yaw+std::remainder(to.yaw-from.yaw,6.2831853f)*t;
+        // Turn clips have authored root yaw. On exit the host commits that
+        // angle; do not interpolate it a second time under the next clip.
+        if constexpr(fullGuntherV059) {
+            if(from.motion!=to.motion && (from.motion==CatMotion::TurnLeft || from.motion==CatMotion::TurnRight))
+                out.yaw=to.yaw;
+        }
         if(from.motion==to.motion) {
             const bool loops=loopedCatMotion(to.motion);
             const float d=to.phase-from.phase;

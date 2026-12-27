@@ -15,6 +15,20 @@ if(NOT POKER3D_BODY_POSITION_API)
   message(FATAL_ERROR "Poker3D native inventory physics requires the Caldera SDK Engine::getBodyPosition() accessor (CAL-125).")
 endif()
 target_compile_features(Poker3D PRIVATE cxx_std_20)
+# Exact full v059 cache is a private profiling candidate, not a silent default.
+option(POKER3D_GUNTHER_V059_FULL "Opt in to exact full Gunther v059 cache for native profiling" OFF)
+if(POKER3D_GUNTHER_V059_FULL)
+  target_compile_definitions(Poker3D PRIVATE POKER3D_GUNTHER_V059_FULL=1)
+  set(GUNTHER_PROFILE_MARKER "v059-full;protocol=0x25")
+else()
+  set(GUNTHER_PROFILE_MARKER "baseline")
+endif()
+file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/gunther-profile-$<CONFIG>.txt" CONTENT "${GUNTHER_PROFILE_MARKER}
+")
+add_custom_command(TARGET Poker3D POST_BUILD
+  COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_BINARY_DIR}/gunther-profile-$<CONFIG>.txt" "$<TARGET_FILE_DIR:Poker3D>/gunther-profile.txt"
+  VERBATIM)
+
 file(STRINGS "${POKER3D_CALDERA_SDK}/include/Caldera/Engine/Engine.h" POKER3D_HUD_API REGEX "screenHud[(]")
 if(POKER3D_HUD_API)
   target_compile_definitions(Poker3D PRIVATE POKER3D_SCREEN_HUD=1)

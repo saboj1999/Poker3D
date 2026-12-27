@@ -80,3 +80,50 @@ optional painting, compiled shaders, SDK, DLLs, or executables. With no
 authorized runtime, the offline table lab is the source-only preview; the full
 casino is not provisioned by a Git checkout. Use the same build and prepared
 assets on all Steam peers (room protocol `0x22`).
+
+## Private Gunther v059 profile (#330)
+
+The default build and current v053 asset pins are unchanged. The **full**
+approved v059 cache (35 slots / 1,596 poses / 186,519,080 bytes) is a separate
+native profiling candidate, not an automatic fallback or default. It has a
+different room protocol (0x25 in the isolated item; rebase after any preceding
+protocol item). All Steam peers must use the same opt-in build and exact assets.
+
+1. Extract the authorized, hash-verified Gunther-v059-Developer ZIP in a
+   separate staging directory. Run `node tools/Stage-GuntherV059.mjs
+   <extracted-approved-pack> <new-empty-overlay>`. It verifies the exact full
+   CAT1, manifest, atlas, GLB, 35 contiguous rows and native file format before
+   writing a separate four-file runtime overlay. Never select the legacy
+   23-slot cache or the optional 1200-frame temporal reduction for this item.
+2. Merge the verified overlay into a copy of the authorized matching v0.1.0
+   runtime source folder (preserve original backup; only the four exact paths
+   from LocalCasinoAssets-GuntherV059.json change). Build into a fresh folder
+   with `-DPOKER3D_GUNTHER_V059_FULL=ON` and the exact matching Caldera SDK.
+   The generated gunther-profile.txt marker and embedded executable marker must agree. Install via
+   `./tools/Install-LocalCasinoAssets.ps1 -ReleaseV010 -IncludeGunther
+   -GuntherV059Full -AuthorizedRuntimeRoot <merged-verified-runtime>
+   -GameRoot <fresh-built-runtime>`. Both installer and packager reject
+   profile mismatches, and the full candidate verifies post-copy and post-archive SHA values; use -GuntherV059Full when packaging that test build.
+3. Native gate before default promotion: compare same machine/base commit,
+   baseline versus full opt-in. Measure first draw and allocation failure,
+   peak system RAM/VRAM, frame time p95/p99 at idle/poker/rare dance, host and
+   guest, multiple reconnects, animation transitions and petting. Old cache
+   787 frames; full eager uploads all 1,596 (raw vertex+index proxy 937.54 MiB,
+   not measured VRAM), so stop on memory regression or frame stalls. Cache
+   optimization is a separate item. Keep both source and runtime rollback.
+
+All 35 cache slots become renderable and wire-valid in the full candidate.
+Natural rare Dance/ArchBack/RollOver policy is preserved; no new rare roll
+on either poker table's active hand, shared 150-second cooldown, no repeat.
+Contextual additions: stationary startle on fresh disturbance at clear
+ground (outside active hand/pet), authored exact near-quarter-turn during
+existing food/water/mouse alignment with root yaw committed once, Heavy
+Landing after existing table descent. TurnRight has seeded schedule evidence;
+TurnLeft has exact context and wire tests but was not seen in ordinary route
+sample. HopMedium, Squat and LandSoft still need an appropriate gameplay
+context, and an autonomous table approach/Up/Settle route is not newly
+enabled without actual geometry/native collision checks. Existing demo
+table interactions remain. The package does not claim 35 naturally
+scheduled clips or live-engine testing. No unrelated cat prop or extreme
+experiment changes. Source manifest's historical 1,568 distinct-mesh metric
+is retained unchanged; the actual full loader uploads 1,596.

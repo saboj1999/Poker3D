@@ -6510,7 +6510,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         bool disturbed=distance<.28f && glm::length(walk.velocity)>.18f && !petCat;
                         for(unsigned i=1;i<capacity;++i) {
                             const auto& p=steamRoom->poses()[i];
-                            if(steamRoom->peerReady(i) && p.active && p.motion!=static_cast<unsigned>(Poker3D::Motion::Idle) &&
+                            if(steamRoom->peerReady(i) && p.active &&
+                               (!Poker3D::fullGuntherV059 || p.scene!=Poker3D::Net::PoseScene::Exterior) &&
+                               p.motion!=static_cast<unsigned>(Poker3D::Motion::Idle) &&
                                p.motion!=static_cast<unsigned>(Poker3D::Motion::Sit) &&
                                glm::distance(glm::vec2(p.x,p.z),glm::vec2(npc.position.x,npc.position.z))<.28f)
                                 disturbed=true;
@@ -6521,7 +6523,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                             lastCatHand=onlineSnapshot->handId;
                             if(Poker3D::catBadBeat(hostTable.completedGame())) npc.laugh();
                         }
-                        npc.tick(step,hostTable.active(),disturbed);
+                        // In the full candidate, either poker table suppresses new rare shows.
+                        npc.tick(step,hostTable.active() || (Poker3D::fullGuntherV059 && hostTable.active(1)),disturbed);
                         if((catBroadcast-=step)<=0.f) {
                             const auto packet=encodeCat(catFrame(npc,catPetter,catPetEvent));
                             for(unsigned i=1;i<capacity;++i)
@@ -7246,6 +7249,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
 }
 
 int main(int argc,char** argv) {
+#ifdef POKER3D_GUNTHER_V059_FULL
+    // Retained in the actual executable and printed during its native launch.
+    // Install/package tools require this in addition to the adjacent profile file.
+    std::cout << "POKER3D_GUNTHER_V059_FULL_PROFILE_0x25_1596" << std::endl;
+#endif
     unsigned resets=0;
     for(;;) {
         const auto result=runRoom(argc,argv,resets);

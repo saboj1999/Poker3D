@@ -1,0 +1,22 @@
+[
+  {
+    "path": "assets/models/room-cat/CatClipsV059.inl",
+    "sha256": "a28e5f873da357f013950ac1366ff343b4cb9da672c3dce646395ba3b1ae1489",
+    "group": "gunther"
+  },
+  {
+    "path": "assets/models/room-cat/cat-pose-manifest.json",
+    "sha256": "f2bd9e571a563b2dbcc6c8f30576a377b54801cfe653216e10f0c0c87015e89c",
+    "group": "gunther"
+  },
+  {
+    "path": "assets/models/room-cat/poker-cat-poses.bin",
+    "sha256": "c89bf2788cbf5d111dcc50e6fe6858fe24e62a1797af7e62748d7d1a077f8798",
+    "group": "gunther"
+  },
+  {
+    "path": "assets/textures/poker-cat-atlas.png",
+    "sha256": "a477fc5400b37832dd0f5fcfa667a683961ded1f1928bcc390fe74154d923db1",
+    "group": "gunther"
+  }
+]

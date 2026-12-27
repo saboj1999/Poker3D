@@ -6,23 +6,8 @@
 #include <glm/glm.hpp>
 #include "WalkController.h"
 #include "CasinoGameplayLayout.h"
+#include "CatClipContract.h"
 namespace Poker3D {
-enum class CatMotion { Idle,Walk,Settle,Rise,HopUp,HopDown,Laugh,GoofyWalk,Startle,HopMedium,FloorNap,RollOver,
-                       Run,Stretch,SitDown,SeatedIdle,StandUp,MousePlay,MouseSwat,MouseLoop,Eat,Drink,Squat,
-                       GoToSleep,Sleep,WakeUp,Dance,TurnLeft,TurnRight,LandSoft,LandHeavy,LickPaw,WashFace,GroomBody,ArchBack,Count };
-struct CatClip { unsigned first,count; float seconds; };
-inline constexpr CatClip catClips[]={
-#include "../assets/models/room-cat/CatClips.inl"
-};
-static_assert(std::size(catClips)==static_cast<unsigned>(CatMotion::Count));
-inline constexpr bool loopedCatMotion(CatMotion m) {
-    return m==CatMotion::Idle || m==CatMotion::Walk || m==CatMotion::GoofyWalk ||
-           m==CatMotion::Run || m==CatMotion::SeatedIdle || m==CatMotion::Sleep;
-}
-inline constexpr auto catClip(CatMotion m) {return catClips[static_cast<unsigned>(m)];}
-inline constexpr bool playableCatMotion(CatMotion motion) {
-    return static_cast<unsigned>(motion)<std::size(catClips) && catClip(motion).count!=0;
-}
 struct CatVariety {
     static constexpr float rareChance=.08f, rareCooldownSeconds=150.f;
     static constexpr std::array rare{CatMotion::Dance,CatMotion::ArchBack,CatMotion::RollOver};
@@ -80,6 +65,7 @@ public:
         case State::Roam: return roamingPetPause>0.f ? CatMotion::Idle :
             running ? CatMotion::Run : goofy ? CatMotion::GoofyWalk : CatMotion::Walk;
         case State::Activity: return activity;
+        case State::Turn: return fullGuntherV059 ? turnMotion : CatMotion::Idle;
         case State::Seated: return CatMotion::SeatedIdle;
         case State::StandUp: return CatMotion::StandUp;
         case State::Up: return CatMotion::HopUp;
@@ -107,12 +93,22 @@ public:
     void tick(float dt,bool hand,bool disturbance) {
         dt=std::clamp(dt,0.f,.12f); elapsed+=dt; petCooldown=std::max(0.f,petCooldown-dt);
         rareCooldown=std::max(0.f,rareCooldown-dt);
+        const bool newDisturbance=disturbance && !wasDisturbance;
+        wasDisturbance=disturbance;
+        if constexpr(fullGuntherV059) startleCooldown=std::max(0.f,startleCooldown-dt);
         if(laughQueued && (state==State::Idle || state==State::Roam)) {
             laughQueued=false;
             change(State::Laugh);
         }
         switch(state) {
         case State::Idle:
+            // In-place Startle is an authored floor-normalized pose. Do not
+            // interrupt an active clip, pet, hand, or blocked ground footprint.
+            if constexpr(fullGuntherV059) {
+                if(newDisturbance && !hand && canPet() && startleCooldown<=0.f && hasMotionClearance(position,.36f)) {
+                    activity=CatMotion::Startle;startleCooldown=8.f;change(State::Activity);break;
+                }
+            }
             if((wait-=dt)>0.f) break;
             ++visits;
             chainRemaining=2;
@@ -171,7 +167,7 @@ public:
             } else if(activity!=CatMotion::Idle) {
                 if(activity==CatMotion::Eat || activity==CatMotion::Drink ||
                    activity==CatMotion::MousePlay || activity==CatMotion::MouseSwat || activity==CatMotion::MouseLoop)
-                    change(State::Turn);
+                    beginActivityTurn();
                 else change(State::Activity);
             } else {
                 // Only an ordinary, completed floor route can roll for a showy clip.
@@ -206,7 +202,15 @@ public:
             break;
         }
         case State::Turn: {
-            const float target=activity==CatMotion::Eat ? -1.5707963f : activity==CatMotion::Drink ? 1.5707963f : 0.f;
+            const float target=activityYaw();
+            if constexpr(fullGuntherV059) {
+                if(turnMotion!=CatMotion::Idle) {
+                    // The cache already contains the 90-degree root rotation.
+                    // Hold world yaw until the last pose; commit only once.
+                    if(phase()>=1.f) {yaw=target;turnMotion=CatMotion::Idle;change(State::Activity);}
+                    break;
+                }
+            }
             const float d=std::remainder(target-yaw,6.2831853f);
             yaw+=std::clamp(d,-dt*7.f,dt*7.f);
             if(std::abs(d)<.03f) { yaw=target; change(State::Activity); }
@@ -231,7 +235,12 @@ public:
             position.y+=4.f*t*(1.f-t)*(up?.48f:.19f);
             if(t>=1.f) {
                 if(up) change(State::Settle);
-                else idle(3.5f+random()*3.f);
+                else {
+                    if constexpr(fullGuntherV059) {
+                        if(hasMotionClearance(position,.33f)) {activity=CatMotion::LandHeavy;change(State::Activity);}
+                        else idle(3.5f+random()*3.f);
+                    } else idle(3.5f+random()*3.f);
+                }
             }
             break;
         }
@@ -294,6 +303,24 @@ private:
         return result;
     }
 public:
+    static CatMotion authoredQuarterTurn(float delta,bool clear) {
+        if constexpr(fullGuntherV059) {
+            if(clear && std::abs(std::abs(delta)-1.5707963f)<=.03f)
+                return delta<0.f ? CatMotion::TurnLeft : CatMotion::TurnRight;
+        }
+        return CatMotion::Idle;
+    }
+    static bool hasMotionClearance(glm::vec3 center,float radius) {
+        if(center.y!=0.f || !usable(center)) return false;
+        // Cover the exported horizontal envelope conservatively with radial
+        // controller clearance samples. Actual dynamic player physics still
+        // requires a native playtest.
+        for(unsigned i=0;i<16;++i) {
+            const float a=6.2831853f*float(i)/16.f;
+            if(!usable(center+glm::vec3(std::cos(a)*radius,0.f,std::sin(a)*radius))) return false;
+        }
+        return true;
+    }
     static bool usable(glm::vec3 p) {
         if(!CasinoGameplayLayout::permitsFeet(p)) return false;
         constexpr WalkController walk{{},4.5f,4.f};
@@ -344,12 +371,26 @@ private:
     unsigned length=0,lastGoal=0,visits=0,interest=0;
     float elapsed=0.f,wait=0.f,petCooldown=0.f,roamingPetPause=0.f;
     unsigned lastNap=count,chainRemaining=0;
-    float rareCooldown=0.f;
+    float rareCooldown=0.f,startleCooldown=0.f;
     glm::vec3 destination=approach;
 
     std::uint32_t seed=0xb7419a2du;
-    CatMotion activity=CatMotion::Idle,lastRare=CatMotion::Idle;
-    bool goofy=false,floorRise=false,laughQueued=false,running=false,rollAfterLying=false,napAtGoal=false,legacyFloorRest=false;
+    CatMotion activity=CatMotion::Idle,lastRare=CatMotion::Idle,turnMotion=CatMotion::Idle;
+    bool goofy=false,floorRise=false,laughQueued=false,running=false,rollAfterLying=false,napAtGoal=false,legacyFloorRest=false,wasDisturbance=false;
+    float activityYaw() const {
+        return activity==CatMotion::Eat ? -1.5707963f : activity==CatMotion::Drink ? 1.5707963f : 0.f;
+    }
+    void beginActivityTurn() {
+        turnMotion=CatMotion::Idle;
+        if constexpr(fullGuntherV059) {
+            const float delta=std::remainder(activityYaw()-yaw,6.2831853f);
+            // Only use exact authored quarter-turns. Other angles use the
+            // pre-existing smooth world-space alignment.
+            if(std::abs(std::abs(delta)-1.5707963f)<=.03f)
+                turnMotion=authoredQuarterTurn(delta,hasMotionClearance(position,.34f));
+        }
+        change(State::Turn);
+    }
     void change(State s) {state=s;elapsed=0.f;roamingPetPause=0.f;}
     void idle(float seconds) {change(State::Idle);wait=seconds;}
     float random() {seed=seed*1664525u+1013904223u;return float(seed>>16)/65536.f;}
