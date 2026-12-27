@@ -70,6 +70,7 @@
 #include "WalletHud.h"
 #include "BlackjackTableUi.h"
 #include "CardTableLook.h"
+#include "PlayView.h"
 #include "BlackjackCardVisuals.h"
 #include "BlackjackWagerVisuals.h"
 #include "PlayerVitalsHud.h"
@@ -2302,7 +2303,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         std::uint64_t chessSmokeFirstDraw=0;
         unsigned chessSmokeChecks=0;
         std::uint64_t chessWalkFirstCount=0;
-        constexpr float chessBoardFov=44.f;
+
         std::optional<unsigned> pendingSeat;
         bool pokerLeaveQueued=false, pokerLeaveKeyWasDown=false;
         float seatWait = 0.f, seatNoticeTime = 0.f;
@@ -2610,6 +2611,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         Poker3D::RoulettePreview::Bets rouletteBets;
         Caldera::Core::Camera rouletteSavedCamera;
         glm::vec3 rouletteStand{}, pokerStand{};
+        std::optional<glm::vec2> pokerEntryLook;
         float rouletteBlend=0.f;
         Poker3D::RouletteCinematic::View rouletteCinematic;
         int rouletteSeat=-1;
@@ -2617,6 +2619,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         bool rouletteMenu=false,rouletteJustSat=false,rouletteWasE=false,rouletteWasB=false,rouletteWasMouse=false;
         bool rouletteWasPlus=false,rouletteWasMinus=false,rouletteWasUndo=false;
         const auto resetRoomPosition = [&](unsigned slot) {
+            pokerEntryLook.reset();
             rouletteSeat=-1;rouletteTable=0;rouletteMenu=false;rouletteJustSat=false;
             rouletteWasE=rouletteWasB=rouletteWasMouse=rouletteWasPlus=rouletteWasMinus=rouletteWasUndo=false;
             rouletteBlend=0.f;rouletteCinematic={};rouletteBets={};
@@ -4436,8 +4439,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(slotOwnInput) {
                 pokerResultOverlay.clear();
                 using Mount=Caldera::Engine::HudAnchor;
-                constexpr float slotFov=55.f;
                 const auto viewport=Poker3D::HudViewport(native);
+                const float slotFov=slotOwn?Slot::Cabinet::closeupFov(*slotOwn,Poker3D::PlayView::aspect(viewport.width,viewport.height)):55.f;
                 const bool slotJustOpened=slotOwn && !slotSavedCamera;
                 if(slotJustOpened && !slotLeavePending) {
                     slotSavedCamera=camera;setGameplayCursor(false);
@@ -5167,7 +5170,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     const bool chessCanZoom=current && remembered && controls && !chessBoardView &&
                         !release && !toggleView;
                     float chessFov=aimingFov(chessCanZoom && !frameLimit,chessRelaxFov);
-                    if(current && chessBoardView) chessFov=chessBoardFov;
+                    if(current && chessBoardView) {
+                        const auto viewport=Poker3D::HudViewport(native);
+                        const auto corners=Poker3D::PlayView::corners(Poker3D::PlayView::chessBounds(chessOrigin));
+                        chessFov=Poker3D::PlayView::fov(Poker3D::PlayView::basis(camera),corners,
+                            Poker3D::PlayView::aspect(viewport.width,viewport.height),32.f,.82f,.68f);
+                    }
                     if(chessSmoke && current && (frames==3 || frames==11)) {
                         Poker3D::HoldZoom fixtureZoom;
                         if(chessFov!=chessRelaxFov || fixtureZoom.update(true,false,chessRelaxFov)!=chessRelaxFov ||
@@ -5184,14 +5192,14 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     const float chessEyeZoom=chessCanZoom?Poker3D::HoldZoom::intensity(chessFov,chessRelaxFov):0.f;
                     if(current && controls && remembered && !release && (!toggleView || chessPromotionTarget>=0) && chessBoardView && myTurn) {
                         int picked=-1;
-                        if(mouseEdge) picked=chessVisual.pick(native,camera,chessBoardFov);
+                        if(mouseEdge) picked=chessVisual.pick(native,camera,chessFov);
                         if(chessSmoke) {
                             constexpr std::array<std::pair<unsigned,int>,8> clicks{{
                                 {5,12},{6,28},{13,3},{14,39},{16,5},{17,26},{19,39},{20,53}}};
                             for(const auto [f,s]:clicks) if(f==frames) {
                                 auto aiming=camera;
                                 aimCardSeat(camera.position,chessVisual.squareCenter(s));
-                                picked=chessVisual.pickAt(camera,chessBoardFov,1280,720,640,360);
+                                picked=chessVisual.pickAt(camera,chessFov,1280,720,640,360);
                                 camera=aiming;
                                 if(picked!=s) throw std::runtime_error("Chess fixture projection missed authored square");
                                 chessSmokeChecks|=2u;
@@ -5754,13 +5762,14 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         roomHud.remove("casino.cards.details");
                         roomHud.remove("casino.cards.stakes");
                     }
-                    const auto relaxFov=aimingFov(bool(seatAt) && cardSeatItems &&
+                    const auto relaxFov=aimingFov(bool(seatAt) && cardSeatItems && !cardOnlineEngaged &&
                                                  !inventory.active() && !edge && !escapeEdge && !frameLimit,ordinaryCardFov);
                     const bool bjSeat=own && own->first.game==CW::Game::Blackjack;
                     const auto peek=onlineCardPeeks.sample(bjSeat && bool(seatAt) && cardGameInput && cardWasSeated,
                         cardGuestSmoke?frames%24==13:glfwGetKey(native,GLFW_KEY_J)==GLFW_PRESS,
                         cardGuestSmoke?frames%24==14:glfwGetKey(native,GLFW_KEY_K)==GLFW_PRESS);
                     const auto seatCamera=camera;
+                    float playFov=relaxFov;
                     if(own && seatAt) {
                         const auto origin=centerFor(own->first);
                         if(peek!=CardLook::Peek::None) {
@@ -5772,7 +5781,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                 }
                             }
                         } else if(cardOnlineEngaged) {
-                            CardLook::overhead(camera,origin+glm::vec3(0.f,.8f,.07f),root,2.36f);
+                            CardLook::overhead(camera,origin+glm::vec3(0.f,.8f,.10f),root,2.36f);
+                            const auto bounds=Poker3D::PlayView::corners(Poker3D::PlayView::cardBounds(origin,bjSeat));
+                            playFov=Poker3D::PlayView::fov(Poker3D::PlayView::basis(camera),bounds,
+                                Poker3D::PlayView::aspect(viewport.width,viewport.height),32.f,.80f,.60f);
                         }
                     }
                     if(cardOnlineSmoke && seatAt && relaxFov!=ordinaryCardFov)
@@ -5780,7 +5792,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     pokerResultOverlay.clear();
                     roomHud.draw(viewport.width,viewport.height,!menuBlocks && !inventory.statsVisible());
                     if(!cardOnlineEngaged && peek==CardLook::Peek::None) avatars.maskLocalBodyInFirstPerson();
-                    drawCardRoom(relaxFov);
+                    drawCardRoom(playFov);
                     camera=seatCamera;
                     if(cardOnlineSmoke && own && seatAt && cardFixtureStep<cardFixtureCount) {
                         const auto rendered=engine->getLastValidDrawnFrameForCurrentSurface();
@@ -6006,25 +6018,31 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 blackjack.hud(roomHud,false,chips,blackjackEngaged,blackjackNow);
                 walletHud.refresh(0,chips,static_cast<unsigned>(tickets),true);
                 vitalsHud.draw(hudWidth,hudHeight,vitals,!menuBlocks && !inventory.statsVisible());
-                const auto relaxFov=aimingFov(blackjack.seated && blackjackSeatItems &&
+                const auto relaxFov=aimingFov(blackjack.seated && blackjackSeatItems && !blackjackEngaged &&
                                              !inventory.active() && !escapeEdge && !frameLimit,ordinaryCardFov);
                 const auto peek=blackjackPeeks.sample(blackjack.seated && blackjackSeatItems,
                     blackjackSmoke?frames==9:glfwGetKey(native,GLFW_KEY_J)==GLFW_PRESS,
                     blackjackSmoke?frames==11:glfwGetKey(native,GLFW_KEY_K)==GLFW_PRESS);
                 const auto seatCamera=camera;
+                float playFov=relaxFov;
                 if(blackjack.seated) {
                     const auto foot=blackjackOrigin+blackjackFeet[blackjack.seat];
                     if(peek!=CardLook::Peek::None && blackjack.round.dealerCardCount()) {
                         const auto hand=unsigned(std::max(0,blackjack.round.active()));
                         CardLook::overhead(camera,peekPoint(blackjackOrigin,peek,unsigned(blackjack.seat),hand,blackjack.round.handCount()==2),foot,.29f);
-                    } else if(blackjackEngaged) CardLook::overhead(camera,blackjackOrigin+glm::vec3(0,.8f,.07f),foot,2.36f);
+                    } else if(blackjackEngaged) {
+                        CardLook::overhead(camera,blackjackOrigin+glm::vec3(0,.8f,.10f),foot,2.36f);
+                        const auto bounds=Poker3D::PlayView::corners(Poker3D::PlayView::cardBounds(blackjackOrigin,true));
+                        playFov=Poker3D::PlayView::fov(Poker3D::PlayView::basis(camera),bounds,
+                            Poker3D::PlayView::aspect(hudWidth,hudHeight),32.f,.80f,.60f);
+                    }
                 }
                 if(blackjackSmoke && relaxFov!=ordinaryCardFov)
                     throw std::runtime_error("Blackjack seat or camera focus overrode walking FOV");
                 pokerResultOverlay.clear();
                 roomHud.draw(hudWidth,hudHeight,!menuBlocks && !inventory.statsVisible());
                 if(blackjack.seated && !blackjackEngaged && peek==CardLook::Peek::None) avatars.maskLocalBodyInFirstPerson();
-                drawCardRoom(relaxFov);
+                drawCardRoom(playFov);
                 camera=seatCamera;
                 if(blackjackSmoke && (frames==14 || frames==22)) {
                     const auto rendered=engine->getLastValidDrawnFrameForCurrentSurface();
@@ -6127,11 +6145,18 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     engine->update(baccaratSeatItems && !baccaratMenu);
                     camera.position=baccaratGame->position()+glm::vec3(0.f,1.23f,0.f);
                     const auto lookCamera=camera;
-                    const auto relaxFov=aimingFov(baccaratSeatItems && !inventory.active() &&
+                    const auto relaxFov=aimingFov(baccaratSeatItems && !baccaratMenu && !inventory.active() &&
                                                  !escapeEdge && !frameLimit,ordinaryCardFov);
-                    if(baccaratMenu)
+                    float playFov=relaxFov;
+                    if(baccaratMenu) {
+                        const auto viewport=Poker3D::HudViewport(native);
                         CardLook::overhead(camera,baccaratGame->viewAim(),baccaratGame->position(),2.36f);
-                    camera.fov=relaxFov; // Picking uses the exact rendered projection.
+                        const auto origin=baccaratGame->viewAim()-glm::vec3(0,.795f,.10f);
+                        const auto bounds=Poker3D::PlayView::corners(Poker3D::PlayView::cardBounds(origin,false));
+                        playFov=Poker3D::PlayView::fov(Poker3D::PlayView::basis(camera),bounds,
+                            Poker3D::PlayView::aspect(viewport.width,viewport.height),32.f,.80f,.60f);
+                    }
+                    camera.fov=playFov; // Picking uses the exact rendered projection.
                     if(baccaratSmoke && relaxFov!=ordinaryCardFov)
                         throw std::runtime_error("Baccarat seat or camera focus overrode walking FOV");
                     const bool stand=!inside || (tableInput && !closedPanel &&
@@ -6165,7 +6190,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         pokerResultOverlay.clear();
                         roomHud.draw(bacViewport.width,bacViewport.height,!menuBlocks && !inventory.active());
                         if(!baccaratMenu) avatars.maskLocalBodyInFirstPerson();
-                        drawCardRoom(relaxFov);
+                        drawCardRoom(playFov);
                         camera=lookCamera;
                         if(++frames==1) std::cout<<"Poker3D first draw completed.\n"<<std::flush;
                         if(baccaratSmoke&&frames>=22&&baccaratTable==0&&baccaratGame->table().stage()==Poker3D::Baccarat::Stage::Result)
@@ -7027,6 +7052,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const auto sitAt = [&](unsigned stool,unsigned table=0) {
                 const auto seat=tableLayouts[table].seat(stool).anchor;
                 pokerStand=walk.eye;
+                pokerEntryLook=glm::vec2(camera.yaw,camera.pitch);
+                const auto origin=tableOrigin(table);
+                const auto aim=Poker3D::PlayView::pokerAim(origin,seat,
+                    origin+Poker3D::HoldemTable::cardAnchors[stool],origin+Poker3D::HoldemTable::boardPoint);
+                aimCardSeat(seat+glm::vec3(0,1.23f,0),aim);
+                handYaw={camera.yaw,camera.yaw};handPitch={camera.pitch,camera.pitch};
                 const auto local=seat-tableOrigin(table);
                 seatYaw=std::atan2(-local.x,-local.z);
                 walk.eye.x=seat.x; walk.eye.z=seat.z;
@@ -7047,6 +7078,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(holdem && (peekMix.x+peekMix.y>0.f || peekTo.x+peekTo.y>0.f)) {
                     camera.yaw=savedYaw; camera.pitch=savedPitch;
                 }
+                if(pokerEntryLook){camera.yaw=pokerEntryLook->x;camera.pitch=pokerEntryLook->y;pokerEntryLook.reset();}
                 peekMix=peekFrom=peekTo=glm::vec2(0.f); peekTime=1.f;
 #ifdef POKER3D_STEAM_PLAYTEST
                 onlinePeek=0.f;
