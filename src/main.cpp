@@ -85,6 +85,7 @@
 #include "PartyToys.h"
 #include "PartyEffects.h"
 #include "PrizeModelRegistry.h"
+#include "HeldPropPresentation.h"
 #ifdef POKER3D_SCREEN_SPRITES
 #include "BaccaratGame.h"
 #endif
@@ -1518,8 +1519,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
         const auto ordinaryItemPose=[&](glm::mat4 palm,unsigned slot,Poker3D::PrizeKind kind) {
             if(slot>=ordinaryAccent.size() || avatars.propThrowActive(slot)) return palm;
-            if(kind==Poker3D::PrizeKind::Pistol)
+            if(kind==Poker3D::PrizeKind::Pistol) {
+                palm=Poker3D::HeldPropPresentation::uprightPalm(palm,avatars.heldItemFacing(slot));
                 return Poker3D::CosmeticProps::heldAccent(palm,houseAccentStarted[slot]);
+            }
             const auto& cue=ordinaryAccent[slot];
             if(cue.kind!=kind || cue.at==Poker3D::CosmeticProps::Clock::time_point{}) return palm;
             const float age=std::chrono::duration<float>(Poker3D::CosmeticProps::Clock::now()-cue.at).count();
@@ -1568,6 +1571,14 @@ int runRoom(int argc, char** argv,unsigned resets) {
             Poker3D::playItemEffect("pistol-pop",Poker3D::ItemAudio::gains(
                 audioPoint(walk.eye),audioPoint(source),glm::radians(camera.yaw),level));
         };
+        const auto houseVisualFx=[&](unsigned slot,glm::vec3 fallback) {
+            if(!avatars.heldPoseVisible(slot)) return fallback;
+            const auto* prop=Poker3D::PrizeModels::find("pistol");
+            if(!prop) return fallback;
+            const auto socket=ordinaryItemPose(avatars.heldItemSocket(slot),slot,Poker3D::PrizeKind::Pistol);
+            const auto model=Poker3D::HeldPropPresentation::modelAtPalm(socket,prop->grip);
+            return Poker3D::HeldPropPresentation::sameVisualOr(Poker3D::HeldPropPresentation::frontPoint(model),fallback);
+        };
         const auto currentItemScene=[&] {
             return !casinoTravel?Poker3D::Net::PoseScene::Legacy:
                 doorTravel.scene()==Entrance::Scene::Exterior?Poker3D::Net::PoseScene::Exterior:Poker3D::Net::PoseScene::Interior;
@@ -1597,7 +1608,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 const glm::vec3 at(event.point[0],event.point[1],event.point[2]);
                 if(event.effect==Effect::PistolFx) {
                     houseAccentStarted[event.actor]=Poker3D::CosmeticProps::Clock::now();
-                    partyFx.muzzle(at);
+                    partyFx.muzzle(houseVisualFx(event.actor,at));
                     playPistolPop(at); // Host-confirmed once; never also predict on the shooter.
                 }
                 else if(event.effect==Effect::GrenadeFx) partyFx.explosion(at);
@@ -1856,7 +1867,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 }
                 visual.kind=kind;
             }
-            const auto placement=spec && held && visual.object->hasModel() ? glm::translate(socket,-spec->grip) : socket;
+            const auto placement=spec && held && visual.object->hasModel() ? Poker3D::HeldPropPresentation::modelAtPalm(socket,spec->grip) : socket;
             visual.object->setModelMatrix(placement);
             if(visual.trim && kind==PrizeKind::Hammer) {
                 // Anchor the molded head to the original stem contact line.
@@ -2083,6 +2094,29 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     if(!heldItem.object || !heldItem.object->isRenderable() ||
                        !engine->getLastValidDrawnFrameForCurrentSurface())
                         throw std::runtime_error("Right-handed carry did not produce a frame.");
+                    // Exercise the render transform and effect anchor without a
+                    // gameplay action. Relative art points must face out of
+                    // both right palms, whether seated or standing.
+                    const auto* shell=Poker3D::PrizeModels::find("pistol");
+                    if(!shell) throw std::runtime_error("Held visual has no artwork registration.");
+                    ItemVisual localShell,remoteShell;
+                    for(unsigned slot=0;slot<2;++slot) {
+                        auto& shown=slot==0?localShell:remoteShell;
+                        const auto& socket=avatars.heldItemSocket(slot);
+                        presentItem(shown,PrizeKind::Pistol,ordinaryItemPose(socket,slot,PrizeKind::Pistol),true);
+                        if(!shown.object || !shown.object->hasModel())
+                            throw std::runtime_error("Held visual did not use the authored shell.");
+                        const auto model=shown.object->getModelMatrix();
+                        const auto palm=glm::vec3(model*glm::vec4(shell->grip,1.f));
+                        const auto front=Poker3D::HeldPropPresentation::frontPoint(model);
+                        if(glm::distance(palm,glm::vec3(socket[3]))>.0001f ||
+                           glm::dot(glm::normalize(glm::vec3(model[2])),forward)<.99f ||
+                           glm::distance(houseVisualFx(slot,palm),front)>.0001f)
+                            throw std::runtime_error("Visible grip and effect point do not agree.");
+                    }
+                    partyFx.muzzle(houseVisualFx(0,glm::vec3(localGrip[3])));
+                    engine->draw();
+                    localShell.object->destroy(); remoteShell.object->destroy();
                     avatars.playItemThrow(0,seatedTest);
                     avatars.advance(.035f,false,localFeet,heading,motion,0,0,0,&peers);
                     const auto throwGrip=avatars.hostHeldItemSocket();
@@ -4061,7 +4095,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                             })) {
                             const auto pop=camera.position+camera.forward*.55f+camera.right*.14f-glm::vec3(0.f,.19f,0.f);
                             houseAccentStarted[0]=Poker3D::CosmeticProps::Clock::now();
-                            partyFx.muzzle(pop);
+                            partyFx.muzzle(houseVisualFx(localSlot,pop));
                             playPistolPop(pop);
                         }
                     } else if(inventoryFrame.primaryAction==Poker3D::ItemAction::Grenade) {

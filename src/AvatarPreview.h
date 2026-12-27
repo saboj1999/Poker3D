@@ -315,6 +315,7 @@ public:
                 player.eyes[eye].setModelMatrix(player.zoomEyes.atSocket(poses[StickRig::HeadBone],eyeMounts[eye]));
             // Each held visual follows its own world palm, unaffected by head-only gaze.
             player.heldItemSocket=CarryPose::gripSocket(poses[CarryPose::dominantHand]);
+            player.heldItemFacing=heading;
             if (isLocal) {
                 headPivot=glm::vec3(baseHead*glm::vec4(0,1.464f,0,1));
                 localViewSlot=slot;
@@ -356,6 +357,8 @@ public:
     glm::vec3 hostEyePivot() const { return headPivot; }
     const glm::mat4& heldItemSocket(unsigned slot) const { return players.at(slot).heldItemSocket; }
     const glm::mat4& hostHeldItemSocket() const { return heldItemSocket(static_cast<unsigned>(localViewSlot)); }
+    float heldItemFacing(unsigned slot) const { return players.at(slot).heldItemFacing; }
+    bool heldPoseVisible(unsigned slot) const { return hasPose && slot<players.size() && players[slot].visible; }
 
     // Hide only the local rendered body. The world-space grip and gameplay
     // pose remain intact; advance() restores all part transforms per frame.
@@ -376,6 +379,7 @@ private:
         ZoomEyes zoomEyes;
         glm::vec3 anchor{}, smoothed{},petTarget{};
         glm::mat4 heldItemSocket{1.f};
+        float heldItemFacing{};
         float petTime{};
         SeatedGaze gaze{};
         float heading{}, clock{}, crouch{};
