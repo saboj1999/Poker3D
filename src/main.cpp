@@ -3249,6 +3249,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #ifdef POKER3D_STEAM_PLAYTEST
             Poker3D::Net::Room testPeers{};
             testPeers[1]={oldFeet.x,oldFeet.y,oldFeet.z,0.f,0.f,0,true};
+            testPeers[1].scene=Poker3D::Net::PoseScene::Interior;
             testPeers[1].equipped=Poker3D::Net::EquippedVisual::RubberDuck;
             avatars.setItemHeld(1,true);
             avatars.advance(.05f,false,spawn->feet,hostYaw,Poker3D::Motion::Idle,0.f,0.f,localSlot,&testPeers);
