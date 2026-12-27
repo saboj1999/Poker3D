@@ -264,6 +264,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
     constexpr bool steamEnabled = false;
 #endif
     const bool casinoTravel=cardOnlineSmoke || casinoTravelSmoke || mode=="--casino-entrance" || titleLaunch || netMode;
+    const bool slotNativeSmoke=mode=="--slot-native-smoke-test";
     const bool sealedShelfSmoke=mode=="--sealed-backbar-hidden-test";
     const bool wallDecorSmoke=mode=="--wall-decor-smoke-test";
     const bool rev03Photo=wallDecorSmoke || mode=="--rev03-layout-smoke-test";
@@ -271,7 +272,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
     const bool interiorPhoto=sealedShelfSmoke || crapsPhoto || rev03Photo || mode=="--casino-interior-photo";
     const bool chipLooksSmoke=mode=="--chip-looks-smoke-test";
     const bool holdemGrandHallSmoke=mode=="--holdem-grandhall-smoke-test" || chipLooksSmoke;
-    const bool casinoInterior=sharedLab || rouletteCushionSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || holdemGrandHallSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || stationMenuSmoke || blackjackSmoke || baccaratSmoke || barPrizeSmoke || prizeOverflowSmoke || cashierSmoke || rouletteSmoke || casinoTravel || mode=="--casino-interior" || interiorPhoto;
+    const bool casinoInterior=slotNativeSmoke || sharedLab || rouletteCushionSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || holdemGrandHallSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || stationMenuSmoke || blackjackSmoke || baccaratSmoke || barPrizeSmoke || prizeOverflowSmoke || cashierSmoke || rouletteSmoke || casinoTravel || mode=="--casino-interior" || interiorPhoto;
     using CasinoLayout=Poker3D::CasinoGameplayLayout;
     namespace Stations=Poker3D::GrandStations;
     const auto stationProps=Stations::layout(casinoInterior);
@@ -304,7 +305,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
     const bool holdemSmoke = pokerLabSmoke || holdemGrandHallSmoke || twoTableSmoke || mode=="--holdem-smoke-test" || mode=="--holdem-cat-smoke-test";
     const bool holdemTogether = mode=="--holdem-together";
     const bool holdemMode = tableLab || holdemSmoke || holdemTogether || holdemCat || mode=="--holdem";
-    if(sealedShelfSmoke || crapsPhoto) frameLimit=6; else if(avatarSpinSmoke) frameLimit=1; else if(waypointSmoke) frameLimit=9; else if(avatarFallSmoke) frameLimit=90; else if(deathHudSmoke) frameLimit=19; else if(prizeOverflowSmoke || rightHandSmoke) frameLimit=1; else if(rev03Photo) frameLimit=15; else if(titleUiSmoke || pauseUiSmoke) frameLimit=12; else if(chessWalkSmoke) frameLimit=180; else if(chessSmoke) frameLimit=24; else if(cardGuestSmoke) frameLimit=110; else if(cardOnlineSmoke) frameLimit=60; else if(blackjackSmoke) frameLimit=26; else if(baccaratSmoke) frameLimit=34; else if(stationMenuSmoke || cashierSmoke) frameLimit=36; else if(partyFxSmoke) frameLimit=26; else if(rouletteSmoke) frameLimit=rouletteRoundSmoke?400:30; else if (casinoTravelSmoke) frameLimit=40; else if (holdemSmoke || catSmoke) frameLimit=240; else if (crouchSmoke) frameLimit=120; else if (jumpTest) frameLimit=150;
+    if(slotNativeSmoke) frameLimit=24; else if(sealedShelfSmoke || crapsPhoto) frameLimit=6; else if(avatarSpinSmoke) frameLimit=1; else if(waypointSmoke) frameLimit=9; else if(avatarFallSmoke) frameLimit=90; else if(deathHudSmoke) frameLimit=19; else if(prizeOverflowSmoke || rightHandSmoke) frameLimit=1; else if(rev03Photo) frameLimit=15; else if(titleUiSmoke || pauseUiSmoke) frameLimit=12; else if(chessWalkSmoke) frameLimit=180; else if(chessSmoke) frameLimit=24; else if(cardGuestSmoke) frameLimit=110; else if(cardOnlineSmoke) frameLimit=60; else if(blackjackSmoke) frameLimit=26; else if(baccaratSmoke) frameLimit=34; else if(stationMenuSmoke || cashierSmoke) frameLimit=36; else if(partyFxSmoke) frameLimit=26; else if(rouletteSmoke) frameLimit=rouletteRoundSmoke?400:30; else if (casinoTravelSmoke) frameLimit=40; else if (holdemSmoke || catSmoke) frameLimit=240; else if (crouchSmoke) frameLimit=120; else if (jumpTest) frameLimit=150;
     else if (netMode || steamCheck || coldInvite || assetPreview || holdemMode || catPreview) { /* validated below */ }
     else if (argc != 1 && !explicitTwoTables && !offlineTitle) {
         if (argc != 3 || std::string_view(argv[1]) != "--frames") {
@@ -388,7 +389,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         auto engine = std::make_unique<Caldera::Engine::Engine>();
         const std::string title=tableLab ? "Poker3D | Offline Table Lab: "+std::string(labGame) : casinoInterior ? "Poker3D | White House Grand Palace" : titleLaunch ? "Poker3D" : netMode ? "Poker3D | Steam 480 | Player "+std::to_string(localSlot+1) :
                                         assetPreview ? "Poker3D | Cards and chips close-up" : "Poker3D | Momentum jump: Space, E sit, V camera";
-        if(sealedShelfSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || crapsPhoto || rev03Photo || titleUiSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || cardOnlineSmoke || blackjackSmoke || baccaratSmoke || cashierSmoke || stationMenuSmoke || partyFxSmoke || prizeOverflowSmoke || rightHandSmoke || holdemSmoke || catSmoke || crouchSmoke || casinoTravelSmoke || rouletteSmoke) {
+        if(slotNativeSmoke || sealedShelfSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || crapsPhoto || rev03Photo || titleUiSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || cardOnlineSmoke || blackjackSmoke || baccaratSmoke || cashierSmoke || stationMenuSmoke || partyFxSmoke || prizeOverflowSmoke || rightHandSmoke || holdemSmoke || catSmoke || crouchSmoke || casinoTravelSmoke || rouletteSmoke) {
             if(glfwInit()!=GLFW_TRUE) throw std::runtime_error("Could not initialize hidden smoke window");
             glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);
         }
@@ -398,7 +399,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         engine->setCamera(&camera);
         engine->setPhysicsDebugDraw(false); // F1 opts in after entering the room.
         const auto native = window.getWindow();
-        if ((sealedShelfSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || crapsPhoto || rev03Photo || titleUiSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || cardOnlineSmoke || blackjackSmoke || baccaratSmoke || cashierSmoke || stationMenuSmoke || partyFxSmoke || prizeOverflowSmoke || rightHandSmoke || holdemSmoke || catSmoke || crouchSmoke || casinoTravelSmoke || rouletteSmoke) && glfwGetWindowAttrib(native,GLFW_VISIBLE))
+        if ((slotNativeSmoke || sealedShelfSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || crapsPhoto || rev03Photo || titleUiSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || cardOnlineSmoke || blackjackSmoke || baccaratSmoke || cashierSmoke || stationMenuSmoke || partyFxSmoke || prizeOverflowSmoke || rightHandSmoke || holdemSmoke || catSmoke || crouchSmoke || casinoTravelSmoke || rouletteSmoke) && glfwGetWindowAttrib(native,GLFW_VISIBLE))
             throw std::runtime_error("Smoke window must be invisible");
         Poker3D::HoldZoomInput zoomInput(native);
         Poker3D::CapturedLook capturedLook(native);
@@ -596,6 +597,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(!visual.hasModel()) throw std::runtime_error("Decorative table service asset failed to instantiate");
                 if(mount.yaw!=0.f) visual.setRotation({0.f,mount.yaw,0.f});
             }
+            if(slotNativeSmoke && !Poker3D::Net::slotFeatureEnabled())
+                throw std::runtime_error("Native slot smoke requires POKER3D_ENABLE_SLOTS=1 and the verified v007 runtime");
             if(Poker3D::Net::slotFeatureEnabled()) {
 #ifdef POKER3D_SCREEN_HUD
                 Poker3D::Slots::Cabinet::verifyRuntimeInstallation();
@@ -1245,7 +1248,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
 #endif
         std::optional<Poker3D::HoldemPlay> holdem;
-        if(holdemMode) holdem.emplace(*engine,window,roomHud,seats,holdemTogether,holdemSmoke,Poker3D::TableVisualAnchor{tableLayouts[0].origin,regularV007},mode=="--casino-interior"||cashierSmoke||sharedLab);
+        if(holdemMode) holdem.emplace(*engine,window,roomHud,seats,holdemTogether,holdemSmoke,Poker3D::TableVisualAnchor{tableLayouts[0].origin,regularV007},mode=="--casino-interior"||cashierSmoke||sharedLab||slotNativeSmoke);
         if(chipLooksSmoke) {
             Poker3D::ChipLookTextures authored(*engine);
             std::array<std::uint32_t,4> faces{};
@@ -2295,6 +2298,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
         std::optional<Slot::Serial> slotSpinRound,slotRevealRound;
         std::optional<int> slotHeldBalance;
         unsigned slotDenomination=0;
+        int slotFixtureBefore=0,slotFixtureStake=0,slotFixtureAfter=0;
+        std::uint64_t slotFixtureSerial=0;
+        unsigned slotFixtureCompleted=0;
+        glm::vec3 slotFixtureWalkEye{};
         bool slotEWas=false,slotSpaceWas=false,slotUpWas=false,slotDownWas=false,slotMouseWas=false,slotMaxWas=false,slotPayWas=false,slotCancelClaim=false;
         std::optional<unsigned> slotPaytableMachine,slotControlsMachine;
         std::string slotNotice;
@@ -4183,7 +4190,22 @@ int runRoom(int argc, char** argv,unsigned resets) {
             // Local cabinet controls own all interaction edges while the
             // admitted player stands at the machine. Visual camera never moves
             // their accepted physical root or claims a poker/card chair.
-            const bool rawSlotE=glfwGetKey(native,GLFW_KEY_E)==GLFW_PRESS;
+            const unsigned slotFixtureFrame=frames%12u;
+            const bool slotFixtureReserve=frames>=12u;
+            const unsigned slotFixtureMachine=slotFixtureReserve?Slot::houseMachines:0u;
+            const int slotFixtureControl=slotFixtureFrame==1u?1:
+                (slotFixtureFrame==2u || slotFixtureFrame==3u)?4:
+                slotFixtureFrame==4u?3:slotFixtureFrame==5u?2:slotFixtureFrame==10u?5:-1;
+            if(slotNativeSmoke && slotFixtureFrame==0u) {
+                if(!holdem || !Slot::Cabinet::enabled) throw std::runtime_error("Slot smoke requires the real solo room");
+                slotFixtureBefore=holdem->localStack();slotFixtureStake=0;
+                const auto front=Slot::Cabinet::design(slotFixtureMachine).bounds.max.z;
+                walk.eye=Slot::Cabinet::toWorld(slotFixtureMachine,{0.f,1.464f,front+.75f});
+                walk.velocity={};
+                slotFixtureWalkEye=walk.eye;
+                aimCardSeat(walk.eye,Slot::Cabinet::toWorld(slotFixtureMachine,{0.f,1.10f,front}));
+            }
+            const bool rawSlotE=slotNativeSmoke?slotFixtureFrame==0u:glfwGetKey(native,GLFW_KEY_E)==GLFW_PRESS;
             const bool rawSlotSpace=glfwGetKey(native,GLFW_KEY_SPACE)==GLFW_PRESS;
             const bool rawSlotUp=glfwGetKey(native,GLFW_KEY_UP)==GLFW_PRESS;
             const bool rawSlotDown=glfwGetKey(native,GLFW_KEY_DOWN)==GLFW_PRESS;
@@ -4191,11 +4213,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const bool rawSlotMax=glfwGetKey(native,GLFW_KEY_M)==GLFW_PRESS;
             const bool rawSlotPay=glfwGetKey(native,GLFW_KEY_P)==GLFW_PRESS;
             const bool slotE=rawSlotE&&!slotEWas,slotSpace=rawSlotSpace&&!slotSpaceWas;
-            const bool slotUp=rawSlotUp&&!slotUpWas,slotDown=rawSlotDown&&!slotDownWas,slotClick=rawSlotMouse&&!slotMouseWas;
+            const bool slotUp=rawSlotUp&&!slotUpWas,slotDown=rawSlotDown&&!slotDownWas;
+            const bool slotClick=slotNativeSmoke?slotFixtureControl>=0:rawSlotMouse&&!slotMouseWas;
             const bool slotMax=rawSlotMax&&!slotMaxWas,slotPay=rawSlotPay&&!slotPayWas;
             slotEWas=rawSlotE;slotSpaceWas=rawSlotSpace;slotUpWas=rawSlotUp;slotDownWas=rawSlotDown;slotMouseWas=rawSlotMouse;
             slotMaxWas=rawSlotMax;slotPayWas=rawSlotPay;
-            const auto slotTime=slotClock();
+            const auto slotTime=slotNativeSmoke?1+Slot::Time(frames)*500:slotClock();
             const auto slotFeet=walk.eye-glm::vec3(0.f,1.464f,0.f);
             // Rev03 has independently ticking card-game stations; every unpaid
             // escrow must block a slot reservation, including away-clock bets.
@@ -4260,7 +4283,14 @@ int runRoom(int argc, char** argv,unsigned resets) {
                            holdem->localStack()!=before || next<0 || next>Slot::cap) return false;
                         holdem->applyRouletteBalance(next,holdem->soloPrizes().tickets());
                         return holdem->localStack()==next;
-                    },[&]{return Slot::draw(soloSlotRandom);});
+                    },[&]{
+                        if(slotNativeSmoke) {
+                            slotFixtureStake=static_cast<int>(stake);
+                            return slotFixtureReserve?Slot::Reels{Slot::Symbol::Cherry,Slot::Symbol::Cherry,Slot::Symbol::Cherry}:
+                                Slot::Reels{Slot::Symbol::Cherry,Slot::Symbol::Lemon,Slot::Symbol::Plum};
+                        }
+                        return Slot::draw(soloSlotRandom);
+                    });
                 refreshSoloSlots();
                 return result==Slot::Result::Applied;
             };
@@ -4281,7 +4311,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 slotClaimPending.reset();slotLeavePending.reset();slotHeldBalance.reset();slotSpinRound.reset();slotRevealRound.reset();
                 if(slotSavedCamera) {slotSavedCamera.reset();setGameplayCursor(true);}
             }
-            const bool slotFocus=glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE && !menuBlocks && slotModalFree;
+            const bool slotFocus=(slotNativeSmoke || glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE) && !menuBlocks && slotModalFree;
             bool onlineSlotEligible=false;
 #ifdef POKER3D_STEAM_PLAYTEST
             onlineSlotEligible=slotRoom && steamRoom && onlineInventory && !death.active() && !localPokerHand() &&
@@ -4356,6 +4386,14 @@ int runRoom(int argc, char** argv,unsigned resets) {
                             camera.up*(float(1-2*y/viewport.logicalHeight)*t);
                         hoveredControl=Slot::Cabinet::pickControl(*slotOwn,camera.position,ray);
                     }
+                }
+                if(slotNativeSmoke && slotFixtureControl>=0) {
+                    if(!slotOwn || *slotOwn!=slotFixtureMachine) throw std::runtime_error("Slot fixture lost the claimed cabinet");
+                    const auto& button=Slot::Cabinet::design(*slotOwn).buttons[static_cast<unsigned>(slotFixtureControl)];
+                    const auto center=Slot::Cabinet::toWorld(*slotOwn,(button.box.min+button.box.max)*.5f+button.pivot);
+                    hoveredControl=Slot::Cabinet::pickControl(*slotOwn,camera.position,glm::normalize(center-camera.position));
+                    if(hoveredControl!=static_cast<unsigned>(slotFixtureControl))
+                        throw std::runtime_error("Slot authored control ray hit the wrong physical button");
                 }
                 const auto control=slotClick?hoveredControl:std::nullopt;
                 std::optional<int> chips=holdem?std::optional<int>(holdem->localStack()):std::nullopt;
@@ -4449,6 +4487,34 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 }
                 // DRINK REQUEST has no input mapping and no service/wallet action.
                 if(active)view=slotView(*active);
+                if(slotNativeSmoke) {
+                    if(!view) throw std::runtime_error("Slot fixture reached no authoritative view");
+                    if(slotFixtureFrame<5u && holdem->localStack()!=slotFixtureBefore)
+                        throw std::runtime_error("Slot preview/selector improperly moved wallet");
+                    if(slotFixtureFrame==1u && slotDenomination!=1u)
+                        throw std::runtime_error("Slot BET+ did not advance denomination");
+                    if((slotFixtureFrame==2u || slotFixtureFrame==3u) &&
+                       bool(slotPaytableMachine)!=(slotFixtureFrame==2u))
+                        throw std::runtime_error("Slot paytable did not open and close");
+                    if(slotFixtureFrame==4u) {
+                        int expected=0;
+                        for(unsigned i=0;i<count;++i)
+                            if(selectedStake(i)<=slotFixtureBefore) expected=selectedStake(i);
+                        if(selectedStake(slotDenomination)!=expected) throw std::runtime_error("Slot MAX BET selected the wrong stake");
+                    }
+                    if(slotFixtureFrame==5u) {
+                        slotFixtureAfter=slotFixtureBefore+slotFixtureStake*(slotFixtureReserve?3:-1);
+                        if(slotFixtureStake<=0 || view->phase!=Slot::Phase::Spinning ||
+                           view->hasResult || holdem->localStack()!=slotFixtureAfter)
+                            throw std::runtime_error("Slot authority did not commit exactly one masked spin");
+                    }
+                    if(slotFixtureFrame==9u && (view->phase!=Slot::Phase::Result || !view->hasResult ||
+                       view->stake!=slotFixtureStake || view->gross!=(slotFixtureReserve?4u:0u)*static_cast<unsigned>(slotFixtureStake) ||
+                       holdem->localStack()!=slotFixtureAfter))
+                        throw std::runtime_error("Slot result or retained net wallet mismatch");
+                    if(slotFixtureFrame==10u && (slotOwnSeat() || holdem->localStack()!=slotFixtureAfter))
+                        throw std::runtime_error("Slot CASH OUT failed to release without another wallet change");
+                }
                 std::string resultStatus;
                 if(view && view->phase==Slot::Phase::Spinning) resultStatus="Spinning...";
                 else if(view && view->phase==Slot::Phase::Result && view->hasResult) {
@@ -4522,11 +4588,28 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 roomHud.draw(viewport.width,viewport.height,true);
                 avatars.maskLocalBodyInFirstPerson();
                 if(slotOwn)engine->drawWithViewFieldOfView(slotFov);else engine->draw();
+                if(slotNativeSmoke) {
+                    const auto visible=engine->getLastValidDrawnFrameForCurrentSurface();
+                    if(!visible || !visible->serial || visible->serial<=slotFixtureSerial)
+                        throw std::runtime_error("Slot fixture did not present a fresh Vulkan frame");
+                    slotFixtureSerial=visible->serial;
+                }
                 ++frames;if(frameLimit && frames>=frameLimit)break;
                 paceGameplay(now);continue;
             }
             for(const char* k:{"slots.title","slots.reels","slots.stake","slots.controls","slots.notice"})roomHud.remove(k);
             slotHeldBalance.reset();slotSpinRound.reset();slotRevealRound.reset();
+            if(slotNativeSmoke) {
+                if(slotFixtureFrame!=11u || slotSavedCamera || slotOwnSeat() ||
+                   glm::distance(camera.position,slotFixtureWalkEye)>.005f || holdem->localStack()!=slotFixtureAfter)
+                    throw std::runtime_error("Slot fixture missed gameplay frame or did not restore walk view");
+                ++slotFixtureCompleted;
+                if(slotFixtureCompleted==2u) {
+                    std::cout<<"Native slot PASS: House/Reserve, inspected physical control rays, paytable and MAX, one real wallet settle each, CASH OUT and fresh hidden frames.\n";
+                    break;
+                }
+                ++frames;continue;
+            }
             roomHud.set("slots.prompt",slotCandidate?"E: Play slots":"",Caldera::Engine::HudAnchor::Center,0.f,130.f);
 #endif
 #ifdef POKER3D_STEAM_PLAYTEST
