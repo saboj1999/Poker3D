@@ -9,7 +9,8 @@ int main(){
     HostGate host;
     const Admission allowed{true,true,true,false}, outside{true,false,true,false}, poker{true,true,true,true};
     assert(decodeCommand(encode({1,0,Action::Sit,0})));
-    assert(!decodeCommand(encode({1,0,Action::Sit,3})));
+    assert(decodeCommand(encode({1,0,Action::Sit,3})));
+    assert(!decodeCommand(encode({1,0,Action::Sit,4})));
     assert(host.apply(1,{1,0,Action::Sit,0},outside,1000,round,w[1])==Result::Denied);
     assert(host.apply(1,{2,0,Action::Sit,0},poker,1000,round,w[1])==Result::Denied);
     assert(host.apply(1,{3,0,Action::Sit,0},allowed,1000,round,w[1])==Result::Accepted);

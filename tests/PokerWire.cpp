@@ -7,8 +7,8 @@ int main() {
     Slots invites{{11,22,33}};
     if(invites.forPeer(0)!=capacity || invites.forPeer(44)!=capacity) return 1;
     auto priorHello=hello();
-    if(static_cast<unsigned char>(hello()[3])!=0x39) return 17;
-    for(char previous : {char(0x2C), char(0x35), char(0x36), char(0x37), char(0x38)}) {
+    if(static_cast<unsigned char>(hello()[3])!=0x3A) return 17;
+    for(char previous : {char(0x2C), char(0x35), char(0x36), char(0x37), char(0x38), char(0x39)}) {
         priorHello[3]=previous;
         if(decodeHello(priorHello) || !otherProtocol(priorHello)) return 16;
     }

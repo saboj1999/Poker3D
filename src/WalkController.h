@@ -59,14 +59,15 @@ struct WalkController {
         return true;
     }
 
-    std::optional<glm::vec3> chairEgress(glm::vec3 anchor,glm::vec3 approach) const {
-        // Return to the valid approach if available. The aisle is behind
-        // every current chair (+Z); check other offsets if it is obstructed.
+    std::optional<glm::vec3> chairEgress(glm::vec3 anchor,glm::vec3 approach,bool endSeat=false) const {
+        // Return to the valid approach if available. Ordinary chairs'
+        // aisle is +Z; the roulette end stool's aisle is +X. Check
+        // offsets in the actual seat's local outward direction.
         const auto delta=glm::vec2(approach.x-anchor.x,approach.z-anchor.z);
         if(glm::dot(delta,delta)<=1.5f*1.5f && usable(approach)) return approach;
         for(const float z : {.54f,.64f,.80f,.98f})
             for(const float x : {0.f,-.34f,.34f,-.60f,.60f}) {
-                const auto candidate=anchor+glm::vec3(x,0,z);
+                const auto candidate=anchor+(endSeat?glm::vec3(z,0,-x):glm::vec3(x,0,z));
                 if(usable(candidate)) return candidate;
             }
         return {};

@@ -2,6 +2,7 @@
 #include "CasinoInteriorStairs.h"
 #include "PokerTableLayout.h"
 #include "RoulettePlacement.h"
+#include "RouletteSeatPose.h"
 #include "WalkController.h"
 #include <cassert>
 #include <iostream>
@@ -13,12 +14,12 @@ namespace C=Slots::Cabinet;
 namespace R=RoulettePlacement;
 int main(){
     std::vector<ChairCollisions::Box> chairs;
-    constexpr std::array<glm::vec3,3> roulette{{{-.82f,0,1.14f},{.08f,0,1.14f},{.98f,0,1.14f}}};
+    constexpr auto roulette=RouletteSeatPose::anchors;
     constexpr std::array<glm::vec3,4> blackjack{{{1.46863f,0,.38925f},{.58073f,0,1.14069f},{-.58073f,0,1.14069f},{-1.46863f,0,.38925f}}};
     constexpr std::array<glm::vec3,4> baccarat{{{-1.5186f,0,.70787f},{-.58342f,0,1.23449f},{.58342f,0,1.23449f},{1.5186f,0,.70787f}}};
     for(unsigned t=0;t<2;++t){
         for(auto s:PokerTableLayout::localSeats)chairs.push_back(ChairCollisions::poker(L::pokerOrigins[t]+s.anchor));
-        for(auto a:roulette)chairs.push_back(ChairCollisions::roulette(R::localToWorld(a,t)));
+        for(unsigned i=0;i<roulette.size();++i)chairs.push_back(ChairCollisions::roulette(R::localToWorld(roulette[i],t),i==RouletteSeatPose::endSeat));
         for(auto a:blackjack)chairs.push_back(ChairCollisions::poker(L::cardTableOrigin(1,t)+a));
         for(auto a:baccarat)chairs.push_back(ChairCollisions::poker(L::cardTableOrigin(0,t)+a));
     }

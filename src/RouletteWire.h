@@ -14,7 +14,7 @@ inline constexpr auto intent=static_cast<Net::Msg>(23), state=Net::Msg::Roulette
 inline constexpr std::uint8_t tableTag=1;
 inline constexpr unsigned tableCount=2;
 inline constexpr std::uint8_t noSeat=0xff;
-inline constexpr unsigned seats=3, zones=static_cast<unsigned>(Rules::rules.size());
+inline constexpr unsigned seats=static_cast<unsigned>(Rules::SeatCount), zones=static_cast<unsigned>(Rules::rules.size());
 inline constexpr auto denominations=Rules::chipAmounts;
 enum class Action:std::uint8_t { Sit,Stand,Place,Undo };
 struct Command {

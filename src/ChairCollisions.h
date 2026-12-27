@@ -19,7 +19,8 @@ struct Box {
 // Bounds measured from the supplied Caldera GLBs' baked POSITION accessors.
 // Roulette bound includes the existing 0.84 y-scale and 180-degree yaw.
 constexpr Box poker(glm::vec3 anchor) {return {anchor+glm::vec3(0,.255f,0),{.217f,.255f,.217f}};}
-constexpr Box roulette(glm::vec3 anchor) {
+constexpr Box roulette(glm::vec3 anchor,bool end=false) {
+    if(end)return {anchor+glm::vec3(.0215f,.479f,0),{.257f,.479f,.238f}};
     return {anchor+glm::vec3(0,.479f,.0215f),{.238f,.479f,.257f}};
 }
 inline bool blocks(std::span<const Box> chairs,glm::vec3 feet) {
