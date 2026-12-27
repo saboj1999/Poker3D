@@ -10,7 +10,8 @@ param(
     [switch] $InventoryOnly,
     [string] $PrivateJukeboxWav,
     [switch] $IncludeSlotsV007,
-    [switch] $IncludeCardDecksV004
+    [switch] $IncludeCardDecksV004,
+    [switch] $IncludeChipLooksV003High
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -159,6 +160,12 @@ if ($IncludeCardDecksV004) {
     $required += @($cardAssets | ForEach-Object { $_.path.Replace('/','\') })
 }
 
+if ($IncludeChipLooksV003High) {
+    . (Join-Path $PSScriptRoot 'Verify-HighChipArt.ps1')
+    $highChipArt = @(Get-VerifiedHighChipArt (Join-Path $PSScriptRoot 'ChipLooksV003HighRuntimeAssets.json') $release)
+    $playtestRuntimeNames += @($highChipArt | ForEach-Object { $_.path })
+    $required += @($highChipArt | ForEach-Object { $_.path.Replace('/','\') })
+}
 $assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
 $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach-Object {
     $relative = 'assets/' + $_.FullName.Substring($assetRoot.Length+1).Replace('\','/')
@@ -366,6 +373,21 @@ validation_layers = false
             }
         }
 
+        if ($IncludeChipLooksV003High) {
+            foreach ($row in $highChipArt) {
+                $entry = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ceq ('Poker3D/'+$row.path) })
+                if ($entry.Count -ne 1 -or $entry[0].Length -ne $row.bytes) {
+                    throw "High chip ZIP missing, duplicate or wrong size: $($row.path)"
+                }
+                $stream = $entry[0].Open()
+                try {
+                    $hasher = [Security.Cryptography.SHA256]::Create()
+                    try { $digest = [BitConverter]::ToString($hasher.ComputeHash($stream)).Replace('-','').ToLowerInvariant() }
+                    finally { $hasher.Dispose() }
+                    if ($digest -cne $row.sha256) { throw "High chip ZIP hash mismatch: $($row.path)" }
+                } finally { $stream.Dispose() }
+            }
+        }
         if (!$OfflinePreview) {
             $requiredSteam = if ($TitleMenu) {
                 @('START_HERE.txt','steam_api64.dll','steam_appid.txt','vcruntime140.dll','msvcp140.dll','licenses/assimp.txt')
