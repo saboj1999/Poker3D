@@ -44,7 +44,7 @@ int main() {
     auto invalid=statePacket;invalid.pop_back();assert(toGuest(invalid));assert(slotStates==3);
     auto unknown=Net::begin(static_cast<Net::Msg>(34));assert(!toHost(unknown)&&!toGuest(unknown));
     for(unsigned old:{0x22u,0x27u}){auto h=Net::hello();h[3]=char(old);assert(!Net::decodeHello(h)&&Net::otherProtocol(h));}
-    assert(static_cast<unsigned char>(Net::hello()[3])==0x2B);assert(Net::decodeHello(Net::hello()));assert(!Net::decodeHello(Net::hello(!Net::slotFeatureEnabled())));
+    assert(static_cast<unsigned char>(Net::hello()[3])==0x2C);assert(Net::decodeHello(Net::hello()));assert(!Net::decodeHello(Net::hello(!Net::slotFeatureEnabled())));
     assert(slotIntents==2&&slotStates==3&&chipSnapshots==2&&writes==1);
     std::cout<<"ChipLook Msg30 / slot intent32 / state33 exact coexistence: 2 cosmetic snapshots, 2 slot requests, 3 slot snapshots, 1 atomic credit, wrong directions/unknown/old build rejected PASS\n";
 }
