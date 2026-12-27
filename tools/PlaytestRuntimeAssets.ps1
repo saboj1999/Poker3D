@@ -1248,3 +1248,22 @@ $playtestRuntimeNames += @(
     'assets/textures/guest-citrus-tide-frosted-body-spec.png'
     'assets/textures/guest-citrus-tide-cap-spec.png'
 )
+
+# Exact new Main bar v004 finishes, preserving shared Reserve accessory paths.
+$playtestRuntimeNames += @(
+    'assets/models/bar-branding/main-bar-bank-A-caldera.glb'
+    'assets/textures/chud-light-tap-spec.png'
+    'assets/textures/wh-ipa-rect-spec.png'
+    'assets/textures/wh-pilsner-tap-spec.png'
+    'assets/textures/wh-light-rect-spec.png'
+    'assets/textures/red-heavy-tap-spec.png'
+    'assets/textures/prickalobe-super-tap-spec.png'
+    'assets/textures/wh-sour-rect-spec.png'
+    'assets/textures/wh-seltzer-tap-spec.png'
+    'assets/models/bar-branding/main-bar-bank-B-caldera.glb'
+    'assets/textures/wh-ipa-tap-spec.png'
+    'assets/textures/wh-wheat-rect-spec.png'
+    'assets/textures/wh-dipa-rect-spec.png'
+    'assets/textures/wh-sour-tap-spec.png'
+    'assets/models/bar-workstation/wh-bar-serving-tray-caldera.glb'
+)

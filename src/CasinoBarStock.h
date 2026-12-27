@@ -81,4 +81,17 @@ inline constexpr std::array<Display,67> curatedStock{{
     {"main-v002-display_1_4_front-05","assets/models/bottles/guest-cloudbank-display-lod-caldera.glb",{-2.47250000f,2.91420000f,-40.76000000f},{0,0,0}},
     {"main-v002-display_1_4_front-07","assets/models/bottles/guest-citrus-tide-display-lod-caldera.glb",{-2.16250000f,2.91420000f,-40.76000000f},{0,0,0}},
 }};
+// Approved independent main accessories and v004 branded bank overlays.
+inline constexpr std::array<Display,10> mainBarFinishes{{
+    {"main-bar-bank-A","assets/models/bar-branding/main-bar-bank-A-caldera.glb",{-2.25000000f,1.06600000f,-38.37500000f},{0,0,0}},
+    {"main-bar-bank-B","assets/models/bar-branding/main-bar-bank-B-caldera.glb",{2.25000000f,1.06600000f,-38.37500000f},{0,0,0}},
+    {"main_garnish","assets/models/bar-workstation/wh-bar-garnish-caddy-caldera.glb",{-4.18000000f,1.08310000f,-38.39000000f},{0,0,0}},
+    {"main_shaker","assets/models/bar-workstation/wh-bar-cocktail-shaker-caldera.glb",{-3.92500000f,1.08310000f,-38.32200000f},{0,0,0}},
+    {"main_jigger","assets/models/bar-workstation/wh-bar-double-jigger-caldera.glb",{-3.74500000f,1.08310000f,-38.32000000f},{0,0,0}},
+    {"main_towel","assets/models/bar-workstation/wh-bar-folded-bar-towel-caldera.glb",{-3.77500000f,1.08310000f,-38.46500000f},{0,0,0}},
+    {"main_caddy","assets/models/bar-workstation/wh-bar-tool-caddy-caldera.glb",{3.81000000f,1.08310000f,-38.39000000f},{0,0,0}},
+    {"main_serving","assets/models/bar-workstation/wh-bar-serving-tray-caldera.glb",{4.19000000f,1.08310000f,-38.39000000f},{0,0,0}},
+    {"main_spoon","assets/models/bar-workstation/wh-bar-bar-spoon-caldera.glb",{3.81000000f,1.09120000f,-38.34700000f},{0,0,0}},
+    {"main_strainer","assets/models/bar-workstation/wh-bar-hawthorne-strainer-caldera.glb",{3.81000000f,1.09120000f,-38.40700000f},{0,0,0}},
+}};
 }
