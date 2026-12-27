@@ -4,6 +4,7 @@
 #include "RouletteBettingPreview.h"
 #include "RoulettePlacement.h"
 #include "RouletteRound.h"
+#include "RouletteChipArt.h"
 #include "TableProps.h"
 #include <array>
 #include <optional>
@@ -33,6 +34,7 @@ class Chips {
     };
     std::optional<MeshPair> mesh_;
     std::optional<ChipLookTextures> textures_;
+    std::array<std::optional<MeshPair>,RouletteRound::chipAmounts.size()> selectorTextures_{};
     std::vector<std::array<Marker,RoulettePreview::zones.size()>> markers_=std::vector<std::array<Marker,RoulettePreview::zones.size()>>(RouletteRound::SeatCount);
     unsigned count_{};
 public:
@@ -47,6 +49,7 @@ public:
         for(unsigned peer=0;peer<stakes.size();++peer) {
             for(unsigned zone=0;zone<stakes[peer].size();++zone) {
                 const auto& stack=stakes[peer][zone];
+                if(!RouletteRound::validChipStack(stack)) throw std::runtime_error("Invalid roulette chip stack");
                 auto& marker=markers_[peer][zone];
                 const auto look=looks[peer];
                 if(stack==marker.stack && look==marker.look) continue;
@@ -76,8 +79,26 @@ public:
                             if(pair[j]==INVALID_ID) throw std::runtime_error("Roulette chip mesh unavailable");
                         }
                     }
-                    if(!textures_) textures_.emplace(engine);
-                    const auto tex=textures_->getForDenomination(look,RouletteRound::chipAmounts[code-1]);
+                    MeshPair tex{};
+                    const MeshPair* themedHigh=nullptr;
+                    if(look!=ChipLook::Standard) {
+                        if(!textures_) textures_.emplace(engine);
+                        if(code>6)
+                            themedHigh=textures_->tryHighDenomination(look,RouletteRound::chipAmounts[code-1]);
+                    }
+                    if(code<=6 && look!=ChipLook::Standard) {
+                        tex=textures_->get(look,code-1);
+                    } else if(themedHigh) {
+                        tex=*themedHigh;
+                    } else {
+                        auto& cached=selectorTextures_[code-1];
+                        if(!cached) {
+                            const auto& art=RouletteChipArt::textures[code-1];
+                            cached=MeshPair{engine.addTexture(art.face),engine.addTexture(art.side)};
+                            for(auto id:*cached) if(id==INVALID_ID) throw std::runtime_error("Roulette chip texture unavailable");
+                        }
+                        tex=*cached;
+                    }
                     for(unsigned j=0;j<objects.size();++j) {
                         auto& o=objects[j];
                         if(o) o->setTexture(tex[j]);

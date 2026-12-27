@@ -29,7 +29,7 @@ int main() {
         assert(round.open(start));
         const auto waiting=round.snapshot(start+1000);
         assert(waiting.phase==R::Phase::Waiting && waiting.remainingMs==0 && !history.append(waiting));
-        auto frame=W::makeState(2*i+1,1,waiting,round,host,balance[1],{},history.pockets());
+        auto frame=W::makeState(2*i+1,1,waiting,round,host,balance[1],{},history.pockets(),0,history.outcome());
         assert(W::decodeState(W::encode(frame))->history==history.pockets());
         auto place=cmd(i+2,W::Action::Place,waiting.roundId,W::noSeat,0);
         assert(send(place,start+1000)==W::Result::Accepted);
@@ -40,23 +40,23 @@ int main() {
         const auto result=round.snapshot(start+1000+R::BettingMs);
         assert(history.append(result) && !history.append(result) && !round.settle(landed[i],balance));
         assert(history.pockets()[0]==result.pocket);
-        const auto won=W::makeState(2*i+2,1,result,round,host,balance[1],{},history.pockets());
+        const auto won=W::makeState(2*i+2,1,result,round,host,balance[1],{},history.pockets(),0,history.outcome());
         const auto packet=W::encode(won);
         W::Replica late;
         assert(late.accept(packet,1) && !late.accept(packet,2));
-        assert(late.current()->history==history.pockets());
+        assert(late.current()->history==history.pockets() && late.current()->outcome.round==history.outcome().round && late.current()->outcome.pocket==history.outcome().pocket);
         assert(round.resetResult());
     }
     constexpr H::Pockets expected{37,0,8,33,2,21,9,4};
     assert(history.pockets()==expected);
     auto next=round.snapshot(250000);
     assert(next.phase==R::Phase::Idle);
-    auto idle=W::makeState(999,3,next,round,host,balance[3],{},history.pockets());
+    auto idle=W::makeState(999,3,next,round,host,balance[3],{},history.pockets(),0,history.outcome());
     W::Replica lateIdle;
-    assert(lateIdle.accept(W::encode(idle),3) && lateIdle.current()->history==expected);
+    assert(lateIdle.accept(W::encode(idle),3) && lateIdle.current()->history==expected && lateIdle.current()->outcome.round==history.outcome().round && lateIdle.current()->outcome.pocket==history.outcome().pocket);
     idle.history[1]=R::noPocket;
     assert(W::encode(idle).empty()); // rejects a gap in the replicated list
-    auto legacy=W::encode(W::makeState(999,3,next,round,host,balance[3],{},history.pockets()));
+    auto legacy=W::encode(W::makeState(999,3,next,round,host,balance[3],{},history.pockets(),0,history.outcome()));
     legacy[3]=0x12;
     assert(!W::decodeState(legacy));
     std::cout<<"ROULETTE_HISTORY_PASS: ten settlements, newest eight (00 then 0), no duplicates, late join ready during Result or Idle.\n";

@@ -13,7 +13,7 @@
 
 namespace Poker3D::Net {
 constexpr unsigned capacity = 4;
-constexpr std::string_view magic("P3D\x34",4);
+constexpr std::string_view magic("P3D\x36",4);
 enum class Msg : std::uint8_t { Assign=1, Pose=2, Snapshot=3, SeatRequest=4, SeatSnapshot=5, Hello=8, RouletteState=24 };
 // Signed [-127,127] axes relative to the seated torso. -128 is reserved.
 struct SeatLook { std::int8_t yaw{},pitch{}; };
@@ -137,7 +137,7 @@ inline bool decodeRoom(std::string_view s,Room& r) {
     }
     r=out; return true;
 }
-inline constexpr std::size_t maxRouletteStatePacket=1536;
+inline constexpr std::size_t maxRouletteStatePacket=1724;
 inline bool isExtendedTableState(std::string_view payload) {
     return payload.size()<=maxRouletteStatePacket && type(payload,Msg::RouletteState);
 }

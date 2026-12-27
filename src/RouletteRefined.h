@@ -1,5 +1,8 @@
 #pragma once
 #include "NeutralHud.h"
+#include "RouletteSelectorLayout.h"
+#include "RouletteControlLayout.h"
+#include "RouletteOutcomeLayout.h"
 #include <array>
 #include <optional>
 
@@ -7,38 +10,22 @@ namespace Poker3D::RouletteHud {
 struct Rect { float x{},y{},w{},h{}; };
 struct Layout {
     float s{};
-    Rect status,wallet,controls,detail;
+    Rect status,wallet,controls;
     static Layout make(int w,int h,float barWidth=900.f) {
         const float s=std::max(0.f,std::min(h/900.f,w/1100.f));
         return {s,{28*s,44*s,300*s,114*s},{w-312*s,44*s,284*s,132*s},
-            {(w-barWidth*s)*.5f,h-152*s,barWidth*s,60*s},
-            {(w-270*s)*.5f,h-190*s,270*s,28*s}};
+            {(w-barWidth*s)*.5f,h-152*s,barWidth*s,60*s}};
     }
 };
-struct Action { std::string_view key,label;float keyWidth{},width{}; };
-struct Actions { std::array<Action,5> entries{};unsigned count{};float width{}; };
-constexpr Actions actions(bool menu,bool wheel,bool inventory,bool result,bool online) {
-    if(inventory) return {};
-    Actions a{};
-    a.width=52.f;
-    const auto add=[&](Action v) {a.entries[a.count++]=v;a.width+=v.width;};
-    if(menu && !wheel) {
-        a.width+=128.f;
-        add({"Up/Down","Value",86,172});add({"Click","Add",62,131});
-        add({"Backspace","Undo",112,202});add({"B / Esc","Exit",78,157});
-    } else if(menu) add({"B / Esc","Exit",78,154});
-    else {
-        add({"B",wheel?"Watch wheel":"Play roulette",36,186});
-        add({"E","Stand",30,110});
-    }
-    if(result && !online) add({"N","Next",30,92});
-    return a;
-}
 struct State {
     std::string phase,detail;
     unsigned stake{},chip{};
     bool menu{},wheel{},inventory{},result{},online{};
     std::array<std::optional<long long>,3> balances{};
+    bool betsOpen{},pending{};
+    std::optional<unsigned> spendable;
+    RouletteOutcome::Last lastResult{};
+    unsigned lastPocket=RouletteRound::noPocket,viewer{},publicTable{};
     bool operator==(const State&) const = default;
 };
 inline std::string currency(std::optional<long long> value) {
@@ -53,7 +40,9 @@ class View {
     Caldera::Engine::Engine& engine_;
 #ifdef POKER3D_SCREEN_SPRITES
     std::uint32_t atlas_{INVALID_ID},glyphs_{INVALID_ID},skin_{INVALID_ID};
+    std::array<std::uint32_t,9> chips_{};
     unsigned count_{};
+    bool public_{};
     int w_{},h_{};
     State last_{};
     static std::string id(unsigned i) { return "roulette.refined."+std::to_string(i); }
@@ -87,33 +76,106 @@ class View {
             x+=DecoHudArt::advance(c)*s;
         }
     }
+    void centeredText(std::string_view str,float cx,float cy,float size,unsigned tone,float maxWidth) {
+        const auto width=std::min(textWidth(str,size),maxWidth);
+        text(str,cx-width*.5f,cy,size,tone,maxWidth);
+    }
+    void keycap(std::string_view key,float x,float cy,float width,float s) {
+        if(key.empty())return;
+        // A second darker lower edge reads as a physical key; the glyph
+        // group itself is centered within the top face, not the shadow.
+        panel({x,cy-capHeight*.5f*s+2*s,width*s,capHeight*s},s,0);
+        panel({x,cy-capHeight*.5f*s,width*s,capHeight*s},s,1);
+        centeredText(key,x+width*.5f*s,cy,keyFont*s,2,(width-10.f)*s);
+    }
+    void drawOutcome(const State& v) {
+        // Keep the last *settled* result visible while the next round opens.
+        // Exact net/returned columns use the authoritative host aggregate,
+        // never the bounded physical chip sprites.
+        const bool compact=std::min(h_/900.f,w_/1100.f)<.95f;
+        const auto rows=resultRows(v.lastResult,v.viewer,compact);
+        const auto resultPanel=OutcomeLayout::make(w_,h_,rows.count);
+        if(resultPanel.s>0) {
+            const float rs=resultPanel.s,x=resultPanel.x,y=resultPanel.y;
+            panel({x,y,resultPanel.w,resultPanel.h},rs);
+            centeredText((v.publicTable?"R"+std::to_string(v.publicTable)+" / ":"")+"LAST RESULT: "+RouletteOutcome::pocketText(v.lastPocket),
+                x+resultPanel.w*.5f,y+15*rs,16*rs,2,306*rs);
+            if(!rows.count)centeredText(v.lastPocket>37?"Awaiting first settlement":v.lastResult.round?"No winning bets":"Player results unavailable",
+                x+resultPanel.w*.5f,y+35*rs,13*rs,1,306*rs);
+            else {
+                text(rows.winners?"WINNERS":"NO WINNERS",x+12*rs,y+35*rs,12*rs,1,105*rs);
+                text("NET",x+218*rs,y+35*rs,12*rs,1,92*rs,true);
+                text("RETURNED",x+318*rs,y+35*rs,12*rs,1,94*rs,true);
+                for(unsigned i=0;i<rows.count;++i) {
+                    const auto& row=rows.rows[i];
+                    const float ry=y+(55+20*i)*rs;
+                    if(i==rows.winners && rows.winners) {
+                        // Subtle separation for the viewer-only loss/no-bet row.
+                        panel({x+12*rs,ry-11*rs,306*rs,1*rs},rs,1);
+                    }
+                    text(row.player,x+12*rs,ry,14*rs,i<rows.winners?0u:1u,105*rs);
+                    text(row.net,x+218*rs,ry,14*rs,row.hasBet&&v.lastResult.players[row.peer].net()>0?2u:0u,92*rs,true);
+                    text(row.returned,x+318*rs,ry,14*rs,0,94*rs,true);
+                }
+            }
+        }
+    }
 #endif
 public:
-    explicit View(Caldera::Engine::Engine& engine):engine_(engine) {
+    explicit View(Caldera::Engine::Engine& engine,bool loadSelectorArt=true):engine_(engine) {
 #ifdef POKER3D_SCREEN_SPRITES
         atlas_=engine_.addTexture(DecoHudArt::atlas);
         glyphs_=engine_.addTexture(DecoHudArt::glyphAtlas);
         skin_=engine_.addTexture("hud-inventory-reference.png");
+        chips_.fill(INVALID_ID);
+        if(loadSelectorArt) for(unsigned i=0;i<chips_.size();++i) chips_[i]=engine_.addTexture(RouletteSelector::icons[i]);
 #endif
     }
     void clear() {
 #ifdef POKER3D_SCREEN_SPRITES
         for(unsigned i=0;i<count_;++i)engine_.screenSprites().remove(id(i));
-        count_=0;
+        count_=0;public_=false;
+#endif
+    }
+    void clearPublic() {
+#ifdef POKER3D_SCREEN_SPRITES
+        if(public_)clear();
+#endif
+    }
+    bool drawPublic(const HudViewport& vp,const RouletteOutcome::Last& last,unsigned pocket,unsigned table) {
+#ifdef POKER3D_SCREEN_SPRITES
+        if(!vp.valid() || !selectorReady() || pocket>37){clearPublic();return false;}
+        State v{};v.lastResult=last;v.lastPocket=pocket;v.viewer=RouletteRound::SeatCount;v.publicTable=table;
+        if(public_&&count_&&vp.width==w_&&vp.height==h_&&last_==v)return true;
+        w_=vp.width;h_=vp.height;last_=v;
+        const auto before=count_;count_=0;public_=true;
+        drawOutcome(v);
+        for(unsigned i=count_;i<before;++i)engine_.screenSprites().remove(id(i));
+        return true;
+#else
+        (void)vp;(void)last;(void)pocket;(void)table;return false;
+#endif
+    }
+    bool selectorReady() const {
+#ifdef POKER3D_SCREEN_SPRITES
+        return glyphs_!=INVALID_ID && skin_!=INVALID_ID && atlas_!=INVALID_ID;
+#else
+        return false;
 #endif
     }
     bool draw(const HudViewport& vp,const State& v) {
 #ifdef POKER3D_SCREEN_SPRITES
         if(!vp.valid() || atlas_==INVALID_ID || glyphs_==INVALID_ID || skin_==INVALID_ID) {clear();return false;}
         if(v.inventory) {clear();return true;}
-        if(count_ && vp.width==w_ && vp.height==h_ && last_==v)return true;
-        w_=vp.width;h_=vp.height;last_=v;
+        if(!public_ && count_ && vp.width==w_ && vp.height==h_ && last_==v)return true;
+        w_=vp.width;h_=vp.height;last_=v;public_=false;
         const auto before=count_;count_=0;
-        const auto a=actions(v.menu,v.wheel,v.inventory,v.result,v.online);
-        const auto l=Layout::make(w_,h_,a.width);
+        const auto controls=controlDisplay(w_,h_,v.menu,v.wheel,v.inventory,v.result,v.online);
+        const auto& a=controls.a;
+        const auto l=Layout::make(w_,h_);
         const float s=l.s;
         panel(l.status,s);
-        text("AMERICAN ROULETTE",l.status.x+23*s,l.status.y+25*s,15*s,1,252*s);
+        text(v.detail.empty()?"AMERICAN ROULETTE":v.detail,l.status.x+23*s,l.status.y+25*s,15*s,1,252*s);
         text("On felt "+currency(v.stake),l.status.x+23*s,l.status.y+55*s,25*s,0,252*s);
         text(v.phase,l.status.x+23*s,l.status.y+87*s,15*s,2,252*s);
         panel(l.wallet,s);
@@ -126,25 +188,39 @@ public:
             text(label[i],l.wallet.x+50*s,y,17*s,1,94*s);
             text(currency(v.balances[i]),l.wallet.x+l.wallet.w-22*s,y,20*s,i==1?2u:0u,86*s,true);
         }
-        if(a.count) {
-            panel(l.controls,s);
-            const float cy=l.controls.y+l.controls.h*.5f;
-            auto x=l.controls.x+26*s;
+        drawOutcome(v);
+        if(a.count && controls.scale>0.f) {
+            const float cs=controls.scale;
+            panel({controls.x,controls.y,controls.w,controls.h},cs);
+            const float cy=controls.y+controls.h*.5f;
+            auto x=controls.x+a.padding*cs;
             if(v.menu && !v.wheel) {
-                text("Chip "+currency(v.chip),x,cy,20*s,2,104*s);
-                x+=128*s;
-                if(!v.detail.empty()) {
-                    panel(l.detail,s);
-                    text(v.detail,l.detail.x+16*s,l.detail.y+14*s,15*s,0,238*s);
-                }
+                auto value=currency(v.chip);
+                if(a.compact && v.chip>=1000 && v.chip%1000==0) value=std::to_string(v.chip/1000)+"K";
+                text("Chip "+value,x,cy,18*cs,2,(a.selected-10.f)*cs);
+                x+=a.selected*cs;
             }
             for(unsigned i=0;i<a.count;++i) {
                 const auto& item=a.entries[i];
-                panel({x,cy-14*s,item.keyWidth*s,28*s},s,1);
-                const auto center=x+item.keyWidth*s*.5f;
-                text(item.key,center-std::min(textWidth(item.key,14*s),(item.keyWidth-16.f)*s)*.5f,cy,14*s,2,(item.keyWidth-16.f)*s);
-                text(item.label,x+(item.keyWidth+15)*s,cy,16*s,0,(item.width-item.keyWidth-24.f)*s);
-                x+=item.width*s;
+                keycap(item.key,x,cy,item.keyWidth,cs);
+                keycap(item.key2,x+(item.keyWidth+keyGap)*cs,cy,item.key2Width,cs);
+                text(item.label,x+item.labelStart()*cs,cy,labelFont*cs,0,item.labelWidth()*cs);
+                x+=item.width*cs;
+            }
+        }
+        if(v.menu && !v.wheel) {
+            const auto selector=RouletteSelector::Layout::make(w_,h_);
+            panel({selector.band.x,selector.band.y,selector.band.w,selector.band.h},s);
+            for(unsigned i=0;i<selector.cells.size();++i) {
+                const auto c=selector.cells[i];
+                const auto status=RouletteSelector::status(i,v.betsOpen,v.pending,v.spendable);
+                const bool selected=RouletteRound::chipAmounts[i]==v.chip;
+                panel({c.x,c.y,c.w,c.h},s,selected?1u:0u);
+                if(chips_[i]!=INVALID_ID)
+                    emit(chips_[i],{c.x+32*s,c.y+3*s,36*s,36*s},{0,0,1,1});
+                const auto label=RouletteSelector::labels[i];
+                centeredText(label,c.x+c.w*.5f,c.y+48*s,15*s,status.empty()?(selected?2u:0u):1u,90*s);
+                if(!status.empty()) centeredText(status,c.x+c.w*.5f,c.y+63*s,10*s,1,92*s);
             }
         }
         for(unsigned i=count_;i<before;++i)engine_.screenSprites().remove(id(i));

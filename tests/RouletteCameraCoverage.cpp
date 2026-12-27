@@ -3,6 +3,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 #include "RouletteCinematic.h"
 #include "RouletteBettingPreview.h"
+#include "RouletteSelectorLayout.h"
 
 int main() {
     namespace C=Poker3D::RouletteCinematic;
@@ -16,7 +17,7 @@ int main() {
     for(unsigned table=0;table<2;++table)
     for(const auto size: {glm::ivec4(1280,720,1280,720),glm::ivec4(960,640,960,640),
                          glm::ivec4(720,960,720,960),glm::ivec4(480,640,960,1280),
-                         glm::ivec4(1920,1080,3840,2160),glm::ivec4(3440,1440,3440,1440),
+                         glm::ivec4(1920,1080,3840,2160),glm::ivec4(640,480,640,480),glm::ivec4(3440,1440,3440,1440),
                          glm::ivec4(576,1024,864,1536),glm::ivec4(540,1080,1080,2160)}) {
         const auto pose=view.compose(seat,R::localToWorld({.41f,3.05f,0},table),
                                      R::localToWorld(R::wheelMount,table),float(size.z)/size.w);
@@ -37,10 +38,15 @@ int main() {
             assert(std::abs(ndc.x)<.90f && std::abs(ndc.y)<.90f);
             return (ndc+1.f)*glm::vec2(size.x,size.y)*.5f;
         };
+        const auto selector=Poker3D::RouletteSelector::Layout::make(size.z,size.w);
+        assert(selector.band.y+selector.band.h<=size.w-152*selector.s);
         for(unsigned z=0;z<P::zones.size();++z) {
             const auto& zone=P::zones[z];
             for(unsigned v=0;v<zone.count;++v) {
-                project(zone.polygon[v]);
+                const auto corner=project(zone.polygon[v]);
+                const auto fb=corner*glm::vec2(float(size.z)/size.x,float(size.w)/size.y);
+                assert(fb.y<selector.band.y); // full felt, not just centers, above selector
+                assert(!selector.band.contains(fb.x,fb.y));
                 const auto nearEdge=glm::mix(zone.center,zone.polygon[v],.95f);
                 assert(P::pick(project(nearEdge),{size.x,size.y},{size.z,size.w},
                     pose.position,forward,right,up,pose.fov,table)==int(z));

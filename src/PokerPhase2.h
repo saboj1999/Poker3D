@@ -12,7 +12,7 @@
 #include <string_view>
 
 namespace Poker3D::Phase2 {
-constexpr int capacity=Holdem::seatCount, noPeer=-1, initialStack=1000, maxChips=1000000;
+constexpr int capacity=Holdem::seatCount, noPeer=-1, initialStack=1000, maxChips=sharedChipLimit;
 inline constexpr unsigned startDelaySeconds=15, fullRoomDelaySeconds=5;
 constexpr auto actionMsg=static_cast<Net::Msg>(6), snapshotMsg=static_cast<Net::Msg>(7);
 struct ActionRequest { std::uint32_t revision{}; Action action{}; int raiseTo{}; };
@@ -93,6 +93,7 @@ public:
     explicit HostTable(RoomBankroll& shared) : shared_(&shared) {}
     bool participates(int peer) const {return validPeer(peer) && active() && handConnection_[peer];}
     bool active() const { return game_.inHand(); }
+    void suspendAutoStart() { if(!active()) cancelCountdown(); }
     const Holdem& completedGame() const { return game_; }
 
     // Each slot is authenticated by the transport. Call peerDisconnected before
@@ -211,7 +212,13 @@ public:
     }
     // Update how much a dealt player can still put into this hand. The room
     // books the actual wallet delta separately after this check succeeds.
+    bool canApplyExternalStackChange(int peer,int chips) const {
+        if(!participates(peer)) return true;
+        const auto& player=game_.players[handSeat_[peer]];
+        return chips>0 || chips==ledger().chips[peer] || player.folded || !player.stack;
+    }
     bool applyExternalStackChange(int peer,int chips) {
+        if(!canApplyExternalStackChange(peer,chips)) return false;
         if(!participates(peer)) return true;
         auto& player=game_.players[handSeat_[peer]];
         if(player.folded || player.stack==0) return true; // never re-enter a hand or revoke an all-in

@@ -56,7 +56,7 @@ struct Bets {
     unsigned size=0,total=0,pick=0;
     bool place(int index,unsigned available) {
         if(index<0 || static_cast<unsigned>(index)>=zones.size() || size>=history.size() ||
-            total>available || denominations[pick]>available-total) return false;
+            pick>=denominations.size() || total>available || denominations[pick]>available-total) return false;
         const auto i=static_cast<unsigned>(index), n=denominations[pick];
         totals[i]+=n;++counts[i];total+=n;history[size++]={i,n};return true;
     }
@@ -67,7 +67,7 @@ struct Bets {
     }
     void cycle(int change) {
         auto n=static_cast<int>(denominations.size());
-        pick=static_cast<unsigned>((static_cast<int>(pick)+n+change)%n);
+        pick=static_cast<unsigned>((static_cast<int>(pick%denominations.size())+n+change%n)%n);
     }
 };
 }

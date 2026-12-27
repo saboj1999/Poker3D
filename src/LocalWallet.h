@@ -12,11 +12,13 @@ enum class ExchangeResult {
 };
 
 inline constexpr int cashierLotCount=100;
+// Existing shared chip domain, also used by Phase2 and cashier wire codecs.
+inline constexpr int sharedChipLimit=1000000;
 
 struct CashierRules {
     // One configurable and reversible rate, expressed as whole units per lot.
     int moneyPerLot = 1, chipsPerLot = 1;
-    int maxBalance = 1000000;
+    int maxBalance = sharedChipLimit;
 };
 
 struct CashierRequest {

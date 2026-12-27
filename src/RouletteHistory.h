@@ -1,5 +1,6 @@
 #pragma once
 #include "RouletteRound.h"
+#include "RouletteOutcome.h"
 #include <algorithm>
 #include <array>
 #include <string>
@@ -27,11 +28,20 @@ inline std::string label(std::uint8_t p) {
 class History {
     Pockets newest_=empty;
     std::uint64_t lastRound_{};
+    RouletteOutcome::Last outcome_{};
 public:
     const Pockets& pockets() const noexcept { return newest_; }
-    bool append(const RouletteRound::Snapshot& result) noexcept {
+    const RouletteOutcome::Last& outcome() const noexcept {return outcome_;}
+    void forgetPeer(unsigned peer) noexcept {
+        if(peer<outcome_.players.size())outcome_.players[peer]={};
+    }
+    bool append(const RouletteRound::Snapshot& result,
+                std::array<bool,RouletteRound::SeatCount> eligible={true,true,true,true}) noexcept {
         if(result.phase!=RouletteRound::Phase::Result || result.roundId<=lastRound_ || result.pocket>37)
             return false;
+        const auto settled=RouletteOutcome::fromSettlement(result,eligible);
+        if(!settled.round)return false;
+        outcome_=settled;
         std::move_backward(newest_.begin(),newest_.end()-1,newest_.end());
         newest_[0]=result.pocket;
         lastRound_=result.roundId;

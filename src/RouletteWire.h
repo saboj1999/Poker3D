@@ -26,8 +26,8 @@ struct Command {
 inline Command command(std::uint32_t sequence,std::uint64_t activeRound,Action action,
                        unsigned seat=noSeat,unsigned zone=noSeat,unsigned chip=0,unsigned table=0) {
     const bool betting=action==Action::Place || action==Action::Undo;
-    return {sequence,betting?activeRound:0,action,static_cast<std::uint8_t>(seat),
-            static_cast<std::uint8_t>(zone),static_cast<std::uint8_t>(chip),static_cast<std::uint8_t>(table<tableCount?table:tableCount)};
+    return {sequence,betting?activeRound:0,action,static_cast<std::uint8_t>(seat<=255?seat:254),
+            static_cast<std::uint8_t>(zone<=255?zone:254),static_cast<std::uint8_t>(chip<denominations.size()?chip:denominations.size()),static_cast<std::uint8_t>(table<tableCount?table:tableCount)};
 }
 // Client selection is a convenience only. The host checks occupancy and range again.
 inline std::uint8_t nearestAvailable(const std::array<float,seats>& squaredDistances,
@@ -80,6 +80,7 @@ inline constexpr Seats noSeats{noSeat,noSeat,noSeat,noSeat};
 struct WheelFrame { float x{},y{},z{},yaw{}; };
 struct State {
     RouletteHistory::Pockets history=RouletteHistory::empty;
+    RouletteOutcome::Last outcome{};
     std::uint64_t serial{},round{},revision{};
     std::uint32_t acknowledged{};
     std::uint16_t ms{};
@@ -97,11 +98,12 @@ struct State {
     }
     unsigned shownChips(unsigned zone,unsigned peer) const { return Rules::chipLayers(shownStack(zone,peer)); }
 };
-inline constexpr unsigned statePayload=1+8*3+4+2+3+Net::capacity+4*4+4*4+4*zones+RouletteHistory::limit+1;
+inline constexpr unsigned statePayload=1+8*3+4+2+3+Net::capacity+4*4+4*4+4*zones+RouletteHistory::limit+8+8*Net::capacity+1;
 static_assert(zones*Net::capacity<=255);
 // Two header bytes and at most one padding byte per occupied stack,
-// plus three bits per accepted action across all players.
+// plus four bits per accepted action across all players.
 static_assert(statePayload+3*zones*Net::capacity+Rules::stackBytes(Rules::MaxActions*Net::capacity)+5<=Net::maxRouletteStatePacket);
+inline constexpr unsigned maxStatePacket=Net::maxRouletteStatePacket;
 inline bool valid(const State& x){
     if(x.table>=tableCount || !x.serial || x.recipient>=Net::capacity || x.ms>Rules::BettingMs ||
        x.wheel.x < -1.f || x.wheel.x > 1.f ||
@@ -109,7 +111,11 @@ inline bool valid(const State& x){
        x.wheel.y < -.5f || x.wheel.y > 1.f ||
        !std::isfinite(x.wheel.x)||!std::isfinite(x.wheel.y)||!std::isfinite(x.wheel.z)||
        !std::isfinite(x.wheel.yaw)||std::abs(x.wheel.yaw)>6.29f)return false;
-    if(!RouletteHistory::valid(x.history)) return false;
+    if(!RouletteHistory::valid(x.history) || !RouletteOutcome::valid(x.outcome) ||
+       (x.outcome.round && (x.outcome.round>x.round || x.outcome.pocket!=x.history[0] ||
+           (x.phase==Rules::Phase::Result && (x.outcome.round!=x.round || x.outcome.pocket!=x.pocket)) ||
+           ((x.phase==Rules::Phase::Waiting || x.phase==Rules::Phase::Betting || x.phase==Rules::Phase::Spinning) &&
+               x.outcome.round>=x.round))))return false;
     if(x.phase>Rules::Phase::Waiting || (x.phase!=Rules::Phase::Idle && (!x.round || !x.revision)) ||
        (x.phase!=Rules::Phase::Betting && x.ms) ||
        (x.phase==Rules::Phase::Result ? x.pocket>37 : x.pocket!=Rules::noPocket) ||
@@ -126,8 +132,16 @@ inline bool valid(const State& x){
         layers[peer]+=Rules::chipLayers(zone[peer]);
         if(layers[peer]>Rules::MaxActions) return false;
     }
+    for(unsigned p=0;p<x.outcome.players.size();++p)
+        if(p!=x.recipient && x.outcome.players[p].stake && x.outcome.players[p].net()<=0)return false;
     std::uint64_t sum=0;for(auto n:x.own)sum+=n;
-    return sum<=std::numeric_limits<std::uint32_t>::max();
+    // Observe an inherited signed-int wallet without silently dropping its
+    // authoritative seat/intent acknowledgement. New wagers and awards are
+    // still strictly bounded by the shared 1M chip representation domain.
+    return x.wallet.chips<=static_cast<std::uint32_t>((std::numeric_limits<int>::max)()) &&
+        x.award.chips<=Rules::chipLimit &&
+        x.wallet.tickets<=Rules::ticketLimit && x.award.tickets<=Rules::ticketLimit &&
+        sum<=Rules::chipLimit;
 }
 inline std::string encode(const State& x){
     if(!valid(x))return {};
@@ -139,6 +153,8 @@ inline std::string encode(const State& x){
     for(auto n:{x.wallet.chips,x.wallet.tickets,x.award.chips,x.award.tickets})put(s,n,4);
     for(auto n:x.own)put(s,n,4);
     for(auto n:x.history)put(s,n,1);
+    put(s,x.outcome.round,8);
+    for(const auto& p:x.outcome.players){put(s,p.stake,4);put(s,p.gross,4);}
     unsigned count=0;
     for(const auto& zone:x.pile)for(const auto& stack:zone)if(stack.size)++count;
     put(s,count,1);
@@ -164,6 +180,9 @@ inline std::optional<State> decodeState(std::string_view s){
     x.award={static_cast<std::uint32_t>(take(s,4)),static_cast<std::uint32_t>(take(s,4))};
     for(auto& n:x.own)n=static_cast<std::uint32_t>(take(s,4));
     for(auto& n:x.history)n=static_cast<std::uint8_t>(take(s,1));
+    x.outcome.round=take(s,8);
+    if(x.outcome.round)x.outcome.pocket=x.history[0];
+    for(auto& p:x.outcome.players){p.stake=static_cast<std::uint32_t>(take(s,4));p.gross=static_cast<std::uint32_t>(take(s,4));}
     const auto count=take(s,1);
     if(count>zones*Net::capacity)return {};
     for(unsigned i=0;i<count;++i) {
@@ -210,11 +229,11 @@ public:
     void disconnect(unsigned peer,const Rules::Snapshot& round){
         if(peer>=Net::capacity)return;
         advance(round);
-        if((round.phase==Rules::Phase::Betting||round.phase==Rules::Phase::Spinning)&&round.staked[peer])
+        if((round.phase==Rules::Phase::Betting||round.phase==Rules::Phase::Spinning||round.phase==Rules::Phase::Result)&&round.staked[peer])
             retired_[peer]=true;
         occupied_[peer]=noSeat;seq_[peer]=0;
     }
-    Result apply(unsigned peer,Command cmd,Admission a,Rules::ClockMs now,Rules::Table& table,Rules::Wallet& wallet){
+    Result apply(unsigned peer,Command cmd,Admission a,Rules::ClockMs now,Rules::Table& table,Rules::Wallet& wallet,Rules::Exposure other={}){
         if(peer>=Net::capacity||!a.connected||!valid(cmd)||cmd.seq<=seq_[peer]||
            cmd.seq-seq_[peer]!=1)return Result::Ignored;
         seq_[peer]=cmd.seq;const auto round=table.snapshot(now);advance(round);
@@ -230,7 +249,7 @@ public:
         }
         if(!seated(peer)||!a.atRequestedSeat||round.roundId!=cmd.round||(round.phase!=Rules::Phase::Betting && !(cmd.action==Action::Place && round.phase==Rules::Phase::Waiting)))
             return Result::Denied;
-        const bool done=cmd.action==Action::Place? table.place(now,peer,cmd.zone,denominations[cmd.chip],wallet)
+        const bool done=cmd.action==Action::Place? table.place(now,peer,cmd.zone,denominations[cmd.chip],wallet,other)
             : table.undo(now,peer,wallet);
         return done?Result::Accepted:Result::Denied;
     }
@@ -244,6 +263,21 @@ bool canSitAtRoulette(const Stations& stations,unsigned peer,unsigned target) {
         if(t!=target && stations[t].gate.seated(peer)) return false;
     return true;
 }
+template<class Stations>
+Rules::Exposure otherExposure(const Stations& stations,unsigned peer,unsigned target) {
+    Rules::Exposure e{};
+    for(unsigned t=0;t<stations.size();++t)
+        if(t!=target && stations[t].gate.creditAllowed(peer)) e+=stations[t].round.exposure(peer);
+    return e;
+}
+inline Rules::Exposure exposure(const State& state) {
+    Rules::Exposure e{};
+    if(state.phase!=Rules::Phase::Betting && state.phase!=Rules::Phase::Spinning) return e;
+    for(unsigned z=0;z<zones;++z)
+        e.chips+=std::uint64_t(state.own[z])*(unsigned(Rules::rules[z].netOdds)+1u);
+    if(e.chips) e.tickets=3;
+    return e;
+}
 // Existing poker/cashier admission remains separate from roulette chair claims.
 template<class Stations>
 bool availableForOtherGame(const Stations& stations,unsigned peer,Rules::ClockMs now,unsigned skip=tableCount) {
@@ -253,12 +287,17 @@ bool availableForOtherGame(const Stations& stations,unsigned peer,Rules::ClockMs
 }
 inline State makeState(std::uint64_t serial,unsigned peer,Rules::Snapshot snapshot,const Rules::Table& table,
                        const HostGate& gate,Rules::Wallet wallet,WheelFrame wheel,
-                       RouletteHistory::Pockets history=RouletteHistory::empty,unsigned tableId=0) {
+                       RouletteHistory::Pockets history=RouletteHistory::empty,unsigned tableId=0,
+                       RouletteOutcome::Last outcome={}) {
     State x;x.table=static_cast<std::uint8_t>(tableId<tableCount?tableId:tableCount);
     x.serial=serial;x.round=snapshot.roundId;x.revision=snapshot.revision;x.phase=snapshot.phase;
     x.ms=static_cast<std::uint16_t>(snapshot.remainingMs);x.pocket=snapshot.pocket;
     x.recipient=static_cast<std::uint8_t>(peer);x.acknowledged=gate.acknowledged(peer);
-    x.seat=gate.occupied();x.wheel=wheel;x.wallet=wallet;x.history=history;
+    x.seat=gate.occupied();x.wheel=wheel;x.wallet=wallet;x.history=history;x.outcome=outcome;
+    // Only positive-net winners are public. Losing, break-even and mixed
+    // paying-but-negative outcomes belong solely to their owner; no wallet.
+    for(unsigned p=0;p<x.outcome.players.size();++p)
+        if(p!=peer && x.outcome.players[p].net()<=0)x.outcome.players[p]={};
     if(peer>=Net::capacity) return x;
     if(gate.creditAllowed(peer)) x.award=snapshot.awards[peer];
     for(unsigned zone=0;zone<zones;++zone) {

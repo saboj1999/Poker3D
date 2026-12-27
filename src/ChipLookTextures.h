@@ -73,6 +73,15 @@ public:
         if(!ready(look)) {look=ChipLook::Standard;ready(look);}
         return ids_[static_cast<unsigned>(look)][std::min(ascendingColor,5u)];
     }
+    // Roulette can fall back to its explicit approved denomination art rather
+    // than representing a missing optional high family with a lower chip.
+    const Pair* tryHighDenomination(ChipLook look,unsigned amount) {
+        if(look==ChipLook::Standard || !ChipLooks::valid(look) || !ready(look)) return nullptr;
+        const auto at=std::find(denominations.begin()+6,denominations.end(),amount);
+        if(at==denominations.end()) return nullptr;
+        const auto high=static_cast<unsigned>(at-denominations.begin()-6);
+        return readyHigh(look,high)?&highIds_[static_cast<unsigned>(look)][high]:nullptr;
+    }
     // Actual validated denomination only. This does not create new wager
     // values or alter the authoritative stack, wallet, or protocol.
     const Pair& getForDenomination(ChipLook look,unsigned amount) {

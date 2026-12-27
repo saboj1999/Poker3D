@@ -12,14 +12,14 @@ int main() {
         R::Table table;
         W::HostGate gate;
         std::array<R::Wallet,R::SeatCount> wallet;
-        wallet.fill({50000,0});
+        wallet.fill({100000,0});
         Poker3D::RoulettePreview::Bets preview;
         assert(table.open(0));
         for(unsigned peer=0;peer<R::SeatCount;++peer) {
             for(unsigned i=0;i<R::MaxActions;++i) {
-                const auto it=(i+peer+id)%R::chipAmounts.size();
+                const auto it=i<9?(i+peer+id)%9:(i+peer+id)%6;
                 assert(table.place(1,peer,zone,R::chipAmounts[it],wallet[peer]));
-                if(peer==0) {preview.pick=static_cast<unsigned>(it);assert(preview.place(zone,50000));}
+                if(peer==0) {preview.pick=static_cast<unsigned>(it);assert(preview.place(zone,100000));}
             }
             assert(!table.place(1,peer,zone,1,wallet[peer]));
         }
@@ -33,7 +33,7 @@ int main() {
         for(unsigned peer=0;peer<R::SeatCount;++peer) {
             const auto stack=guest.current()->shownStack(zone,peer);
             assert(R::chipLayers(stack)==R::MaxActions);
-            for(unsigned i=0;i<R::MaxActions;++i) assert(R::chipAt(stack,i)==1+(i+peer+id)%R::chipAmounts.size());
+            for(unsigned i=0;i<R::MaxActions;++i) assert(R::chipAt(stack,i)==1+(i<9?(i+peer+id)%9:(i+peer+id)%6));
         }
         assert(table.undo(2,0,wallet[0]) && preview.undo());
         const auto after=W::makeState(2,1,table.snapshot(2),table,gate,wallet[1],{},Poker3D::RouletteHistory::empty,id);
@@ -41,7 +41,7 @@ int main() {
         assert(guest.current()->shownChips(zone,0)==R::MaxActions-1 && guest.current()->shownChips(zone,1)==R::MaxActions);
         assert(preview.zoneChipStack(zone)==table.zoneChipStack(0,zone));
         assert(table.cancel(wallet));
-        for(const auto& b:wallet) assert(b.chips==50000);
+        for(const auto& b:wallet) assert(b.chips==100000);
         const auto cleared=W::makeState(3,1,table.snapshot(3),table,gate,wallet[1],{},Poker3D::RouletteHistory::empty,id);
         assert(guest.accept(W::encode(cleared),1) && guest.current()->shownChips(zone,0)==0);
         auto malformed=first;assert(malformed.pile[0][0].push(1));assert(W::encode(malformed).empty());
@@ -50,11 +50,11 @@ int main() {
     }
     W::State scattered;scattered.serial=1;
     for(unsigned peer=0;peer<R::SeatCount;++peer)
-        for(unsigned i=0;i<R::MaxActions;++i) assert(scattered.pile[i%W::zones][peer].push(i%6+1));
+        for(unsigned i=0;i<R::MaxActions;++i) assert(scattered.pile[i%W::zones][peer].push(i%9+1));
     const auto bytes=W::encode(scattered);
     assert(!bytes.empty() && bytes.size()<=N::maxRouletteStatePacket);
     assert(W::decodeState(bytes)->pile==scattered.pile);
-    // A one-layer payload has only three used bits; unused bits must remain zero.
+    // A one-layer payload has only four used bits; unused bits must remain zero.
     W::State one;one.serial=1;assert(one.pile[0][0].push(1));
     auto pad=W::encode(one);pad.back()=static_cast<char>(0x81);assert(!W::decodeState(pad));
     std::cout<<"Full-stack wire PASS: 128 chips, both stations, ordered denominations, undo/refund, stale and invalid payloads, "

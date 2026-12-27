@@ -537,10 +537,12 @@ public:
 
         if(!wheelTable.resetResult() || !wheelTable.open(time)) return false;
         for(unsigned peer=0;peer<capacity;++peer) {
-            wallets[peer]={50000,0};
+            // Exercise all nine denominations, then retain an affordable
+            // 128-action full stack under the shared worst-case payout cap.
+            wallets[peer]={100000,0};
             for(unsigned i=0;i<RR::MaxActions;++i)
                 if(!wheelTable.place(time,peer,peer==1?0u:i%RW::zones,
-                    RR::chipAmounts[(i+peer)%RR::chipAmounts.size()],wallets[peer])) return false;
+                    RR::chipAmounts[(i+peer)%(i<9?RR::chipAmounts.size():6u)],wallets[peer])) return false;
         }
         if(!publishRouletteTest({}) || replicas[2].current()->shownChips(0,1)!=RR::MaxActions) return false;
         const auto fullWire=RW::encode(*replicas[2].current());

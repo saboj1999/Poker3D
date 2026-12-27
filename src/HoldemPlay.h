@@ -21,6 +21,7 @@
 #include <string>
 
 #include "SoloPrizes.h"
+#include "SoloExternalPokerWallet.h"
 #include "PokerPhase2.h"
 
 namespace Poker3D {
@@ -36,7 +37,7 @@ public:
         if(waitingForFirstSeat_) {updatePeople();table.refreshBankroll(game);}
         else start();
     }
-    void tick(float dt,const std::function<float(int)>& key,bool controlsEnabled,bool tableSeated) {
+    void tick(float dt,const std::function<float(int)>& key,bool controlsEnabled,bool tableSeated,bool mayDeal=true) {
         if(controlsEnabled_!=controlsEnabled || tableSeated_!=tableSeated) {
             controlsEnabled_=controlsEnabled;
             tableSeated_=tableSeated;
@@ -59,7 +60,7 @@ public:
         const bool up=edge(GLFW_KEY_UP,lastUp), down=edge(GLFW_KEY_DOWN,lastDown), next=edge(GLFW_KEY_N,lastNext);
         if(turnNotice_.observe(localActing(),static_cast<int>(game.street)) && !smoke_) playLocalTurnCue();
         if(!game.inHand()) {
-            if(controlsEnabled && pause<=0.f && (next || (waitingForFirstSeat_ && tableSeated))) {
+            if(mayDeal && controlsEnabled && pause<=0.f && (next || (waitingForFirstSeat_ && tableSeated))) {
                 start();
                 waitingForFirstSeat_=!game.inHand() && waitingForFirstSeat_;
             }
@@ -113,12 +114,24 @@ public:
     bool isLocalTurn() const { return localActing(); }
     bool showTurnNotice() const {return localActing() && turnNotice_.visible();}
     SoloPrizes& soloPrizes() {return soloPrizes_;}
-    int localStack() const {return game.players[0].stack;}
-    void applyRouletteBalance(int chips,int tickets) {
-        if(chips<0 || tickets<0) return;
-        auto& old=game.players[0].stack;
-        if(old!=chips) {old=chips;table.refreshBankroll(game);refreshHud();}
+    int localStack() const {return externalWallet_.balance(game.players[0].stack);}
+    std::uint64_t pendingPokerChipCeiling() const {
+        if(!game.inHand()) return 0;
+        std::uint64_t bound=game.pot();
+        for(unsigned i=1;i<game.players.size();++i) bound+=game.players[i].stack;
+        return bound;
+    }
+    bool rouletteDebitAllowed(int next) const {
+        const auto& local=game.players[0];
+        return externalWallet_.canSet(local.stack,next,game.inHand(),local.folded);
+    }
+    bool applyRouletteBalance(int chips,int tickets) {
+        auto& local=game.players[0];
+        const auto old=localStack();
+        if(tickets<0 || !externalWallet_.set(local.stack,chips,game.inHand(),local.folded)) return false;
+        if(old!=chips) {table.refreshBankroll(game);refreshHud();}
         soloPrizes_.applyRouletteTickets(tickets);
+        return true;
     }
     ExchangeResult exchangeAtCashier(LocalWallet& wallet, CashierRequest request) {
         auto& player=game.players[0];
@@ -135,6 +148,7 @@ public:
         observedBoard==7u && paidPot>0 && game.showdown && payoutMotionSeen_;}
 private:
     SoloPrizes soloPrizes_;
+    SoloExternalPokerWallet externalWallet_;
     std::array<ChipLook,4> soloChipLooks_{};
     std::uint64_t handNumber_ = 0;
     bool payoutMotionSeen_ = false;
@@ -257,6 +271,7 @@ private:
         }
         lastPot=game.pot();
         if(game.street==Street::Complete) {
+            externalWallet_.release(game.players[0].stack);
             if(!together_ && !smoke_) {
                 const auto& local=game.players[0];
                 soloPrizes_.settleCompletedHand(handNumber_,local.hole[0].rank>=2,game.payouts[0]>local.committed);
