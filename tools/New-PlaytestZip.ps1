@@ -110,7 +110,7 @@ if ($IncludeSlotsV007) {
     $slotDigest = '4a142a97b055011f330ec20c0804bb5dac85df58c71316997b001ebc82295bbb'
     $marker = @(Get-Content -LiteralPath (Join-Path $release $slotMarker))
     if ($slots.Count -ne 255 -or $marker.Count -ne 2 -or $marker[0] -cne $slotDigest -or
-        $marker[1] -cne 'slot-v007-gameplay-protocol=0x2D') { throw 'Install the exact Slots v007 runtime first.' }
+        $marker[1] -cne 'slot-v007-gameplay-protocol=0x34') { throw 'Install the exact Slots v007 runtime first.' }
     $slotPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($slot in $slots) {
         if ($slot.path -cnotmatch '^assets/(models/slots-v007-dynamic/[a-z0-9-]+\.glb|textures/(slot-v007-|wh-slot-v007-)[a-z0-9-]+\.png)$' -or

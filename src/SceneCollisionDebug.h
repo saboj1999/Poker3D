@@ -52,15 +52,33 @@ void interior(Emit emit) {
             for(unsigned i=Nav::rowStart[r];i<Nav::rowStart[r+1];++i)
                 std::fill(row.begin()+Nav::runs[i].begin,row.begin()+Nav::runs[i].end,short(0));
         },[&](auto a,auto b,short,short){surface(Layer::Floor,a,b);});
-    const auto raised=[&](const unsigned* rows,const S::StairRun* runs) {
+    const auto raised=[&](const unsigned* rows,const S::StairRun* runs,bool ramp) {
         contour({S::width,S::height,S::minX,S::minZ,S::step},
             [&](unsigned r,auto& row) {
                 for(unsigned i=rows[r];i<rows[r+1];++i)
-                    std::fill(row.begin()+runs[i].first,row.begin()+runs[i].last,static_cast<short>(runs[i].centimetres));
-            },[&](auto a,auto b,short,short){surface(Layer::Raised,a,b);});
+                    std::fill(row.begin()+runs[i].first,row.begin()+runs[i].last,ramp?short(1):static_cast<short>(runs[i].centimetres));
+            },[&](auto a,auto b,short,short){
+                if(!ramp) {surface(Layer::Raised,a,b);return;}
+                // Show the actual smooth perimeter, not the obsolete riser
+                // contour lines. Split long grid edges to follow the curve.
+                const auto d=b-a;
+                const unsigned n=std::max(1u,static_cast<unsigned>(std::ceil(glm::length(glm::vec2(d.x,d.z))/S::step)));
+                auto rampPoint=[&](glm::vec3 p) {
+                    // Grid edges may lie on either side of the half-open mask;
+                    // use the nearby authored stair cell to classify the ramp.
+                    float raw=0.f;
+                    for(float dx:{-.001f,.001f})for(float dz:{-.001f,.001f}) {
+                        float h=S::surfaceAt(p.x+dx,p.z+dz,S::stairRows,S::stairRuns);
+                        if(h>0.f)raw=h;
+                    }
+                    p.y=S::rampHeight(p.x,p.z,raw);return p;
+                };
+                for(unsigned i=0;i<n;++i)
+                    surface(Layer::Raised,rampPoint(a+d*(float(i)/float(n))),rampPoint(a+d*(float(i+1)/float(n))));
+            });
     };
-    raised(S::deckRows,S::deckRuns);
-    raised(S::stairRows,S::stairRuns);
+    raised(S::deckRows,S::deckRuns,false);
+    raised(S::stairRows,S::stairRuns,true);
     const auto rim=[&](glm::vec3 a,glm::vec3 b,float radius,float h) {
         const auto line=[&](auto p,auto q){surface(Layer::Barrier,p,q);};
         const glm::vec3 up{0,h,0};
