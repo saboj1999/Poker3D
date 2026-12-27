@@ -8,6 +8,7 @@
 #include <optional>
 #include <functional>
 #include "SlotGame.h"
+#include "PlayView.h"
 namespace Poker3D::Slots::Cabinet {
 struct Box {glm::vec3 min,max;};
 struct Component {const char* asset; glm::vec3 pivot; Box box;};
@@ -76,8 +77,26 @@ inline bool blocksCamera(glm::vec3 world){if(!enabled)return false;for(unsigned 
 inline bool approachNear(unsigned id,glm::vec3 worldFeet){if(!enabled||id>=instances.size())return false;auto p=toLocal(id,worldFeet);auto b=design(id).bounds;return std::abs(p.y)<.12f&&std::abs(p.x)<.53f&&p.z>b.max.z+.15f&&p.z<b.max.z+1.55f;}
 inline std::optional<float> rayBox(glm::vec3 o,glm::vec3 dir,Box b){float t0=0,t1=100;for(int i=0;i<3;++i){if(std::abs(dir[i])<1e-6f){if(o[i]<b.min[i]||o[i]>b.max[i])return{};continue;}float a=(b.min[i]-o[i])/dir[i],c=(b.max[i]-o[i])/dir[i];if(a>c)std::swap(a,c);t0=std::max(t0,a);t1=std::min(t1,c);if(t1<t0)return{};}return t0;}
 inline std::optional<unsigned> aim(glm::vec3 feet,glm::vec3 eye,glm::vec3 direction){std::optional<unsigned> result;float best=100;for(unsigned id=0;id<instances.size();++id){if(!approachNear(id,feet))continue;auto t=rayBox(toLocal(id,eye),rotateLocal(id,direction),design(id).bounds);if(t&&*t<best){best=*t;result=id;}}return result;}
-inline glm::vec3 closeupTarget(unsigned id){const auto&d=design(id);auto lo=d.face.box.min,hi=d.face.box.max;for(const auto& b:d.buttons){for(int k=0;k<3;++k){lo[k]=std::min(lo[k],b.box.min[k]+b.pivot[k]);hi[k]=std::max(hi[k],b.box.max[k]+b.pivot[k]);}}return toWorld(id,(lo+hi)*.5f);}
 inline glm::vec3 closeupEye(unsigned id){return toWorld(id,{0,1.60f,1.80f});}
+inline auto closeupPoints(unsigned id){
+    std::array<glm::vec3,88> points{};unsigned count=0;
+    const auto&d=design(id);
+    auto add=[&](const Component& c){for(auto p:PlayView::corners({c.box.min+c.pivot,c.box.max+c.pivot}))points[count++]=toWorld(id,p);};
+    add(d.face);for(const auto& b:d.buttons)add(b);
+    if(d.classic){for(const auto& r:d.reels)add(r);const glm::vec3 spread(.055f);for(auto p:PlayView::corners({d.lever-spread,d.lever+spread}))points[count++]=toWorld(id,p);}
+    // Fill unused array entries with a known face point; no artificial origin.
+    for(unsigned i=count;i<points.size();++i)points[i]=points[0];return points;
+}
+inline glm::vec3 closeupTarget(unsigned id){
+    const auto points=closeupPoints(id);
+    auto lo=points[0],hi=points[0];
+    for(auto p:points){lo=glm::min(lo,p);hi=glm::max(hi,p);}
+    return (lo+hi)*.5f;
+}
+inline float closeupFov(unsigned id,float aspect){
+    const auto points=closeupPoints(id);
+    return PlayView::fov(PlayView::look(closeupEye(id),closeupTarget(id)),points,aspect,32.f,.82f,.73f);
+}
 inline std::optional<unsigned> pickControl(unsigned id,glm::vec3 eye,glm::vec3 direction){if(!enabled||id>=instances.size())return{};auto o=toLocal(id,eye),d=rotateLocal(id,direction);auto &m=design(id);std::optional<unsigned> result;float best=100;for(unsigned k=0;k<6;++k){auto b=m.buttons[k].box;b.min+=m.buttons[k].pivot;b.max+=m.buttons[k].pivot;auto t=rayBox(o,d,b);if(t&&*t<best){best=*t;result=k;}}if(m.classic){const glm::vec3 r(.055f);auto t=rayBox(o,d,{m.lever-r,m.lever+r});if(t&&*t<best)result=2;}return result;}
 inline std::function<void(unsigned,Phase,Reels,float)> presentation;
 inline std::function<void(unsigned,bool)> paytablePresentation;
