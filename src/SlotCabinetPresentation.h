@@ -2,7 +2,7 @@
 // Runtime visuals use exact detached v007 model modules, not duplicate static full cabinets.
 // Source-defined dynamic screen face pieces are clipped from the original physical monitor UV mesh.
 #include "SlotCabinetLayout.h"
-#include "SlotCabinetScreenMesh.inl"
+#include "SlotCabinetScreenWinding.h"
 #include <glm/gtc/matrix_transform.hpp>
 #include <memory>
 #include <stdexcept>
@@ -53,7 +53,7 @@ inline void load(Engine& e,Collider addCollider) {
         auto q=meshes.find(m.v);std::uint32_t meshId;
         if(q==meshes.end()){
             std::vector<Caldera::Core::Vertex> verts;verts.reserve(m.nv);for(std::size_t i=0;i<m.nv;++i){auto p=m.v[i];verts.push_back({{p.x,p.y,p.z},{1,1,1},{p.nx,p.ny,p.nz},{p.u,p.v}});}
-            std::vector<std::uint32_t> idx(m.i,m.i+m.ni);meshId=e.addMesh(verts,idx);if(meshId==INVALID_ID)throw std::runtime_error("Slot active screen mesh failed");meshes.emplace(m.v,meshId);
+            auto idx=Screen::clockwiseIndices(m);meshId=e.addMesh(verts,idx);if(meshId==INVALID_ID)throw std::runtime_error("Slot active screen mesh failed");meshes.emplace(m.v,meshId);
         }else meshId=q->second;
         auto o=e.addObject(meshId,t);o.setModelMatrix(matrix(id));return o;
     };
