@@ -38,6 +38,11 @@
 #include "RouletteHud.h"
 #include "RouletteFeedback.h"
 #include "ActiveGamesHud.h"
+#include "GameTrackerLayout.h"
+#ifdef POKER3D_SCREEN_SPRITES
+#include "ActiveGameMiniBoard.h"
+#include "ActiveGameCards.h"
+#endif
 #include "TableWaypoints.h"
 #include "WorldGameLabelPolicy.h"
 #include "ActiveCardGamesHud.h"
@@ -1243,20 +1248,47 @@ int runRoom(int argc, char** argv,unsigned resets) {
         constexpr std::array<const char*,ActiveGames::Count> activeGameKeys{
             "active.chess","active.roulette.1","active.roulette.2","active.poker.1","active.poker.2",
             "active.baccarat.1","active.baccarat.2","active.blackjack.1","active.blackjack.2"};
-        const auto drawActiveGames=[&](double now) {
+#ifdef POKER3D_SCREEN_SPRITES
+        Poker3D::ActiveGameMiniBoard trackerChessBoard(*engine);
+        Poker3D::ActiveGameCards trackerCards(*engine);
+#endif
+        const auto drawActiveGames=[&](double now,bool allowBoard=true) {
             using Tone=Poker3D::NeutralHud::Tone;
-            float y=350.f;
-            for(unsigned i=0;i<ActiveGames::Count;++i) {
-                const auto slot=static_cast<ActiveGames::Slot>(i);
-                const auto& e=activeGames.entries[i];
-                const auto& line=i>=ActiveGames::Poker1 && !e.live.empty()?e.live:activeGames.text(slot,now);
-                const auto key=activeGameKeys[i];
-                if(line.empty()) {roomHud.remove(key);continue;}
-                if(&line==&e.result) roomHud.setPassive(key,line,Caldera::Engine::HudAnchor::TopRight,-18.f,y,
-                    std::to_string(e.resultId),false,Tone::Emphasis,ActiveGames::resultSeconds);
-                else {roomHud.clearFade(key);roomHud.set(key,line,Caldera::Engine::HudAnchor::TopRight,-18.f,y);}
-                y+=44.f+24.f*static_cast<float>(std::count(line.begin(),line.end(),'\n'));
+            const Poker3D::HudViewport vp(native);
+            if(!vp.valid())return;
+            bool boardReady=false,cardArtReady=false;
+#ifdef POKER3D_SCREEN_SPRITES
+            boardReady=allowBoard&&trackerChessBoard.ready();
+            cardArtReady=allowBoard&&trackerCards.ready()&&Poker3D::HudViewport::scale(vp.width,vp.height)>=.6f;
+            trackerCards.begin();
+#endif
+            auto cards=Poker3D::GameTrackerLayout::plan(activeGames,now,boardReady,4,cardArtReady);
+            std::array<std::array<bool,4>,ActiveGames::Count> visible{};
+            const auto trackerKey=[&](unsigned slot,unsigned part){return std::string(activeGameKeys[slot])+(part?".continuation"+std::to_string(part):"");};
+            bool boardDrawn=false;
+            for(const auto& c:cards){
+                const auto i=static_cast<unsigned>(c.slot);visible[i][c.part]=true;
+                const auto key=trackerKey(i,c.part);roomHud.clearFade(key);
+                roomHud.setTracker(key,c.text,Caldera::Engine::HudAnchor::TopRight,c.x,c.y,
+                    activeGames.entries[i].live.empty()?(activeGames.entries[i].result.find("Net -")!=std::string::npos?Tone::Warning:Tone::Emphasis):Tone::Normal);
+#ifdef POKER3D_SCREEN_SPRITES
+                if(c.board)if(auto board=activeGames.chessBoard(now)){
+                    const float s=Poker3D::HudViewport::scale(vp.width,vp.height);
+                    trackerChessBoard.draw(*board,float(vp.width)+(c.x-(Poker3D::GameTrackerLayout::panelWidth+Poker3D::GameTrackerLayout::miniature)*.5f)*s,c.boardY*s,26.f*s);
+                    boardDrawn=true;
+                }
+                if(!c.art.empty()){
+                    const float s=Poker3D::HudViewport::scale(vp.width,vp.height);
+                    const float x=float(vp.width)+(c.x-Poker3D::GameTrackerLayout::panelWidth)*s;
+                    for(unsigned r=0;r<c.art.size();++r)trackerCards.row(c.art[r],x,(c.boardY+r*Poker3D::GameTrackerLayout::cardRowReserve)*s,s);
+                }
+#endif
             }
+            for(unsigned i=0;i<visible.size();++i)for(unsigned j=0;j<4;++j)if(!visible[i][j])roomHud.remove(trackerKey(i,j));
+#ifdef POKER3D_SCREEN_SPRITES
+            if(!boardDrawn)trackerChessBoard.clear();
+            trackerCards.flush();
+#endif
         };
 #endif
         std::optional<Poker3D::HoldemPlay> holdem;
@@ -2688,7 +2720,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
 #ifdef POKER3D_SCREEN_HUD
             activeGames={};cardHudMemory={};soloBacId={};soloBjId={};soloBacBet={};soloBjBet={};
-            for(const auto* k:activeGameKeys) roomHud.remove(k);
+            for(const auto* key:activeGameKeys){roomHud.remove(key);for(unsigned j=1;j<4;++j)roomHud.remove(std::string(key)+".continuation"+std::to_string(j));}
+#ifdef POKER3D_SCREEN_SPRITES
+            trackerChessBoard.clear();trackerCards.clear();
+#endif
 #endif
             for(const char* k:{"chess.turn","chess.status","chess.help","chess.prompt","chess.export","chess.export-notice"}) roomHud.remove(k);
             roomHud.remove("inventory.pickup");
@@ -4651,6 +4686,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
                 avatars.advance(std::clamp(dt,0.f,.05f),false,slotFeet,hostYaw,
                     Poker3D::Motion::Idle,0.f,0.f,localSlot,visualPoses);
+                drawActiveGames(std::chrono::duration<double>(now.time_since_epoch()).count());
                 roomHud.draw(viewport.width,viewport.height,true);
                 avatars.maskLocalBodyInFirstPerson();
                 if(slotOwn)engine->drawWithViewFieldOfView(slotFov);else engine->draw();
@@ -4767,13 +4803,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 Poker3D::RouletteFeedback::Details details;
                 details.remainingMs=rouletteAllViews[t].remainingMs;
                 details.pocket=rouletteAllViews[t].pocket;
-                for(unsigned zone=0;zone<details.own.size();++zone) {
-                    const auto& stack=rouletteAllStakes[t][0][zone];
-                    for(unsigned k=0;k<Round::chipLayers(stack);++k){
-                        const auto code=Round::chipAt(stack,k);
-                        if(code && code<=Round::chipAmounts.size())details.own[zone]+=Round::chipAmounts[code-1];
-                    }
-                }
+                for(unsigned zone=0;zone<details.own.size();++zone)
+                    details.own[zone]=rouletteSolo[t].round.zoneStaked(0,zone);
 #ifdef POKER3D_STEAM_PLAYTEST
                 if(onlineRoulette) {
                     const auto& net=rouletteNet[t].state;
@@ -4833,9 +4864,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         const auto result=winner==Choice::Player?"Player wins":winner==Choice::Banker?"Banker wins":"Tie";
                         activeGames.finish(bac,soloBacId[t],bacTitle+result+" | "+CardHud::returned(table.returned())+" | "+CardHud::net(table.returned(),table.wagered()),activeHudNow);
                     }
-                    else if(bet) {
+                    else if(table.wagered()>0 && !table.paid()) {
                         std::string line=bacTitle+"Bet "+std::to_string(table.wagered())+" accepted"+
-                            CardHud::timing("Closes in",static_cast<unsigned>(table.seconds(baccaratNow)));
+                            (bet?CardHud::timing("Closes in",static_cast<unsigned>(table.seconds(baccaratNow))):" | Result pending");
                         constexpr std::array choices{Poker3D::Baccarat::Choice::Player,Poker3D::Baccarat::Choice::Banker,Poker3D::Baccarat::Choice::Tie};
                         constexpr std::array names{"Player","Banker","Tie"};
                         bool first=true;
@@ -4911,9 +4942,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(baccaratSmoke) for(unsigned t=0;t<2;++t) {
                 const auto& row=activeGames.entries[ActiveGames::Baccarat1+t];
                 if(row.live.find(" accepted")!=std::string::npos) activeCardHudChecks|=1u<<t;
-                if(row.resultId && row.result.ends_with(" chips returned")) activeCardHudChecks|=4u<<t;
+                if(row.resultId && row.result.find(" chips returned")!=std::string::npos) activeCardHudChecks|=4u<<t;
             }
-            if(!hasChess) drawActiveGames(activeHudNow);
+            if(!hasChess) drawActiveGames(activeHudNow,!menuBlocks&&!inventory.statsVisible());
             if(hasChess) {
                 using Mount=Caldera::Engine::HudAnchor;
                 using Tone=Poker3D::NeutralHud::Tone;
@@ -4996,11 +5027,23 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     else alert=std::string("Chess: ")+(winner==0?"White wins":"Black wins")+
                         (state.finish==chess::Finish::Rules?" by checkmate":" by disconnect");
                 }
-                if(!alert.empty() && state.phase==chess::Phase::Finished)
-                    activeGames.finish(ActiveGames::Chess,state.match,Poker3D::PersistentGameDetails::chess(state,alert,bool(participant),false),activeHudNow);
+                bool chessSpriteReady=false;
+#ifdef POKER3D_SCREEN_SPRITES
+                chessSpriteReady=trackerChessBoard.ready();
+#endif
+                const auto chessDetail=[&](std::string line) {
+                    auto text=Poker3D::PersistentGameDetails::chess(state,std::move(line),bool(participant),!chessSpriteReady);
+                    if(!text.empty()&&chessSpriteReady)text+="\nBoard a8-h1: W light/B dark";
+                    return text;
+                };
+                const bool chessFinished=!alert.empty() && state.phase==chess::Phase::Finished;
+                if(chessFinished)
+                    activeGames.finish(ActiveGames::Chess,state.match,chessDetail(alert),activeHudNow);
                 else activeGames.live(ActiveGames::Chess,participant && state.phase==chess::Phase::Playing?state.match:0,
-                    Poker3D::PersistentGameDetails::chess(state,myTurn?alert:"Chess: Opponent's move",bool(participant)));
-                drawActiveGames(activeHudNow);
+                    chessDetail(myTurn?alert:"Chess: Opponent's move"));
+                if(participant && (chessFinished || state.phase==chess::Phase::Playing))
+                    activeGames.chessBoard(state.match,{state.board,state.plyCount?state.lastMove.from:-1,state.plyCount?state.lastMove.to:-1},chessFinished);
+                drawActiveGames(activeHudNow,!menuBlocks&&!inventory.statsVisible());
                 if(chessSmoke && frames==9 && !current && rouletteSeat<0 &&
                    activeGames.text(ActiveGames::Roulette1,activeHudNow).starts_with("Roulette 1: Bet accepted") &&
                    activeGames.text(ActiveGames::Chess,activeHudNow).starts_with("Chess: Your move when you return"))
@@ -5331,7 +5374,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 }
                 if(chessSmoke && frames==9 && participant && !current && myTurn &&
                    activeGames.text(ActiveGames::Chess,activeHudNow).starts_with("Chess: Your move when you return")) chessSmokeChecks|=8u;
-                if(chessSmoke && frames==23 && !current && activeGames.text(ActiveGames::Chess,activeHudNow)=="Chess: White wins by checkmate" &&
+                if(chessSmoke && frames==23 && !current && activeGames.text(ActiveGames::Chess,activeHudNow).starts_with("Chess: White wins by checkmate") &&
                    state.checkSquare==60) chessSmokeChecks|=16u;
                 roomHud.remove("chess.status");
                 roomHud.remove("chess.help");
@@ -5954,7 +5997,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         activeGames.live(slot,soloBjId[t],"Blackjack "+std::to_string(t+1)+": Bet "+
                             std::to_string(blackjack.clock.pending())+" accepted"+
                             CardHud::timing("Deal in",static_cast<unsigned>(blackjack.clock.seconds(blackjackNow))));
-                        drawActiveGames(activeHudNow);
+                        drawActiveGames(activeHudNow,!menuBlocks&&!inventory.statsVisible());
                         if(blackjackSmoke && activeGames.entries[slot].live.find(" accepted")!=std::string::npos)
                             activeCardHudChecks|=1u<<t;
                     }

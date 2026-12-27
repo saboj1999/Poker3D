@@ -9,7 +9,7 @@ namespace R=RouletteRound;
 int main(){
     ActiveGamesHud h;using H=ActiveGamesHud;
     CardGameHud::Memory cache;Phase2::Snapshot p;p.recipient=0;p.handId=1;p.street=Street::Flop;p.actor=2;p.smallBlind=0;p.bigBlind=1;p.pot=100;
-    p.players[0].connected=p.players[0].inHand=true;p.players[0].stool=2;p.committedByStool[2]=40;p.ownHole={Card{14,3},Card{13,2}};
+    p.players[0].connected=p.players[0].inHand=true;p.players[0].stool=2;p.players[0].handStool=2;p.committedByStool[2]=40;p.ownHole={Card{14,3},Card{13,2}};
     p.boardCount=3;p.board={Card{2,0},Card{7,1},Card{9,2},Card{},Card{}};
     CardGameHud::poker(h,H::Poker1,"Poker 1: ",p,0,cache,0);
     auto live=h.text(H::Poker1,0);assert(live.find("Action: Player 3")!=std::string::npos&&live.find("Stake 40")!=std::string::npos&&live.find("SB You | BB P2")!=std::string::npos);

@@ -26,6 +26,7 @@ inline bool observe(ActiveGamesHud& hud,unsigned table,std::uint64_t round,
             if(const auto result=PersistentGameDetails::pocket(details->pocket);!result.empty())line+=" | "+result;
             const auto net=std::int64_t(award.chips)-stake;
             line+=" | Net "+std::string(net>0?"+":"")+std::to_string(net);
+            if(auto bets=PersistentGameDetails::bets(details->own);!bets.empty())line+="\n"+bets;
         }
         hud.finish(slot,round,std::move(line),now);
         return won;

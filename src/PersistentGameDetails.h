@@ -20,12 +20,11 @@ inline std::string zone(unsigned i) {
     return labels[i-38];
 }
 inline std::string bets(const Wagers& w) {
-    std::string out;unsigned count=0,remaining=0;
+    std::string out;
     for(unsigned i=0;i<w.size();++i)if(w[i]){
-        if(count>=3){++remaining;continue;}
-        out+=(out.empty()?"":" | ");out+=zone(i)+" "+std::to_string(w[i]);++count;
+        if(!out.empty())out+=" | ";
+        out+=zone(i)+" "+std::to_string(w[i]);
     }
-    if(remaining)out+=" | +"+std::to_string(remaining)+" more";
     return out;
 }
 inline std::string square(int p){if(p<0||p>=64)return {};return {char('a'+p%8),char('1'+p/8)};}
