@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(Poker3D LANGUAGES CXX)
+project(Poker3D VERSION 0.1.0 LANGUAGES CXX)
 
 set(POKER3D_CALDERA_SDK "" CACHE PATH "Installed Caldera SDK prefix")
 if(NOT IS_ABSOLUTE "${POKER3D_CALDERA_SDK}")
@@ -9,6 +9,8 @@ endif()
 set(Caldera_DIR "${POKER3D_CALDERA_SDK}/lib/cmake/Caldera")
 find_package(Caldera CONFIG REQUIRED PATHS "${Caldera_DIR}" NO_DEFAULT_PATH)
 add_executable(Poker3D src/main.cpp)
+# The displayed version is the built project version, not a guessed playtest filename.
+target_compile_definitions(Poker3D PRIVATE POKER3D_BUILD_VERSION="${PROJECT_VERSION}")
 target_link_libraries(Poker3D PRIVATE Caldera::EngineSDK)
 file(STRINGS "${POKER3D_CALDERA_SDK}/include/Caldera/Engine/Engine.h" POKER3D_BODY_POSITION_API REGEX "getBodyPosition[(]")
 if(NOT POKER3D_BODY_POSITION_API)
