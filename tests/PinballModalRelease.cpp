@@ -1,0 +1,24 @@
+#include "NeutralInputRelease.h"
+#include "JumpController.h"
+#include <cassert>
+#include <iostream>
+int main() {
+    Poker3D::NeutralInputRelease inventory,jumpGate;
+    // Inventory keys and mouse remain suppressed until all are neutral and
+    // focus has returned; loss of focus alone is not a release.
+    inventory.suppress();jumpGate.suppress();
+    assert(!inventory.ready(true,true));
+    assert(!inventory.ready(false,false));
+    assert(!inventory.ready(true,true));
+    assert(inventory.ready(true,false));
+    assert(inventory.ready(true,true));
+    Poker3D::JumpController jump;
+    auto step=[&](bool focus,bool space,bool ctrl){
+        jump.step(.01f,jumpGate.ready(focus,space)&&focus&&space&&!ctrl,false);
+    };
+    step(false,false,false);step(true,true,true);step(true,true,false);
+    assert(jump.canSit());
+    step(true,false,false);assert(jump.canSit());
+    step(true,true,false);assert(!jump.canSit());
+    std::cout<<"Pinball modal held input and focus release PASS\n";
+}

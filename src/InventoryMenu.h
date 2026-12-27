@@ -1,6 +1,7 @@
 #pragma once
 #include "InventoryReference.h"
 #include "SoloPrizes.h"
+#include "NeutralInputRelease.h"
 #include <Caldera/Engine/InteractionMenu.h>
 #include <chrono>
 
@@ -29,6 +30,7 @@ class InventoryMenu {
     std::size_t selectedCell_{};
     std::optional<Drag> drag_;
     bool wasI_=false,wasClick_=false,compactStatsVisible_=false;
+    NeutralInputRelease modalRelease_;
 
     template<class Model>
     static std::optional<PrizeSession::InstanceId> instance(const Model& p,Target t) {
@@ -82,6 +84,11 @@ public:
         panel_.draw(vp.width,vp.height,false);
     }
 
+    void suspendInput(GLFWwindow* window) {
+        modalRelease_.suppress();
+        hide(window);
+    }
+
     template<class Model>
     Result tick(GLFWwindow* window,Model* prizes,bool allowed,Clock::time_point now=Clock::now(),
                 bool allowClosedGameplay=true,std::optional<FixtureInput> fixture={}) {
@@ -90,14 +97,20 @@ public:
         const bool resized=previousSize_!=size;
         previousSize_=size;
         const bool focused=fixture || glfwGetWindowAttrib(window,GLFW_FOCUSED)!=0;
-        const bool eligible=prizes&&allowed&&focused;
         const auto key=[&](int k){
             if(fixture) return k==GLFW_KEY_I?fixture->inventory:k==GLFW_KEY_ESCAPE&&fixture->escape;
             return glfwGetKey(window,k)==GLFW_PRESS;
         };
-        const bool openKey=key(GLFW_KEY_I),toggle=focused&&openKey&&!wasI_;
-        wasI_=openKey;
+        const bool openKey=key(GLFW_KEY_I);
         const bool click=fixture?fixture->left:glfwGetMouseButton(window,GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS;
+        bool held=openKey||click;
+        constexpr std::array<int,4> arrows{GLFW_KEY_LEFT,GLFW_KEY_RIGHT,GLFW_KEY_UP,GLFW_KEY_DOWN};
+        for(int k:arrows)held|=key(k);
+        for(std::size_t i=0;i<PrizeSession::slotCount;++i)held|=key(GLFW_KEY_1+static_cast<int>(i));
+        const bool ready=modalRelease_.ready(focused,held);
+        const bool eligible=prizes&&allowed&&focused&&ready;
+        const bool toggle=focused&&ready&&openKey&&!wasI_;
+        wasI_=openKey;
         const bool pressed=click&&!wasClick_,released=!click&&wasClick_;
         wasClick_=click;
         Menu::Input input{false,false,false,key(GLFW_KEY_ESCAPE),click,{}};
@@ -139,7 +152,6 @@ public:
             }
         } else drag_.reset();
 
-        constexpr std::array<int,4> arrows{GLFW_KEY_LEFT,GLFW_KEY_RIGHT,GLFW_KEY_UP,GLFW_KEY_DOWN};
         constexpr std::array<int,4> offsets{-1,1,-5,5};
         for(std::size_t i=0;i<arrows.size();++i) {
             const bool held=key(arrows[i]);
