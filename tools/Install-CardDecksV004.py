@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify, then install only the approved external deck PNGs. No legacy replacements."""
+"""Verify, then install only the approved deck PNGs. Migrate two exact v004 Queen atlases."""
 import argparse
 import hashlib
 import json
@@ -10,7 +10,11 @@ import tempfile
 import zipfile
 
 MANIFEST=Path(__file__).with_name("CardDecksV004RuntimeAssets.json")
-DIGEST="0170b78d4b4240a96aaf31fb142268cfad84ad73bbea24a0d86968fc94d6d4ec"
+DIGEST="eaad25b3b18d1c807e4332945563729c6e69b9583cacdd6f2471d5b398fd3120"
+OLD_QUEEN_ATLASES={
+    "assets/textures/card-decks-v004/A-classic/poker3d-holdem-atlas.png":"deda862d71a8298eb1f86744cd5be1e743366d1fd25e68467e7d3564dd2e7dfd",
+    "assets/textures/card-decks-v004/B-deco/poker3d-holdem-atlas.png":"2ec357aa65613e6b7697a42ef49b1e3ca2e8bc7c84b7d0918ed620bbd4276fec",
+}
 CATALOG=r"assets/textures/card-decks-v004/(A-classic|B-deco|C-jumbo|D-jumbo-deco|E-casino-red|F-casino-blue|G-reserve-navy|H-reserve-burgundy|I-club-forest|J-club-charcoal|K-imperial-black|L-royal-violet)/poker3d-(holdem-atlas|card-back|card-ace-heart|card-ace-spade)\.png"
 
 def sha(data): return hashlib.sha256(data).hexdigest()
@@ -28,7 +32,7 @@ def plan(overlay, root):
     payload=[]
     with zipfile.ZipFile(overlay) as z:
         archive=[x.filename for x in z.infolist() if not x.is_dir()]
-        if len(archive)!=len({n.casefold() for n in archive}) or set(archive)!=set(names)|{"CardDecksV004RuntimeAssets.json","asset-audit.json"}:
+        if len(archive)!=len({n.casefold() for n in archive}) or set(archive)!=set(names)|{"CardDecksV004RuntimeAssets.json","Queen-Correction-Audit.json"}:
             raise ValueError("Unexpected or duplicate archive entry")
         if z.read("CardDecksV004RuntimeAssets.json")!=raw: raise ValueError("Overlay manifest differs")
         for e in entries:
@@ -39,24 +43,32 @@ def plan(overlay, root):
                     raise ValueError("Linked path forbidden: "+str(dest))
             data=z.read(e["path"])
             if len(data)!=e["bytes"] or sha(data)!=e["sha256"]: raise ValueError("Asset digest mismatch: "+e["path"])
-            if dest.exists() and (not dest.is_file() or sha(dest.read_bytes())!=e["sha256"]):
-                raise ValueError("Existing asset differs: "+str(dest))
-            payload.append((dest,data))
+            previous=None
+            if dest.exists():
+                if not dest.is_file(): raise ValueError("Existing asset is not a file: "+str(dest))
+                previous=sha(dest.read_bytes())
+                if previous not in (e["sha256"], OLD_QUEEN_ATLASES.get(e["path"])):
+                    raise ValueError("Existing asset differs: "+str(dest))
+            payload.append((dest,data,previous))
     return payload
 
 def install(overlay, root, apply=False):
     payload=plan(overlay,root)
     if apply:
-        for dest,data in payload:
-            if dest.exists(): continue
+        for dest,data,previous in payload:
+            if previous==sha(data): continue
             dest.parent.mkdir(parents=True,exist_ok=True)
             with tempfile.NamedTemporaryFile(dir=dest.parent,delete=False) as tmp:
                 tmp.write(data); name=tmp.name
-            # Refuse an accidental different pre-existing file, even after preflight.
+            # Only exact known previous content may be replaced after preflight.
             try:
-                if dest.exists():
-                    if dest.read_bytes()!=data: raise ValueError("Destination changed: "+str(dest))
-                else: os.replace(name,dest)
+                if dest.is_symlink() or getattr(dest,"is_junction",lambda:False)():
+                    raise ValueError("Destination changed: "+str(dest))
+                current=sha(dest.read_bytes()) if dest.is_file() else None
+                if current==sha(data): continue
+                if current!=previous or (dest.exists() and not dest.is_file()):
+                    raise ValueError("Destination changed: "+str(dest))
+                os.replace(name,dest)
             finally:
                 if os.path.exists(name): os.unlink(name)
         plan(overlay,root)

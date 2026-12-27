@@ -1,8 +1,8 @@
 [
   {
     "path": "assets/textures/card-decks-v004/A-classic/poker3d-holdem-atlas.png",
-    "bytes": 348428,
-    "sha256": "deda862d71a8298eb1f86744cd5be1e743366d1fd25e68467e7d3564dd2e7dfd"
+    "bytes": 308028,
+    "sha256": "f6e35a2ac83211c14edfb7d072669d72ad663422f69c09e98cdfc43e54328614"
   },
   {
     "path": "assets/textures/card-decks-v004/A-classic/poker3d-card-back.png",
@@ -21,8 +21,8 @@
   },
   {
     "path": "assets/textures/card-decks-v004/B-deco/poker3d-holdem-atlas.png",
-    "bytes": 304696,
-    "sha256": "2ec357aa65613e6b7697a42ef49b1e3ca2e8bc7c84b7d0918ed620bbd4276fec"
+    "bytes": 281651,
+    "sha256": "4cc5ed8a8e09e6d9aa8bed250e094ce75aa11c1378a6900b0f1de77d8d231056"
   },
   {
     "path": "assets/textures/card-decks-v004/B-deco/poker3d-card-back.png",

@@ -185,7 +185,7 @@ if ((Get-FileHash -LiteralPath $worldCardAsset -Algorithm SHA256).Hash -ne $hudC
 
 if ($IncludeCardDecksV004) {
     $cardManifest = Join-Path $PSScriptRoot 'CardDecksV004RuntimeAssets.json'
-    if ((Get-FileHash -LiteralPath $cardManifest -Algorithm SHA256).Hash.ToLowerInvariant() -cne '0170b78d4b4240a96aaf31fb142268cfad84ad73bbea24a0d86968fc94d6d4ec') {
+    if ((Get-FileHash -LiteralPath $cardManifest -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'eaad25b3b18d1c807e4332945563729c6e69b9583cacdd6f2471d5b398fd3120') {
         throw 'Cards v004 manifest differs from the approved catalogue.'
     }
     $cardAssets = @(Get-Content -LiteralPath $cardManifest -Raw | ConvertFrom-Json)
