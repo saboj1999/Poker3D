@@ -4764,14 +4764,25 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 auto round=rouletteAllViews[t].roundId;
                 auto stake=rouletteAllViews[t].staked[0];
                 auto award=rouletteAllViews[t].awards[0];
+                Poker3D::RouletteFeedback::Details details;
+                details.remainingMs=rouletteAllViews[t].remainingMs;
+                details.pocket=rouletteAllViews[t].pocket;
+                for(unsigned zone=0;zone<details.own.size();++zone) {
+                    const auto& stack=rouletteAllStakes[t][0][zone];
+                    for(unsigned k=0;k<Round::chipLayers(stack);++k){
+                        const auto code=Round::chipAt(stack,k);
+                        if(code && code<=Round::chipAmounts.size())details.own[zone]+=Round::chipAmounts[code-1];
+                    }
+                }
 #ifdef POKER3D_STEAM_PLAYTEST
                 if(onlineRoulette) {
                     const auto& net=rouletteNet[t].state;
                     phase=net.phase;round=net.round;award=net.award;stake=0;
+                    details.remainingMs=net.ms;details.pocket=net.pocket;details.own=net.own;
                     for(const auto chips:net.own) stake+=chips;
                 }
 #endif
-                const bool winCue=Poker3D::RouletteFeedback::observe(activeGames,t,round,phase,stake,award,activeHudNow);
+                const bool winCue=Poker3D::RouletteFeedback::observe(activeGames,t,round,phase,stake,award,activeHudNow,&details);
                 if(winCue) Poker3D::playEffect("win");
                 if(rouletteAwaySmoke && rouletteSeat<0 && phase==Round::Phase::Result && stake) {
                     const auto slot=t==0?ActiveGames::Roulette1:ActiveGames::Roulette2;
@@ -4820,7 +4831,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         using Choice=Poker3D::Baccarat::Choice;
                         const auto winner=table.result().winner;
                         const auto result=winner==Choice::Player?"Player wins":winner==Choice::Banker?"Banker wins":"Tie";
-                        activeGames.finish(bac,soloBacId[t],bacTitle+result+" | "+CardHud::returned(table.returned()),activeHudNow);
+                        activeGames.finish(bac,soloBacId[t],bacTitle+result+" | "+CardHud::returned(table.returned())+" | "+CardHud::net(table.returned(),table.wagered()),activeHudNow);
                     }
                     else if(bet) {
                         std::string line=bacTitle+"Bet "+std::to_string(table.wagered())+" accepted"+
@@ -4846,6 +4857,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     const bool newWager=ui.clock.pending()>0 && !soloBjBet[t];
                     if(newWager || (inProgress && !soloBjId[t])) ++soloBjId[t];
                     soloBjBet[t]=ui.clock.pending()>0;
+                    std::int64_t totalStake=0;
+                    for(int h=0;h<hand.handCount();++h)totalStake+=hand.hand(h).stake;
                     std::string line=bjTitle;
                     if(ui.clock.pending()) line+="Bet "+std::to_string(ui.clock.pending())+" accepted"+
                         CardHud::timing("Deal in",static_cast<unsigned>(ui.clock.seconds(blackjackNow)));
@@ -4853,12 +4866,13 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         if(const auto away=ui.clock.awaySeconds(blackjackNow))
                             line+="Auto-stand in "+std::to_string(*away)+"s";
                         else line+="Your turn";
+                        line+=" | Stake "+std::to_string(totalStake);
                     }
                     const bool result=hand.phase()==BJ::Phase::Result;
                     if(result) {
                         std::int64_t paid=0;
                         for(int h=0;h<hand.handCount();++h) paid+=hand.hand(h).returned;
-                        line+=CardHud::returned(paid);
+                        line+=CardHud::returned(paid)+" | "+CardHud::net(paid,totalStake);
                     }
                     if(!ui.clock.pending() && (inProgress || result)) {
                         for(int h=0;h<hand.handCount();++h) {
@@ -4983,13 +4997,13 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         (state.finish==chess::Finish::Rules?" by checkmate":" by disconnect");
                 }
                 if(!alert.empty() && state.phase==chess::Phase::Finished)
-                    activeGames.finish(ActiveGames::Chess,state.match,alert,activeHudNow);
+                    activeGames.finish(ActiveGames::Chess,state.match,Poker3D::PersistentGameDetails::chess(state,alert,bool(participant),false),activeHudNow);
                 else activeGames.live(ActiveGames::Chess,participant && state.phase==chess::Phase::Playing?state.match:0,
-                    myTurn?alert:"Chess: Opponent's move");
+                    Poker3D::PersistentGameDetails::chess(state,myTurn?alert:"Chess: Opponent's move",bool(participant)));
                 drawActiveGames(activeHudNow);
                 if(chessSmoke && frames==9 && !current && rouletteSeat<0 &&
                    activeGames.text(ActiveGames::Roulette1,activeHudNow).starts_with("Roulette 1: Bet accepted") &&
-                   activeGames.text(ActiveGames::Chess,activeHudNow)=="Chess: Your move when you return")
+                   activeGames.text(ActiveGames::Chess,activeHudNow).starts_with("Chess: Your move when you return"))
                     chessSmokeChecks|=512u;
                 if(chessSmoke && frames==14 && rouletteSeat<0 &&
                    !activeGames.entries[ActiveGames::Roulette1].result.empty() &&
@@ -5316,7 +5330,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     continue;
                 }
                 if(chessSmoke && frames==9 && participant && !current && myTurn &&
-                   activeGames.text(ActiveGames::Chess,activeHudNow)=="Chess: Your move when you return") chessSmokeChecks|=8u;
+                   activeGames.text(ActiveGames::Chess,activeHudNow).starts_with("Chess: Your move when you return")) chessSmokeChecks|=8u;
                 if(chessSmoke && frames==23 && !current && activeGames.text(ActiveGames::Chess,activeHudNow)=="Chess: White wins by checkmate" &&
                    state.checkSquare==60) chessSmokeChecks|=16u;
                 roomHud.remove("chess.status");

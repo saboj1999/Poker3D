@@ -98,6 +98,9 @@ public:
         s.handId=static_cast<std::uint32_t>(handNumber_);
         s.street=game.street;s.recipient=0;s.actor=game.actor;s.pot=game.pot();
         s.board=game.board;s.boardCount=game.boardCount;
+        s.dealer=game.dealer;s.smallBlind=sb;s.bigBlind=bb;s.toCall=game.toCall();
+        s.players[0].stool=0;
+        for(unsigned i=0;i<4;++i)s.committedByStool[i]=game.players[i].committed;
         s.players[0].connected=true;s.players[0].inHand=game.players[0].hole[0].rank>=2;
         s.players[0].folded=game.players[0].folded;s.players[0].payout=game.payouts[0];
         if(!s.players[0].folded)s.ownHole=game.players[0].hole;

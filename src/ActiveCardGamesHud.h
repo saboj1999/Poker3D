@@ -8,7 +8,8 @@ namespace CW=CasinoTableWire;
 struct Memory {
     std::uint64_t round{};
     std::string cards;
-    void update(std::uint64_t id) {if(round!=id){round=id;cards.clear();}}
+    std::optional<int> dealtStool;
+    void update(std::uint64_t id) {if(round!=id){round=id;cards.clear();dealtStool.reset();}}
 };
 inline std::string label(unsigned rank,unsigned suit) {
     if(rank<2 || rank>14 || suit>=4) return {};
@@ -26,6 +27,9 @@ inline std::string wireCards(const CW::Cards& cards) {
 inline std::string returned(std::int64_t coins) {
     return coins>0?std::to_string(coins)+" chips returned":"No payout";
 }
+inline std::string net(std::int64_t paid,std::int64_t stake) {
+    const auto delta=paid-stake;return std::string("Net ")+(delta>0?"+":"")+std::to_string(delta);
+}
 inline std::string timing(const char* label,unsigned seconds) {
     return seconds?" | "+std::string(label)+" "+std::to_string(seconds)+"s":"";
 }
@@ -33,20 +37,33 @@ inline void poker(ActiveGamesHud& hud,ActiveGamesHud::Slot slot,const std::strin
                   const Phase2::Snapshot& s,int self,Memory& cache,double now) {
     cache.update(s.handId);
     if(s.recipient!=self || !Phase2::validPeer(self) || !s.players[self].inHand || !s.players[self].connected) {
-        cache.cards.clear();hud.live(slot,0,{});return;
+        cache.cards.clear();cache.dealtStool.reset();hud.live(slot,0,{});return;
     }
     const auto& player=s.players[self];
+    // Only cache the authenticated recipient's dealt stool while a live
+    // hand is active. The host reserves it until completion even if standing.
+    // At completion, physical stools may differ; never infer a new mapping.
+    if(s.street>=Street::Preflop && s.street<=Street::River && Phase2::validPeer(player.stool))
+        cache.dealtStool=player.stool;
+    const std::optional<int> committed=cache.dealtStool?
+        std::optional<int>{s.committedByStool[*cache.dealtStool]}:std::nullopt;
     const auto card=[](Card c){return label(c.rank,c.suit);};
     if(player.folded) cache.cards.clear();
     else if(s.ownHole[0].rank && s.ownHole[1].rank) cache.cards=card(s.ownHole[0])+" "+card(s.ownHole[1]);
     if(s.street==Street::Complete) {
-        hud.finish(slot,s.handId,title+returned(player.payout),now);return;
+        hud.finish(slot,s.handId,title+returned(player.payout)+(committed?" | "+net(player.payout,*committed):""),now);return;
     }
     constexpr std::array streets{"Waiting","Pre-flop","Flop","Turn","River","Complete"};
     if(s.street<Street::Preflop || s.street>Street::River) {hud.live(slot,0,{});return;}
     std::string line=title+streets[static_cast<unsigned>(s.street)]+" | Pot "+std::to_string(s.pot);
     if(player.folded) line+=" | Folded";
-    else if(s.actor==self) line+=" | Your turn";
+    else if(s.actor==self) {
+        line+=" | Your turn";if(s.toCall>0)line+=" | Call "+std::to_string(s.toCall);
+    } else if(Phase2::validPeer(s.actor))line+=" | Action: Player "+std::to_string(s.actor+1);
+    if(committed)line+=" | Stake "+std::to_string(*committed);
+    const auto who=[&](int p){return p==self?std::string("You"):"P"+std::to_string(p+1);};
+    if(Phase2::validPeer(s.smallBlind)&&Phase2::validPeer(s.bigBlind))
+        line+="\nSB "+who(s.smallBlind)+" | BB "+who(s.bigBlind);
     if(!cache.cards.empty()) line+="\nYou "+cache.cards;
     if(s.boardCount>0) {
         line+="\nBoard";
@@ -100,6 +117,7 @@ inline void casino(ActiveGamesHud& hud,ActiveGamesHud::Slot slot,const std::stri
         else if(s.turnSlot==CW::noTurn) line+="Away hand"+timing("Auto-stands in",seconds);
         else line+="Hand in progress";
     } else line+="Bet "+std::to_string(stakes)+" accepted";
+    if(blackjack && s.phase==CW::Phase::Playing)line+=" | Stake "+std::to_string(stakes);
     if(blackjack) {
         if(!cache.cards.empty()) line+="\n"+cache.cards;
         if(s.dealerUp && s.dealerUp<=52) {
@@ -117,6 +135,8 @@ inline void casino(ActiveGamesHud& hud,ActiveGamesHud::Slot slot,const std::stri
         }
     }
     if(s.phase==CW::Phase::Resolved) {
+        // A pending eligible payout is not an authoritative loss.
+        if(!line.ends_with("Payout pending"))line+=" | "+net(static_cast<std::int64_t>(paid),static_cast<std::int64_t>(stakes));
         auto& shown=hud.entries[slot];
         if(!blackjack && paid && shown.resultId==s.round && shown.result.ends_with("Payout pending"))
             shown.result=std::move(line); // confirm without replaying/restarting the fade

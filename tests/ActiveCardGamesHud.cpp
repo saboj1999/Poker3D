@@ -29,13 +29,13 @@ int main() {
     b.ownSeat={1,1};b.occupant[2]=0;b.blackjack[2][0]={2,{1,16}};b.blackjack[1][0]={2,{13,26}};
     b.revealedDealerTail={1,{26}}; // malformed input must never reveal dealer hole before resolution
     A::casino(hud,H::Blackjack2,"Blackjack 2: ",b,0,blackjack,2);
-    assert(hud.text(H::Blackjack2,2)=="Blackjack 2: Your turn | Auto-stand in 13s\nYou 2C 4D\nDealer QC + ?");
+    assert(hud.text(H::Blackjack2,2)=="Blackjack 2: Your turn | Auto-stand in 13s | Stake 10\nYou 2C 4D\nDealer QC + ?");
     b.ownSeat={1,0};b.occupant[2]=1;b.blackjack[2][0]={2,{13,26}};b.turnSlot=W::noTurn;b.turn=0;
     A::casino(hud,H::Blackjack2,"Blackjack 2: ",b,0,blackjack,3);
-    assert(hud.text(H::Blackjack2,3)=="Blackjack 2: Away hand | Auto-stands in 13s\nYou 2C 4D\nDealer QC + ?");
+    assert(hud.text(H::Blackjack2,3)=="Blackjack 2: Away hand | Auto-stands in 13s | Stake 10\nYou 2C 4D\nDealer QC + ?");
     b.phase=W::Phase::Resolved;b.ms=2000;b.ownReturns[0]=20;
     A::casino(hud,H::Blackjack2,"Blackjack 2: ",b,0,blackjack,4);
-    assert(hud.text(H::Blackjack2,4)=="Blackjack 2: 20 chips returned\nYou 2C 4D\nDealer QC AD");
+    assert(hud.text(H::Blackjack2,4)=="Blackjack 2: 20 chips returned\nYou 2C 4D\nDealer QC AD | Net +10");
     W::State a;
     a.recipient=0;a.key={W::Game::Baccarat,0};a.round=8;a.phase=W::Phase::Betting;a.ownStakes={10,0,20};a.ms=1001;
     A::casino(hud,H::Baccarat1,"Baccarat 1: ",a,0,baccarat,4);
@@ -43,13 +43,13 @@ int main() {
     assert(hud.text(H::Blackjack2,4).find("20 chips returned")!=std::string::npos);
     a.phase=W::Phase::Resolved;a.ownReturns[0]=20;
     A::casino(hud,H::Baccarat1,"Baccarat 1: ",a,0,baccarat,5);
-    assert(hud.text(H::Baccarat1,5)=="Baccarat 1: 20 chips returned");
+    assert(hud.text(H::Baccarat1,5)=="Baccarat 1: 20 chips returned | Net -10");
     a.round=9;a.baccarat[0]={2,{7,13}};a.baccarat[1]={2,{6,12}};a.ownReturns={};
     A::casino(hud,H::Baccarat1,"Baccarat 1: ",a,0,baccarat,6);
     assert(hud.text(H::Baccarat1,6)=="Baccarat 1: Player wins | Payout pending");
     a.ownReturns[0]=20;
     A::casino(hud,H::Baccarat1,"Baccarat 1: ",a,0,baccarat,7);
-    assert(hud.text(H::Baccarat1,7)=="Baccarat 1: Player wins | 20 chips returned");
+    assert(hud.text(H::Baccarat1,7)=="Baccarat 1: Player wins | 20 chips returned | Net -10");
     assert(hud.entries[H::Baccarat1].resultAt==6);
 
     assert(hud.text(H::Blackjack2,14).empty() && !hud.text(H::Poker2,14).empty());
