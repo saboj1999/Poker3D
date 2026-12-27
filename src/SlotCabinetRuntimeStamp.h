@@ -11,7 +11,7 @@ namespace Poker3D::Slots::Cabinet {
 inline void verifyRuntimeInstallation() {
     std::ifstream marker("assets/models/slots-v007-dynamic/runtime-installed.sha256");
     std::string got,mode; marker>>got>>mode;
-    if(got!="4a142a97b055011f330ec20c0804bb5dac85df58c71316997b001ebc82295bbb" || mode!="slot-v007-gameplay-protocol=0x36")throw std::runtime_error("Slot v007 runtime not verified; run Install-LocalSlotAssets.py first.");
+    if(got!="19e260ca65a3969250ae2e24bbcaa56257a7a26e282e73d417c745ac32e01e42" || mode!="slot-v007-gameplay-protocol=0x36")throw std::runtime_error("Slot v007 runtime not verified; run Install-LocalSlotAssets.py first.");
     struct Entry{const char* path;std::uintmax_t bytes;};
     constexpr std::array<Entry,255> expected{{
         {"assets/models/slots-v007-dynamic/01-cherry-circuit-button-1-caldera.glb",7964u},

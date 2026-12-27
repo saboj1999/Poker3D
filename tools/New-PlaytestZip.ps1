@@ -109,9 +109,11 @@ foreach ($item in $required) {
 
 if ($IncludeSlotsV007) {
     if (!$TitleMenu -or $OfflinePreview -or $InventoryOnly) { throw 'Slots require the private Steam title-menu build.' }
-    $slots = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'LocalSlotAssets-v007.json') -Raw | ConvertFrom-Json)
+    $slotManifest = Join-Path $PSScriptRoot 'LocalSlotAssets-v007.json'
+    $slots = @(Get-Content -LiteralPath $slotManifest -Raw | ConvertFrom-Json)
     $slotMarker = 'assets/models/slots-v007-dynamic/runtime-installed.sha256'
-    $slotDigest = '4a142a97b055011f330ec20c0804bb5dac85df58c71316997b001ebc82295bbb'
+    $slotDigest = '19e260ca65a3969250ae2e24bbcaa56257a7a26e282e73d417c745ac32e01e42'
+    if ((Get-FileHash -LiteralPath $slotManifest -Algorithm SHA256).Hash.ToLowerInvariant() -cne $slotDigest) { throw 'Slot runtime manifest differs from the verified catalogue.' }
     $marker = @(Get-Content -LiteralPath (Join-Path $release $slotMarker))
     if ($slots.Count -ne 255 -or $marker.Count -ne 2 -or $marker[0] -cne $slotDigest -or
         $marker[1] -cne 'slot-v007-gameplay-protocol=0x36') { throw 'Install the exact Slots v007 runtime first.' }
@@ -126,6 +128,7 @@ if ($IncludeSlotsV007) {
         }
     }
     $playtestRuntimeNames += @($slots | ForEach-Object { $_.path }) + @($slotMarker)
+    $required += @($slots | ForEach-Object { $_.path.Replace('/','\') }) + @($slotMarker.Replace('/','\'))
 }
 $selectorBinary = Test-RouletteSelectorBinary (Join-Path $release 'Poker3D.exe')
 if ($selectorBinary -ne [bool]$RouletteSelector) {throw 'Roulette selector feature binary requires explicit -RouletteSelector (and vice versa).'}
@@ -370,6 +373,30 @@ validation_layers = false
         $entries = @($zip.Entries | Where-Object { $_.Name } | ForEach-Object { $_.FullName.Replace('\','/') })
         foreach ($file in $required) {
             if ($entries -notcontains ('Poker3D/'+$file.Replace('\','/'))) { throw "ZIP missing required file: $file" }
+        }
+
+        if ($IncludeSlotsV007) {
+            foreach ($slot in $slots) {
+                $name = 'Poker3D/'+$slot.path
+                $matches = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })
+                if ($matches.Count -ne 1 -or $matches[0].FullName.Replace('\','/') -cne $name -or $matches[0].Length -ne $slot.bytes) {
+                    throw "Slot ZIP entry missing, misnamed, duplicate or wrong size: $name"
+                }
+                $stream = $matches[0].Open()
+                try {
+                    $sha = [Security.Cryptography.SHA256]::Create()
+                    try { $hash = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','').ToLowerInvariant() }
+                    finally { $sha.Dispose() }
+                } finally { $stream.Dispose() }
+                if ($hash -cne $slot.sha256) { throw "Slot ZIP entry hash mismatch: $name" }
+            }
+            $name = 'Poker3D/'+$slotMarker
+            $matches = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })
+            if ($matches.Count -ne 1 -or $matches[0].FullName.Replace('\','/') -cne $name) { throw 'Slot ZIP marker missing or duplicate.' }
+            $reader = [IO.StreamReader]::new($matches[0].Open(),[Text.Encoding]::ASCII)
+            try { $archivedMarker = $reader.ReadToEnd() }
+            finally { $reader.Dispose() }
+            if ($archivedMarker.Replace("`r`n","`n") -cne ($slotDigest+"`nslot-v007-gameplay-protocol=0x36`n")) { throw 'Slot ZIP marker mismatch.' }
         }
 
         if ($IncludeCardDecksV004) {
