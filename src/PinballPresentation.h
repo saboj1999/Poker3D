@@ -1,5 +1,5 @@
 #pragma once
-#include "PinballMidnight.h"
+#include "PinballContract.h"
 #include "PinballPlacement.h"
 #include "PinballMidnightParts.h"
 #include <Caldera/Engine/Caldera.h>
@@ -20,9 +20,10 @@ inline const glm::vec3 normal=glm::normalize(glm::vec3(0,1,.13f/1.20f));
 inline glm::vec3 field(Core::Vec p){return {float(p.x),.94f+.13f*float(p.s)/1.20f,.60f-float(p.s)};}
 inline glm::mat4 at(glm::vec3 local){return glm::translate(glm::mat4(1),PinballPlacement::origin+local);}
 inline glm::mat4 hidden(){return glm::translate(glm::mat4(1),glm::vec3(0,-1000,0));}
-inline unsigned partIndex(std::string_view name){for(unsigned i=0;i<parts.size();++i)if(parts[i].name==name)return i;throw std::runtime_error("Unknown pinball component");}
-inline constexpr const char* manifestDigest="8b236d6f07764de86581a544d6dcaf6a3741f125019db59039e54e4b4133d3da";
-inline constexpr const char* installMarker="assets/models/pinball-midnight-express-v002/runtime-installed.sha256";
+inline std::optional<unsigned> findPart(std::string_view name){for(unsigned i=0;i<parts.size();++i)if(parts[i].name==name)return i;return {};}
+inline unsigned partIndex(std::string_view name){if(auto id=findPart(name))return *id;throw std::runtime_error("Unknown pinball component");}
+inline constexpr const char* manifestDigest="cb8a4f51ea8a87b61f26004649a95d977df9bf279121b79b025e1464ac415f81";
+inline constexpr const char* installMarker="assets/models/pinball-midnight-express-v003/runtime-installed.sha256";
 inline bool assetsPresent(){
     std::ifstream marker(installMarker);std::string digest,extra;
     if(!(marker>>digest)||digest!=manifestDigest||(marker>>extra))return false;
@@ -35,8 +36,8 @@ class Visual {
     std::array<std::uint32_t,10> digitMeshes_{};
     std::uint32_t digitTexture_{INVALID_ID};
     std::uint32_t displayed_{~0u};
-    std::array<float,34> flashes_{};
-    std::uint64_t consumed_{};
+    std::array<float,parts.size()> flashes_{};
+    std::uint64_t consumed_{},spinnerSerial_{},visualReset_{};
     float spinnerAngle_{},spinnerVelocity_{};
     static void rect(std::vector<Caldera::Core::Vertex>& v,std::vector<std::uint32_t>& indices,float x,float y,float w,float h){
         const auto n=static_cast<std::uint32_t>(v.size());const glm::vec3 color{2.15f,1.25f,.35f};
@@ -67,12 +68,12 @@ class Visual {
     }
 public:
     template<class AddCollider> void load(Engine& e,AddCollider addCollider){
-        if(!assetsPresent())throw std::runtime_error("Exact Pinball v002 runtime assets missing; use matching private overlay.");
+        if(!assetsPresent())throw std::runtime_error("Exact Pinball v003 runtime assets missing; use matching private overlay.");
         for(unsigned i=0;i<parts.size();++i){
             auto id=e.loadModel(parts[i].path);if(id==INVALID_ID)throw std::runtime_error(std::string("Pinball component missing: ")+parts[i].path);
             auto o=e.addModel(id,PinballPlacement::origin+parts[i].pivot);
             if(!o.hasModel())throw std::runtime_error("Pinball component instantiate failed");
-            o.setModelMatrix(std::string_view(parts[i].name).ends_with("-hit")?hidden():at(parts[i].pivot));objects_[i].emplace(std::move(o));
+            o.setModelMatrix((std::string_view(parts[i].name).ends_with("-hit")||std::string_view(parts[i].name).ends_with("-contact"))?hidden():at(parts[i].pivot));objects_[i].emplace(std::move(o));
         }
         digitTexture_=e.addTexture("default_texture.png");if(digitTexture_==INVALID_ID)throw std::runtime_error("Pinball display texture missing");
         constexpr std::array<unsigned,10> masks{0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f};
@@ -95,6 +96,26 @@ public:
     }
     void update(const Core::View& v,double elapsed){
         const auto dt=float(std::clamp(elapsed,0.,.1));
+        if(v.explicitLights){
+            // Native-event session owns timers/masks independently of the
+            // short diagnostic event ring; a burst cannot lose a lamp.
+            if(v.visualReset!=visualReset_){spinnerAngle_=spinnerVelocity_=0;visualReset_=v.visualReset;}
+            for(unsigned i=0;i<3;++i){
+                flashes_[partIndex("pop-"+std::to_string(i+1))]=v.popFlash[i];
+                flashes_[partIndex("rollover-"+std::to_string(i+1))]=v.laneFlash[i];
+            }
+            for(unsigned i=0;i<5;++i)flashes_[partIndex("bank-"+std::to_string(i+1))]=v.targetFlash[i];
+            for(unsigned i=0;i<2;++i){
+                flashes_[partIndex(i==0?"slingshot-left":"slingshot-right")]=v.slingFlash[i];
+                if(const auto id=findPart(i==0?"flipper-left-contact":"flipper-right-contact"))
+                    move(*id,v.flipperFlash[i]>0?at(parts[*id].pivot):hidden());
+            }
+            flashes_[partIndex("spinner")]=v.spinnerFlash;
+            if(v.spinnerSerial && v.spinnerSerial!=spinnerSerial_){spinnerVelocity_=20.f;spinnerSerial_=v.spinnerSerial;}
+            if(v.spinnerFlash<=0)spinnerVelocity_=0;
+            consumed_=v.eventSerial;
+        }else{
+        // Historical deterministic harness only, never the live ball authority.
         for(auto& t:flashes_)t=std::max(0.f,t-dt);
         const auto first=std::max(consumed_+1,v.eventSerial>=v.events.size()?v.eventSerial-v.events.size()+1:1);
         for(auto serial=first;serial<=v.eventSerial&&serial; ++serial){
@@ -112,10 +133,11 @@ public:
             if(serial==v.eventSerial)break;
         }
         consumed_=std::max(consumed_,v.eventSerial);
-        place("ball",v.phase==Core::Phase::GameOver?hidden():at(field(v.ball)+normal*float(Core::radius)));
+        }
+        place("ball",(v.phase==Core::Phase::GameOver||!v.ballPoseValid)?hidden():at(field(v.ball)+normal*float(v.ballNormalOffset)));
         for(unsigned i=0;i<2;++i){
             const auto name=i==0?"flipper-left":"flipper-right";
-            place(name,glm::rotate(at(parts[partIndex(name)].pivot),float(v.flippers[i]-Core::restAngles[i]),normal));
+            place(name,glm::rotate(at(parts[partIndex(name)].pivot),float(v.flippers[i]),normal));
         }
         place("plunger",at(parts[partIndex("plunger")].pivot+glm::vec3(0,0,.035f*float(v.charge))));
         for(unsigned i=0;i<3;++i){

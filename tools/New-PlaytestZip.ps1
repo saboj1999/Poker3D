@@ -16,7 +16,7 @@ param(
     [switch] $BplusGeometry,
     [switch] $MapV004,
     [switch] $ReserveCashierV008,
-    [switch] $IncludePinballV002
+    [switch] $IncludePinballV003
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -272,18 +272,18 @@ foreach ($row in $reserveRows) {
 $required += @($reserveRows | ForEach-Object { $_.path.Replace('/','\') })
 $playtestRuntimeNames += @($reserveRows.path)
 
-if ($IncludePinballV002) {
-    $pinballManifest = Join-Path $PSScriptRoot 'PinballMidnightV002Assets.json'
-    $pinballDigest = '8b236d6f07764de86581a544d6dcaf6a3741f125019db59039e54e4b4133d3da'
+if ($IncludePinballV003) {
+    $pinballManifest = Join-Path $PSScriptRoot 'PinballMidnightV003Assets.json'
+    $pinballDigest = 'cb8a4f51ea8a87b61f26004649a95d977df9bf279121b79b025e1464ac415f81'
     if ((Get-FileHash -LiteralPath $pinballManifest).Hash.ToLowerInvariant() -cne $pinballDigest) { throw 'Pinball catalogue digest mismatch.' }
-    $pinballMarker = 'assets/models/pinball-midnight-express-v002/runtime-installed.sha256'
+    $pinballMarker = 'assets/models/pinball-midnight-express-v003/runtime-installed.sha256'
     if ((Get-Content -LiteralPath (Join-Path $release $pinballMarker) -Raw).Trim() -cne $pinballDigest) { throw 'Install exact pinball runtime first.' }
     $exeText = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe')))
-    if (!$exeText.Contains('POKER3D_PINBALL_MIDNIGHT_V002')) { throw 'Build matching Pinball source first.' }
+    if (!$exeText.Contains('POKER3D_PINBALL_MIDNIGHT_V003')) { throw 'Build matching Pinball source first.' }
     $pinballRows = @(Get-Content -LiteralPath $pinballManifest -Raw | ConvertFrom-Json)
-    if ($pinballRows.Count -ne 67 -or @($pinballRows.path | Sort-Object -Unique).Count -ne 67) { throw 'Pinball catalogue invalid.' }
+    if ($pinballRows.Count -ne 69 -or @($pinballRows.path | Sort-Object -Unique).Count -ne 69) { throw 'Pinball catalogue invalid.' }
     foreach ($row in $pinballRows) {
-        if ($row.path -cnotmatch '^assets/(models/pinball-midnight-express-v002/[a-z0-9-]+\.glb|textures/wh-pinball-v002-[a-z0-9-]+\.png)$') { throw 'Unexpected pinball path.' }
+        if ($row.path -cnotmatch '^assets/(models/pinball-midnight-express-v003/[a-z0-9-]+\.glb|textures/wh-pinball-v003-[a-z0-9-]+\.png)$') { throw 'Unexpected pinball path.' }
         $file = Get-Item -LiteralPath (Join-Path $release $row.path)
         if ($file.LinkType -or $file.Length -ne $row.bytes -or (Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant() -cne $row.sha256) { throw "Pinball runtime mismatch: $($row.path)" }
     }
@@ -615,7 +615,7 @@ validation_layers = false
             } finally { $stream.Dispose() }
             if ($hash -cne $row.sha256) { throw "Reserve cashier ZIP entry hash mismatch: $($row.path)" }
         }
-        if ($IncludePinballV002) {
+        if ($IncludePinballV003) {
             foreach ($row in $pinballRows) {
                 $name = 'Poker3D/'+$row.path
                 $matches = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })

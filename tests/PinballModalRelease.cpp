@@ -3,7 +3,15 @@
 #include <cassert>
 #include <iostream>
 int main() {
-    Poker3D::NeutralInputRelease inventory,jumpGate;
+    Poker3D::NeutralInputRelease inventory,jumpGate,exitGate;
+    exitGate.suppress();
+    assert(!exitGate.ready(true,true)); // entry E held, cannot close
+    assert(exitGate.ready(true,false));
+    exitGate.suppress(); // focus loss while in modal requires release on return
+    assert(!exitGate.ready(false,false));
+    assert(!exitGate.ready(true,true)); // E or Escape held across focus
+    assert(exitGate.ready(true,false));
+    assert(exitGate.ready(true,true)); // subsequent fresh E/Escape accepted
     // Inventory keys and mouse remain suppressed until all are neutral and
     // focus has returned; loss of focus alone is not a release.
     inventory.suppress();jumpGate.suppress();
