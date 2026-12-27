@@ -12,6 +12,7 @@ constexpr Rect close(){return {184.f,165.f,210.f,47.f};}
 constexpr Rect prizePrevious(){return {-394.f,227.f,142.f,37.f};}
 constexpr Rect prizeNext(){return {252.f,227.f,142.f,37.f};}
 constexpr Rect tile(unsigned i){return {-394.f+268.f*float(i%3),-221.f+187.f*float(i/3),252.f,175.f};}
+constexpr Rect variant(unsigned i,unsigned v){const auto r=tile(i);return {r.x+12.f+78.f*float(v),r.y+135.f,72.f,30.f};}
 }
 struct GLFWwindow {};
 namespace {int button=GLFW_RELEASE,mode=GLFW_CURSOR_HIDDEN,arrow=GLFW_RELEASE;
@@ -131,19 +132,22 @@ int main() {
     DeferredPrizes grid;grid.applyRouletteTickets(100);
     PrizeBoothMenu tiled(engine);tiled.tick(&window,&grid,true,true,true);
     for(std::size_t page=0;page<PrizeBoothMenu::pageCount;++page) {
-        for(std::size_t i=0;i<6&&page*6+i<PrizeCatalog::sales.size();++i) {
+        for(std::size_t i=0;i<6&&page*6+i<PrizeBoothProducts::cards.size();++i) {
             click(tiled,grid,Controls::tile(i));
             grid.waiting=false;
             click(tiled,grid,Controls::buy());
-            assert(grid.lastSku==PrizeCatalog::get(PrizeCatalog::sales[page*6+i])->sku);
+            assert(grid.lastSku==PrizeCatalog::get(PrizeBoothProducts::cards[page*6+i])->sku);
         }
         if(page+1<PrizeBoothMenu::pageCount) click(tiled,grid,Controls::prizeNext());
     }
-    assert(grid.requests==PrizeCatalog::sales.size());
-    // The two unused last-page cells are not targets; selected item is stable.
-    const auto sku=grid.lastSku;
-    click(tiled,grid,Controls::tile(5));grid.waiting=false;
-    click(tiled,grid,Controls::buy());assert(grid.lastSku==sku);
+    assert(grid.requests==PrizeBoothProducts::cards.size());
+    // Any unused cell on the final page is not a target. On the current
+    // exactly-filled page, the chip-look page remains separate and reachable.
+    if(PrizeBoothProducts::cards.size()%6!=0) {
+        const auto sku=grid.lastSku;
+        click(tiled,grid,Controls::tile(5));grid.waiting=false;
+        click(tiled,grid,Controls::buy());assert(grid.lastSku==sku);
+    }
     // Losing focus while an arrow is held cancels capture and restores OS cursor.
     move(Controls::prizePrevious());button=GLFW_PRESS;tiled.tick(&window,&grid,true,true,false);
     focus=GLFW_FALSE;tiled.tick(&window,&grid,true,true,false);
@@ -151,9 +155,35 @@ int main() {
     button=GLFW_RELEASE;focus=GLFW_TRUE;
     assert(tiled.tick(&window,&grid,true,true,false)); // release still consumed
     assert(!tiled.tick(&window,&grid,true,true,false));
+    SoloPrizes balls;balls.applyRouletteTickets(9);
+    PrizeBoothMenu sizes(engine);sizes.tick(&window,&balls,true,true,true);
+    for(unsigned v=0;v<3;++v) {
+        click(sizes,balls,Controls::variant(PrizeBoothProducts::ballCard%6,v));
+        const auto sku=PrizeCatalog::sku(PrizeBoothProducts::ballVariants[v]);
+        const auto before=balls.tickets();
+        click(sizes,balls,Controls::buy());
+        assert(balls.tickets()==before-int(PrizeBoothProducts::cost(v)));
+        assert(balls.inventory().owns(SoloPrizes::localPlayer,sku));
+    }
+    assert(balls.tickets()==0);click(sizes,balls,Controls::close());
+
+    DeferredPrizes ballRemote;ballRemote.applyRouletteTickets(10);
+    PrizeBoothMenu onlineSizes(engine);onlineSizes.tick(&window,&ballRemote,true,true,true);
+    click(onlineSizes,ballRemote,Controls::variant(PrizeBoothProducts::ballCard%6,1));
+    click(onlineSizes,ballRemote,Controls::buy());
+    assert(ballRemote.requests==1&&ballRemote.lastSku=="bouncy-ball-medium");
+    click(onlineSizes,ballRemote,Controls::variant(PrizeBoothProducts::ballCard%6,2));
+    click(onlineSizes,ballRemote,Controls::buy());
+    assert(ballRemote.requests==1);
+    ballRemote.waiting=false;
+    onlineSizes.tick(&window,&ballRemote,true,true,false);
+    click(onlineSizes,ballRemote,Controls::buy());
+    assert(ballRemote.requests==2&&ballRemote.lastSku=="bouncy-ball-medium");
+    click(onlineSizes,ballRemote,Controls::close());
+
     SoloPrizes keyboard;keyboard.applyRouletteTickets(100);
     PrizeBoothMenu keys(engine);keys.tick(&window,&keyboard,true,true,true);
-    for(int i=0;i<6;++i) {
+    for(int i=0;i<9;++i) {
         downKey=GLFW_PRESS;keys.tick(&window,&keyboard,true,true,false);
         downKey=GLFW_RELEASE;keys.tick(&window,&keyboard,true,true,false);
     }
@@ -165,5 +195,20 @@ int main() {
     assert(keys.tick(&window,&keyboard,true,true,false));
     escape=GLFW_RELEASE;assert(keys.tick(&window,&keyboard,true,true,false));
     assert(!keys.tick(&window,&keyboard,true,true,false));
+    SoloPrizes keySizes;keySizes.applyRouletteTickets(3);
+    PrizeBoothMenu keyVariants(engine);keyVariants.tick(&window,&keySizes,true,true,true);
+    for(int i=0;i<7;++i) {
+        downKey=GLFW_PRESS;keyVariants.tick(&window,&keySizes,true,true,false);
+        downKey=GLFW_RELEASE;keyVariants.tick(&window,&keySizes,true,true,false);
+    }
+    enter=GLFW_PRESS;keyVariants.tick(&window,&keySizes,true,true,false);
+    enter=GLFW_RELEASE;keyVariants.tick(&window,&keySizes,true,true,false);
+    for(int i=0;i<2;++i) {
+        downKey=GLFW_PRESS;keyVariants.tick(&window,&keySizes,true,true,false);
+        downKey=GLFW_RELEASE;keyVariants.tick(&window,&keySizes,true,true,false);
+    }
+    enter=GLFW_PRESS;keyVariants.tick(&window,&keySizes,true,true,false);
+    enter=GLFW_RELEASE;keyVariants.tick(&window,&keySizes,true,true,false);
+    assert(keySizes.tickets()==0&&keySizes.inventory().owns(SoloPrizes::localPlayer,"bouncy-ball-medium"));
     std::cout<<"PASS: actual booth adapter first/last paging, disabled ends, drag-to-Buy and resize/held-Enter fences, keyboard wrap, scaled grid/Buy, repeat/no-autoequip/full-bag, pending gates, hidden cursor restores\n";
 }
