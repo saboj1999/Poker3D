@@ -48,8 +48,10 @@ constexpr std::uint64_t gross(Result result,std::uint32_t stake){
 }
 // Adapter must atomically commit this authoritative host-owned ledger with
 // this Round; do NOT use a UI copy. Retain the original generation and wallet
-// even after disconnect until pending escrow has been settled/refunded. All
-// other balance mutations must honor reservedGross()+otherGross.
+// even after walking away until pending escrow has been settled/refunded.
+// The existing transient room may explicitly retire it when its authenticated
+// disconnect callback resets the old wallet; never credit a reused slot.
+// All other balance mutations must honor reservedGross()+otherGross.
 struct LedgerEntry {
     std::uint64_t generation{};
     std::uint32_t chips{};
@@ -179,6 +181,23 @@ public:
             if(!fits(ledger[i].chips,ledger[i].otherGross,reservedGross(i)))return Status::BalanceLimit;
         }
         point_=d->point;dice_=dice;bump();return Status::Applied;
+    }
+    // The existing transient room ledger explicitly resets a departed session
+    // before transport slot reuse. Only that authenticated lifecycle event
+    // may retire its escrow without a credit; other participants stay intact.
+    // Walking away is NOT retirement and retains the wager until settlement.
+    Status hostRetireResetSession(Version expected,unsigned seat,std::uint64_t generation){
+        if(expected!=version_)return Status::Stale;
+        if(seat>=seats||!generation)return Status::Invalid;
+        const auto& stake=players_[seat].stake;
+        if(stake.generation&&stake.generation!=generation)return Status::GenerationMismatch;
+        const bool held=stake.total()!=0;
+        const bool others=[&]{for(unsigned p=0;p<seats;++p)if(p!=seat&&players_[p].stake.total())return true;return false;}();
+        if(!canBump(held&&!others))return Status::Unavailable;
+        players_[seat]={};
+        if(last_.payouts[seat].generation==generation)last_.payouts[seat]={};
+        if(held&&!others){point_=0;dice_={};}
+        bump(held&&!others);return Status::Applied;
     }
     // Host-authorized shutdown/cancel only, not a way for a player to undo
     // a locked point bet. Return all escrow atomically to original owners.
