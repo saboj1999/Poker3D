@@ -1,4 +1,5 @@
 #include "CasinoTableRoom.h"
+#include "RouletteWire.h"
 #include <cassert>
 #include <iostream>
 using namespace Poker3D;
@@ -78,5 +79,37 @@ int main(){
     const int settled=balance(3);
     assert(settled==Phase2::initialStack-10+int(paid.ownReturns[0]) && balance(2)==Phase2::initialStack);
     second.update(t+1,bac,bj);assert(balance(3)==settled);
+    namespace R=RouletteRound; namespace W=RouletteWire;
+    R::Table wheel; W::HostGate chair;
+    auto wallet=R::Wallet{static_cast<unsigned>(balance(0)),0};
+    const auto prior=balance(0);
+    const auto debit=[&](unsigned p){
+        return p!=0 || chair.pokerAllowed(p,wheel.snapshot(t));
+    };
+    first.setDebitAllowed(debit); second.setDebitAllowed(debit);
+    assert(chair.apply(0,W::command(1,0,W::Action::Sit,0),{true,true,true,false},t,wheel,wallet)==W::Result::Accepted);
+    assert(wheel.open(t));
+    assert(chair.apply(0,W::command(2,1,W::Action::Place,W::noSeat,0,1),{true,true,true,false},t,wheel,wallet)==W::Result::Accepted);
+    assert(ledger.setRouletteChips(0,static_cast<int>(wallet.chips)) && balance(0)==prior-5);
+    assert(chair.apply(0,W::command(3,0,W::Action::Stand),{true,true,true,false},t,wheel,wallet)==W::Result::Accepted);
+    constexpr CW::Key k0{CW::Game::Blackjack,0};
+    send(first,0,b0,A::Claim,3);
+    auto blocked=request(first,0,b0,A::Bet,0,20);
+    assert(first.consume(0,blocked,t,allow)!=CW::Result::Accepted);
+    assert(first.occupancy(0) && balance(0)==prior-5 && !copy(first,0,b0).ownStakes[0]);
+    send(first,0,b0,A::Leave);
+    send(first,0,k0,A::Claim,3);
+    blocked=request(first,0,k0,A::Bet,0,10);
+    assert(first.consume(0,blocked,t,allow)!=CW::Result::Accepted);
+    assert(first.occupancy(0) && balance(0)==prior-5 && !copy(first,0,k0).ownStakes[0]);
+    t+=R::BettingMs;
+    assert(wheel.tick(t));
+    std::array<R::Wallet,R::SeatCount> balances{wallet};
+    assert(wheel.settle("00",balances) && balances[0].tickets==3);
+    assert(ledger.setRouletteChips(0,static_cast<int>(balances[0].chips)) && balance(0)==prior+175);
+    assert(first.consume(0,blocked,t,allow)!=CW::Result::Accepted && balance(0)==prior+175);
+    send(first,0,k0,A::Bet,0,10);
+    assert(first.occupancy(0) && copy(first,0,k0).ownStakes[0]==10 && balance(0)==prior+165);
+    std::cout<<"Seat vs spend PASS: authoritative Baccarat and Blackjack claim during roulette escrow; no second debit/replay; real 00 payout; fresh Blackjack bet unlocks in same chair.\n";
     std::cout<<"Casino card room receipt PASS: two tables, exact 5s, three wagers, wrong/replayed intent, private ledger, chair replacement, masked dealer and 30s away settlement.\n";
 }

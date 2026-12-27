@@ -4,6 +4,7 @@
 #include "CasinoTableWire.h"
 #include "RoomPokerTables.h"
 #include <optional>
+#include <functional>
 
 namespace Poker3D::CasinoRoom {
 namespace CG=CasinoTable;
@@ -32,8 +33,10 @@ struct Seat {
 class SharedWallet {
     Phase2::RoomPokerTables& room_;
     const CG::PeerSessions& peers_;
+    std::function<bool(unsigned)> debitAllowed_;
 public:
     SharedWallet(Phase2::RoomPokerTables& room,const CG::PeerSessions& peers):room_(room),peers_(peers){}
+    void setDebitAllowed(std::function<bool(unsigned)> fn) {debitAllowed_=std::move(fn);}
     std::optional<int> read(unsigned peer,Serial g) const {
         if(!peers_.active(peer,g))return {};
         const auto state=room_.cashierState(static_cast<int>(peer));
@@ -46,6 +49,7 @@ public:
         if(!before || delta < -std::int64_t(*before) ||
            delta > (std::numeric_limits<int>::max)()-std::int64_t(*before)) return WalletResult::Retry;
         if(!delta)return WalletResult::Applied;
+        if(delta<0 && debitAllowed_ && !debitAllowed_(peer))return WalletResult::Retry;
         return room_.setRouletteChips(peer,static_cast<int>(*before+delta)) ?
             WalletResult::Applied : WalletResult::Retry;
     }
@@ -162,6 +166,7 @@ public:
     explicit Host(Phase2::RoomPokerTables& ledger,std::uint16_t table=0):wallet_(ledger,peers_),
         baccaratKey_{CG::Game::Baccarat,table},blackjackKey_{CG::Game::Blackjack,table},
         gates_{CG::IntentGate(baccaratKey_),CG::IntentGate(blackjackKey_)},blackjack_(table) {}
+    void setDebitAllowed(std::function<bool(unsigned)> fn) {wallet_.setDebitAllowed(std::move(fn));}
     Host(const Host&)=delete;
     Host& operator=(const Host&)=delete;
     Serial connect(unsigned p) {

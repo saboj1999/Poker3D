@@ -13,6 +13,7 @@ class SteamBinding {
     Replica replica_;
     std::function<bool(unsigned,unsigned)> permit_;
     std::function<void()> sync_;
+    std::function<bool(unsigned)> spinAllowed_;
     std::function<Time()> clock_;
     std::mt19937 rng_{std::random_device{}()};
     std::array<std::array<Serial,machineCount>,peers> sent_{};
@@ -20,14 +21,14 @@ class SteamBinding {
     Result consume(unsigned peer,const Intent& i){
         if(!transport_.isHost()||!transport_.peerReady(peer))return Result::Denied;
         sync_();enroll(peer);return authority_.consume(peer,i,clock_(),permit_,
-            [&](unsigned p,Serial g){return wallet_.read(p,g);},
+            [&](unsigned p,Serial g){return !spinAllowed_ || spinAllowed_(p)?wallet_.read(p,g):std::nullopt;},
             [&](unsigned p,Serial g,int before,int next){return wallet_.commit(p,g,before,next);},[&]{return draw(rng_);});
     }
 public:
     using Permit=std::function<bool(unsigned,unsigned)>;
     using SyncLedger=std::function<void()>;
     using Clock=std::function<Time()>;
-    SteamBinding(Net::SteamRoom& r,Phase2::RoomPokerTables& ledger,Permit permit,SyncLedger sync,Clock clock):transport_(r),wallet_(ledger,authority_),permit_(std::move(permit)),sync_(std::move(sync)),clock_(std::move(clock)){
+    SteamBinding(Net::SteamRoom& r,Phase2::RoomPokerTables& ledger,Permit permit,SyncLedger sync,Clock clock,std::function<bool(unsigned)> spinAllowed={}):transport_(r),wallet_(ledger,authority_),permit_(std::move(permit)),sync_(std::move(sync)),spinAllowed_(std::move(spinAllowed)),clock_(std::move(clock)){
         transport_.setSlotHandlers([this](unsigned peer,const Intent& i){consume(peer,i);},[this](const State& s){replica_.accept(transport_.slot(),s);});
     }
     SteamBinding(const SteamBinding&)=delete;

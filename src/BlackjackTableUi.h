@@ -21,10 +21,10 @@ public:
             rising_[i]=down&&!held_[i];held_[i]=down;
         }
     }
-    bool act(int& chips,std::int64_t now) {
+    bool act(int& chips,std::int64_t now,bool mayWager=true) {
         const auto edge=[&](Input k){return rising_[static_cast<unsigned>(k)];};
         if(round.phase()!=Round::Phase::Playing) {
-            if(clock.pending()) return false;
+            if(clock.pending() || !mayWager) return false;
             const int cap=std::min(chips,Round::maxBet)/2*2;
             if(cap>=Round::minBet) wager=std::clamp(wager,Round::minBet,cap);
             if(edge(Input::Raise) && wager+2<=cap) wager+=2;
@@ -36,11 +36,11 @@ public:
         } else {
             const bool actions[]{edge(Input::Hit),edge(Input::Stand),edge(Input::Double),edge(Input::Split)};
             constexpr Round::Move moves[]{Round::Move::Hit,Round::Move::Stand,Round::Move::Double,Round::Move::Split};
-            for(unsigned i=0;i<4;++i) if(actions[i]) return round.act(moves[i],chips);
+            for(unsigned i=0;i<4;++i) if(actions[i]) return (i<2 || mayWager) && round.act(moves[i],chips);
         }
         return false;
     }
-    void hud(NeutralHud& h,bool prompt,int chips,bool engaged=false,std::int64_t now=0) const {
+    void hud(NeutralHud& h,bool prompt,int chips,bool engaged=false,std::int64_t now=0,bool mayWager=true) const {
         h.set("blackjack.prompt",prompt?"E: Blackjack":"",HudAnchor::Center,0.f,55.f);
 #ifdef POKER3D_SCREEN_HUD
         namespace Hud=BlackjackHud;
@@ -56,6 +56,7 @@ public:
             " accepted | Deal in "+std::to_string(clock.seconds(now))+"s":
             clock.open()?"Bets close in "+std::to_string(clock.seconds(now))+"s":"Set your stake",
             {},Tone::Emphasis,1.25f));
+        if(!mayWager) status.push_back(Hud::line("Earlier wager settling",{},Tone::Muted));
         if(round.dealerCardCount()) {
             const auto up=Hud::cardLabel(round.dealerCard(0));
             const std::string dealer=result?"Dealer "+std::to_string(round.dealerTotal())+
@@ -76,23 +77,23 @@ public:
             if(playing) {
                 constexpr std::array moves{Round::Move::Hit,Round::Move::Stand,Round::Move::Double,Round::Move::Split};
                 unsigned legal=0;
-                for(unsigned i=0;i<moves.size();++i)if(round.legal(moves[i],chips))legal|=1u<<i;
+                for(unsigned i=0;i<moves.size();++i)if((i<2 || mayWager) && round.legal(moves[i],chips))legal|=1u<<i;
                 Hud::actions(controls,legal);
             } else if(clock.pending()) {
                 controls.push_back(Hud::line("Waiting for deal",{},Tone::Muted));
-            } else if(chips>=Round::minBet) {
+            } else if(mayWager && chips>=Round::minBet) {
                 const int cap=std::min(chips,Round::maxBet)/2*2;
                 const int amount=std::clamp(wager,Round::minBet,cap);
                 controls.push_back(Hud::line("Deal | Bet "+std::to_string(amount),"N",Tone::Emphasis));
                 if(cap>Round::minBet)
                     controls.push_back(Hud::line("Change stake","Up/Dn",Tone::Muted));
-            } else controls.push_back(Hud::line("Not enough chips"));
+            } else if(mayWager) controls.push_back(Hud::line("Not enough chips"));
         }
         Hud::seatControls(controls,engaged);
         h.setPanel("blackjack.status",Hud::status(std::move(status)));
         h.setPanel("blackjack.controls",Hud::controls(std::move(controls)));
 #else
-        (void)chips;(void)engaged;(void)now;
+        (void)chips;(void)engaged;(void)now;(void)mayWager;
 #endif
     }
 private:

@@ -270,7 +270,7 @@ public:
         refreshVisuals();
     }
     template<class Wallet,class Camera>
-    bool panel(GLFWwindow* w,const Camera& cam,std::int64_t now,int balance,Wallet&& wallet,std::optional<unsigned> injectedClick={},bool pointer=false,bool focused=false) {
+    bool panel(GLFWwindow* w,const Camera& cam,std::int64_t now,int balance,Wallet&& wallet,std::optional<unsigned> injectedClick={},bool pointer=false,bool focused=false,bool mayWager=true) {
         const HudViewport vp(w);
         if(!vp.hasPointer()) {pending_.reset();return false;}
         double mx=0,my=0;glfwGetCursorPos(w,&mx,&my);
@@ -319,7 +319,8 @@ public:
             if(edge(GLFW_KEY_1+i,heldChoice_[i]) || clicked==i) {
                 if(table_.stage()==Stage::Waiting) displaySeat_=seat_;
                 const auto choice=static_cast<Choice>(i);
-                if(!table_.open()) feedback_="Bets closed";
+                if(!mayWager) feedback_="Earlier wager settling";
+                else if(!table_.open()) feedback_="Bets closed";
                 else if(balance+beforeWager-table_.wagered()<amounts_[amountAt_]) feedback_="Not enough chips";
                 else if(table_.bet(choice,amounts_[amountAt_],now,wallet))
                     feedback_=std::to_string(amounts_[amountAt_])+" chips on "+Baccarat::name(choice);
@@ -330,7 +331,7 @@ public:
         controls_.begin(vp);
         badge({-366,-419,232,48},"Baccarat",true);
         badge({-118,-419,236,48},"Chips "+std::to_string(balance+beforeWager-table_.wagered()));
-        badge({130,-419,236,48},table_.stage()==Stage::Betting?"Bets close in "+std::to_string(table_.seconds(now))+"s":
+        badge({130,-419,236,48},!mayWager?"Earlier wager settling":table_.stage()==Stage::Betting?"Bets close in "+std::to_string(table_.seconds(now))+"s":
              table_.stage()==Stage::Result?"Round result":"Place a bet");
         if(table_.stage()==Stage::Result){
             const auto& d=table_.result();

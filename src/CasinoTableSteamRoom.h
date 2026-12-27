@@ -42,9 +42,10 @@ private:
     }
 public:
     SteamBinding(Net::SteamRoom& transport,Phase2::RoomPokerTables& ledger,Permit permit,
-        SceneReady inScene,SyncLedger sync,Clock clock,BlackjackDeck fixtureDeck={}):
+        SceneReady inScene,SyncLedger sync,Clock clock,BlackjackDeck fixtureDeck={},std::function<bool(unsigned)> debitAllowed={}):
         transport_(transport),first_(ledger,0),second_(ledger,1),allowed_(std::move(permit)),inScene_(std::move(inScene)),
         sync_(std::move(sync)),now_(std::move(clock)),fixtureDeck_(std::move(fixtureDeck)) {
+        for(auto* table:authorities_) table->setDebitAllowed(debitAllowed);
         transport_.setCasinoTableHandlers(
             [this](unsigned slot,const CW::Intent& x){fromGuest(slot,x);},
             [this](const CW::State& s){replica_.accept(transport_.slot(),s);});
@@ -73,6 +74,14 @@ public:
     bool walletBusy(unsigned peer) const {
         if(!transport_.isHost()||peer>=CG::roomCapacity)return false;
         return std::any_of(authorities_.begin(),authorities_.end(),[&](const auto* a){return a->walletBusy(peer);});
+    }
+    bool ownWalletBusy() const {
+        const auto p=transport_.slot();
+        if(p>=CG::roomCapacity) return false;
+        if(transport_.isHost()) return walletBusy(p);
+        for(const auto key:allKeys) if(const auto& s=replica_.view(key);s && s->phase!=CW::Phase::Resolved &&
+            std::any_of(s->ownStakes.begin(),s->ownStakes.end(),[](auto n){return n>0;})) return true;
+        return false;
     }
     bool seated(unsigned peer)const {
         if(transport_.isHost())return bool(seat(peer));
