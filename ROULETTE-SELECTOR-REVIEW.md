@@ -17,3 +17,5 @@ Core source: RouletteRound, Wire, BettingPreview, Presentation, ChipArt, Selecto
 - Send owner the exact change list and obtain written approval after native/visual gate. No actual PR, push, public fork or GDF initiated. Next item #361 depends on this selector; it is a separate patch/review, not bundled.
 
 Release 535e catch-up preserves native slots, settings, five jukeboxes, ChipLook Msg30 and slot Msg32/33/Hello flag. To run a labelled combined selector draft, reinstall the exact unchanged 255 slot-runtime files using the updated installer: marker protocol line 0x2E. Both -IncludeSlotsV007 and -RouletteSelector are required for a combined private package; source-only QA, no claim of rerunning Jake’s native fixture.
+
+When this selector is stacked with the outcome draft, the combined protocol and slot marker are 0x2F (selector alone remains 0x2E).

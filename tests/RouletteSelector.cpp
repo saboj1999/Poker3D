@@ -9,7 +9,7 @@ int main(){
     namespace R=RouletteRound; namespace W=RouletteWire; namespace S=RouletteSelector;
     constexpr unsigned cap=std::numeric_limits<unsigned>::max();
     static_assert(R::chipAmounts==std::array<unsigned,9>{1,5,10,25,50,100,500,1000,5000});
-    static_assert(W::maxStatePacket==1684);
+    static_assert(W::maxStatePacket==1724);
     for(unsigned i=0;i<9;++i){
         auto c=W::command(i+1,1,W::Action::Place,W::noSeat,0,i);
         auto decoded=W::decodeCommand(W::encode(c));assert(decoded&&decoded->chip==i&&W::denominations[i]==R::chipAmounts[i]);
@@ -33,7 +33,7 @@ int main(){
     auto bogus=state;bogus.pile[0][0].packed[0]=10;assert(W::encode(bogus).empty());
     state.pile={};
     for(unsigned peer=0;peer<Net::capacity;++peer)for(unsigned i=0;i<R::MaxActions;++i) assert(state.pile[i%W::zones][peer].push(1+i%9));
-    auto maximum=W::encode(state);assert(maximum.size()<=1684 && Net::isExtendedTableState(maximum) && W::decodeState(maximum)->pile==state.pile);
+    auto maximum=W::encode(state);assert(maximum.size()<=1724 && Net::isExtendedTableState(maximum) && W::decodeState(maximum)->pile==state.pile);
     maximum.push_back('x');assert(!W::decodeState(maximum));
     R::Wallet overflowUndo{cap,0};assert(!table.undo(20,0,overflowUndo)&&overflowUndo.chips==cap&&table.zoneStaked(0,0)==total);
     assert(table.undo(20,0,w)&&w.chips==200000-total+5000);total-=5000;
@@ -58,5 +58,5 @@ int main(){
     assert(S::cycleAffordable(5,1,475)==0&&S::cycleAffordable(0,-1,475)==5&&S::cycleAffordable(8,1,0)==8);
     assert(S::affordable(8,5000)&&!S::affordable(8,4999)&&S::status(8,true,false,4999)=="Low balance");
     assert(S::status(0,false,false,9999)=="Closed"&&S::status(0,true,true,9999)=="Pending"&&S::status(0,true,false,{})=="Syncing");
-    std::cout<<"ROULETTE_SELECTOR_PASS: 9 values, 12 mixed layers and 128 per-player wire actions, <=1684 bytes, cap denomination not wager, authority/debit/refund/payout/overflow, viewport input and statuses\n";
+    std::cout<<"ROULETTE_SELECTOR_PASS: 9 values, 12 mixed layers and 128 per-player wire actions, <=1724 bytes, cap denomination not wager, authority/debit/refund/payout/overflow, viewport input and statuses\n";
 }

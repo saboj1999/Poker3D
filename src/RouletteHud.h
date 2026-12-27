@@ -1,14 +1,15 @@
 #pragma once
 #include "NeutralHud.h"
 #include "RouletteSelectorLayout.h"
+#include "RouletteOutcome.h"
 #include <array>
 
 namespace Poker3D::RouletteHud {
 #ifdef POKER3D_SCREEN_HUD
-inline constexpr std::array<const char*,12> keys{
+inline constexpr std::array<const char*,13> keys{
     "roulette.status","roulette.balance","roulette.stake","roulette.bet",
     "roulette.detail","roulette.control.0","roulette.control.1","roulette.control.2",
-    "roulette.control.3","roulette.control.4","roulette.control.5","roulette.selector"};
+    "roulette.control.3","roulette.control.4","roulette.control.5","roulette.selector","roulette.last"};
 inline void clear(NeutralHud& hud) {
     for(const auto* key:keys) hud.remove(key);
     hud.remove("roulette.prompt");
@@ -18,11 +19,26 @@ inline void clear(NeutralHud& hud) {
 inline void update(NeutralHud& hud,const std::string& phase,const std::string& balance,
                    unsigned stake,const std::string& event,bool required,bool menu,
                    bool wheel,bool inventory,bool result,bool online,unsigned chip,
-                   const std::string& detail,bool betsOpen=true,bool pending=false,std::optional<unsigned> spendable={}) {
+                   const std::string& detail,bool betsOpen=true,bool pending=false,std::optional<unsigned> spendable={},
+                   RouletteOutcome::Last last={},unsigned lastPocket=RouletteRound::noPocket,unsigned viewer=0) {
     hud.setPassive("roulette.status",phase,HudAnchor::TopLeft,22,22,event,required);
     hud.setPassive("roulette.balance","Chips "+balance,HudAnchor::TopLeft,22,68,event,required);
     hud.setPassive("roulette.stake","Felt "+std::to_string(stake),HudAnchor::TopLeft,22,114,event,required);
     hud.remove("roulette.prompt");
+    std::string lastText="Last result: "+RouletteOutcome::pocketText(lastPocket);
+    if(last.round) {
+        unsigned winners=0;
+        for(unsigned p=0;p<last.players.size();++p)if(last.players[p].net()>0) {
+            const auto row=last.players[p];++winners;
+            lastText+="\nP"+std::to_string(p+1)+": "+RouletteOutcome::signedNet(row.net())+" net / "+RouletteOutcome::amount(row.gross)+" returned";
+        }
+        if(!winners)lastText+="\nNo winners";
+        if(viewer<last.players.size() && last.players[viewer].net()<=0) {
+            const auto p=last.players[viewer];
+            lastText+=p.stake?"\nYou: "+RouletteOutcome::signedNet(p.net())+" net / "+RouletteOutcome::amount(p.gross)+" returned":"\nYou: No bet";
+        }
+    }
+    hud.set("roulette.last",lastText,HudAnchor::Center,0,-470);
     const bool betting=menu && !inventory && !wheel;
     hud.set("roulette.selector",betting?"UP / DOWN: Value":"",HudAnchor::TopLeft,22,160);
     const auto selected=std::find(RouletteRound::chipAmounts.begin(),RouletteRound::chipAmounts.end(),chip)-RouletteRound::chipAmounts.begin();

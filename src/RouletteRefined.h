@@ -2,6 +2,7 @@
 #include "NeutralHud.h"
 #include "RouletteSelectorLayout.h"
 #include "RouletteControlLayout.h"
+#include "RouletteOutcomeLayout.h"
 #include <array>
 #include <optional>
 
@@ -23,6 +24,8 @@ struct State {
     std::array<std::optional<long long>,3> balances{};
     bool betsOpen{},pending{};
     std::optional<unsigned> spendable;
+    RouletteOutcome::Last lastResult{};
+    unsigned lastPocket=RouletteRound::noPocket,viewer{},publicTable{};
     bool operator==(const State&) const = default;
 };
 inline std::string currency(std::optional<long long> value) {
@@ -39,6 +42,7 @@ class View {
     std::uint32_t atlas_{INVALID_ID},glyphs_{INVALID_ID},skin_{INVALID_ID};
     std::array<std::uint32_t,9> chips_{};
     unsigned count_{};
+    bool public_{};
     int w_{},h_{};
     State last_{};
     static std::string id(unsigned i) { return "roulette.refined."+std::to_string(i); }
@@ -84,6 +88,38 @@ class View {
         panel({x,cy-capHeight*.5f*s,width*s,capHeight*s},s,1);
         centeredText(key,x+width*.5f*s,cy,keyFont*s,2,(width-10.f)*s);
     }
+    void drawOutcome(const State& v) {
+        // Keep the last *settled* result visible while the next round opens.
+        // Exact net/returned columns use the authoritative host aggregate,
+        // never the bounded physical chip sprites.
+        const bool compact=std::min(h_/900.f,w_/1100.f)<.95f;
+        const auto rows=resultRows(v.lastResult,v.viewer,compact);
+        const auto resultPanel=OutcomeLayout::make(w_,h_,rows.count);
+        if(resultPanel.s>0) {
+            const float rs=resultPanel.s,x=resultPanel.x,y=resultPanel.y;
+            panel({x,y,resultPanel.w,resultPanel.h},rs);
+            centeredText((v.publicTable?"R"+std::to_string(v.publicTable)+" / ":"")+"LAST RESULT: "+RouletteOutcome::pocketText(v.lastPocket),
+                x+resultPanel.w*.5f,y+15*rs,16*rs,2,306*rs);
+            if(!rows.count)centeredText(v.lastPocket>37?"Awaiting first settlement":v.lastResult.round?"No winning bets":"Player results unavailable",
+                x+resultPanel.w*.5f,y+35*rs,13*rs,1,306*rs);
+            else {
+                text(rows.winners?"WINNERS":"NO WINNERS",x+12*rs,y+35*rs,12*rs,1,105*rs);
+                text("NET",x+218*rs,y+35*rs,12*rs,1,92*rs,true);
+                text("RETURNED",x+318*rs,y+35*rs,12*rs,1,94*rs,true);
+                for(unsigned i=0;i<rows.count;++i) {
+                    const auto& row=rows.rows[i];
+                    const float ry=y+(55+20*i)*rs;
+                    if(i==rows.winners && rows.winners) {
+                        // Subtle separation for the viewer-only loss/no-bet row.
+                        panel({x+12*rs,ry-11*rs,306*rs,1*rs},rs,1);
+                    }
+                    text(row.player,x+12*rs,ry,14*rs,i<rows.winners?0u:1u,105*rs);
+                    text(row.net,x+218*rs,ry,14*rs,row.hasBet&&v.lastResult.players[row.peer].net()>0?2u:0u,92*rs,true);
+                    text(row.returned,x+318*rs,ry,14*rs,0,94*rs,true);
+                }
+            }
+        }
+    }
 #endif
 public:
     explicit View(Caldera::Engine::Engine& engine,bool loadSelectorArt=true):engine_(engine) {
@@ -98,7 +134,26 @@ public:
     void clear() {
 #ifdef POKER3D_SCREEN_SPRITES
         for(unsigned i=0;i<count_;++i)engine_.screenSprites().remove(id(i));
-        count_=0;
+        count_=0;public_=false;
+#endif
+    }
+    void clearPublic() {
+#ifdef POKER3D_SCREEN_SPRITES
+        if(public_)clear();
+#endif
+    }
+    bool drawPublic(const HudViewport& vp,const RouletteOutcome::Last& last,unsigned pocket,unsigned table) {
+#ifdef POKER3D_SCREEN_SPRITES
+        if(!vp.valid() || !selectorReady() || pocket>37){clearPublic();return false;}
+        State v{};v.lastResult=last;v.lastPocket=pocket;v.viewer=RouletteRound::SeatCount;v.publicTable=table;
+        if(public_&&count_&&vp.width==w_&&vp.height==h_&&last_==v)return true;
+        w_=vp.width;h_=vp.height;last_=v;
+        const auto before=count_;count_=0;public_=true;
+        drawOutcome(v);
+        for(unsigned i=count_;i<before;++i)engine_.screenSprites().remove(id(i));
+        return true;
+#else
+        (void)vp;(void)last;(void)pocket;(void)table;return false;
 #endif
     }
     bool selectorReady() const {
@@ -112,8 +167,8 @@ public:
 #ifdef POKER3D_SCREEN_SPRITES
         if(!vp.valid() || atlas_==INVALID_ID || glyphs_==INVALID_ID || skin_==INVALID_ID) {clear();return false;}
         if(v.inventory) {clear();return true;}
-        if(count_ && vp.width==w_ && vp.height==h_ && last_==v)return true;
-        w_=vp.width;h_=vp.height;last_=v;
+        if(!public_ && count_ && vp.width==w_ && vp.height==h_ && last_==v)return true;
+        w_=vp.width;h_=vp.height;last_=v;public_=false;
         const auto before=count_;count_=0;
         const auto controls=controlDisplay(w_,h_,v.menu,v.wheel,v.inventory,v.result,v.online);
         const auto& a=controls.a;
@@ -133,6 +188,7 @@ public:
             text(label[i],l.wallet.x+50*s,y,17*s,1,94*s);
             text(currency(v.balances[i]),l.wallet.x+l.wallet.w-22*s,y,20*s,i==1?2u:0u,86*s,true);
         }
+        drawOutcome(v);
         if(a.count && controls.scale>0.f) {
             const float cs=controls.scale;
             panel({controls.x,controls.y,controls.w,controls.h},cs);
