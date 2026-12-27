@@ -44,6 +44,19 @@ if (!$OfflinePreview) {
 $required = @(
     'Poker3D.exe', 'caldera.toml',
     'assets\textures\default_texture.png',
+    'assets\models\prize-base\pistol-caldera.glb',
+    'assets\models\prize-base\rubber-duck-centered.glb',
+    'assets\models\prize-prop-pack\squeaky-hammer-held-handle.glb',
+    'assets\models\prize-prop-pack\squeaky-hammer-held-head.glb',
+    'assets\audio\roulette-wheel-release.wav',
+    'assets\audio\roulette-wheel-roll-fast.wav',
+    'assets\audio\roulette-wheel-roll-slow.wav',
+    'assets\audio\roulette-wheel-roll-recorded-fast.wav',
+    'assets\audio\roulette-wheel-roll-recorded-slow.wav',
+    'assets\audio\chip-contact-recorded-01.wav',
+    'assets\audio\chip-contact-recorded-02.wav',
+    'assets\audio\roulette-wheel-contact.wav',
+    'assets\audio\roulette-wheel-pocket.wav',
     'assets\models\poker-table\poker-table-caldera.glb',
     'assets\models\bar-stool\bar-stool-caldera.glb',
     'assets\models\avatar\avatar-eye-caldera.glb',
@@ -76,6 +89,12 @@ $required = @(
     'assets\compiled_shaders\graphics\shaders\pipelines\shadow.vert.spv',
     'assets\compiled_shaders\physics\shaders\compute\physics_step.comp.spv'
 )
+$prizeVisuals = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'PrizeV006Assets.txt'))
+if ($prizeVisuals.Count -ne 95 -or @($prizeVisuals | Sort-Object -Unique).Count -ne 95 -or
+    @($prizeVisuals | Where-Object { $_ -notmatch '^assets/(models/prize-items/[a-z0-9-]+\.glb|textures/[a-z0-9_.-]+\.png)$' }).Count) {
+    throw 'Invalid Prize v006 asset allowlist'
+}
+$required += @($prizeVisuals | ForEach-Object { $_.Replace('/','\') })
 foreach ($item in $required) {
     if (!(Test-Path -LiteralPath (Join-Path $release $item) -PathType Leaf)) {
         throw "Required runtime file missing: $item"
@@ -168,6 +187,12 @@ validation_layers = false
     foreach ($file in $runtimeFiles) { Copy-RuntimeFile $file.Source $file.Relative }
     if (@($runtimeFiles | Where-Object { $_.Relative -like 'assets/audio/*' }).Count) {
         Copy-RuntimeFile (Join-Path $repo 'AUDIO-SOURCES.md') 'licenses/AUDIO-SOURCES.md'
+        if (@($runtimeFiles | Where-Object { $_.Relative -match '^assets/audio/(roulette-wheel-roll|chip-contact)-recorded-' }).Count) {
+            Copy-RuntimeFile (Join-Path $repo 'licenses/recorded-table-foley-manifest.json') 'licenses/recorded-table-foley-manifest.json'
+        }
+        if (@($runtimeFiles | Where-Object { $_.Relative -like 'assets/audio/roulette-wheel-roll-recorded-*.wav' }).Count) {
+            Copy-RuntimeFile (Join-Path $repo 'licenses/roulette-roll-labyrinth-MIT.txt') 'licenses/roulette-roll-labyrinth-MIT.txt'
+        }
         if (@($runtimeFiles | Where-Object { $_.Relative -eq 'assets/audio/duck-squeak.wav' }).Count) {
             Copy-RuntimeFile (Join-Path $repo 'assets/audio/duck-squeak-source.txt') 'licenses/duck-squeak-source.txt'
         }

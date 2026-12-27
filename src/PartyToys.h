@@ -55,6 +55,9 @@ private:
 public:
     void cancel(unsigned slot) {if(slot<confetti_.size()) confetti_[slot].reset();}
     void reset(unsigned slot) {if(slot<hp_.size()) {hp_[slot]=100;shots_[slot]=0;cancel(slot);}}
+    // Restore the player's health pool after authority accepts Respawn.
+    // Existing timing, effects and in-flight game items are unchanged.
+    void restoreHealth(unsigned slot) {if(slot<hp_.size()) hp_[slot]=100;}
     unsigned hp(unsigned slot) const {return slot<hp_.size()?hp_[slot]:0;}
     template<class Hit,class Cover> bool fire(unsigned owner,Tick now,glm::vec3 eye,glm::vec3 aim,const Targets& targets,Hit&& hit,Cover&& cover) {
         const float norm=glm::dot(aim,aim);

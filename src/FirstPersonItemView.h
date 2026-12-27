@@ -1,11 +1,12 @@
 #pragma once
+#include "CarryPose.h"
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
 namespace Poker3D::FirstPersonItemView {
 // Original rig-space locations, in meters and +Z forward.
-inline constexpr glm::vec4 elbow{.365f,1.217f,0.f,1.f};
-inline constexpr glm::vec4 grip{.675f,1.250f,0.f,1.f};
+inline constexpr glm::vec4 elbow{CarryPose::elbow,1.f};
+inline constexpr glm::vec4 grip{CarryPose::grip,1.f};
 
 struct Pose {
     glm::mat4 forearm;

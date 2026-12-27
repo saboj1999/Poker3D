@@ -53,6 +53,10 @@ public:
     ~SteamBinding() {transport_.setCasinoTableHandlers({},{});}
     SteamBinding(const SteamBinding&)=delete;
     SteamBinding& operator=(const SteamBinding&)=delete;
+    void forceStand(unsigned peer) {
+        if(transport_.isHost()) if(const auto occupied=seat(peer))
+            authorities_[occupied->key.table]->stand(peer,now_());
+    }
     void depart(unsigned peer) {
         if(!transport_.isHost() || peer>=CG::roomCapacity)return;
         for(auto* table:authorities_) if(const auto g=table->generation(peer)) table->depart(peer,g,now_());

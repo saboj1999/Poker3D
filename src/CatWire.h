@@ -76,11 +76,14 @@ private:
 // One update behind gives a continuous pose without independently simulating AI.
 class CatReplica {
 public:
-    void receive(CatFrame f) {
-        if(auto event=pets.observe(f)) pendingPet=event;
+    void receive(CatFrame f,bool petPresentation=true) {
+        // Always consume the event revision; never replay an off-scene pet.
+        if(!petPresentation) pendingPet.reset();
+        if(auto event=pets.observe(f);event && petPresentation) pendingPet=event;
         if(!ready) { from=to=f; ready=true; }
         else { from=sample(); to=f; elapsed=0.f; }
     }
+    void clearPetPresentation() { pendingPet.reset(); }
     std::optional<CatFrame> takePet() {
         auto event=pendingPet; pendingPet.reset(); return event;
     }

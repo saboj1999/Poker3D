@@ -1,21 +1,40 @@
 #pragma once
 #include "StationV010.h"
 #include "Jukebox.h"
-#include "GrandStations.h"
+#include "JukeboxStations.h"
 #include <GLFW/glfw3.h>
 
 namespace Poker3D {
 class JukeboxMenu {
     using Menu=Jukebox::Menu;
     Menu menu_;
-    LocalMusic::Player<> west_;
-    LocalMusic::Player<> east_{west_};
-    auto& player(unsigned side) {return side?east_:west_;}
+    using Player=LocalMusic::Player<>;
+    Player catalogPlayer_;
+    std::span<const JukeboxStations::Station> stations_;
+    std::array<std::unique_ptr<Player>,JukeboxRoom::sources> players_{};
+    std::array<LocalMusic::Volume,JukeboxRoom::sources> gains_{};
+    std::array<LocalMusic::StereoGain,JukeboxRoom::sources> spatial_{};
+    glm::vec3 listener_{};
+    Player& stream(unsigned side) {
+        auto& p=players_.at(side);
+        if(!p) {
+            p=std::make_unique<Player>(catalogPlayer_);
+            p->setSpatial(spatial_[side]);
+        }
+        return *p;
+    }
+    void stop(unsigned side) {if(auto& p=players_.at(side);p) p->stop();}
+    void stopAll(){for(unsigned i=0;i<stations_.size();++i) stop(i);}
+    LocalMusic::Status status(unsigned side) const {
+        const auto& p=players_.at(side);
+        return p?p->status():LocalMusic::Status{};
+    }
     Jukebox::Mode mode_{};
     JukeboxRoom::Host host_;
     JukeboxRoom::Guest guest_;
     std::array<std::uint32_t,JukeboxRoom::sources> applied_{};
     std::array<std::uint64_t,JukeboxRoom::sources> receivedMs_{},hostCommand_{};
+    std::array<bool,JukeboxRoom::sources> guestStreaming_{};
     std::array<bool,JukeboxRoom::sources> missingMatch_{};
     unsigned menuStation_{};
     static std::uint64_t nowMs() {
@@ -23,31 +42,38 @@ class JukeboxMenu {
             std::chrono::steady_clock::now().time_since_epoch()).count();
     }
     void service() {
+        const auto now=nowMs();
         if(mode_==Jukebox::Mode::Guest) {
-            const auto catalog=west_.catalog();
-            for(unsigned side=0;side<JukeboxRoom::sources;++side) {
+            const auto catalog=catalogPlayer_.catalog();
+            for(unsigned side=0;side<stations_.size();++side) {
                 const auto& state=guest_.state(side);
-                if(!state.revision || state.revision==applied_[side]) continue;
-                auto& stream=player(side);
+                if(!state.revision) continue;
                 if(state.id.empty()) {
-                    stream.stop();missingMatch_[side]=false;applied_[side]=state.revision;continue;
+                    if(guestStreaming_[side]) stop(side);
+                    guestStreaming_[side]=false;missingMatch_[side]=false;applied_[side]=state.revision;
+                    continue;
                 }
-                if(!catalog) continue; // late local catalog load must not consume either revision
-                if(auto item=Jukebox::localTrack(*catalog,state.id)) {
-                    const auto elapsed=std::min<std::uint64_t>(JukeboxRoom::maxAge,
-                        state.elapsedMs+nowMs()-receivedMs_[side]);
-                    stream.request(*item,static_cast<std::uint32_t>(elapsed));
-                    missingMatch_[side]=false;
-                } else {
-                    stream.stop();missingMatch_[side]=true;
+                if(!catalog) continue;
+                const auto item=Jukebox::localTrack(*catalog,state.id);
+                missingMatch_[side]=!item.has_value();
+                const bool audible=spatial_[side].left || spatial_[side].right;
+                if(!item || !audible) {
+                    if(guestStreaming_[side]) stop(side);
+                    guestStreaming_[side]=false;
+                    continue;
                 }
-                applied_[side]=state.revision;
+                if(guestStreaming_[side] && state.revision==applied_[side]) continue;
+                const auto elapsed=std::min<std::uint64_t>(JukeboxRoom::maxAge,
+                    state.elapsedMs+now-receivedMs_[side]);
+                stream(side).request(*item,static_cast<std::uint32_t>(elapsed));
+                guestStreaming_[side]=true;applied_[side]=state.revision;
             }
-        } else if(mode_==Jukebox::Mode::Host)
-            for(unsigned side=0;side<JukeboxRoom::sources;++side)
-                if(player(side).finished(hostCommand_[side])) {
-                    hostCommand_[side]=0;host_.select({},nowMs(),side);
+        } else if(mode_==Jukebox::Mode::Host) {
+            for(unsigned side=0;side<stations_.size();++side)
+                if(auto& p=players_[side];p && p->finished(hostCommand_[side])) {
+                    hostCommand_[side]=0;host_.select({},now,side);
                 }
+        }
     }
     using Rect=StationV010::Rect;
     using Tone=StationV010::Tone;
@@ -76,48 +102,54 @@ class JukeboxMenu {
     }
 public:
     struct HiddenInput { Menu::Input keys; std::span<const LocalMusic::Track> tracks; };
-    explicit JukeboxMenu(Caldera::Engine::Engine& engine) : skin_(engine,"jukebox.v010.") {}
+    explicit JukeboxMenu(Caldera::Engine::Engine& engine,bool casino=false)
+        : stations_(JukeboxStations::layout(casino)),skin_(engine,"jukebox.v010.") {
+        spatial_.fill({0,0});
+    }
+    unsigned sourceCount() const {return static_cast<unsigned>(stations_.size());}
     void setMode(Jukebox::Mode mode) {
         mode_=mode; host_={}; guest_={}; applied_={}; receivedMs_={}; missingMatch_={};
         hostCommand_={}; menuStation_=0;
-        west_.stop();east_.stop();
+        guestStreaming_={};stopAll();
     }
     JukeboxRoom::State roomState(unsigned side) const {return host_.snapshot(nowMs(),side);}
     bool acceptRoomState(std::string_view bytes) {
         if(mode_!=Jukebox::Mode::Guest) return false;
-        const auto side=guest_.acceptSource(bytes);
+        const auto side=guest_.acceptSource(bytes,sourceCount());
         if(!side) return false;
         receivedMs_[*side]=nowMs();
         return true;
     }
     bool active() const {return menu_.panel()!=nullptr;}
-    void setListener(glm::vec3 eye,glm::vec3 facing,bool inside,bool casino) {
+    void setListener(glm::vec3 eye,glm::vec3 facing,bool inside) {
+        listener_=eye;
         const auto flat=glm::vec2(facing.x,facing.z);
         const auto right=glm::length(flat)>.001f?glm::normalize(glm::vec2(-flat.y,flat.x)):glm::vec2(1.f,0.f);
-        for(unsigned side=0;side<JukeboxRoom::sources;++side) {
-            auto& stream=player(side);
-            if(!casino && side){stream.setProximity(0);continue;}
-            const auto source=GrandStations::prop(casino,GrandStations::Jukebox,side).center();
+        for(unsigned side=0;side<stations_.size();++side) {
+            const auto& station=stations_[side];
+            const auto source=station.prop.center();
             const auto delta=glm::vec2(source.x-eye.x,source.z-eye.z);
             const auto distance=glm::length(delta);
             const auto pan=distance>.08f?glm::dot(delta/distance,right)*std::min(distance/2.f,1.f):0.f;
-            // Existing solo source power and online local gain/range are per cabinet.
-            const unsigned power=mode_==Jukebox::Mode::Solo?stream.gain().percent:100u;
-            stream.setSpatial(LocalMusic::spatialStereo(LocalMusic::proximityPercent(
-                delta.x,delta.y,inside,power,mode_==Jukebox::Mode::Solo),pan));
+            const unsigned power=gains_[side].effective();
+            const auto falloff=LocalMusic::proximityPercent(delta.x,delta.y,
+                inside && JukeboxStations::sharesRoom(station,eye),power);
+            spatial_[side]=LocalMusic::spatialStereo((falloff*power+50u)/100u,pan);
+            if(auto& p=players_[side];p) p->setSpatial(spatial_[side]);
         }
         service(); // also while seated at another game or outside audible range
     }
     void hide(GLFWwindow* w) {
-        west_.stop();east_.stop();
+        guestStreaming_={};stopAll();
         cursor(w,menu_.close(input(w)).cursor);
         const HudViewport view(w);
         sliderHeld_=false;skin_.begin(view);skin_.end();
     }
     bool tick(GLFWwindow* window,bool eligible,bool aimed,bool openPressed,unsigned station=0,const HiddenInput* testInput=nullptr) {
-        const auto catalog=west_.catalog();
+        const auto catalog=catalogPlayer_.catalog();
         const auto tracks=testInput?testInput->tracks:(catalog?std::span<const LocalMusic::Track>(*catalog):std::span<const LocalMusic::Track>{});
         const HudViewport view(window);
+        if(!testInput && active() && !JukeboxStations::near(stations_[menuStation_],listener_)) eligible=false;
         const bool focused=testInput || glfwGetWindowAttrib(window,GLFW_FOCUSED)!=0;
         auto in=testInput?testInput->keys:input(window);
         const std::array<int,4> size{view.width,view.height,view.logicalWidth,view.logicalHeight};
@@ -138,7 +170,7 @@ public:
             if(sliderHeld_) {
                 const auto rail=StationV010::fit(view,volumeTrack);
                 const float t=std::clamp((mouse.x-rail.x)/rail.w,0.f,1.f);
-                player(menuStation_).setVolume(25u+5u*static_cast<unsigned>(t*15.f+.5f));
+                gains_[menuStation_].set(25u+5u*static_cast<unsigned>(t*15.f+.5f));
                 // The rail uses direct drag. Don't also send its release to the SDK;
                 // keyboard Enter on the same action still cycles approved steps.
                 in.pointerDown=false;
@@ -149,28 +181,28 @@ public:
         skin_.track(in,menu_.panel(),!inside);
         auto result=active() && (!eligible || !focused)?menu_.close(in):menu_.update(in);
         cursor(window,result.cursor);
-        if(!active() && !result.consumeGameplay && eligible && aimed && focused && openPressed) {
+        if(!active() && !result.consumeGameplay && eligible && aimed && focused && openPressed && station<stations_.size()) {
             const int old=glfwGetInputMode(window,GLFW_CURSOR);
             if(const auto opened=menu_.open(Jukebox::panel(tracks,mode_),old==GLFW_CURSOR_DISABLED?Menu::Cursor::Captured:
                     old==GLFW_CURSOR_HIDDEN?Menu::Cursor::Hidden:Menu::Cursor::Normal,in)) {
-                menuStation_=std::min(station,JukeboxRoom::sources-1); result=*opened; cursor(window,result.cursor);
+                menuStation_=station; result=*opened; cursor(window,result.cursor);
             }
         }
         if(result.activated==Jukebox::close) {
             result=menu_.close(in);
             cursor(window,result.cursor);
         } else if(result.activated==Jukebox::stopTrack && mode_!=Jukebox::Mode::Guest) {
-            player(menuStation_).stop();
+            stop(menuStation_);
             if(mode_==Jukebox::Mode::Host) {hostCommand_[menuStation_]=0;host_.select({},nowMs(),menuStation_);}
         } else if(result.activated==Jukebox::volume) {
-            player(menuStation_).cycleVolume();
+            gains_[menuStation_].cycle();
         } else if(result.activated==Jukebox::mute) {
-            player(menuStation_).toggleMute();
+            gains_[menuStation_].toggleMute();
         } else if(result.activated && *result.activated>=Jukebox::firstTrack) {
             const auto item=*result.activated-Jukebox::firstTrack+1;
             if(item<=tracks.size() && mode_!=Jukebox::Mode::Guest &&
                (mode_==Jukebox::Mode::Solo || (!tracks[item-1].id.empty() && host_.select(tracks[item-1].id,nowMs(),menuStation_)))) {
-                if(!testInput) hostCommand_[menuStation_]=player(menuStation_).request(item);
+                if(!testInput) hostCommand_[menuStation_]=stream(menuStation_).request(item);
             }
         }
         skin_.begin(view);
@@ -185,12 +217,15 @@ public:
             skin_.label({63.f,-152.f,125.f,36.f},"Esc Close",Tone::Muted,.87f,Align::Right);
             skin_.label({-188.f,-103.f,376.f,29.f},"Now playing",Tone::Muted,.88f);
             auto now=missingMatch_[menuStation_]?std::string("Room track unavailable locally"):
-                Jukebox::nowPlaying(player(menuStation_).status(),tracks);
+                Jukebox::nowPlaying(status(menuStation_),tracks);
+            if(mode_==Jukebox::Mode::Guest && now=="Now Playing: None")
+                if(const auto item=Jukebox::localTrack(tracks,guest_.state(menuStation_).id))
+                    now=tracks[*item-1].title;
             if(now=="Now Playing: None") now="Nothing playing";
             else if(now.starts_with("Now Playing: ")) now.erase(0,13);
             skin_.label({-188.f,-74.f,376.f,32.f},now,Tone::Ivory,1.42f);
             skin_.solid({-191.f,-29.f,382.f,1.5f},Cell::Line);
-            const auto gain=player(menuStation_).gain();
+            const auto gain=gains_[menuStation_].get();
             skin_.label({-189.f,-20.f,220.f,35.f},"Your volume",Tone::Muted,1.02f);
             skin_.label({99.f,-20.f,89.f,35.f},std::to_string(gain.percent)+"%",Tone::Ivory,1.12f,Align::Right);
             unsigned trackIndex=0;
@@ -201,10 +236,9 @@ public:
                 else skin_.button(r,Jukebox::actionLabel(a,gain),a.enabled,hot);
                 if(isTrack(a)) ++trackIndex;
             }
-            if(!panel->text.empty())
-                skin_.label({-185.f,90.f,370.f,28.f},panel->text,Tone::Muted,.86f,Align::Center);
-            else
-                skin_.label({-185.f,90.f,370.f,28.f},menuStation_?"East cabinet":"West cabinet",Tone::Muted,.86f,Align::Center);
+            std::string caption(stations_[menuStation_].name);
+            if(!panel->text.empty()) caption+=" / "+panel->text;
+            skin_.label({-185.f,90.f,370.f,28.f},caption,Tone::Muted,.86f,Align::Center);
             if(showStop||trackCount) {
                 skin_.solid({-191.f,136.f,382.f,1.5f},Cell::Line);
                 skin_.label({-188.f,149.f,270.f,30.f},"Tracks",Tone::Gold,1.04f);

@@ -34,6 +34,7 @@ public:
     SteamBinding& operator=(const SteamBinding&)=delete;
     ~SteamBinding(){transport_.setSlotHandlers({},{});}
     void depart(unsigned p){if(p>=peers||!transport_.isHost())return;const auto g=authority_.generation(p);if(g)authority_.depart(p,g);sent_[p]={};}
+    void forceStand(unsigned p){if(p<peers && transport_.isHost())authority_.stand(p);}
     std::optional<unsigned> seat(unsigned p)const{return transport_.isHost()?authority_.seat(p):std::nullopt;}
     std::optional<unsigned> ownSeat()const{
         const auto p=transport_.slot();if(p>=peers)return {};

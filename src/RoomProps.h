@@ -8,10 +8,13 @@ struct RoomProp {
     const char* model;
     glm::vec3 floorOrigin;
     glm::vec3 halfSize;
+    int yawQuarter{};
+    constexpr float yaw() const {return float(yawQuarter)*1.57079632679f;}
+    constexpr glm::vec3 worldHalf() const {return yawQuarter%2 ? glm::vec3(halfSize.z,halfSize.y,halfSize.x):halfSize;}
     constexpr glm::vec3 center() const { return floorOrigin + glm::vec3(0.f,halfSize.y,0.f); }
     bool blocksWalk(glm::vec3 p, float radius) const {
         const auto d=p-floorOrigin;
-        return std::abs(d.x)<halfSize.x+radius && std::abs(d.z)<halfSize.z+radius;
+        const auto half=worldHalf(); return std::abs(d.x)<half.x+radius && std::abs(d.z)<half.z+radius;
     }
     bool blocksCamera(glm::vec3 p, float radius) const {
         return p.y>floorOrigin.y-radius && p.y<floorOrigin.y+2.f*halfSize.y+radius &&

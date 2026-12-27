@@ -6,8 +6,8 @@
 namespace Poker3D::Slots::Wire {
 // Reserved with release coordinator; no global protocol magic change in this
 // independently reviewable component. Combined release must bump once.
-inline constexpr auto intentMsg=static_cast<Net::Msg>(30),stateMsg=static_cast<Net::Msg>(31);
-inline bool family(std::string_view p){return p.size()>=5&&p.substr(0,4)==Net::magic&&(static_cast<std::uint8_t>(p[4])==30||static_cast<std::uint8_t>(p[4])==31);}
+inline constexpr auto intentMsg=static_cast<Net::Msg>(32),stateMsg=static_cast<Net::Msg>(33);
+inline bool family(std::string_view p){return p.size()>=5&&p.substr(0,4)==Net::magic&&(static_cast<std::uint8_t>(p[4])==32||static_cast<std::uint8_t>(p[4])==33);}
 // Wrong-direction, malformed, or wrong-recipient family packets are consumed,
 // never forwarded to generic gameplay handlers.
 template<class Handler>bool routeGuest(std::string_view p,unsigned authenticatedPeer,Handler&& f);

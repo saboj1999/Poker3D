@@ -1,0 +1,152 @@
+diff --git a/graphics/shaders/pipelines/physics_debug.vert b/graphics/shaders/pipelines/physics_debug.vert
+index 3818645..51ce350 100644
+--- a/graphics/shaders/pipelines/physics_debug.vert
++++ b/graphics/shaders/pipelines/physics_debug.vert
+@@ -247,98 +247,59 @@ out vec3 debugColor;
+ // Main
+ // ============================================================
+ 
+-void main()
++const uint SPHERE_RING_SEGMENTS = 16u;
++const uint SPHERE_RING_VERTICES = 2u * SPHERE_RING_SEGMENTS;
++const float TAU = 6.28318530718;
++
++vec3 sphereRingPoint(uint vertexIndex)
+ {
+-    uint bodyIndex =
+-        uint(
+-            gl_InstanceIndex
+-        );
++    uint ring = vertexIndex / SPHERE_RING_VERTICES;
++    uint ringVertex = vertexIndex % SPHERE_RING_VERTICES;
++    uint point = (ringVertex / 2u + ringVertex % 2u) % SPHERE_RING_SEGMENTS;
++    float angle = TAU * float(point) / float(SPHERE_RING_SEGMENTS);
++    vec2 p = vec2(cos(angle), sin(angle));
++    if (ring == 0u) return vec3(p.x, p.y, 0.0); // XY
++    if (ring == 1u) return vec3(p.x, 0.0, p.y); // XZ
++    return vec3(0.0, p.x, p.y);                // YZ
++}
+ 
++void clipVertex()
++{
++    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
++    debugColor = vec3(0.0);
++}
+ 
+-    if (
+-        bodyIndex >=
+-        physics.headers.bodyCount
+-    )
++void main()
++{
++    uint bodyIndex = uint(gl_InstanceIndex);
++    uint vertexIndex = uint(gl_VertexIndex);
++    if (bodyIndex >= physics.headers.bodyCount)
+     {
+-        gl_Position =
+-            vec4(
+-                2.0,
+-                2.0,
+-                2.0,
+-                1.0
+-            );
+-
+-
+-        debugColor =
+-            vec3(0.0);
+-
+-
++        clipVertex();
+         return;
+     }
+ 
++    PhysicsBody body = physics.bodies[bodyIndex];
++    vec3 localPosition;
++    // Match PhysicsManager: box tag 0, sphere tag 1. Do not draw a
++    // misleading shape for future collider types we don't handle yet.
++    if (body.collider.w == 1.0 && vertexIndex < SPHERE_RING_VERTICES * 3u)
++    {
++        // Rotation cannot change a sphere; use stable world-axis rings.
++        localPosition = sphereRingPoint(vertexIndex) * body.collider.x;
++        debugColor = vec3(1.0, 0.75, 0.1);
++    }
++    else if (body.collider.w == 0.0 && vertexIndex < 24u)
++    {
++        vec3 corner = CUBE_CORNERS[EDGE_INDICES[vertexIndex]];
++        localPosition = rotateByQuaternion(corner * body.collider.xyz, body.orientation);
++        debugColor = vec3(0.1, 1.0, 0.1);
++    }
++    else
++    {
++        clipVertex();
++        return;
++    }
+ 
+-    PhysicsBody body =
+-        physics.bodies[
+-            bodyIndex
+-        ];
+-
+-
+-    uint cornerIndex =
+-        EDGE_INDICES[
+-            gl_VertexIndex
+-        ];
+-
+-
+-    vec3 localCorner =
+-        CUBE_CORNERS[
+-            cornerIndex
+-        ];
+-
+-
+-    /*
+-     * collider.xyz already contains HALF extents.
+-     *
+-     * Since localCorner is in [-1,+1], multiplying by the
+-     * half-extents gives us the local-space collider corner.
+-     */
+-    vec3 localPosition =
+-        localCorner *
+-        body.collider.xyz;
+-
+-
+-    /*
+-     * Step 15A visualizes the body's quaternion orientation.
+-     *
+-     * NOTE:
+-     * Collision resolution is still AABB-only for this step.
+-     * The rotated debug box is intentionally ahead of collision
+-     * math so we can validate the new orientation data path first.
+-     */
+-    vec3 rotatedLocalPosition =
+-        rotateByQuaternion(
+-            localPosition,
+-            body.orientation
+-        );
+-
+-
+-    vec3 worldPosition =
+-        body.position.xyz +
+-        rotatedLocalPosition;
+-
+-
+-    gl_Position =
+-        scene.projection *
+-        scene.view *
+-        vec4(
+-            worldPosition,
+-            1.0
+-        );
+-
+-
+-    debugColor =
+-        vec3(
+-            0.1,
+-            1.0,
+-            0.1
+-        );
+-}
+\ No newline at end of file
++    gl_Position = scene.projection * scene.view * vec4(body.position.xyz + localPosition, 1.0);
++}

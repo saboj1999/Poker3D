@@ -1,16 +1,22 @@
 #pragma once
+#include "CushionSeats.h"
 #include "RoomItemWire.h"
+#include "ChipLookWire.h"
 #include "PartyToys.h"
 #include "PartyCover.h"
+#include "PlayerDeath.h"
 #include "InteractionBounds.h"
 #include "SoloDuckImpact.h"
 #include "WalkController.h"
+#include "BallItemPolicy.h"
 #include <glm/glm.hpp>
 #include <chrono>
+#include <functional>
 #include <map>
 
 namespace Poker3D {
 class OnlineItemRoom {
+    friend struct PlayerDeathFixture;
     using D=RoomItemWire::Descriptor;
     using O=RoomItemWire::Op;
     using E=RoomItemWire::Effect;
@@ -23,10 +29,20 @@ class OnlineItemRoom {
         PrizeResult purchase=PrizeResult::Unavailable;
     };
     std::optional<PrizeSession> authority_;
-    struct TicketAccount { int tickets{}; std::uint64_t hand{}; };
+    std::array<Death::Life,Net::capacity> lives_{};
+    std::function<std::optional<Net::Pose>(unsigned)> respawnPlacement_;
+
+    struct TicketAccount { int tickets{}; std::uint64_t hand{}; ChipLooks::Selection looks{}; };
+    ChipLookWire::Snapshot looks_{};
+    std::array<ChipLook,Net::capacity> lastLooks_{};
+    std::array<std::uint64_t,Net::capacity> sentLooks_{};
+    std::uint64_t looksRevision_=1;
     std::map<Player,TicketAccount> ticketAccounts_;
     int startingTickets_{};
     std::array<Peer,Net::capacity> peers_{};
+    struct PropThrow { D item{}; Player owner{}; glm::vec3 aim{}; float elapsed{}; Net::PoseScene scene{}; };
+    std::array<PropThrow,Net::capacity> propThrows_{};
+    std::function<std::optional<glm::mat4>(unsigned)> propReleaseSocket_;
     RoomItemWire::Inventory local_{};
     RoomItemWire::WorldInbox world_;
     RoomItemWire::EventInbox effects_;
@@ -37,6 +53,7 @@ class OnlineItemRoom {
     std::array<D,Net::capacity> pendingPop_{};
     std::array<Net::PoseScene,Net::capacity> popScene_{};
     std::array<PartyToys::Tick,Net::capacity> nextNovelty_{};
+    std::function<std::optional<CushionSeats::Seat>(unsigned)> cushionSeat_;
     struct HeldPop {D item{};PartyToys::Tick started{};};
     std::array<HeldPop,Net::capacity> heldPop_{};
     std::uint8_t historySize_{};
@@ -93,8 +110,9 @@ class OnlineItemRoom {
         if(!player) return false;
         auto& peer=peers_[slot];
         if(peer.player!=player) {
-            peer=Peer{}; peer.player=player;toys_.reset(slot);pendingPop_[slot]={};heldPop_[slot]={};nextNovelty_[slot]=0;
+            propThrows_[slot]={}; lives_[slot]={}; peer=Peer{}; peer.player=player;toys_.reset(slot);pendingPop_[slot]={};heldPop_[slot]={};nextNovelty_[slot]=0;
             authority_->grantStarter(player);
+            sentLooks_[slot]=0;
             ticketAccounts_.try_emplace(player,TicketAccount{startingTickets_});
             ++peer.inventory;
         }
@@ -110,12 +128,28 @@ class OnlineItemRoom {
         for(unsigned i=0;i<state.cells.size();++i) state.cells[i]=describe(peer.player,i);
         return state;
     }
+    template<class Entry> static Net::PoseScene looseScene(const Entry& e) {
+        if constexpr(requires {e.exterior;}) {
+            if(e.exterior) return Net::PoseScene::Exterior;
+        }
+        return Net::PoseScene::Legacy;
+    }
+    static bool sameLooseScene(Net::PoseScene a,Net::PoseScene b) {
+        return (a==Net::PoseScene::Exterior)==(b==Net::PoseScene::Exterior);
+    }
+    template<class Entry> static bool inFlight(const Entry& e) {
+        if constexpr(requires {e.motion.inFlight;}) return BallPickup::ball(PrizeCatalog::kind(e.transfer.sku)) && e.motion.inFlight;
+        return false;
+    }
     template<class World> void captureWorld(World& world) {
         historySize_=0;
         for(unsigned i=0;i<world.items().size() && historySize_<history_.size();++i) {
             if(const auto bounds=world.bounds(i)) {
                 const auto p=bounds->center;
-                history_[historySize_++]={desc(world.items()[i]->transfer),p.x,p.y,p.z};
+                const auto& item=*world.items()[i];
+                bool occupied=false;
+                if constexpr(requires {item.chair;}) occupied=item.chair && item.chair->occupied;
+                history_[historySize_++]={desc(item.transfer),p.x,p.y,p.z,looseScene(item),inFlight(item),occupied};
             }
         }
         std::sort(history_.begin(),history_.begin()+historySize_,[](const auto& a,const auto& b){return a.item.id<b.item.id;});
@@ -126,6 +160,10 @@ class OnlineItemRoom {
         const RoomItemWire::Event event{{epoch_,++eventRevision_},item,static_cast<std::uint8_t>(actor),effect,
             cm(displacement.x),cm(displacement.y),static_cast<std::uint8_t>(hp),{at.x,at.y,at.z},scene};
         const auto packet=RoomItemWire::encodeEvent(event);
+        if(!packet.empty() && effect==E::PartyHit && hp==0 && actor<lives_.size()) {
+            const auto cause=item.kind==PrizeKind::Pistol?Death::Cause::Pistol:Death::Cause::Grenade;
+            if(!lives_[actor].begin(event.stamp.revision,cause)) return;
+        }
         if(packet.empty()) return;
         for(unsigned i=1;i<peers_.size();++i) if(room.peerReady(i)) room.sendTableState(i,packet);
         cue(event);
@@ -137,6 +175,23 @@ class OnlineItemRoom {
         auto& peer=peers_[slot];
         if(r.sequence<=peer.command) return;
         peer.command=r.sequence;
+        if(r.operation==O::Respawn) {
+            auto& life=lives_[slot];
+            if(!life.active() || life.token!=r.item) return;
+            const D token{life.token,1,PrizeKind::TestCube};
+            const auto pose=respawnPlacement_?respawnPlacement_(slot):std::nullopt;
+            if constexpr(requires {room.hostRespawn(slot,Net::Pose{});}) {
+                if(pose && room.hostRespawn(slot,*pose)) {
+                    life.finish(token.id);
+                    toys_.restoreHealth(slot);
+                    publishEffect(room,token,slot,E::Respawn,cue,{},0,{pose->x,pose->y,pose->z},pose->scene);
+                    return;
+                }
+            }
+            publishEffect(room,token,slot,E::RespawnDenied,cue);
+            return;
+        }
+        if(lives_[slot].active()) return;
         const auto player=peer.player;
         const auto matches=[&](unsigned cell,auto id,auto revision) {
             const auto c=describe(player,cell);
@@ -144,12 +199,14 @@ class OnlineItemRoom {
         };
         const auto sel=authority_->selectedSlot(player);
         const auto pose=room.poses()[slot];
-        if(pose.scene==Net::PoseScene::Exterior &&
-           r.operation!=O::Select && r.operation!=O::Move) return;
+        const bool outside=pose.scene==Net::PoseScene::Exterior;
+        if(outside && r.operation!=O::Select && r.operation!=O::Move && r.operation!=O::Pickup &&
+           r.operation!=O::Throw && r.operation!=O::Use) return;
         const glm::vec3 hand{pose.x,pose.y+1.12f,pose.z};
         D changed;
         std::optional<E> effect;
         switch(r.operation) {
+        case O::Respawn: return; // handled before ordinary inventory authorization
         case O::Select:
             if(!matches(r.from,r.item,r.revision) || !authority_->selectSlot(player,r.from)) return;
             break;
@@ -160,11 +217,18 @@ class OnlineItemRoom {
         case O::Throw: {
             if(!pose.active || !sel || !matches(static_cast<unsigned>(*sel),r.item,r.revision)) return;
             changed=describe(player,static_cast<unsigned>(*sel));
-            if(changed.kind==RoomItemWire::Kind::Grenade) return;
+            if(changed.kind==RoomItemWire::Kind::Grenade || (outside && !PrizeCatalog::outdoorToy(changed.kind))) return;
             if(!RoomItemWire::detail::validAim(r.aim)) return;
             // The client requests its view direction only. Host owns the hand
             // origin, normalization, ownership, motion and collision outcomes.
-            if(!world.throwHeld(*authority_,player,hand,{r.aim[0],r.aim[1],r.aim[2]},w,d,mesh)) return;
+            if(propReleaseSocket_) {
+                auto& pending=propThrows_[slot];
+                if(pending.item.id) return;
+                pending={changed,player,{r.aim[0],r.aim[1],r.aim[2]},0.f,pose.scene};
+                publishEffect(room,changed,slot,E::PropWindup,cue);
+                return;
+            }
+            if(outside || !world.throwHeld(*authority_,player,hand,{r.aim[0],r.aim[1],r.aim[2]},w,d,mesh)) return;
             ++changed.revision;
             if(changed.kind==RoomItemWire::Kind::RubberDuck) {
                 for(unsigned i=0;i<world.items().size() && i<duckFlights_.size();++i) {
@@ -182,7 +246,9 @@ class OnlineItemRoom {
             for(unsigned i=0;i<world.items().size();++i) {
                 const auto& item=world.items()[i]; if(!item || item->transfer.id!=r.item || item->transfer.revision!=r.revision) continue;
                 const auto bounds=world.bounds(i);
-                if(!bounds || glm::distance(bounds->center,hand)>1.90f) return;
+                const auto kind=PrizeCatalog::kind(item->transfer.sku);
+                if(!sameLooseScene(looseScene(*item),pose.scene) || !bounds || glm::distance(bounds->center,hand)>BallPickup::reach(kind,inFlight(*item))) return;
+                if constexpr(requires {world.pickupVisible(i,hand,pose.scene);}) if(!world.pickupVisible(i,hand,pose.scene)) return;
                 changed=desc(item->transfer);
                 using Pickup=decltype(world.pickup(i,*authority_,player));
                 if(world.pickup(i,*authority_,player)!=Pickup::Applied) return;
@@ -192,6 +258,16 @@ class OnlineItemRoom {
                 break;
             }
             if(!effect) return;
+            break;
+        }
+        case O::PlaceCushion: {
+            if(!pose.active || room.seatFor(slot)<Net::capacity || !cushionSeat_ || !sel ||
+               !matches(static_cast<unsigned>(*sel),r.item,r.revision)) return;
+            if constexpr(requires {world.seatCushion(*authority_,player,CushionSeats::Seat{},hand,mesh);}) {
+                const auto seat=cushionSeat_(r.from);
+                if(!seat || !world.seatCushion(*authority_,player,*seat,{pose.x,pose.y,pose.z},mesh)) return;
+                ++worldRevision_;captureWorld(world);
+            } else return;
             break;
         }
         case O::ArmGrenade:
@@ -229,6 +305,7 @@ class OnlineItemRoom {
             if(!pose.active || !sel || !matches(static_cast<unsigned>(*sel),r.item,r.revision)) return;
             const auto action=authority_->heldAction(player);
             changed=describe(player,static_cast<unsigned>(*sel));
+            if(outside && !PrizeCatalog::outdoorToy(changed.kind)) return;
             if(action==ItemAction::Squeak) effect=E::DuckSqueak;
             else if(action==ItemAction::Unpack) {
                 if(!authority_->unpackHeld(player)) return;
@@ -236,16 +313,36 @@ class OnlineItemRoom {
                 const auto ms=toyClock();
                 if(ms<nextNovelty_[slot]) return;
                 nextNovelty_[slot]=ms+375;
-                publishEffect(room,changed,slot,E::NoveltyFx,cue,{},0,hand,pose.scene);
                 if(action==ItemAction::Confetti && !authority_->consumeOwned(player,changed.id)) return;
+                publishEffect(room,changed,slot,E::NoveltyFx,cue,{},0,hand,pose.scene);
             } else return;
+            break;
+        }
+        case O::UnlockLook: case O::EquipLook: {
+            const bool near=pose.active && std::abs(pose.y)<.35f && room.seatFor(slot)>=Net::capacity &&
+                glm::distance(glm::vec3(hand.x,booth.y,hand.z),booth)<=2.25f;
+            if(!near) return;
+            const auto look=static_cast<ChipLook>(r.from);
+            auto& account=ticketAccounts_.at(player);
+            if(r.operation==O::UnlockLook) {
+                if(!account.looks.unlock(look,ChipLooks::approvedCost(look),account.tickets)) return;
+            } else {
+                if(!account.looks.equip(look)) return;
+            }
+            ++looksRevision_;
             break;
         }
         case O::Buy: case O::Equip: case O::Unequip: {
             const bool near=pose.active && std::abs(pose.y)<.35f && room.seatFor(slot)>=Net::capacity &&
                 glm::distance(glm::vec3(hand.x,booth.y,hand.z),booth)<=2.25f;
             if(r.operation==O::Buy) {
-                peer.purchase=authority_->purchase(player,{r.sequence,boothSku(r.from)},ticketAccounts_.at(player).tickets,near);
+                peer.purchase=authority_->purchase(player,{r.sequence,boothSku(r.from)},ticketAccounts_.at(player).tickets,near,
+                    [&](auto transfer) {
+                        if constexpr(requires {world.dropPurchased(transfer,booth,mesh);})
+                            return world.dropPurchased(transfer,booth,mesh);
+                        return false;
+                    });
+                if(peer.purchase==PrizeResult::Dropped) {++worldRevision_;captureWorld(world);}
                 peer.purchaseSequence=r.sequence;
             } else if(!near) return;
             else if(r.operation==O::Equip) {if(!authority_->equip(player,boothSku(r.from))) return;}
@@ -257,8 +354,31 @@ class OnlineItemRoom {
         if(effect) publishEffect(room,changed,slot,*effect,cue);
     }
 public:
+    void setCushionSeatLookup(std::function<std::optional<CushionSeats::Seat>(unsigned)> lookup) {cushionSeat_=std::move(lookup);}
+    template<class Room,class World,class Cue>
+    void observeCushion(Room& room,World& world,CushionSeats::Key key,bool occupied,unsigned actor,Cue cue) {
+        if(!authority_) return;
+        if(world.observeCushion(key,occupied,[&](auto transfer,glm::vec3 at) {
+            publishEffect(room,desc(transfer),actor,E::CushionCue,cue,{},0,at,room.poses()[actor].scene);
+        })) {++worldRevision_;captureWorld(world);}
+    }
+    void setPropReleaseSocket(std::function<std::optional<glm::mat4>(unsigned)> socket) {
+        propReleaseSocket_=std::move(socket);
+    }
+    bool down(unsigned slot) const {return slot<lives_.size() && lives_[slot].active();}
+    void setRespawnPlacement(std::function<std::optional<Net::Pose>(unsigned)> f) {respawnPlacement_=std::move(f);}
+    bool requestRespawn(std::uint64_t token) {return token && queue(O::Respawn,D{token,1,PrizeKind::TestCube});}
+    template<class Room,class World,class Cue>
+    bool flushRespawn(Room& room,World& world,Cue cue) {
+        if(!queued_ || queued_->operation!=O::Respawn) return false;
+        const auto request=*queued_;queued_.reset();
+        if(!authority_) return room.sendTableIntent(RoomItemWire::encodeRequest(request));
+        apply(room,world,0,request,0,0,0,{},cue);
+        return true;
+    }
     void begin(bool host,int startingTickets=0) {
-        ticketAccounts_.clear();
+        lives_={};respawnPlacement_={};
+        propThrows_={}; ticketAccounts_.clear();looks_={};lastLooks_={};sentLooks_={};looksRevision_=1;
         startingTickets_=host?std::max(0,startingTickets):0;
         authority_.reset(); toys_={};pendingPop_={};heldPop_={};nextNovelty_={}; peers_={}; local_={}; world_={}; effects_={}; history_={}; duckFlights_={};
         epoch_=sequence_=eventRevision_=outstandingPurchase_=0; worldRevision_=1;
@@ -272,6 +392,9 @@ public:
     void departed(unsigned slot) {
         if(slot>=peers_.size() || !authority_) return;
         auto& peer=peers_[slot];
+        propThrows_[slot]={};
+        if(lives_[slot].active()) toys_.restoreHealth(slot);
+        lives_[slot]={};
         authority_->resetPurchaseSequence(peer.player);
         peer.command=peer.purchaseSequence=peer.sentInventory=peer.sentWorld=0;
         peer.purchase=PrizeResult::Unavailable;
@@ -339,6 +462,15 @@ public:
         return found==ticketAccounts_.end()?0:static_cast<unsigned>(found->second.tickets);
     }
     unsigned tickets() const {return local_.tickets;}
+    const ChipLooks::Selection& chipLooks() const {return looks_.own;}
+    const auto& publicChipLooks() const {return looks_.publicLooks;}
+    bool buyChipLook(ChipLook look) {
+        return ChipLooks::valid(look) && !looks_.own.has(look) && ChipLooks::approvedCost(look) &&
+            queue(O::UnlockLook,{},static_cast<unsigned>(look));
+    }
+    bool equipChipLook(ChipLook look) {
+        return looks_.own.has(look) && queue(O::EquipLook,{},static_cast<unsigned>(look));
+    }
     std::optional<unsigned> syncedTickets() const {
         if(!local_.stamp.epoch || !local_.stamp.revision) return {};
         return local_.tickets;
@@ -367,6 +499,7 @@ public:
         aim/=magnitude;
         queue(action==ItemAction::Pistol?O::Pistol:O::Grenade,local_.cells[local_.selected],255,255,{}, {aim.x,aim.y,aim.z});
     }
+    void placeCushion(unsigned chair) {if(held(0)) queue(O::PlaceCushion,local_.cells[local_.selected],chair);}
     void useHeld() {if(held(0)) queue(O::Use,local_.cells[local_.selected]);}
     void pickup(D item) {queue(O::Pickup,item);}
     template<class Visitor> void visitWorld(Visitor visitor) const {
@@ -374,18 +507,37 @@ public:
             for(unsigned i=0;i<historySize_;++i) visitor(history_[i]);
         else for(unsigned i=0;i<world_.size();++i) visitor(world_.items()[i]);
     }
-    template<class Visitor> void visitPickupBounds(Visitor visitor) const {
+    template<class Visitor> void visitPickupBounds(Visitor visitor,Net::PoseScene scene=Net::PoseScene::Legacy) const {
         visitWorld([&](const auto& item) {
-            visitor(item.item,InteractionBounds{{item.x,item.y,item.z},looseItemHalf});
+            if(sameLooseScene(item.scene,scene)) visitor(item.item,InteractionBounds{{item.x,item.y,item.z},BallPickup::extent(item.item.kind,item.airborne)});
         });
     }
-    std::optional<D> aim(glm::vec3 eye,glm::vec3 forward,glm::vec3 hand) const {
+    bool catchCue(D d) const {
+        bool yes=false;
+        visitWorld([&](const auto& item){if(item.item==d) yes=BallPickup::catchCue(d.kind,item.airborne);});
+        return yes;
+    }
+    std::optional<D> aim(glm::vec3 eye,glm::vec3 forward,glm::vec3 hand,Net::PoseScene scene=Net::PoseScene::Legacy,
+                         std::span<const InteractionBounds> barriers={}) const {
         std::optional<D> target; float front=4.5f;
-        visitPickupBounds([&](const auto& item,const InteractionBounds& b) {
-            if(item.kind!=RoomItemWire::Kind::Grenade && glm::distance(b.center,hand)<=1.90f)
-                if(const auto hit=b.hit(eye,forward,front);hit && *hit<front) {front=*hit;target=item;}
+        visitWorld([&](const auto& item) {
+            const auto k=item.item.kind;
+            if(item.occupiedCushion || !sameLooseScene(item.scene,scene) || (k==RoomItemWire::Kind::Grenade && !PrizeSession::WorldTransfer::isBoothDrop(item.item.revision))) return;
+            const InteractionBounds b{{item.x,item.y,item.z},BallPickup::extent(k,item.airborne)};
+            if(glm::distance(b.center,hand)>BallPickup::reach(k,item.airborne) ||
+               (BallPickup::ball(k) && !BallPickup::clear(eye,b.center,scene,barriers))) return;
+            if(const auto hit=b.hit(eye,forward,front);hit && *hit<front) {front=*hit;target=item.item;}
         });
         return target;
+    }
+    template<class Room,class World,class Cue>
+    void stepBallLandings(Room& room,World& world,Net::PoseScene inside,Cue cue) {
+        if(!authority_) return;
+        if constexpr(requires {world.takeLargeBallLandings([](auto,auto,auto,auto){});})
+            world.takeLargeBallLandings([&](auto transfer,glm::vec3 where,float strength,bool exterior) {
+                publishEffect(room,desc(transfer),0,E::BallLand,cue,{},unsigned(strength*100.f+.5f),where,
+                    exterior?Net::PoseScene::Exterior:inside);
+            });
     }
     template<class Room,class World,class Cue>
     bool fromPeer(Room& room,World& world,unsigned peer,std::string_view bytes,float w,float d,
@@ -393,7 +545,7 @@ public:
         if(!authority_) return false;
         auto payload=bytes;
         if(Net::type(payload,syncMsg) && payload.empty()) {
-            if(bind(room,peer)) peers_[peer].sentInventory=peers_[peer].sentWorld=0;
+            if(bind(room,peer)) {peers_[peer].sentInventory=peers_[peer].sentWorld=0;sentLooks_[peer]=0;}
             return true;
         }
         RoomItemWire::Request r;
@@ -410,6 +562,11 @@ public:
         }
         if(RoomItemWire::decodeWorldPage(bytes,p)) {world_.accept(p);return true;}
         if(RoomItemWire::decodeEvent(bytes,e)) {if(effects_.accept(e)) cue(e);return true;}
+        ChipLookWire::Snapshot looks;
+        if(ChipLookWire::decode(bytes,looks)) {
+            if(looks.stamp.epoch==epoch_ && looks.stamp.revision>looks_.stamp.revision) looks_=looks;
+            return true;
+        }
         return false;
     }
     // Host-only cosmetic contact, seeded by a verified throw and sampled from the actual body.
@@ -450,6 +607,43 @@ public:
             if(!epoch_ && (sync_+=std::clamp(dt,0.f,.1f))>=.5f)
                 if(room.sendTableIntent(Net::begin(syncMsg))) sync_=0;
             return;
+        }
+        if constexpr(requires (World& native) {
+            native.throwFromGrip(*authority_,Player{},glm::mat4(1.f),glm::vec3(0.f),w,d,mesh);
+        }) {
+            for(unsigned owner=0;owner<propThrows_.size();++owner) {
+                auto& p=propThrows_[owner];
+                if(!p.item.id || !bind(room,owner) || !p.item.id) continue;
+                p.elapsed+=std::clamp(dt,0.f,.1f);
+                const auto& pose=room.poses()[owner];
+                const auto sel=authority_->selectedSlot(p.owner);
+                const auto grip=propReleaseSocket_(owner);
+                if(!pose.active || pose.scene!=p.scene || !sel || describe(p.owner,unsigned(*sel))!=p.item || p.elapsed>.8f) {
+                    const auto item=p.item; p={}; publishEffect(room,item,owner,E::PropCancel,cue); continue;
+                }
+                if(!grip) continue;
+                auto released=p.item;
+                const auto player=p.owner;
+                bool placed=false;
+                if constexpr(requires {world.throwFromGrip(*authority_,player,*grip,p.aim,w,d,mesh,p.scene);})
+                    placed=world.throwFromGrip(*authority_,player,*grip,p.aim,w,d,mesh,p.scene);
+                else if(p.scene!=Net::PoseScene::Exterior)
+                    placed=world.throwFromGrip(*authority_,player,*grip,p.aim,w,d,mesh);
+                const bool outdoor=p.scene==Net::PoseScene::Exterior;
+                p={};
+                if(!placed) {publishEffect(room,released,owner,E::PropCancel,cue);continue;}
+                ++released.revision;
+                if(!outdoor && released.kind==RoomItemWire::Kind::RubberDuck) {
+                    for(unsigned i=0;i<world.items().size() && i<duckFlights_.size();++i) {
+                        if(!world.items()[i] || desc(world.items()[i]->transfer)!=released) continue;
+                        if(const auto at=world.bounds(i))
+                            duckFlights_[i].emplace(DuckFlight{released,owner,player,SoloDuckImpact{at->center}});
+                        break;
+                    }
+                }
+                ++peers_[owner].inventory; ++worldRevision_; captureWorld(world);
+                publishEffect(room,released,owner,E::Throw,cue);
+            }
         }
         const auto targets=toyTargets(room);
         const auto clock=toyClock();
@@ -493,15 +687,25 @@ public:
             captureWorld(world);
             if(size!=historySize_ || !std::equal(history_.begin(),history_.begin()+historySize_,prior.begin())) ++worldRevision_;
         }
+        std::array<ChipLook,Net::capacity> publicLooks{};
+        for(unsigned i=0;i<peers_.size();++i) if(bind(room,i))
+            publicLooks[i]=ticketAccounts_.at(peers_[i].player).looks.active;
+        if(publicLooks!=lastLooks_) {lastLooks_=publicLooks;++looksRevision_;}
         for(unsigned i=0;i<peers_.size();++i) if(bind(room,i)) {
             auto& p=peers_[i];
             if(!i) {
                 if(p.inventory>local_.stamp.revision) local_=snapshot(p);
+                looks_={{epoch_,looksRevision_},publicLooks,ticketAccounts_.at(p.player).looks};
                 continue;
             }
             if(p.sentInventory!=p.inventory)
                 if(room.sendTableState(i,RoomItemWire::encodeInventory(snapshot(p)))) p.sentInventory=p.inventory;
-            if(p.sentInventory!=p.inventory || p.sentWorld==worldRevision_) continue;
+            if(p.sentInventory!=p.inventory) continue;
+            if(sentLooks_[i]!=looksRevision_) {
+                const auto state=ChipLookWire::encode({{epoch_,looksRevision_},publicLooks,ticketAccounts_.at(p.player).looks});
+                if(!state.empty() && room.sendTableState(i,state)) sentLooks_[i]=looksRevision_;
+            }
+            if(p.sentWorld==worldRevision_) continue;
             bool ok=true;
             for(unsigned first=0;first<historySize_ || first==0;first+=RoomItemWire::pageSize) {
                 RoomItemWire::WorldPage page{{epoch_,worldRevision_},historySize_,

@@ -4,6 +4,8 @@
 #include <optional>
 #include <span>
 #include "CasinoGameplayLayout.h"
+#include "CasinoReservePlan.h"
+#include "VipSeating.h"
 
 namespace Poker3D::CasinoInteriorStairs {
 #include "CasinoStairGrid.inl"
@@ -97,6 +99,18 @@ inline std::optional<glm::vec3> supportDetailed(glm::vec3 previousEye,glm::vec3 
     if(h>0.f && std::abs(h-old)<=maxRise) {
         if(Slots::Cabinet::blocksAtFloor(candidate,h)){if(reason)*reason={"slot cabinet",0};return{};}
         if(guardBlocks(shell,h,reason) || (h>=5.43f && wallBlocks(shell,upperWalls,"authored upper wall",reason))) return {};
+        if(h>=5.43f && VipSeating::blocks(shell,h)) {
+            if(reason) *reason={"VIP seating collision proxy",0};
+            return {};
+        }
+        if(h>=5.43f) for(const auto& p:ReservePlan::slots) {
+            if(p.use!=ReservePlan::Use::PreviewProp) continue;
+            const auto d=shell-p.shellOrigin;
+            if(std::abs(d.x)<p.halfXZ.x+.20f && std::abs(d.z)<p.halfXZ.y+.20f) {
+                if(reason) *reason={"reserve preview footprint",0};
+                return {};
+            }
+        }
         for(const auto off : {glm::vec2{keepAway,0.f},glm::vec2{-keepAway,0.f},
                               glm::vec2{0.f,keepAway},glm::vec2{0.f,-keepAway}}) {
             const auto x=shell.x+off.x,z=shell.z+off.y;
@@ -151,15 +165,30 @@ inline bool followsRaisedRoute(glm::vec3 before,float from,glm::vec3 after,float
     // Normal pose cadence is 20 Hz. Allow a brief packet gap, but no hop
     // across unsupported geometry, through railings, or between stories.
     if(!std::isfinite(span)||span>4.f) return false;
-    const unsigned count=std::max(1u,static_cast<unsigned>(std::ceil(span/.045f)));
-    auto eye=before;eye.y=from+eyeHeight;
-    for(unsigned i=1;i<=count;++i) {
-        const auto next=glm::mix(before,after,static_cast<float>(i)/static_cast<float>(count));
-        const auto safe=support(eye,next);
-        if(!safe) return false;
-        eye=*safe;
-    }
-    return std::abs(eye.y-(to+eyeHeight))<.015f;
+    const auto follow=[](glm::vec3 eye,glm::vec3 end) -> std::optional<glm::vec3> {
+        const auto distance=glm::length(glm::vec2(end.x-eye.x,end.z-eye.z));
+        const unsigned count=std::max(1u,static_cast<unsigned>(std::ceil(distance/.045f)));
+        const auto start=eye;
+        for(unsigned i=1;i<=count;++i) {
+            const auto next=glm::mix(start,end,static_cast<float>(i)/static_cast<float>(count));
+            const auto safe=support(eye,next);
+            if(!safe) return {};
+            eye=*safe;
+        }
+        return eye;
+    };
+    const auto matches=[&](std::optional<glm::vec3> p) {
+        return p && std::abs(p->y-(to+eyeHeight))<.015f;
+    };
+    before.y=from+eyeHeight;
+    if(matches(follow(before,after))) return true;
+    // The local controller advances X and then Z independently. A short
+    // chord of that valid move can cut the corner of a collider. Allow only
+    // a small measured detour and test every point with the same support.
+    if(std::abs(d.x)+std::abs(d.y)>.45f) return false;
+    if(const auto corner=follow(before,{after.x,before.y,before.z}))
+        return matches(follow(*corner,after));
+    return false;
 }
 
 }

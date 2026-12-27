@@ -15,9 +15,18 @@ In solo mode, look at the jukebox from nearby and press E. Choose an entry
 to start it or choose Stop. Closing the menu returns control without stopping
 playback; leaving the room or exiting the game stops playback. Files are not
 copied into the project or sent over the network. This does not change or
-use the game’s effects lane. The Volume row cycles through 25%, 50%, 75% and 100%. Mute and Unmute
-preserve the chosen level and affect only the jukebox. These controls are
+use the game’s effects lane. Drag the Volume slider, or use Enter to cycle 25%, 50%, 75%, and 100%.
+Mute and Unmute preserve the chosen level. Volume, mute, play and stop are
+independent per cabinet; names identify the guest room each serves. These controls are
 session-local and may take effect after the queued playback buffers drain.
 Cross-platform playback is not included.
 
 For a room-synchronized entry, use three tab-separated columns: stable ID, display title, local path. IDs are 1–24 lowercase ASCII letters, digits, hyphens, or underscores. Each player supplies their own local mapping for the same ID. The room sends only ID, revision and elapsed time; it never sends paths or audio. Guests without a matching entry stay silent. Late join seeks to the host-reported elapsed time; precision depends on transport and device timing. The two-column format remains solo-only.
+
+Revision 03 cabinets are audible on their own floor and within the room's
+authored XZ limits. The listener's volume changes the source's effective
+range, up to 18 metres at 100%. Steam hosts select a track independently
+at each cabinet; guests adjust local volume and mute for the cabinet they
+are visiting. Guests entering audible range resume from the host's elapsed
+position using their matching authorized local file. No tracks are
+transmitted, downloaded, or included by the source build.

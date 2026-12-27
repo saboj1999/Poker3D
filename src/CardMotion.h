@@ -143,6 +143,16 @@ public:
         }
         return true;
     }
+    // A split moves an already authorized physical card into an empty slot.
+    // An absent/hidden/mismatched source must not become a revealed split card.
+    bool carryFace(std::size_t from,std::size_t to,std::uint8_t face) {
+        if(from>=N || to>=N || from==to || face==0 ||
+           desired_[from].surface!=Surface::Face || desired_[from].face!=face ||
+           desired_[to].surface!=Surface::Absent) return false;
+        desired_[to]=desired_[from];active_[to]=active_[from];
+        desired_[from]={};active_[from]={};
+        return true;
+    }
     void tick(float dt) {
         if(!std::isfinite(dt) || dt<=0) return;
         dt=std::min(dt,.25f);

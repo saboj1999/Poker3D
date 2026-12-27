@@ -1,4 +1,5 @@
 #include "../src/SoloPrizes.h"
+#include "../src/PrizeModelRegistry.h"
 #include <cassert>
 #include <iostream>
 
@@ -9,7 +10,24 @@ int main() {
     constexpr auto duck = "rubber-duck";
     PrizeSession room(7); // Test-only price and seed. The host decides live economy rules.
     int first = 17, second = 6;
-    assert(room.catalog()[0].sku == duck && room.catalog()[0].ticketCost == 7);
+    const auto duckIndex=static_cast<unsigned>(PrizeCatalog::kind(duck));
+    assert(room.catalog()[duckIndex].sku == duck && room.catalog()[duckIndex].ticketCost == 7);
+    assert(PrizeCatalog::kind("test-cube")==PrizeKind::TestCube &&
+           !PrizeCatalog::forSale(PrizeKind::TestCube) && !PrizeModels::find("test-cube"));
+    unsigned v006=0,renderOnly=0;
+    for(const auto& model:PrizeModels::entries) {
+        if(!std::string_view(model.path).starts_with("assets/models/prize-items/")) continue;
+        const auto kind=PrizeCatalog::kind(model.sku);
+        if(kind==PrizeKind::Count) {
+            // The authored band is the cigar's render trim, not an inventory item.
+            assert(PrizeCatalog::trim(PrizeKind::Cigar)==model.sku);
+            ++renderOnly;
+        } else {
+            assert(PrizeCatalog::sku(kind)==model.sku);
+        }
+        ++v006;
+    }
+    assert(v006==22 && renderOnly==1);
     assert(!room.equip(one, duck) && !room.equipped(one));
     assert(room.purchase(one, {1, duck}, first, true) == R::Applied);
     assert(first == 10 && room.owns(one, duck) && !room.equipped(one));

@@ -1,5 +1,6 @@
 #pragma once
 #include "PokerWire.h"
+#include "ChipLooks.h"
 #include "PrizeSession.h"
 #include <limits>
 #include <algorithm>
@@ -11,7 +12,7 @@ namespace Poker3D::RoomItemWire {
 using Id=PrizeSession::InstanceId;
 inline constexpr unsigned worldLimit=20, totalSlots=25;
 using Kind=PrizeKind;
-enum class Op : std::uint8_t { Select, Move, Throw, Pickup, Use, Buy, Equip, Unequip, Pistol, Grenade, ArmGrenade };
+enum class Op : std::uint8_t { Select, Move, Throw, Pickup, Use, Buy, Equip, Unequip, Pistol, Grenade, ArmGrenade, Respawn, UnlockLook, EquipLook, PlaceCushion };
 using PrizeCatalog::sku;
 using PrizeCatalog::kind;
 inline constexpr auto requestMsg=static_cast<Net::Msg>(11), inventoryMsg=static_cast<Net::Msg>(12),
@@ -38,7 +39,7 @@ struct Descriptor {
 };
 struct Inventory {
     Stamp stamp{};
-    std::array<Descriptor,totalSlots> cells{}; // 0Ã¢â‚¬â€œ4 hotbar, 5Ã¢â‚¬â€œ24 backpack.
+    std::array<Descriptor,totalSlots> cells{}; // 0ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“4 hotbar, 5ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“24 backpack.
     unsigned tickets{};
     std::uint64_t boothSequence{};
     PrizeResult boothResult=PrizeResult::Unavailable;
@@ -48,6 +49,8 @@ struct Inventory {
 struct WorldItem {
     Descriptor item{};
     float x{},y{},z{};
+    Net::PoseScene scene=Net::PoseScene::Legacy;
+    bool airborne{},occupiedCushion{};
     bool operator==(const WorldItem&) const = default;
 };
 struct WorldPage {
@@ -56,7 +59,7 @@ struct WorldPage {
     std::array<WorldItem,pageSize> items{};
     bool operator==(const WorldPage&) const = default;
 };
-enum class Effect : std::uint8_t { Throw=1, Pickup=2, DuckSqueak=3, DuckHitStanding=4, DuckHitSeated=5, PartyHit=6, PistolFx=7, GrenadeFx=8, NoveltyFx=9 };
+enum class Effect : std::uint8_t { Throw=1, Pickup=2, DuckSqueak=3, DuckHitStanding=4, DuckHitSeated=5, PartyHit=6, PistolFx=7, GrenadeFx=8, NoveltyFx=9, PropWindup=10, PropCancel=11, Respawn=12, RespawnDenied=13, BallLand=14, CushionCue=15 };
 struct Event {
     Stamp stamp{}; // Host event revision, separate from item/snapshot revision.
     Descriptor item{};
@@ -115,8 +118,14 @@ inline bool valid(Request v) {
         [[fallthrough]];
     case Op::Pickup: case Op::Use: case Op::ArmGrenade:
         return v.from==noSlot && v.to==noSlot && v.item && !v.other;
+    case Op::PlaceCushion:
+        return v.from<24 && v.to==noSlot && v.item && !v.other;
     case Op::Buy: case Op::Equip:
         return (v.from==noSlot || PrizeCatalog::forSale(static_cast<Kind>(v.from))) && v.to==noSlot && !v.item && !v.other;
+    case Op::Respawn:
+        return v.from==noSlot && v.to==noSlot && v.item && v.revision==1 && !v.other;
+    case Op::UnlockLook: case Op::EquipLook:
+        return ChipLooks::valid(static_cast<ChipLook>(v.from)) && v.to==noSlot && !v.item && !v.other;
     case Op::Unequip:
         return v.from==noSlot && v.to==noSlot && !v.item && !v.other;
     }
@@ -125,7 +134,7 @@ inline bool valid(Request v) {
 inline bool valid(const Inventory& v) {
     if(!valid(v.stamp) || (v.selected!=noSlot && v.selected>=PrizeSession::slotCount) ||
        v.tickets>static_cast<unsigned>(std::numeric_limits<int>::max()) ||
-       v.boothResult>PrizeResult::InventoryFull) return false;
+       v.boothResult>PrizeResult::Dropped) return false;
     for(std::size_t i=0;i<v.cells.size();++i) {
         const auto& d=v.cells[i];
         if(!valid(d,true)) return false;
@@ -141,29 +150,43 @@ inline bool valid(const WorldPage& v) {
     for (std::size_t i=0;i<v.count;++i) {
         const auto& w=v.items[i];
         if (!valid(w.item) || w.item.id<=last) return false;
-        for (float n:{w.x,w.y,w.z}) if (!std::isfinite(n) || std::abs(n)>4096.f) return false;
+        if(w.scene>Net::PoseScene::Interior || (w.scene==Net::PoseScene::Exterior && !PrizeCatalog::outdoorToy(w.item.kind))) return false;
+        if(w.occupiedCushion && (w.airborne || w.scene==Net::PoseScene::Exterior || !PrizeCatalog::isCushion(w.item.kind))) return false;
+        for (float n:{w.x,w.y,w.z}) if (!std::isfinite(n) || std::abs(n)>8192.f) return false;
         last=w.item.id;
     }
     return true;
 }
-inline bool cosmetic(Effect e) {return e==Effect::PistolFx || e==Effect::GrenadeFx || e==Effect::NoveltyFx;}
+inline bool cosmetic(Effect e) {return e==Effect::PistolFx || e==Effect::GrenadeFx || e==Effect::NoveltyFx || e==Effect::BallLand || e==Effect::CushionCue;}
+inline bool positioned(Effect e) { return cosmetic(e) || e==Effect::Respawn; }
 inline bool valid(Event v) {
+    if(v.effect==Effect::Respawn || v.effect==Effect::RespawnDenied) {
+        if(!valid(v.stamp) || !v.item.id || v.item.revision!=1 || v.item.kind!=Kind::TestCube ||
+           v.actor>=Net::capacity || v.shoveX || v.shoveZ || v.hp) return false;
+        if(v.effect==Effect::RespawnDenied)
+            return v.scene==Net::PoseScene::Legacy && v.point==std::array<float,3>{};
+        return v.scene!=Net::PoseScene::Exterior &&
+            Net::valid(Net::Pose{v.point[0],v.point[1],v.point[2],0,0,0,true,{}, {},0,v.scene});
+    }
     if(cosmetic(v.effect)) {
         if(!valid(v.stamp) || !valid(v.item) || v.actor>=Net::capacity ||
-           v.shoveX||v.shoveZ||v.hp ||
-           (v.scene!=Net::PoseScene::Interior && v.scene!=Net::PoseScene::Legacy) ||
+           v.shoveX||v.shoveZ||(v.effect==Effect::BallLand ? (v.item.kind!=Kind::BallLarge || v.hp==0 || v.hp>100) : v.hp!=0) ||
+           (v.scene!=Net::PoseScene::Interior && v.scene!=Net::PoseScene::Legacy &&
+            !(v.scene==Net::PoseScene::Exterior && ((v.effect==Effect::NoveltyFx && PrizeCatalog::outdoorToy(v.item.kind)) || v.effect==Effect::BallLand))) ||
+           (v.effect==Effect::CushionCue && !PrizeCatalog::isCushion(v.item.kind)) ||
            (v.effect==Effect::PistolFx && v.item.kind!=Kind::Pistol) ||
            (v.effect==Effect::GrenadeFx && v.item.kind!=Kind::Grenade) ||
            (v.effect==Effect::NoveltyFx && v.item.kind!=Kind::SprayCan && v.item.kind!=Kind::Hammer &&
-            v.item.kind!=Kind::Confetti && v.item.kind!=Kind::Chicken && !PrizeCatalog::isCushion(v.item.kind)))
+            v.item.kind!=Kind::Confetti && v.item.kind!=Kind::Chicken && v.item.kind!=Kind::OrangeToy && !PrizeCatalog::isCushion(v.item.kind)))
             return false;
-        for(float n:v.point) if(!std::isfinite(n) || std::abs(n)>4096.f) return false;
+        for(float n:v.point) if(!std::isfinite(n) || std::abs(n)>8192.f) return false;
         return true;
     }
     if(v.point!=std::array<float,3>{} || v.scene!=Net::PoseScene::Legacy) return false;
     return valid(v.stamp) && valid(v.item) && v.actor<Net::capacity &&
         ((v.effect==Effect::PartyHit && v.hp<=100 && (v.item.kind==Kind::Pistol || v.item.kind==Kind::Grenade)) ||
          (v.hp==0 && (v.effect==Effect::Throw || v.effect==Effect::Pickup ||
+         ((v.effect==Effect::PropWindup || v.effect==Effect::PropCancel) && v.item.kind!=Kind::Grenade) ||
          ((v.effect==Effect::DuckSqueak || v.effect==Effect::DuckHitStanding ||
            v.effect==Effect::DuckHitSeated) && v.item.kind==Kind::RubberDuck))));
 }
@@ -224,6 +247,7 @@ inline std::string encodeWorldPage(const WorldPage& v) {
     for (std::size_t i=0;i<v.count;++i) {
         const auto& w=v.items[i]; put(s,w.item);
         for (float f:{w.x,w.y,w.z}) Net::putFloat(s,f);
+        s.push_back(static_cast<char>(unsigned(w.scene)|(w.airborne?4u:0u)|(w.occupiedCushion?8u:0u)));
     }
     return s;
 }
@@ -231,10 +255,12 @@ inline bool decodeWorldPage(std::string_view s,WorldPage& out) {
     using namespace detail;
     if (!Net::type(s,worldMsg) || s.size()<19 || s.size()>packetLimit-5) return false;
     WorldPage v; v.stamp=stamp(s); v.total=takeByte(s); v.page=takeByte(s); v.count=takeByte(s);
-    if (v.count>pageSize || s.size()!=29*std::size_t(v.count)) return false;
+    if (v.count>pageSize || s.size()!=30*std::size_t(v.count)) return false;
     for (std::size_t i=0;i<v.count;++i) {
         auto& w=v.items[i]; w.item=descriptor(s);
         w.x=Net::nextFloat(s); w.y=Net::nextFloat(s); w.z=Net::nextFloat(s);
+        const auto flags=takeByte(s); if(flags&~15u) return false;
+        w.scene=static_cast<Net::PoseScene>(flags&3u);w.airborne=(flags&4u)!=0;w.occupiedCushion=(flags&8u)!=0;
     }
     if (!valid(v)) return false;
     out=v; return true;
@@ -249,9 +275,10 @@ inline std::string encodeEvent(Event v) {
     if (!valid(v) || !validShove(v)) return {};
     auto s=Net::begin(eventMsg); put(s,v.stamp); put(s,v.item);
     s.push_back(static_cast<char>(v.actor)); s.push_back(static_cast<char>(v.effect));
-    if(cosmetic(v.effect)) {
+    if(positioned(v.effect)) {
         s.push_back(static_cast<char>(v.scene));
         for(float n:v.point) Net::putFloat(s,n);
+        if(v.effect==Effect::BallLand) s.push_back(static_cast<char>(v.hp));
     }
     if(v.effect==Effect::PartyHit) s.push_back(static_cast<char>(v.hp));
     if(v.effect==Effect::DuckHitStanding) {
@@ -261,13 +288,14 @@ inline std::string encodeEvent(Event v) {
 }
 inline bool decodeEvent(std::string_view s,Event& out) {
     using namespace detail;
-    if (!Net::type(s,eventMsg) || (s.size()!=35 && s.size()!=36 && s.size()!=37 && s.size()!=48)) return false;
+    if (!Net::type(s,eventMsg) || (s.size()!=35 && s.size()!=36 && s.size()!=37 && s.size()!=48 && s.size()!=49)) return false;
     Event v; v.stamp=stamp(s); v.item=descriptor(s); v.actor=takeByte(s);
     v.effect=static_cast<Effect>(takeByte(s));
-    if(cosmetic(v.effect)) {
-        if(s.size()!=13) return false;
+    if(positioned(v.effect)) {
+        if(s.size()!=(v.effect==Effect::BallLand?14u:13u)) return false;
         v.scene=static_cast<Net::PoseScene>(takeByte(s));
         for(float& n:v.point) n=Net::nextFloat(s);
+        if(v.effect==Effect::BallLand) v.hp=takeByte(s);
     } else if(v.effect==Effect::PartyHit) {
         if(s.size()!=1) return false;
         v.hp=takeByte(s);

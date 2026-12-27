@@ -33,7 +33,7 @@ int main(){
     assert(Net::decodeHello(Net::hello(true),true)&&Net::decodeHello(Net::hello(false),false));
     assert(!Net::decodeHello(Net::hello(true),false)&&!Net::decodeHello(Net::hello(false),true));
     assert(Net::otherProtocol(Net::hello(!Net::slotFeatureEnabled())));
-    auto oldPacket=qi;oldPacket[3]=char(0x1d);assert(!S::Wire::decodeIntent(oldPacket));oldPacket[3]=char(0x26);assert(!S::Wire::decodeIntent(oldPacket));
+    auto oldPacket=qi;oldPacket[3]=char(0x22);assert(!S::Wire::decodeIntent(oldPacket));oldPacket[3]=char(0x27);assert(!S::Wire::decodeIntent(oldPacket));
     auto wire=S::Wire::encode(own);assert(wire.size()==S::Wire::stateBytes&&S::Wire::decodeState(wire)==own);for(size_t i=0;i<wire.size();++i)assert(!S::Wire::decodeState(std::string_view(wire).substr(0,i)));
     assert(exec(0,{0,1,2,own.ownToken,Spin,25},0)==Applied);assert(wallet[0]==1075&&writes==1&&draws==1);
     assert(exec(0,{0,1,2,own.ownToken,Spin,25},0)==Replay&&writes==1);

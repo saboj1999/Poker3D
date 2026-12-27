@@ -10,36 +10,48 @@ namespace Poker3D::RouletteRound {
 using ClockMs=std::uint64_t;
 inline constexpr ClockMs BettingMs=15'000;
 inline constexpr std::size_t SeatCount=4, MaxActions=128;
-inline constexpr unsigned maxShownChips=12;
 inline constexpr std::array<unsigned,6> chipAmounts{1,5,10,25,50,100};
-using ChipStack=std::uint64_t;
-inline constexpr unsigned chipAt(ChipStack s,unsigned i) {
-    return i<maxShownChips ? static_cast<unsigned>((s>>(3*i))&7u) : 0u;
-}
-inline constexpr unsigned chipLayers(ChipStack s) {
-    unsigned i=0;
-    while(i<maxShownChips && chipAt(s,i)) ++i;
-    return i;
-}
-inline constexpr bool validChipStack(ChipStack s) {
-    if(s>>(3*maxShownChips)) return false;
-    bool ended=false;
-    for(unsigned i=0;i<maxShownChips;++i) {
-        const auto code=chipAt(s,i);
-        if(code>chipAmounts.size() || (code&&ended)) return false;
-        ended|=!code;
+constexpr unsigned stackBytes(unsigned layers) {return (3u*layers+7u)/8u;}
+struct ChipStack {
+    std::array<std::uint8_t,stackBytes(MaxActions)> packed{};
+    std::uint8_t size{};
+    constexpr bool operator==(const ChipStack&) const = default;
+    constexpr bool push(unsigned code) {
+        if(size>=MaxActions || !code || code>chipAmounts.size()) return false;
+        const auto byte=(3u*size)/8u, shift=(3u*size)%8u;
+        packed[byte]|=static_cast<std::uint8_t>(code<<shift);
+        if(shift>5u) packed[byte+1]|=static_cast<std::uint8_t>(code>>(8u-shift));
+        ++size;
+        return true;
     }
+};
+inline constexpr unsigned chipAt(const ChipStack& s,unsigned i) {
+    if(i>=s.size || i>=MaxActions) return 0;
+    const auto byte=(3u*i)/8u, shift=(3u*i)%8u;
+    auto bits=unsigned(s.packed[byte])>>shift;
+    if(shift>5u) bits|=unsigned(s.packed[byte+1])<<(8u-shift);
+    return bits&7u;
+}
+inline constexpr unsigned chipLayers(const ChipStack& s) {return s.size;}
+inline constexpr bool validChipStack(const ChipStack& s) {
+    if(s.size>MaxActions) return false;
+    for(unsigned i=0;i<s.size;++i) {
+        const auto code=chipAt(s,i);
+        if(!code || code>chipAmounts.size()) return false;
+    }
+    const auto bytes=stackBytes(s.size), tail=(3u*s.size)%8u;
+    if(tail && (s.packed[bytes-1]>>tail)) return false;
+    for(unsigned i=bytes;i<s.packed.size();++i) if(s.packed[i]) return false;
     return true;
 }
 template<class History>
 inline constexpr ChipStack shownStack(const History& history,std::size_t used,std::size_t zone) {
-    ChipStack result=0;
-    unsigned layer=0;
-    for(std::size_t i=0;i<used && layer<maxShownChips;++i) {
+    ChipStack result;
+    for(std::size_t i=0;i<used;++i) {
         const auto& [betZone,amount]=history[i];
         if(betZone!=zone) continue;
-        const auto code=std::find(chipAmounts.begin(),chipAmounts.end(),amount)-chipAmounts.begin()+1;
-        if(code<=static_cast<std::ptrdiff_t>(chipAmounts.size())) result|=ChipStack(code)<<(3*layer++);
+        const auto code=static_cast<unsigned>(std::find(chipAmounts.begin(),chipAmounts.end(),amount)-chipAmounts.begin())+1u;
+        result.push(code);
     }
     return result;
 }
@@ -181,7 +193,7 @@ public:
         return seat<SeatCount && zone<rules.size()?seats_[seat].counts[zone]:0;
     }
     ChipStack zoneChipStack(std::size_t seat,std::size_t zone) const noexcept {
-        return seat<SeatCount && zone<rules.size()?shownStack(seats_[seat].history,seats_[seat].used,zone):0;
+        return seat<SeatCount && zone<rules.size()?shownStack(seats_[seat].history,seats_[seat].used,zone):ChipStack{};
     }
     Snapshot snapshot(ClockMs now) const noexcept {
         Snapshot s{phase_,round_,revision_,0,pocket_,{},awards_};

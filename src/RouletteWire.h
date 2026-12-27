@@ -93,13 +93,15 @@ struct State {
     std::array<std::array<Rules::ChipStack,Net::capacity>,zones> pile{};
     std::uint8_t table{};
     Rules::ChipStack shownStack(unsigned zone,unsigned peer) const {
-        return zone<zones && peer<Net::capacity ? pile[zone][peer] : 0;
+        return zone<zones && peer<Net::capacity ? pile[zone][peer] : Rules::ChipStack{};
     }
     unsigned shownChips(unsigned zone,unsigned peer) const { return Rules::chipLayers(shownStack(zone,peer)); }
 };
 inline constexpr unsigned statePayload=1+8*3+4+2+3+Net::capacity+4*4+4*4+4*zones+RouletteHistory::limit+1;
 static_assert(zones*Net::capacity<=255);
-static_assert(statePayload+6*zones*Net::capacity+5<=Net::maxRouletteStatePacket);
+// Two header bytes and at most one padding byte per occupied stack,
+// plus three bits per accepted action across all players.
+static_assert(statePayload+3*zones*Net::capacity+Rules::stackBytes(Rules::MaxActions*Net::capacity)+5<=Net::maxRouletteStatePacket);
 inline bool valid(const State& x){
     if(x.table>=tableCount || !x.serial || x.recipient>=Net::capacity || x.ms>Rules::BettingMs ||
        x.wheel.x < -1.f || x.wheel.x > 1.f ||
@@ -118,9 +120,12 @@ inline bool valid(const State& x){
         if(index>=seats||used[index])return false;
         used[index]=true;
     }
-    for(unsigned zone=0;zone<zones;++zone)
-        for(unsigned peer=0;peer<Net::capacity;++peer)
-            if(!Rules::validChipStack(x.pile[zone][peer])) return false;
+    std::array<unsigned,Net::capacity> layers{};
+    for(const auto& zone:x.pile) for(unsigned peer=0;peer<Net::capacity;++peer) {
+        if(!Rules::validChipStack(zone[peer])) return false;
+        layers[peer]+=Rules::chipLayers(zone[peer]);
+        if(layers[peer]>Rules::MaxActions) return false;
+    }
     std::uint64_t sum=0;for(auto n:x.own)sum+=n;
     return sum<=std::numeric_limits<std::uint32_t>::max();
 }
@@ -135,11 +140,13 @@ inline std::string encode(const State& x){
     for(auto n:x.own)put(s,n,4);
     for(auto n:x.history)put(s,n,1);
     unsigned count=0;
-    for(const auto& zone:x.pile)for(auto stack:zone)if(stack)++count;
+    for(const auto& zone:x.pile)for(const auto& stack:zone)if(stack.size)++count;
     put(s,count,1);
     for(unsigned zone=0;zone<zones;++zone)for(unsigned peer=0;peer<Net::capacity;++peer) {
-        const auto stack=x.pile[zone][peer];
-        if(stack) {put(s,zone*Net::capacity+peer,1);put(s,stack,5);}
+        const auto& stack=x.pile[zone][peer];
+        if(!stack.size) continue;
+        put(s,zone*Net::capacity+peer,1);put(s,stack.size,1);
+        for(unsigned b=0;b<Rules::stackBytes(stack.size);++b) put(s,stack.packed[b],1);
     }
     return s;
 }
@@ -158,16 +165,18 @@ inline std::optional<State> decodeState(std::string_view s){
     for(auto& n:x.own)n=static_cast<std::uint32_t>(take(s,4));
     for(auto& n:x.history)n=static_cast<std::uint8_t>(take(s,1));
     const auto count=take(s,1);
-    if(count>zones*Net::capacity || s.size()!=6*count)return {};
+    if(count>zones*Net::capacity)return {};
     for(unsigned i=0;i<count;++i) {
-        const auto key=take(s,1);
-        const auto stack=take(s,5);
-        if(key>=zones*Net::capacity || !stack)return {};
+        if(s.size()<2)return {};
+        const auto key=take(s,1), layers=take(s,1);
+        if(key>=zones*Net::capacity || !layers || layers>Rules::MaxActions)return {};
         auto& slot=x.pile[key/Net::capacity][key%Net::capacity];
-        if(slot)return {};
-        slot=stack;
+        const auto bytes=Rules::stackBytes(static_cast<unsigned>(layers));
+        if(slot.size || s.size()<bytes)return {};
+        slot.size=static_cast<std::uint8_t>(layers);
+        for(unsigned b=0;b<bytes;++b) slot.packed[b]=static_cast<std::uint8_t>(take(s,1));
     }
-    if(!valid(x))return {};return x;
+    if(!s.empty() || !valid(x))return {};return x;
 }
 struct Admission {
     // Populate from the authenticated peer slot's host pose, never from the command.
@@ -189,6 +198,11 @@ public:
             ((round.phase!=Rules::Phase::Betting&&round.phase!=Rules::Phase::Spinning)||!round.staked[peer]);
     }
     bool seated(unsigned peer)const{return peer<Net::capacity&&occupied_[peer]!=noSeat;}
+    bool forceStand(unsigned peer) {
+        if(!seated(peer)) return false;
+        occupied_[peer]=noSeat; // Keep the wager and prospective payout alive.
+        return true;
+    }
     bool creditAllowed(unsigned peer)const{return peer<Net::capacity&&!retired_[peer];}
     void advance(const Rules::Snapshot& round){
         if(round.roundId!=trackedRound_){trackedRound_=round.roundId;retired_.fill(false);}

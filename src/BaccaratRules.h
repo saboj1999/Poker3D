@@ -96,6 +96,10 @@ class Table {
     Deal last_{};
 public:
     explicit Table(Rules r={}):rules_(r){}
+    bool openEmpty(std::int64_t now) {
+        if(phase_!=Stage::Waiting) return false;
+        phase_=Stage::Betting;deadline_=now+std::max(1,rules_.bettingMs);return true;
+    }
     Stage stage() const {return phase_;}
     const Rules& rules() const {return rules_;}
     const Stakes& stakes() const {return stakes_;}
@@ -125,6 +129,7 @@ public:
     }
     template<class Wallet,class Next> void advance(std::int64_t now,Wallet&& wallet,Next&& next) {
         if(phase_==Stage::Betting && now>=deadline_) {
+            if(!wagered()){phase_=Stage::Waiting;deadline_=0;return;}
             last_=next(); phase_=Stage::Result; posted_=false;
             postedCredit_=credit(stakes_,last_.winner,rules_);
         }

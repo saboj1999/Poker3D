@@ -11,7 +11,7 @@ namespace Poker3D {
 struct PrizeRequest { std::uint64_t sequence; std::string_view sku; };
 enum class PrizeResult {
     Applied, AlreadyApplied, StaleRequest, InvalidRequest, UnknownPrize,
-    Unavailable, AlreadyOwned, InsufficientTickets, InventoryFull
+    Unavailable, AlreadyOwned, InsufficientTickets, InventoryFull, Dropped
 };
 
 // Single room authority. Each instance is owned by exactly one hotbar or
@@ -20,14 +20,25 @@ class PrizeSession {
 public:
     using PlayerId=std::uint64_t;
     using InstanceId=std::uint64_t;
-    struct WorldTransfer { InstanceId id; std::string_view sku; std::uint64_t revision; };
+    struct WorldTransfer {
+        InstanceId id; std::string_view sku; std::uint64_t revision;
+        std::uint8_t packRemaining{}; // Authority-only; never accepted from a peer packet.
+        // Only a new prize may enter the world at revision 1. A held
+        // item advances its revision before becoming a thrown world item.
+        static constexpr bool isBoothDrop(std::uint64_t rev) {return rev==1;}
+        bool boothDrop() const {return isBoothDrop(revision);}
+    };
     static constexpr std::size_t slotCount=5, backpackCount=20;
     enum class Region { Hotbar, Backpack };
     struct Location {Region region; std::size_t index;};
 private:
     static constexpr std::size_t catalogSize=PrizeCatalog::defs.size();
     struct Receipt {std::uint64_t sequence; std::size_t item; PrizeResult result;};
-    struct Cell {std::size_t catalog; InstanceId id; std::uint64_t revision=1;};
+    static constexpr std::uint8_t packCapacity=10;
+    static constexpr std::uint8_t initialUnits(std::size_t catalog) {
+        return PrizeCatalog::accessory(static_cast<PrizeKind>(catalog))==PrizeKind::Count ? 0 : packCapacity;
+    }
+    struct Cell {std::size_t catalog; InstanceId id; std::uint64_t revision=1; std::uint8_t packRemaining{};};
     struct Player {
         std::array<std::optional<Cell>,backpackCount> backpack{};
         std::array<std::optional<Cell>,slotCount> hotbar{};
@@ -62,7 +73,7 @@ private:
         auto* c=firstFree(p);
         if(!c) return {};
         const auto id=nextId_++;
-        *c=Cell{catalog,id};
+        *c=Cell{catalog,id,1,initialUnits(catalog)};
         return id;
     }
 public:
@@ -77,7 +88,7 @@ public:
         if(at.region==Region::Backpack && at.index<backpackCount) cell=&p->second.backpack[at.index];
         if(!cell || !*cell) return {};
         const auto& c=**cell;
-        return WorldTransfer{c.id,catalog_[c.catalog].sku,c.revision};
+        return WorldTransfer{c.id,catalog_[c.catalog].sku,c.revision,c.packRemaining};
     }
     void resetPurchaseSequence(PlayerId id) {
         const auto p=players_.find(id);
@@ -149,8 +160,8 @@ public:
         auto& held=it->second.hotbar[*it->second.selected];
         if(!held || held->revision==UINT64_MAX) return false;
         const auto accessory=PrizeCatalog::accessory(static_cast<PrizeKind>(held->catalog));
-        if(accessory==PrizeKind::Count) return false;
-        held->catalog=static_cast<std::size_t>(accessory);
+        if(accessory==PrizeKind::Count || !held->packRemaining || !insert(it->second,static_cast<std::size_t>(accessory))) return false;
+        --held->packRemaining;
         ++held->revision;
         return true;
     }
@@ -166,21 +177,21 @@ public:
         if(p==players_.end()||!p->second.selected) return {};
         auto& held=p->second.hotbar[*p->second.selected];
         if(!held || held->revision==UINT64_MAX) return {};
-        const WorldTransfer transfer{held->id,catalog_[held->catalog].sku,held->revision+1};
+        const WorldTransfer transfer{held->id,catalog_[held->catalog].sku,held->revision+1,held->packRemaining};
         held.reset();
         return transfer;
     }
     bool receiveWorld(PlayerId id,WorldTransfer transfer) {
         const auto item=itemIndex(transfer.sku);
         if(!id||!transfer.id||transfer.id>=nextId_||item>=catalogSize ||
-           !transfer.revision||transfer.revision==UINT64_MAX) return false;
+           !transfer.revision||transfer.revision==UINT64_MAX || transfer.packRemaining>initialUnits(item)) return false;
         for(const auto& [pid,p]:players_) {
             (void)pid;
             if(find(p,transfer.id)) return false;
         }
         auto* c=firstFree(players_[id]);
         if(!c) return false;
-        *c=Cell{item,transfer.id,transfer.revision+1};
+        *c=Cell{item,transfer.id,transfer.revision+1,transfer.packRemaining};
         return true;
     }
     std::optional<std::size_t> selectedSlot(PlayerId id) const {
@@ -225,6 +236,9 @@ public:
         if(p!=players_.end()) p->second.selected.reset();
     }
     PrizeResult purchase(PlayerId id,PrizeRequest request,int& tickets,bool allowed) {
+        return purchase(id,request,tickets,allowed,[](WorldTransfer){return false;});
+    }
+    template<class Overflow> PrizeResult purchase(PlayerId id,PrizeRequest request,int& tickets,bool allowed,Overflow drop) {
         using R=PrizeResult;
         if(!id||!request.sequence) return R::InvalidRequest;
         const auto item=itemIndex(request.sku);
@@ -232,15 +246,18 @@ public:
         auto& p=players_[id];
         if(const auto last=p.lastPurchase;last&&request.sequence<=last->sequence) {
             if(request.sequence!=last->sequence||item!=last->item) return R::StaleRequest;
-            return last->result==R::Applied?R::AlreadyApplied:last->result;
+            return last->result==R::Applied || last->result==R::Dropped ? R::AlreadyApplied : last->result;
         }
         const auto cost=catalog_[item].ticketCost;
         auto result=R::Applied;
         if(cost<=0||tickets<0) result=R::InvalidRequest;
         else if(!allowed) result=R::Unavailable;
         else if(tickets<cost) result=R::InsufficientTickets;
-        else if(!insert(p,item)) result=R::InventoryFull;
-        else tickets-=cost;
+        else if(!insert(p,item)) {
+            if(nextId_ && !firstFree(p) && drop(WorldTransfer{nextId_,catalog_[item].sku,1,initialUnits(item)})) {
+                ++nextId_;tickets-=cost;result=R::Dropped;
+            } else result=R::InventoryFull;
+        } else tickets-=cost;
         p.lastPurchase=Receipt{request.sequence,item,result};
         return result;
     }

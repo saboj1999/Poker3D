@@ -1,0 +1,11 @@
+--- a/graphics/src/Renderer.cpp
++++ b/graphics/src/Renderer.cpp
+@@ -966,7 +966,7 @@
+ 
+         vkCmdDraw(
+             cmd,
+-            24,
++            3u * 16u * 2u,
+             physicsBodyCount,
+             0,
+             0

@@ -45,6 +45,16 @@ powershell -NoProfile -File tools/New-PlaytestZip.ps1 -TitleMenu -ReleaseDir out
 
 This path verifies the archive inventory and SHA-256 manifest without launching the game or Steam. Do not share optional uncleared artwork, source media, local music catalogs, songs, the Steamworks SDK, or link libraries. Only the runtime Steam DLL and development App ID file are staged, alongside the reviewed game assets, official app-local CRT, and notices. The title-menu ZIP remains private. Before delivery, extract it to a fresh directory and check SHA256SUMS.txt against every extracted file. For the later authorized startup smoke, keep Steam closed, clear POKER3D_LOCAL_JUKEBOX and set POKER3D_MUTE_SFX=1 for that process, then run Poker3D.exe --frames 30 from the extracted Poker3D directory. Require exit 0, a first draw and all 30 draw iterations. This is an offline startup check, not multiplayer acceptance. See `tools/PlaytestTitleInstructions.txt` for the test sequence.
 
+## Standalone table lab
+
+From the Release folder, run `Poker3D.exe --table-lab poker` for one play-chip Texas Hold'em table with three local bots. Other starts are `--table-lab roulette`, `--table-lab blackjack`, `--table-lab baccarat`, and `--table-lab chess`. These put you near that game on a shared, flat practice floor, with the production tabletop models and rules but without the casino shell or services. Poker retains its smaller one-table room. You can walk to the other practice tables. The lab never initializes a Steam lobby.
+
+- **Poker:** **C** check/call, **R** raise, **Up/Down** raise size, **F** fold, **A** all-in, **N** next hand, hold **H** or **K** for card peeks.
+- **Other tables:** Walk to an open stool and press **E**. Follow the table's normal controls; **B** changes table view where supported.
+- **F6:** Reset the current lab to its initial state. This discards all local hands, wagers, table progress and practice balances; it does not change any multiplayer room or saved project.
+
+Append `--hidden-smoke` to use the selected game's deterministic fixture in an invisible window. Append `--reset-smoke` instead to also reopen the lab once before running the fixture. Multiplayer is not supported in the lab.
+
 ## Tabletop asset preview
 
 The poker-size cards and 39 mm beveled chips are game-side meshes from `src/TableProps.h`. Their original PNG designs are in `assets/textures` and regenerate using the card and chip scripts under `tools`. No stock textures, external artwork, or gameplay rules are needed for this scene. Run `Poker3D.exe --table-asset-preview` from the Release directory for the tabletop close-up.

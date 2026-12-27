@@ -53,5 +53,19 @@ int main() {
     checkArm(lowered);
     const auto normalPalm=point(normal[2],grip);
     assert(glm::distance(point(lowered[2],grip),crouched.position+crouched.rotation*normalPalm)<.0001f);
+    static_assert(mirroredActionBone(dominantHand)==authoredShoulder+2);
+    static_assert(mirroredActionBone(authoredShoulder)==dominantShoulder);
+    const glm::vec3 worldUp{0,1,0};
+    for(const auto heading:{0.f,1.5707963f,3.14159265f,-1.5707963f})
+        for(bool seated:{false,true})
+            for(unsigned frame=0;frame<48;++frame) {
+                const auto world=glm::rotate(glm::mat4(1.f),heading,worldUp);
+                const glm::vec3 right=glm::cross(glm::vec3(world*glm::vec4(0,0,1,0)),worldUp);
+                const auto carry=target({},float(frame)/30.f,seated?1.f:0.f);
+                const auto socket=world*gripSocket(matrix(carry[2]));
+                assert(glm::dot(glm::vec3(socket[3]),right)>.055f);
+                assert(glm::determinant(glm::mat3(socket))>.99f);
+            }
+    std::cout<<"PASS: right-sided socket for all headings, standing and seated; no reflected item geometry.\n";
     std::cout<<"PASS: linked arm and exact palm socket, stand/sit crossfade, grounded and crouched torso retarget, worst 60 Hz grip step "<<maxStep<<" m\n";
 }

@@ -1,5 +1,6 @@
 #pragma once
 #include "PrizeSession.h"
+#include "ChipLooks.h"
 #include <limits>
 
 namespace Poker3D {
@@ -15,6 +16,7 @@ class SoloPrizes {
     int tickets_ = 0;
     std::uint64_t awardedHand_ = 0;
     PrizeSession inventory_;
+    ChipLooks::Selection chipLooks_;
 public:
     static constexpr PrizeSession::PlayerId localPlayer = 1;
     explicit SoloPrizes(SoloPrizeRules rules = {})
@@ -30,11 +32,17 @@ public:
                                                          : static_cast<int>(next);
     }
     int tickets() const { return tickets_; }
+    const ChipLooks::Selection& chipLooks() const { return chipLooks_; }
+    bool buyChipLook(ChipLook look) {return chipLooks_.unlock(look,ChipLooks::approvedCost(look),tickets_);}
+    bool equipChipLook(ChipLook look) {return chipLooks_.equip(look);}
     void applyRouletteTickets(int value) { tickets_=value; }
     const PrizeSession& inventory() const { return inventory_; }
     PrizeSession& itemAuthority() { return inventory_; }
     PrizeResult buy(PrizeRequest request, bool allowed) {
         return inventory_.purchase(localPlayer, request, tickets_, allowed);
+    }
+    template<class Overflow> PrizeResult buy(PrizeRequest request,bool allowed,Overflow drop) {
+        return inventory_.purchase(localPlayer,request,tickets_,allowed,drop);
     }
     bool equip(std::string_view sku) { return inventory_.equip(localPlayer, sku); }
     void unequip() { inventory_.unequip(localPlayer); }

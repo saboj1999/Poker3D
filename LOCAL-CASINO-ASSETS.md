@@ -60,12 +60,23 @@ after the usual installer. Skip it if the material pass is already applied.
 
 ## Poker3D v0.1.0 runtime assets
 
-The source release keeps the expanded casino artwork separate. With an
-authorized prepared v0.1.0 runtime, install the exact Chess, V010 HUD, prize
-and casino assets into the built game directory:
+The public source branch keeps the existing public art and four cleared
+recorded Foley edits. Review artwork and other privately supplied files are
+not in Git. The full casino preview uses an authorized **prepared runtime**
+from the matching build; a raw artist ZIP or older playtest does not satisfy
+the exact path and checksum list.
 
-    ./tools/Install-LocalCasinoAssets.ps1 -ReleaseV010 -AuthorizedRuntimeRoot <prepared-runtime-folder> -GameRoot <built-runtime-folder> -IncludeGunther
+First build with the matching Caldera SDK and keep its generated shaders and
+dependencies with the executable. Then run the following against the two built
+runtime folders (not a source checkout):
 
-The manifest verifies hashes and does not include music, the optional
-painting, or any Steamworks SDK files. Use the same source release and
-prepared assets on every Steam peer; Chess history uses room protocol 0x1D.
+    ./tools/Install-LocalCasinoAssets.ps1 -ReleaseV010 -AuthorizedRuntimeRoot <authorized-prepared-runtime> -GameRoot <built-runtime>
+
+Add `-IncludeGunther` if you have the six exact local Gunther files, including
+the separately supplied pose cache. The installer checks the entire selected
+set before copying any file. The manifest lists local relative asset paths and
+SHA-256 values only: no media downloads, private jukebox tracks or catalogs,
+optional painting, compiled shaders, SDK, DLLs, or executables. With no
+authorized runtime, the offline table lab is the source-only preview; the full
+casino is not provisioned by a Git checkout. Use the same build and prepared
+assets on all Steam peers (room protocol `0x22`).

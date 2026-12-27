@@ -1,8 +1,10 @@
 #pragma once
+#include <functional>
 #include "InteractionBounds.h"
 #include "StationV010.h"
 #include "RoomProps.h"
 #include "SoloPrizes.h"
+#include "ChipLookTextures.h"
 #include <Caldera/Engine/InteractionMenu.h>
 #include <GLFW/glfw3.h>
 
@@ -16,6 +18,7 @@ class PrizeBoothMenu {
     using Cell=StationV010::Cell;
     using Align=StationV010::Align;
     StationV010::Skin skin_;
+    ChipLookTextures chipArt_;
     static Rect tile(std::size_t i) {return {-394.f+268.f*float(i%3),-221.f+187.f*float(i/3),252.f,175.f};}
     static constexpr Rect buy() {return {-394.f,165.f,564.f,47.f};}
     static constexpr Rect close() {return {184.f,165.f,210.f,47.f};}
@@ -30,8 +33,9 @@ class PrizeBoothMenu {
     std::string status_;
     static const char* receiptText(PrizeResult result) {
         if(result==PrizeResult::Applied) return "Added to inventory";
+        if(result==PrizeResult::Dropped) return "Dropped by the booth";
         if(result==PrizeResult::InsufficientTickets) return "Not enough tickets";
-        if(result==PrizeResult::InventoryFull) return "Inventory full";
+        if(result==PrizeResult::InventoryFull) return "No room to drop item";
         return "Purchase unavailable";
     }
     template<class Model> static bool pending(const Model& p) {
@@ -50,7 +54,7 @@ class PrizeBoothMenu {
         return p.inventory().catalog()[static_cast<unsigned>(PrizeCatalog::sales[i])];
     }
 public:
-    explicit PrizeBoothMenu(Caldera::Engine::Engine& e):skin_(e,"prize.controls.") {}
+    explicit PrizeBoothMenu(Caldera::Engine::Engine& e):skin_(e,"prize.controls."),chipArt_(e) {}
     bool active() const {return menu_.panel()!=nullptr;}
     std::size_t page() const {return selected_/6;}
     static constexpr std::size_t pageCount=(PrizeCatalog::sales.size()+5)/6;
@@ -62,7 +66,8 @@ public:
         return bounds().aimedWithin(eye,forward,actor,2.25f,4.5f);
     }
     template<class Model>
-    bool tick(GLFWwindow* window,Model* prizes,bool eligible,bool aimed,bool openPressed,const Menu::Input* testInput=nullptr,std::optional<HudViewport::Point> testPointer={}) {
+    bool tick(GLFWwindow* window,Model* prizes,bool eligible,bool aimed,bool openPressed,const Menu::Input* testInput=nullptr,std::optional<HudViewport::Point> testPointer={},
+              const std::function<bool(PrizeSession::WorldTransfer)>& drop={}) {
         const HudViewport vp(window);
         const std::array<int,4> size{vp.width,vp.height,vp.logicalWidth,vp.logicalHeight};
         const bool resized=previousSize_!=size;previousSize_=size;
@@ -80,8 +85,17 @@ public:
             if(StationV010::fit(vp,previous()).contains(mouse)) arrowHover=-1;
             if(StationV010::fit(vp,nextPage()).contains(mouse)) arrowHover=1;
         }
+        constexpr bool hasChipLooks=requires(Model& p,ChipLook look) {p.chipLooks();p.buyChipLook(look);p.equipChipLook(look);};
+        constexpr std::size_t lookBase=pageCount*6;
+        constexpr std::size_t totalPages=pageCount+(hasChipLooks?1:0);
+        constexpr std::size_t endIndex=hasChipLooks?lookBase+ChipLooks::values.size():PrizeCatalog::sales.size();
+        const auto entryExists=[&](std::size_t index) {
+            return index<PrizeCatalog::sales.size() || (hasChipLooks && index>=lookBase && index<endIndex);
+        };
+        const auto chipPage=[&] {return hasChipLooks && selected_>=lookBase;};
+        const auto lookFor=[](std::size_t index) {return static_cast<ChipLook>(index-lookBase);};
         const auto canPage=[&](int direction) {
-            return direction<0?selected_/6>0:direction>0&&selected_/6+1<pageCount;
+            return direction<0?selected_/6>0:direction>0&&selected_/6+1<totalPages;
         };
         // Presentation-only arrows leave the SDK's six tiles + Buy/Close intact.
         // Fence every arrow press (including disabled arrows), through release of
@@ -103,20 +117,27 @@ public:
         if(pageFence_&&!down&&!input.held()&&!next&&!prev) pageFence_=false;
         wasPointer_=down;
         if(active()&&prizes&&eligible&&focused&&!fenced&&!input.pointerDown&&((next&&!wasNext_)||(prev&&!wasPrev_))) {
-            selected_=(selected_+(next?1:PrizeCatalog::sales.size()-1))%PrizeCatalog::sales.size();
+            do {selected_=(selected_+(next?1:endIndex-1))%endIndex;} while(!entryExists(selected_));
             status_.clear();
         }
         wasNext_=next;wasPrev_=prev;
         const auto page=selected_/6;
         const auto enabled=[&] {
-            return prizes&&!pending(*prizes)&&hasSpace(*prizes)&&prizes->tickets()>=item(*prizes,selected_).ticketCost;
+            if(!prizes || pending(*prizes)) return false;
+            if constexpr(hasChipLooks) if(chipPage()) {
+                const auto look=lookFor(selected_);
+                if(!chipArt_.ready(look) || prizes->chipLooks().active==look) return false;
+                return prizes->chipLooks().has(look) ||
+                    (ChipLooks::approvedCost(look) && prizes->tickets()>=*ChipLooks::approvedCost(look));
+            }
+            return prizes->tickets()>=item(*prizes,selected_).ticketCost;
         };
         if(active()) {
             if(fenced) for(const auto& action:menu_.panel()->actions) menu_.setEnabled(action.id,false);
             else {
                 // Restore the tile focus before enabling action buttons after an
                 // arrow fence; otherwise keyboard browsing starts from Redeem.
-                for(std::size_t i=0;i<6;++i) menu_.setEnabled(Tile+static_cast<Menu::ActionId>(i),page*6+i<PrizeCatalog::sales.size());
+                for(std::size_t i=0;i<6;++i) menu_.setEnabled(Tile+static_cast<Menu::ActionId>(i),entryExists(page*6+i));
                 menu_.setEnabled(Buy,enabled());
                 menu_.setEnabled(Close,true);
             }
@@ -125,7 +146,7 @@ public:
             double x=0,y=0;glfwGetCursorPos(window,&x,&y);
             const auto mouse=testInput&&testPointer?*testPointer:vp.toFramebuffer(x,y);
             for(std::size_t i=0;i<6;++i)
-                if(page*6+i<PrizeCatalog::sales.size()&&StationV010::fit(vp,tile(i)).contains(mouse))
+                if(entryExists(page*6+i)&&StationV010::fit(vp,tile(i)).contains(mouse))
                     input.hovered=Tile+static_cast<Menu::ActionId>(i);
             if(StationV010::fit(vp,buy()).contains(mouse)) input.hovered=Buy;
             if(StationV010::fit(vp,close()).contains(mouse)) input.hovered=Close;
@@ -152,11 +173,26 @@ public:
         if(active()&&prizes) {
             if(result.activated&&*result.activated>=Tile&&*result.activated<Tile+6) {
                 const auto index=page*6+*result.activated-Tile;
-                if(index<PrizeCatalog::sales.size()) {selected_=index;status_.clear();}
+                if(entryExists(index)) {selected_=index;status_.clear();}
             }
             if(result.activated==Buy&&!fenced&&enabled()) {
-                const auto bought=prizes->buy({++sequence_,item(*prizes,selected_).sku},eligible);
+                bool chipAction=false;
+                if constexpr(hasChipLooks) if(chipPage()) {
+                    chipAction=true;
+                    const auto look=lookFor(selected_);
+                    const bool owned=prizes->chipLooks().has(look);
+                    status_=(owned?prizes->equipChipLook(look):prizes->buyChipLook(look))?
+                        (owned?"Equip requested":"Unlock requested. Select again to equip."):"Chip look unavailable";
+                }
+                if(!chipAction) {
+                const PrizeRequest request{++sequence_,item(*prizes,selected_).sku};
+                const auto bought=[&] {
+                    if constexpr(requires {prizes->buy(request,eligible,drop);})
+                        if(drop) return prizes->buy(request,eligible,drop);
+                    return prizes->buy(request,eligible);
+                }();
                 status_=pending(*prizes)?"Waiting for host":receiptText(bought);
+                }
             }
             if constexpr(requires{prizes->takePurchaseResult();})
                 if(const auto receipt=prizes->takePurchaseResult()) status_=receiptText(*receipt);
@@ -165,42 +201,66 @@ public:
         if(active()&&prizes) {
             skin_.box({-417.f,-302.f,842.f,615.f},Cell::Shadow);
             skin_.box({-420.f,-305.f,840.f,610.f},Cell::Panel);
-            skin_.label({-390.f,-288.f,550.f,38.f},"Prize booth",Tone::Ivory,1.95f);
+            skin_.label({-390.f,-288.f,550.f,38.f},chipPage()?"Prize booth: Chip looks":"Prize booth",Tone::Ivory,1.95f);
             skin_.label({174.f,-288.f,216.f,38.f},"Tickets "+std::to_string(prizes->tickets()),Tone::Gold,1.42f,Align::Right);
             skin_.solid({-394.f,-236.f,788.f,1.5f},Cell::Line);
             for(std::size_t i=0;i<6;++i) {
                 const auto index=(selected_/6)*6+i;
-                if(index>=PrizeCatalog::sales.size()) break;
+                if(!entryExists(index)) break;
                 const auto r=tile(i);
                 const auto id=Tile+static_cast<Menu::ActionId>(i);
-                const auto& entry=item(*prizes,index);
                 const bool chosen=index==selected_;
                 const bool hot=menu_.focus()==id||input.hovered==id;
                 skin_.box(r,chosen?Cell::Selection:hot?Cell::Hover:Cell::Card);
                 const float d=chosen?86.f:78.f;
-                skin_.icon({r.x+(r.w-d)*.5f,r.y+9.f+(86.f-d)*.5f,d,d},entry.sku);
+                const Rect iconRect{r.x+(r.w-d)*.5f,r.y+9.f+(86.f-d)*.5f,d,d};
                 if(chosen) skin_.mark({r.x+r.w-25.f,r.y+12.f,13.f,13.f});
+                if constexpr(hasChipLooks) if(chipPage()) {
+                    const auto look=lookFor(index);
+                    const bool available=chipArt_.ready(look);
+                    skin_.texture(iconRect,chipArt_.get(look,0)[0]);
+                    const auto label=ChipLooks::labels[static_cast<unsigned>(look)];
+                    const std::string state=!available?"Art unavailable":prizes->chipLooks().active==look?"Equipped":
+                        prizes->chipLooks().has(look)?"Available":"10 Tickets";
+                    skin_.label({r.x+9.f,r.y+99.f,r.w-18.f,35.f},label,Tone::Ivory,1.12f,Align::Center);
+                    skin_.label({r.x+9.f,r.y+135.f,r.w-18.f,28.f},state,Tone::Gold,.9f,Align::Center);
+                    continue;
+                }
+                const auto& entry=item(*prizes,index);
+                skin_.icon(iconRect,entry.sku);
                 skin_.label({r.x+9.f,r.y+99.f,r.w-18.f,35.f},entry.name,Tone::Ivory,chosen?1.12f:1.05f,Align::Center);
                 skin_.label({r.x+9.f,r.y+135.f,r.w-18.f,28.f},std::to_string(entry.ticketCost)+" tickets",
                     chosen?Tone::Gold:Tone::Muted,.9f,Align::Center);
             }
             skin_.solid({-394.f,152.f,788.f,1.5f},Cell::Line);
             const bool waiting=pending(*prizes);
-            const auto& selection=item(*prizes,selected_);
+            std::string actionLabel,reason;
+            if constexpr(hasChipLooks) if(chipPage()) {
+                const auto look=lookFor(selected_);
+                const auto title=std::string(ChipLooks::labels[static_cast<unsigned>(look)]);
+                actionLabel=prizes->chipLooks().active==look?"Equipped: "+title:
+                    prizes->chipLooks().has(look)?"Equip "+title:"Unlock "+title+" - 10 Tickets";
+                reason=!chipArt_.ready(look)?"Chip art is not installed":!status_.empty()?status_:
+                    !prizes->chipLooks().has(look)&&prizes->tickets()<10?"Not enough tickets":"Visible to everyone at your poker table";
+            }
+            if(actionLabel.empty()) {
+                const auto& selection=item(*prizes,selected_);
+                actionLabel="Redeem "+std::string(selection.name)+" - "+std::to_string(selection.ticketCost)+" tickets";
+                reason=waiting?"Waiting for host":!status_.empty()?status_:
+                    prizes->tickets()<selection.ticketCost?"Not enough tickets":
+                    !hasSpace(*prizes)?"Inventory full: prize drops by the booth":"Adds to inventory";
+            }
             const auto focusedAction=[&](Menu::ActionId id){return menu_.focus()==id||input.hovered==id||skin_.pressed(id);};
-            skin_.button(buy(),waiting?"Waiting for host":"Redeem "+std::string(selection.name)+" - "+
-                std::to_string(selection.ticketCost)+" tickets",enabled(),focusedAction(Buy),true);
+            skin_.button(buy(),waiting?"Waiting for host":actionLabel,enabled(),focusedAction(Buy),true);
             skin_.button(close(),"Close",true,focusedAction(Close));
             skin_.button(previous(),"Previous",canPage(-1),arrowHover==-1||pageCapture_==-1);
             skin_.button(nextPage(),"Next",canPage(1),arrowHover==1||pageCapture_==1);
             skin_.arrow({-386.f,238.f,13.f,13.f},false);
             skin_.arrow({365.f,238.f,13.f,13.f},true);
             skin_.label({-180.f,226.f,360.f,21.f},"Page "+std::to_string(selected_/6+1)+" of "+
-                std::to_string(pageCount),Tone::Muted,.93f,Align::Center);
+                std::to_string(totalPages),Tone::Muted,.93f,Align::Center);
             skin_.label({-244.f,249.f,488.f,29.f},"Arrows browse / select    Enter activate",Tone::Muted,.78f,Align::Center);
-            const std::string reason=waiting?"Waiting for host":!hasSpace(*prizes)?"Inventory full":
-                prizes->tickets()<selection.ticketCost?"Not enough tickets":status_;
-            skin_.label({-392.f,275.f,780.f,20.f},reason.empty()?"Adds to inventory":reason,Tone::Muted,.82f);
+            skin_.label({-392.f,275.f,780.f,20.f},reason,Tone::Muted,.82f);
         }
         skin_.end();
         return result.consumeGameplay;
