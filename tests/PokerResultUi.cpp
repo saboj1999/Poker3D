@@ -33,7 +33,7 @@ int main(){
     auto snapshot=host.snapshot(0);Phase2::Snapshot wire;auto bytes=Phase2::encodeSnapshot(snapshot);
     assert(bytes.size()==118 && Phase2::decodeSnapshot(bytes,wire));
     for(unsigned i=0;i<4;++i)assert(wire.players[i].handStool==snapshot.players[i].handStool);
-    auto old=bytes;old[3]=char(static_cast<unsigned char>(old[3])-1u);assert(!Phase2::decodeSnapshot(old,wire));
+    auto old=bytes;old[3]=char(0x2C);assert(!Phase2::decodeSnapshot(old,wire));old[3]=char(0x2A);assert(!Phase2::decodeSnapshot(old,wire));
     bytes.pop_back();assert(!Phase2::decodeSnapshot(bytes,wire));
     std::cout<<"Poker result UI verified visible rank, selected five, privacy, side-pot refund and ambiguous fallback\n";
 }

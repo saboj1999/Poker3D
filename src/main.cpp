@@ -4383,6 +4383,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             }
             const bool slotOwnInput=inside && slotModalFree && (bool(slotOwn)||bool(slotClaimPending)||bool(slotLeavePending)||(slotCandidate&&slotE));
             if(slotOwnInput) {
+                pokerResultOverlay.clear();
                 using Mount=Caldera::Engine::HudAnchor;
                 constexpr float slotFov=55.f;
                 const auto viewport=Poker3D::HudViewport(native);

@@ -116,7 +116,7 @@ public:
     explicit InventoryReference(Caldera::Engine::Engine& engine,std::string prefix="inventory.reference.")
         :engine_(engine),skin_(engine.addTexture("hud-inventory-reference.png")),
          glyphs_(engine.addTexture(DecoHudArt::glyphAtlas)),deco_(engine.addTexture(DecoHudArt::atlas)),
-         prizes_(engine.addTexture(PrizeIconArt::texture.data())),cards_(engine.addTexture("poker3d-holdem-atlas.png")),prefix_(std::move(prefix)) {}
+         prizes_(engine.addTexture(PrizeIconArt::texture.data())),cards_(engine.addTexture("hud-poker-card-atlas.png")),prefix_(std::move(prefix)) {}
     bool ready() const { return skin_!=INVALID_ID && glyphs_!=INVALID_ID && deco_!=INVALID_ID; }
     void clear() { if(!shown_.empty()) flush(); }
 
