@@ -14,7 +14,8 @@ param(
     [switch] $IncludeChipLooksV003High,
     [switch] $RouletteSelector,
     [switch] $BplusGeometry,
-    [switch] $MapV004
+    [switch] $MapV004,
+    [switch] $ReserveCashierV008
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -253,6 +254,19 @@ $worldCardAsset = Join-Path $release $hudCardManifest.source
 if ((Get-FileHash -LiteralPath $worldCardAsset -Algorithm SHA256).Hash -ne $hudCardManifest.sourceSha256) {
     throw 'World card atlas changed; preserve its matte/specular mask.'
 }
+
+$reserveMarker = 'POKER3D_RESERVE_CASHIER_V008'
+$reserveBinary = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe'))).Contains($reserveMarker)
+if (!$ReserveCashierV008 -or !$reserveBinary) { throw 'This branch requires the Reserve cashier v008 feature binary and explicit -ReserveCashierV008.' }
+$reserveRows = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'ReserveCashierV008Runtime.json') -Raw | ConvertFrom-Json)
+if ($reserveRows.Count -ne 49 -or @($reserveRows.path | Sort-Object -Unique).Count -ne 49) { throw 'Invalid Reserve cashier manifest' }
+foreach ($row in $reserveRows) {
+    if ($row.path -cnotmatch '^assets/(models/reserve-cashier-upstairs-v008/[a-zA-Z0-9-]+\.glb|textures/[a-z0-9-]+\.png)$') { throw 'Unexpected Reserve cashier path' }
+    $file = Get-Item -LiteralPath (Join-Path $release $row.path)
+    if ($file.LinkType -or $file.Length -ne $row.bytes -or (Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant() -cne $row.sha256) { throw "Reserve cashier asset mismatch: $($row.path)" }
+}
+$required += @($reserveRows | ForEach-Object { $_.path.Replace('/','\') })
+$playtestRuntimeNames += @($reserveRows.path)
 
 $assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
 $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach-Object {
@@ -543,6 +557,17 @@ validation_layers = false
             foreach ($name in $requiredSteam) {
                 if ($entries -notcontains "Poker3D/$name") { throw "ZIP missing Steam playtest file: $name" }
             }
+        }
+        foreach ($row in $reserveRows) {
+            $entry = $zip.GetEntry('Poker3D/'+$row.path)
+            if (!$entry -or $entry.Length -ne $row.bytes) { throw "Reserve cashier ZIP entry missing or wrong length: $($row.path)" }
+            $stream = $entry.Open()
+            try {
+                $sha = [System.Security.Cryptography.SHA256]::Create()
+                try { $hash = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','').ToLowerInvariant() }
+                finally { $sha.Dispose() }
+            } finally { $stream.Dispose() }
+            if ($hash -cne $row.sha256) { throw "Reserve cashier ZIP entry hash mismatch: $($row.path)" }
         }
         $prohibited = @($entries | Where-Object {
             $_ -match '\.(pdb|lib|h|hpp|blend\d*|sculta|log|err|cpp|vcxproj)$' -or

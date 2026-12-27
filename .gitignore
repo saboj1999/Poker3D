@@ -54,3 +54,8 @@
 /assets/textures/chip-looks/C-reserve/poker3d-chip-rose-side.png
 /assets/textures/chip-looks/C-reserve/poker3d-chip-porcelain-face.png
 /assets/textures/chip-looks/C-reserve/poker3d-chip-porcelain-side.png
+
+# Reserve cashier v008 private visual runtime
+/assets/models/reserve-cashier-upstairs-v008/*.glb
+/assets/textures/wh-cashier-stock-v010-reserve-*
+/assets/textures/wh-reserve-cashier-v008-*
