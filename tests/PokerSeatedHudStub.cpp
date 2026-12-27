@@ -64,6 +64,17 @@ int main(int argc,char** argv){
    assert(h-v.b>=47.9f*scale-.02f && h-v.b>=15.f);
    assert(glyphs(engine,"test.actions.styled.")==st.actionGlyphs);
    assert(glyphs(engine,"test.views.styled.")==st.viewGlyphs);
+   unsigned gold=0,dark=0,legacyCaps=0;
+   for(auto& [k,sp]:engine.s.sprites)if(sp.tex==engine.textures.at(D::atlas)){
+    if(std::abs(sp.u-(1418.f+.25f)/2048.f)<1e-6 && std::abs(sp.u1-(1418.f+.75f)/2048.f)<1e-6){
+     gold+=std::abs(sp.v-(863.f+.25f)/2048.f)<1e-6;
+     dark+=std::abs(sp.v-(924.f+.25f)/2048.f)<1e-6;
+    }
+    const auto btn=D::uv(D::Tile::BtnNormal);
+    legacyCaps+=(sp.u1-sp.u)>1.f/2048.f&&sp.u>=btn.u-1e-6&&sp.u1<=btn.u1+1e-6&&sp.v>=btn.v-1e-6&&sp.v1<=btn.v1+1e-6;
+   }
+   const unsigned caps=st.actions.size()+1u+unsigned(st.hand)+unsigned(st.board);
+   assert(gold==caps*2&&dark==caps*2&&legacyCaps==0);
    if(exportSprites && (st.name=="passive"||st.name=="own"||st.name=="large") && (w==1920||w==1280||w==1292)){
     for(const auto& [k,s]:engine.s.sprites){
      std::string texName;

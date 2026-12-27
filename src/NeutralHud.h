@@ -20,6 +20,17 @@
 #endif
 
 namespace Poker3D {
+// Shared physical vertical slots for the poker-only strips and showdown card.
+// Preserve the same reserve even when one wide action label needs shrinkage.
+namespace PokerStripLayout {
+inline constexpr float actionInset=118.f, utilityInset=48.f, rowHeight=56.f, gap=12.f;
+inline float scale(int width,int height) {
+    return std::min({std::max(HudViewport::scale(width,height),.75f),width/1100.f,height/232.f});
+}
+inline float resultBottom(int width,int height) {
+    return float(height)-(actionInset+rowHeight+gap)*scale(width,height);
+}
+}
 #ifdef POKER3D_SCREEN_HUD
 using Caldera::Engine::HudAnchor;
 
@@ -349,8 +360,7 @@ private:
         // or 720p viewport to keep text at 12 physical px when it fits.
         // Both rows share the same vertical slot scale even if one unusually
         // long label needs an extra horizontal fit.
-        const float rowScale=pokerRow?std::min({std::max(HudViewport::scale(width,height),.75f),
-            width/1100.f,height/232.f}):HudViewport::scale(width,height);
+        const float rowScale=pokerRow?PokerStripLayout::scale(width,height):HudViewport::scale(width,height);
         const float s=std::min({rowScale,width/(w+56.f),height/(h+56.f)});
         if(s<=0.f)return;
         float x=(float(width)-w*s)*.5f,y=50.f*s;
@@ -360,8 +370,8 @@ private:
         if(p.anchor==PanelAnchor::BottomCenterLow)y=float(height)-(h+28.f)*s;
         // Only the two poker rows opt into these offsets; all other layouts
         // and existing panel measurements stay byte-for-byte unchanged.
-        if(p.anchor==PanelAnchor::PokerActionRow)y=float(height)-118.f*rowScale-h*s;
-        if(p.anchor==PanelAnchor::PokerUtilityRow)y=float(height)-48.f*rowScale-h*s;
+        if(p.anchor==PanelAnchor::PokerActionRow)y=float(height)-PokerStripLayout::actionInset*rowScale-h*s;
+        if(p.anchor==PanelAnchor::PokerUtilityRow)y=float(height)-PokerStripLayout::utilityInset*rowScale-h*s;
         const auto panelTile=[&](Tile tile,float xx,float yy,float ww,float hh){
             DecoHudArt::slice(tile,x+xx*s,y+yy*s,ww*s,hh*s,s,
                 [&](float a,float b,float c,float d,float u,float v,float u1,float v1){
@@ -387,8 +397,26 @@ private:
             if(p.separated && n==p.items.size()-1 && n>0)tx=w-pad-itemWidth(i);
             const float kw=keyWidth(i);
             if(kw>0.f){
-                panelTile(Tile::BtnNormal,tx,centerY-capH*.5f,kw,capH);
-                glyphs(i.key,tx+(kw-labelWidth(i.key,.94f))*.5f,centerY,.94f,Tone::Emphasis);
+                if(pokerRow) {
+                    // A plain keyboard cap, not the button tile's embossed
+                    // decorative highlight/underline. Both colors sample a
+                    // single verified opaque texel of the existing Deco atlas.
+                    // No extra texture or change to other HUD button styles.
+                    const auto solid=[&](float xx,float yy,float ww,float hh,float px,float py){
+                        textured(line,decoAtlas_,x+xx*s,y+yy*s,ww*s,hh*s,
+                            (px+.25f)/2048.f,(py+.25f)/2048.f,(px+.75f)/2048.f,(py+.75f)/2048.f);
+                    };
+                    const auto shape=[&](float inset,float px,float py) {
+                        const float xx=tx+inset,yy=centerY-capH*.5f+inset;
+                        const float ww=kw-2*inset,hh=capH-2*inset,corner=3.f-inset;
+                        solid(xx+corner,yy,ww-2*corner,hh,px,py);
+                        solid(xx,yy+corner,ww,hh-2*corner,px,py);
+                    };
+                    shape(0.f,1418.f,863.f); // warm gold border
+                    shape(1.5f,1418.f,924.f); // dark walnut face
+                } else panelTile(Tile::BtnNormal,tx,centerY-capH*.5f,kw,capH);
+                const float labelInk=labelWidth(i.key,.94f)-(pokerRow?2.f*.94f:0.f);
+                glyphs(i.key,tx+(kw-labelInk)*.5f,centerY,.94f,Tone::Emphasis);
                 tx+=kw+capGap;
             }
             glyphs(i.label,tx,centerY,i.scale,i.tone);
