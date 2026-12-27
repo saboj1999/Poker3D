@@ -94,8 +94,8 @@ add_custom_command(OUTPUT "${ROOM_FRAG}"
   VERBATIM)
 add_custom_target(Poker3DRoomShader DEPENDS "${ROOM_FRAG}")
 add_custom_target(Poker3DAssets ALL
-  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CALDERA_ASSET_DIR}" "$<TARGET_FILE_DIR:Poker3D>/assets"
-  COMMAND ${CMAKE_COMMAND} -E copy_directory "${CMAKE_CURRENT_SOURCE_DIR}/assets" "$<TARGET_FILE_DIR:Poker3D>/assets"
+  COMMAND ${CMAKE_COMMAND} "-DENGINE_ASSETS=${CALDERA_ASSET_DIR}" "-DGAME_ASSETS=${CMAKE_CURRENT_SOURCE_DIR}/assets"
+          "-DDEST=$<TARGET_FILE_DIR:Poker3D>/assets" -P "${CMAKE_CURRENT_SOURCE_DIR}/tools/CopyRuntimeAssets.cmake"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/caldera.toml" "$<TARGET_FILE_DIR:Poker3D>/caldera.toml"
   COMMAND ${CMAKE_COMMAND} -E copy_if_different "${ROOM_FRAG}" "$<TARGET_FILE_DIR:Poker3D>/assets/compiled_shaders/graphics/shaders/pipelines/basic.frag.spv"
   COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:Poker3D>/logs"

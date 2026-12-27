@@ -107,6 +107,17 @@ foreach ($item in $required) {
     }
 }
 
+
+# The CAT1 UV layout and RGB/spec atlas are an inseparable release pair.
+$guntherPaths = @('assets/models/room-cat/poker-cat-poses.bin','assets/models/room-cat/cat-pose-manifest.json','assets/textures/poker-cat-atlas.png')
+$guntherPins = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'LocalCasinoAssets-v0.1.0.json') -Raw | ConvertFrom-Json | Where-Object { $guntherPaths -ccontains $_.path })
+foreach ($path in $guntherPaths) {
+    $pin = @($guntherPins | Where-Object { $_.path -ceq $path })
+    if ($pin.Count -ne 1) { throw "Missing or duplicate Gunther release pin: $path" }
+    $actual = (Get-FileHash -LiteralPath (Join-Path $release $path) -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($actual -cne $pin[0].sha256) { throw "Gunther cache/atlas mismatch: $path. Install the matching authorized release pair before packaging." }
+}
+
 if ($IncludeSlotsV007) {
     if (!$TitleMenu -or $OfflinePreview -or $InventoryOnly) { throw 'Slots require the private Steam title-menu build.' }
     $slots = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'LocalSlotAssets-v007.json') -Raw | ConvertFrom-Json)
@@ -401,6 +412,20 @@ validation_layers = false
                     if ($digest -cne $row.sha256) { throw "High chip ZIP hash mismatch: $($row.path)" }
                 } finally { $stream.Dispose() }
             }
+        }
+
+        foreach ($pin in $guntherPins) {
+            $name = 'Poker3D/'+$pin.path
+            $match = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })
+            if ($match.Count -ne 1 -or $match[0].FullName.Replace('\','/') -cne $name) {
+                throw "Gunther ZIP entry missing, differently cased or duplicate: $name"
+            }
+            $stream = $match[0].Open()
+            try {
+                if ((Get-FileHash -InputStream $stream -Algorithm SHA256).Hash.ToLowerInvariant() -cne $pin.sha256) {
+                    throw "Gunther cache/atlas ZIP hash mismatch: $name"
+                }
+            } finally { $stream.Dispose() }
         }
         if (!$OfflinePreview) {
             $requiredSteam = if ($TitleMenu) {
