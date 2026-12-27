@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify, then install only the approved deck PNGs. Migrate two exact v004 Queen atlases."""
+"""Verify, then install only the approved deck PNGs. Migrate two exact v004 or private v005 court atlases."""
 import argparse
 import hashlib
 import json
@@ -10,11 +10,8 @@ import tempfile
 import zipfile
 
 MANIFEST=Path(__file__).with_name("CardDecksV004RuntimeAssets.json")
-DIGEST="eaad25b3b18d1c807e4332945563729c6e69b9583cacdd6f2471d5b398fd3120"
-OLD_QUEEN_ATLASES={
-    "assets/textures/card-decks-v004/A-classic/poker3d-holdem-atlas.png":"deda862d71a8298eb1f86744cd5be1e743366d1fd25e68467e7d3564dd2e7dfd",
-    "assets/textures/card-decks-v004/B-deco/poker3d-holdem-atlas.png":"2ec357aa65613e6b7697a42ef49b1e3ca2e8bc7c84b7d0918ed620bbd4276fec",
-}
+DIGEST="c5ad8e4b3a3f74929e0535ed956449c4796f7e01de950eb6f67961d50cf97a98"
+PRIOR_COURT_ATLASES={'assets/textures/card-decks-v004/A-classic/poker3d-holdem-atlas.png': ['deda862d71a8298eb1f86744cd5be1e743366d1fd25e68467e7d3564dd2e7dfd', 'f6e35a2ac83211c14edfb7d072669d72ad663422f69c09e98cdfc43e54328614'], 'assets/textures/card-decks-v004/B-deco/poker3d-holdem-atlas.png': ['2ec357aa65613e6b7697a42ef49b1e3ca2e8bc7c84b7d0918ed620bbd4276fec', '4cc5ed8a8e09e6d9aa8bed250e094ce75aa11c1378a6900b0f1de77d8d231056']}
 CATALOG=r"assets/textures/card-decks-v004/(A-classic|B-deco|C-jumbo|D-jumbo-deco|E-casino-red|F-casino-blue|G-reserve-navy|H-reserve-burgundy|I-club-forest|J-club-charcoal|K-imperial-black|L-royal-violet)/poker3d-(holdem-atlas|card-back|card-ace-heart|card-ace-spade)\.png"
 
 def sha(data): return hashlib.sha256(data).hexdigest()
@@ -32,7 +29,7 @@ def plan(overlay, root):
     payload=[]
     with zipfile.ZipFile(overlay) as z:
         archive=[x.filename for x in z.infolist() if not x.is_dir()]
-        if len(archive)!=len({n.casefold() for n in archive}) or set(archive)!=set(names)|{"CardDecksV004RuntimeAssets.json","Queen-Correction-Audit.json"}:
+        if len(archive)!=len({n.casefold() for n in archive}) or set(archive)!=set(names)|{"CardDecksV004RuntimeAssets.json","Card-Uniformity-Audit.json"}:
             raise ValueError("Unexpected or duplicate archive entry")
         if z.read("CardDecksV004RuntimeAssets.json")!=raw: raise ValueError("Overlay manifest differs")
         for e in entries:
@@ -47,7 +44,7 @@ def plan(overlay, root):
             if dest.exists():
                 if not dest.is_file(): raise ValueError("Existing asset is not a file: "+str(dest))
                 previous=sha(dest.read_bytes())
-                if previous not in (e["sha256"], OLD_QUEEN_ATLASES.get(e["path"])):
+                if previous not in (e["sha256"], *PRIOR_COURT_ATLASES.get(e["path"], ())):
                     raise ValueError("Existing asset differs: "+str(dest))
             payload.append((dest,data,previous))
     return payload
