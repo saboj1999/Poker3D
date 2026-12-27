@@ -9,6 +9,7 @@ using L=CasinoGameplayLayout;
 bool oldSupport(glm::vec3 p) {
     const float h=S::treadAt(p.x,p.z,5.44f);
     if(h<=0 || std::abs(h-5.44f)>S::maxRise) return false;
+    if(Slots::Cabinet::blocksAtFloor(p+L::shellOrigin,h))return false;
     if(S::guardBlocks(p,h,nullptr)||(h>=5.43f&&S::wallBlocks(p,S::upperWalls,"old",nullptr)))return false;
     // Exact 4842c4 upper support baseline includes Jake's VIP and Reserve footprints.
     if(h>=5.43f && VipSeating::blocks(p,h))return false;
@@ -25,6 +26,7 @@ bool oldSupport(glm::vec3 p) {
     return true;
 }
 int main(){
+    Slots::Cabinet::enabled=true; // verify v032 alongside current active slots
     unsigned interior=0, formerlyOpen=0, oldSupported=0;
     unsigned regionOld[4]{},regionSupport[4]{};
     for(const auto& t:W::footprints)for(unsigned a=1;a<10;++a)for(unsigned b=1;b<10-a;++b){

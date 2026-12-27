@@ -98,6 +98,7 @@ inline std::optional<glm::vec3> supportDetailed(glm::vec3 previousEye,glm::vec3 
     const auto shell=candidate-CasinoGameplayLayout::shellOrigin;
     const float h=treadAt(shell.x,shell.z,old);
     if(h>0.f && std::abs(h-old)<=maxRise) {
+        if(Slots::Cabinet::blocksAtFloor(candidate,h)){if(reason)*reason={"slot cabinet",0};return{};}
         if(guardBlocks(shell,h,reason) || (h>=5.43f && wallBlocks(shell,upperWalls,"authored upper wall",reason))) return {};
         unsigned region=0;
         if(h>=5.43f && CasinoUpperWallV032::blocks(shell,&region)) {
@@ -139,7 +140,7 @@ inline std::optional<glm::vec3> support(glm::vec3 before,glm::vec3 after) {
 
 inline bool permitsRaisedCamera(glm::vec3 playerEye,glm::vec3 camera) {
     const float feet=playerEye.y-eyeHeight;
-    if(feet<.08f) return false;
+    if(feet<.08f || Slots::Cabinet::blocksCamera(camera)) return false;
     const auto p=camera-CasinoGameplayLayout::shellOrigin;
     const float supportHeight=treadAt(p.x,p.z,feet);
     if(supportHeight>=5.43f && camera.y>=5.44f && camera.y<=10.64f && CasinoUpperWallV032::blocks(p)) return false;

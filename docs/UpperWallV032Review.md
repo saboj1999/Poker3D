@@ -5,3 +5,6 @@ Installer keeps original release manifest, explicit -ReleaseV010 -UpperWallV032O
 
 ## Release 4842c4 catch-up
 The v032 footprint predicate is inserted before existing VIP seating and Reserve preview checks; all Jake’s support and host short-corner-route logic remains intact. Two same-path upper GLB replacements only; latest release manifest still pins the exact original v031 east/west SHA. Protocol 0x26 remains reserved for this independent draft. Native verification remains pending.
+
+## Release 535e53b non-rewriting branch update
+Merged latest release with existing upper repair PR. Retains new slot cabinet floor and camera support checks plus VIP/Reserve footprints; v032 remains a distinct analytic infill predicate. Independent draft wire 0x31 and slot install/pkg marker align, same 255 artwork bytes. Both private packaging flags preserved.
