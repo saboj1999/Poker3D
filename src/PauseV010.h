@@ -11,10 +11,14 @@
 #include <string_view>
 
 namespace Poker3D::PauseV010 {
-inline constexpr unsigned resume=0,leave=1,exit=2,invite=3,noRow=4;
+inline constexpr unsigned resume=0,leave=1,exit=2,invite=3,settingsRow=4,noRow=5;
 inline constexpr std::array<unsigned,4> order(bool host) {
     return host ? std::array<unsigned,4>{resume,invite,leave,exit} :
                   std::array<unsigned,4>{resume,leave,exit,noRow};
+}
+inline constexpr std::array<unsigned,5> settingsOrder(bool host,bool enabled) {
+    return host?std::array<unsigned,5>{resume,enabled?settingsRow:noRow,invite,leave,exit}:
+                std::array<unsigned,5>{resume,enabled?settingsRow:noRow,leave,exit,noRow};
 }
 struct Rect {
     float x{},y{},w{},h{};
@@ -25,14 +29,15 @@ struct Rect {
 struct Layout {
     float scale{};
     Rect panel{},notice{},settings{};
-    std::array<Rect,4> button{}; // legacy action index, never visual index
-    static Layout make(int w,int h,bool host) {
+    std::array<Rect,5> button{}; // legacy action index, never visual index
+    static Layout make(int w,int h,bool host,bool settingsEnabled=false) {
         if(w<=0 || h<=0) return {};
         Layout out;
         const auto s=out.scale=std::min(float(h)/1080.f,float(w)/640.f);
         out.panel={50.f*s,float(h)*.5f-323.f*s,504.f*s,(host?703.f:605.f)*s};
         out.notice={out.panel.x,out.panel.y+out.panel.h+27.f*s,out.panel.w,108.f*s};
         out.settings=out.at(32.f,286.f,440.f,65.f);
+        if(settingsEnabled)out.button[settingsRow]=out.settings;
         const auto rows=order(host);
         for(unsigned n=0;n<rows.size();++n) if(rows[n]!=noRow)
             out.button[rows[n]]=out.at(32.f,203.f+83.f*float(n==0?0:n+1),440.f,65.f);
@@ -62,6 +67,13 @@ public:
         return false;
 #endif
     }
+    bool settingsReady()const noexcept {
+#ifdef POKER3D_SCREEN_SPRITES
+        return ready()&&glyphs_!=INVALID_ID;
+#else
+        return false;
+#endif
+    }
     void clear() {
 #ifdef POKER3D_SCREEN_SPRITES
         for(unsigned i=0;i<count_;++i) engine_.screenSprites().remove(key(i));
@@ -69,13 +81,13 @@ public:
 #endif
     }
     // No frame/background artwork: only retained UI over the actual live scene.
-    bool draw(const HudViewport& viewport,bool canInvite,unsigned selected,std::string_view status) {
+    bool draw(const HudViewport& viewport,bool canInvite,unsigned selected,std::string_view status,bool settingsEnabled=false) {
 #ifdef POKER3D_SCREEN_SPRITES
         if(!ready() || !viewport.valid()) {clear();return false;}
-        const auto l=Layout::make(viewport.width,viewport.height,canInvite);
+        const auto l=Layout::make(viewport.width,viewport.height,canInvite,settingsEnabled);
         if(count_ && width_==viewport.width && height_==viewport.height &&
-           host_==canInvite && selected_==selected && status_==status) return true;
-        width_=viewport.width;height_=viewport.height;host_=canInvite;selected_=selected;status_=status;
+           host_==canInvite && selected_==selected && status_==status && settingsEnabled_==settingsEnabled) return true;
+        width_=viewport.width;height_=viewport.height;host_=canInvite;selected_=selected;status_=status;settingsEnabled_=settingsEnabled;
         const auto oldCount=count_;count_=0;
         slice(0,l.panel,l.scale);
         blit(l.at(32,27,440,27),{0,96,440,27});
@@ -90,9 +102,14 @@ public:
             blit({box.x,box.y+12.f*l.scale,box.w,41.f*l.scale},
                  {hot?488.f:0.f,229.f+49.f*float(row),440,41});
         }
-        slice(4,l.settings,l.scale);
-        blit({l.settings.x,l.settings.y+12.f*l.scale,l.settings.w,41.f*l.scale},
-             {0,558,440,41});
+        if(settingsEnabled&&glyphs_!=INVALID_ID){
+            slice(selected==settingsRow?2:1,l.settings,l.scale);
+            stringCenter("Settings",l.settings,l.scale,selected==settingsRow?2u:0u);
+        }else {
+            slice(4,l.settings,l.scale);
+            blit({l.settings.x,l.settings.y+12.f*l.scale,l.settings.w,41.f*l.scale},
+                 {0,558,440,41});
+        }
         blit(l.at(32,canInvite?657.f:571.f,440,30),{0,435,440,30});
         if(!status.empty()) {
             slice(3,l.notice,l.scale);
@@ -121,7 +138,7 @@ private:
     std::uint32_t atlas_=INVALID_ID,glyphs_=INVALID_ID;
     unsigned count_{};
     int width_{},height_{};
-    bool host_{};
+    bool host_{},settingsEnabled_{};
     unsigned selected_{noRow};
     std::string status_;
     static std::string key(unsigned i) {return "pause.v010."+std::to_string(i);}
@@ -142,6 +159,17 @@ private:
         for(unsigned j=0;j<3;++j) for(unsigned i=0;i<3;++i)
             blit({x[i],y[j],x[i+1]-x[i],y[j+1]-y[j]},
                  {96.f*float(tile)+cut[i],cut[j],cut[i+1]-cut[i],cut[j+1]-cut[j]});
+    }
+    void stringCenter(std::string_view text,Rect b,float s,unsigned tone) {
+        float advance=0.f;
+        for(unsigned char ch:text)advance+=DecoHudArt::advance(ch);
+        const float size=2.f*s;
+        float x=b.x+(b.w-advance*size)*.5f,y=b.y+(b.h-16.f*size)*.5f+DecoHudArt::opticalY*size;
+        for(unsigned char ch:text){
+            const auto uv=DecoHudArt::inkGlyph(ch,tone);
+            emit(glyphs_,{x,y,DecoHudArt::inkWidth(ch)*size,16.f*size},uv.u,uv.v,uv.u1,uv.v1);
+            x+=DecoHudArt::advance(ch)*size;
+        }
     }
     void stringNotice(std::string_view text,Rect b,float s) {
         float x=b.x,y=b.y;unsigned line=0;

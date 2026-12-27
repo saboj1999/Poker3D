@@ -2607,6 +2607,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
 #ifdef POKER3D_SCREEN_HUD
         Poker3D::PokerMenus menus(*engine);
+        menus.bindSettings([&]{return jukebox.settingsGains();},[&](const auto& draft){jukebox.applySettingsGains(draft);});
         if (titleLaunch) { avatars.hideAll(); menus.openTitle(); }
         int turnNoticeHeight=0;
         std::string turnNoticeText;
