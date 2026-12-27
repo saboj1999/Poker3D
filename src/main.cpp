@@ -1364,9 +1364,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
         // wallet are mandatory, so stock Rev10 and online rooms remain unchanged.
         const auto* crapsFlag=std::getenv("POKER3D_ENABLE_CRAPS_SOLO");
         std::unique_ptr<Poker3D::CrapsSolo::Station<Poker3D::HoldemPlay>> crapsSolo;
+#ifdef POKER3D_SCREEN_HUD
         if((crapsSoloSmoke || (crapsFlag && std::string_view(crapsFlag)=="1" && mode=="--casino-interior")) &&
            crapsPreview && holdem && !holdemTogether)
             crapsSolo=std::make_unique<Poker3D::CrapsSolo::Station<Poker3D::HoldemPlay>>(*holdem);
+#endif
         std::array<std::uint32_t,6> crapsDiceMeshes{};
         std::array<std::optional<Caldera::Engine::CalderaObject>,2> crapsDiceObjects;
         std::array<unsigned,2> crapsDiceValues{};
@@ -3544,6 +3546,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const bool escapeEdge=escape && !wasEsc;
             wasEsc=escape;
             bool menuBlocks=false;
+            bool crapsBusy=false,crapsCapture=false; // neutral without optional HUD activation
             bool boothWasOpen=
 #ifdef POKER3D_STEAM_PLAYTEST
                 (cardTableRoom && (cardWasSeated || localCardPending || cardSeatFor(localSlot))) ||
@@ -4645,7 +4648,6 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 }
                 return glfwGetKey(native,key)==GLFW_PRESS;
             };
-            bool crapsBusy=false,crapsCapture=false;
             if(crapsSolo) {
                 if(crapsSoloSmoke && frames==0){
                     walk.eye=Craps::origin+Craps::stands[0]+glm::vec3(0.f,1.464f,.12f);
