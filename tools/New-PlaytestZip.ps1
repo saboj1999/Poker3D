@@ -9,6 +9,7 @@ param(
     [switch] $SkipRuntimeCheck,
     [switch] $InventoryOnly,
     [string] $PrivateJukeboxWav,
+    [switch] $IncludeSlotsV007,
     [switch] $RouletteSelector
 )
 $ErrorActionPreference = 'Stop'
@@ -103,6 +104,26 @@ foreach ($item in $required) {
     }
 }
 
+if ($IncludeSlotsV007) {
+    if (!$TitleMenu -or $OfflinePreview -or $InventoryOnly) { throw 'Slots require the private Steam title-menu build.' }
+    $slots = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'LocalSlotAssets-v007.json') -Raw | ConvertFrom-Json)
+    $slotMarker = 'assets/models/slots-v007-dynamic/runtime-installed.sha256'
+    $slotDigest = '4a142a97b055011f330ec20c0804bb5dac85df58c71316997b001ebc82295bbb'
+    $marker = @(Get-Content -LiteralPath (Join-Path $release $slotMarker))
+    if ($slots.Count -ne 255 -or $marker.Count -ne 2 -or $marker[0] -cne $slotDigest -or
+        $marker[1] -cne 'slot-v007-gameplay-protocol=0x2E') { throw 'Install the exact Slots v007 runtime first.' }
+    $slotPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($slot in $slots) {
+        if ($slot.path -cnotmatch '^assets/(models/slots-v007-dynamic/[a-z0-9-]+\.glb|textures/(slot-v007-|wh-slot-v007-)[a-z0-9-]+\.png)$' -or
+            !$slotPaths.Add($slot.path)) { throw 'Unexpected slot manifest path.' }
+        $file = Get-Item -LiteralPath (Join-Path $release $slot.path)
+        if ($file.LinkType -or $file.Length -ne $slot.bytes -or
+            (Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant() -cne $slot.sha256) {
+            throw "Slot package asset differs from the verified catalogue: $($slot.path)"
+        }
+    }
+    $playtestRuntimeNames += @($slots | ForEach-Object { $_.path }) + @($slotMarker)
+}
 $selectorBinary = Test-RouletteSelectorBinary (Join-Path $release 'Poker3D.exe')
 if ($selectorBinary -ne [bool]$RouletteSelector) {throw 'Roulette selector feature binary requires explicit -RouletteSelector (and vice versa).'}
 $selectorRows=@(); $selectorNames=@()

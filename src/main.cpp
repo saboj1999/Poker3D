@@ -15,6 +15,14 @@
 #include "CasinoArrival.h"
 #include "CasinoExteriorPresentation.h"
 #include "CasinoGameplayLayout.h"
+#include "SlotGame.h"
+#include "SlotPendingDisplay.h"
+#include "HostPokerFrame.h"
+#include "SlotCabinetLayout.h"
+#ifdef POKER3D_SCREEN_HUD
+#include "SlotCabinetPresentation.h"
+#include "SlotCabinetRuntimeStamp.h"
+#endif
 #include "BarShelfDisplay.h"
 #include "CasinoInteriorStairs.h"
 #include "SceneCollisionDebug.h"
@@ -92,6 +100,7 @@
 #ifdef POKER3D_STEAM_PLAYTEST
 #include "PokerSteam.h"
 #include "CasinoTableSteamRoom.h"
+#include "SlotSteamBinding.h"
 #include "CasinoCardLoopback.h"
 #include "SteamLobby.h"
 #include "PokerPhase2.h"
@@ -255,6 +264,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
     constexpr bool steamEnabled = false;
 #endif
     const bool casinoTravel=cardOnlineSmoke || casinoTravelSmoke || mode=="--casino-entrance" || titleLaunch || netMode;
+    const bool slotNativeSmoke=mode=="--slot-native-smoke-test";
     const bool sealedShelfSmoke=mode=="--sealed-backbar-hidden-test";
     const bool wallDecorSmoke=mode=="--wall-decor-smoke-test";
     const bool rev03Photo=wallDecorSmoke || mode=="--rev03-layout-smoke-test";
@@ -262,7 +272,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
     const bool interiorPhoto=sealedShelfSmoke || crapsPhoto || rev03Photo || mode=="--casino-interior-photo";
     const bool chipLooksSmoke=mode=="--chip-looks-smoke-test";
     const bool holdemGrandHallSmoke=mode=="--holdem-grandhall-smoke-test" || chipLooksSmoke;
-    const bool casinoInterior=sharedLab || rouletteCushionSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || holdemGrandHallSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || stationMenuSmoke || blackjackSmoke || baccaratSmoke || barPrizeSmoke || prizeOverflowSmoke || cashierSmoke || rouletteSmoke || casinoTravel || mode=="--casino-interior" || interiorPhoto;
+    const bool casinoInterior=slotNativeSmoke || sharedLab || rouletteCushionSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || holdemGrandHallSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || stationMenuSmoke || blackjackSmoke || baccaratSmoke || barPrizeSmoke || prizeOverflowSmoke || cashierSmoke || rouletteSmoke || casinoTravel || mode=="--casino-interior" || interiorPhoto;
     using CasinoLayout=Poker3D::CasinoGameplayLayout;
     namespace Stations=Poker3D::GrandStations;
     const auto stationProps=Stations::layout(casinoInterior);
@@ -295,7 +305,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
     const bool holdemSmoke = pokerLabSmoke || holdemGrandHallSmoke || twoTableSmoke || mode=="--holdem-smoke-test" || mode=="--holdem-cat-smoke-test";
     const bool holdemTogether = mode=="--holdem-together";
     const bool holdemMode = tableLab || holdemSmoke || holdemTogether || holdemCat || mode=="--holdem";
-    if(sealedShelfSmoke || crapsPhoto) frameLimit=6; else if(avatarSpinSmoke) frameLimit=1; else if(waypointSmoke) frameLimit=9; else if(avatarFallSmoke) frameLimit=90; else if(deathHudSmoke) frameLimit=19; else if(prizeOverflowSmoke || rightHandSmoke) frameLimit=1; else if(rev03Photo) frameLimit=15; else if(titleUiSmoke || pauseUiSmoke) frameLimit=12; else if(chessWalkSmoke) frameLimit=180; else if(chessSmoke) frameLimit=24; else if(cardGuestSmoke) frameLimit=110; else if(cardOnlineSmoke) frameLimit=60; else if(blackjackSmoke) frameLimit=26; else if(baccaratSmoke) frameLimit=34; else if(stationMenuSmoke || cashierSmoke) frameLimit=36; else if(partyFxSmoke) frameLimit=26; else if(rouletteSmoke) frameLimit=rouletteRoundSmoke?400:30; else if (casinoTravelSmoke) frameLimit=40; else if (holdemSmoke || catSmoke) frameLimit=240; else if (crouchSmoke) frameLimit=120; else if (jumpTest) frameLimit=150;
+    if(slotNativeSmoke) frameLimit=24; else if(sealedShelfSmoke || crapsPhoto) frameLimit=6; else if(avatarSpinSmoke) frameLimit=1; else if(waypointSmoke) frameLimit=9; else if(avatarFallSmoke) frameLimit=90; else if(deathHudSmoke) frameLimit=19; else if(prizeOverflowSmoke || rightHandSmoke) frameLimit=1; else if(rev03Photo) frameLimit=15; else if(titleUiSmoke || pauseUiSmoke) frameLimit=12; else if(chessWalkSmoke) frameLimit=180; else if(chessSmoke) frameLimit=24; else if(cardGuestSmoke) frameLimit=110; else if(cardOnlineSmoke) frameLimit=60; else if(blackjackSmoke) frameLimit=26; else if(baccaratSmoke) frameLimit=34; else if(stationMenuSmoke || cashierSmoke) frameLimit=36; else if(partyFxSmoke) frameLimit=26; else if(rouletteSmoke) frameLimit=rouletteRoundSmoke?400:30; else if (casinoTravelSmoke) frameLimit=40; else if (holdemSmoke || catSmoke) frameLimit=240; else if (crouchSmoke) frameLimit=120; else if (jumpTest) frameLimit=150;
     else if (netMode || steamCheck || coldInvite || assetPreview || holdemMode || catPreview) { /* validated below */ }
     else if (argc != 1 && !explicitTwoTables && !offlineTitle) {
         if (argc != 3 || std::string_view(argv[1]) != "--frames") {
@@ -388,7 +398,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         auto engine = std::make_unique<Caldera::Engine::Engine>();
         const std::string title=tableLab ? "Poker3D | Offline Table Lab: "+std::string(labGame) : casinoInterior ? "Poker3D | White House Grand Palace" : titleLaunch ? "Poker3D" : netMode ? "Poker3D | Steam 480 | Player "+std::to_string(localSlot+1) :
                                         assetPreview ? "Poker3D | Cards and chips close-up" : "Poker3D | Momentum jump: Space, E sit, V camera";
-        if(sealedShelfSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || crapsPhoto || rev03Photo || titleUiSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || cardOnlineSmoke || blackjackSmoke || baccaratSmoke || cashierSmoke || stationMenuSmoke || partyFxSmoke || prizeOverflowSmoke || rightHandSmoke || holdemSmoke || catSmoke || crouchSmoke || casinoTravelSmoke || rouletteSmoke) {
+        if(slotNativeSmoke || sealedShelfSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || crapsPhoto || rev03Photo || titleUiSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || cardOnlineSmoke || blackjackSmoke || baccaratSmoke || cashierSmoke || stationMenuSmoke || partyFxSmoke || prizeOverflowSmoke || rightHandSmoke || holdemSmoke || catSmoke || crouchSmoke || casinoTravelSmoke || rouletteSmoke) {
             if(glfwInit()!=GLFW_TRUE) throw std::runtime_error("Could not initialize hidden smoke window");
             glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);
         }
@@ -398,7 +408,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         engine->setCamera(&camera);
         engine->setPhysicsDebugDraw(false); // F1 opts in after entering the room.
         const auto native = window.getWindow();
-        if ((sealedShelfSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || crapsPhoto || rev03Photo || titleUiSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || cardOnlineSmoke || blackjackSmoke || baccaratSmoke || cashierSmoke || stationMenuSmoke || partyFxSmoke || prizeOverflowSmoke || rightHandSmoke || holdemSmoke || catSmoke || crouchSmoke || casinoTravelSmoke || rouletteSmoke) && glfwGetWindowAttrib(native,GLFW_VISIBLE))
+        if ((slotNativeSmoke || sealedShelfSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || crapsPhoto || rev03Photo || titleUiSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || cardOnlineSmoke || blackjackSmoke || baccaratSmoke || cashierSmoke || stationMenuSmoke || partyFxSmoke || prizeOverflowSmoke || rightHandSmoke || holdemSmoke || catSmoke || crouchSmoke || casinoTravelSmoke || rouletteSmoke) && glfwGetWindowAttrib(native,GLFW_VISIBLE))
             throw std::runtime_error("Smoke window must be invisible");
         Poker3D::HoldZoomInput zoomInput(native);
         Poker3D::CapturedLook capturedLook(native);
@@ -595,6 +605,20 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 auto visual=engine->addModel(model,mount.shell+CasinoLayout::shellOrigin);
                 if(!visual.hasModel()) throw std::runtime_error("Decorative table service asset failed to instantiate");
                 if(mount.yaw!=0.f) visual.setRotation({0.f,mount.yaw,0.f});
+            }
+            if(slotNativeSmoke && !Poker3D::Net::slotFeatureEnabled())
+                throw std::runtime_error("Native slot smoke requires POKER3D_ENABLE_SLOTS=1 and the verified v007 runtime");
+            if(Poker3D::Net::slotFeatureEnabled()) {
+#ifdef POKER3D_SCREEN_HUD
+                Poker3D::Slots::Cabinet::verifyRuntimeInstallation();
+                Poker3D::Slots::Cabinet::load(*engine,[&](glm::vec3 center,glm::vec3 half) {
+                    auto collider=engine->addObject(propProxyMesh);
+                    collider.setPosition(center);
+                    addStaticBox(collider,center,half);
+                });
+#else
+                throw std::runtime_error("Slot preview requires the matching screen HUD SDK.");
+#endif
             }
             std::cout << "Imported casino shell; original floor/wall/ceiling visuals omitted." << std::endl;
         } else if(tableLab) {
@@ -1233,7 +1257,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
 #endif
         std::optional<Poker3D::HoldemPlay> holdem;
-        if(holdemMode) holdem.emplace(*engine,window,roomHud,seats,holdemTogether,holdemSmoke,Poker3D::TableVisualAnchor{tableLayouts[0].origin,regularV007},mode=="--casino-interior"||cashierSmoke||sharedLab);
+        if(holdemMode) holdem.emplace(*engine,window,roomHud,seats,holdemTogether,holdemSmoke,Poker3D::TableVisualAnchor{tableLayouts[0].origin,regularV007},mode=="--casino-interior"||cashierSmoke||sharedLab||slotNativeSmoke);
         if(chipLooksSmoke) {
             Poker3D::ChipLookTextures authored(*engine);
             std::array<std::uint32_t,4> faces{};
@@ -1418,6 +1442,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 camera.updateVectors();
             };
             Poker3D::JukeboxRoom::Guest jukeboxGuest;
+            if(jukebox.sourceCount()!=5 || JukeStations::layout(false).size()!=1)
+                throw std::runtime_error("Unexpected casino or starter jukebox count");
             for(unsigned source=0;source<jukebox.sourceCount();++source) {
                 pointJukebox(source);
                 const auto music=[&](Input in,bool interact=false) {
@@ -1435,15 +1461,15 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(source%2) {music(Input{.next=true});music({});}
                 music(Input{.confirm=true});
                 const auto state=jukebox.roomState(source);
-                if(state.source!=source || state.id!=demo[source%2].id || state.revision<=before ||
-                    !jukeboxGuest.accept(Poker3D::JukeboxRoom::encode(state)))
+                if(state.source!=jukeboxStations[source].wireSource || state.id!=demo[source%2].id || state.revision<=before ||
+                    JukeStations::acceptState(jukeboxGuest,jukeboxStations,Poker3D::JukeboxRoom::encode(state))!=source)
                     throw std::runtime_error("Jukebox selected wrong source or did not publish action");
                 music(Input{.back=true});music({});music({});
                 if(jukebox.active()) throw std::runtime_error("Jukebox did not close");
             }
             for(unsigned source=0;source<jukebox.sourceCount();++source)
                 if(jukebox.roomState(source).id!=demo[source%2].id ||
-                   jukeboxGuest.state(source).id!=demo[source%2].id)
+                   jukeboxGuest.state(jukeboxStations[source].wireSource).id!=demo[source%2].id)
                     throw std::runtime_error("Jukebox selection replaced another source");
             std::cout<<"Room station menus PASS: both prize buys with one wallet; "<<jukebox.sourceCount()
                 <<" independent jukeboxes on wire with silent fixture; "<<draws<<" Vulkan draws.\\n";
@@ -2272,12 +2298,53 @@ int runRoom(int argc, char** argv,unsigned resets) {
         bool pokerLeaveQueued=false, pokerLeaveKeyWasDown=false;
         float seatWait = 0.f, seatNoticeTime = 0.f;
         std::string seatNotice;
+        namespace Slot=Poker3D::Slots;
+        Slot::Host soloSlots;
+        Slot::Replica soloSlotView;
+        std::mt19937 soloSlotRandom{std::random_device{}()};
+        std::optional<unsigned> slotClaimPending,slotLeavePending,slotAbandonedClaim;
+        Slot::Time slotClaimUntil{},slotLeaveUntil{},slotSpinUntil{};
+        std::optional<Slot::Serial> slotSpinRound,slotRevealRound;
+        std::optional<int> slotHeldBalance;
+        unsigned slotDenomination=0;
+        int slotFixtureBefore=0,slotFixtureStake=0,slotFixtureAfter=0;
+        std::uint64_t slotFixtureSerial=0;
+        unsigned slotFixtureCompleted=0;
+        glm::vec3 slotFixtureWalkEye{};
+        bool slotEWas=false,slotSpaceWas=false,slotUpWas=false,slotDownWas=false,slotMouseWas=false,slotMaxWas=false,slotPayWas=false,slotCancelClaim=false;
+        std::optional<unsigned> slotPaytableMachine,slotControlsMachine;
+        std::string slotNotice;
+        std::optional<decltype(camera)> slotSavedCamera;
+        std::array<Slot::Serial,Slot::machineCount> slotPresentRevision{};
+        std::array<Slot::Time,Slot::machineCount> slotPresentSince{};
+        std::array<Slot::Reels,Slot::machineCount> slotLastReels{};
+        constexpr Slot::Reels slotNeutralReels{Slot::Symbol::Cherry,Slot::Symbol::Lemon,Slot::Symbol::Plum};
+        slotLastReels.fill(slotNeutralReels);
+        const auto slotClock=[] {return static_cast<Slot::Time>(std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now().time_since_epoch()).count());};
+        const auto closeSlotPaytable=[&] {
+            if(slotPaytableMachine) Slot::Cabinet::presentPaytable(*slotPaytableMachine,false);
+            slotPaytableMachine.reset();
+        };
+        const auto clearSlotControls=[&] {
+            if(slotControlsMachine) Slot::Cabinet::presentControls(*slotControlsMachine,0,0,false);
+            slotControlsMachine.reset();
+        };
+        const auto resetSlotApp=[&] {
+            closeSlotPaytable();clearSlotControls();
+            soloSlots=Slot::Host{};soloSlotView=Slot::Replica{};
+            slotClaimPending.reset();slotLeavePending.reset();slotAbandonedClaim.reset();slotSpinRound.reset();slotRevealRound.reset();slotHeldBalance.reset();
+            slotCancelClaim=false;slotNotice.clear();slotDenomination=0;slotSavedCamera.reset();
+            slotPresentRevision={};slotPresentSince={};slotLastReels.fill(slotNeutralReels);
+        };
 #ifdef POKER3D_STEAM_PLAYTEST
         Poker3D::Phase2::RoomPokerTables hostTable(tableCount);
         namespace CR=Poker3D::CasinoRoom;
         namespace CW=Poker3D::CasinoTableWire;
         std::unique_ptr<CR::SteamBinding> cardTableRoom;
         std::unique_ptr<chess::SteamBinding> chessRoom;
+        std::unique_ptr<Slot::SteamBinding> slotRoom;
+        const auto slotHeld=[&](unsigned peer) {return slotRoom && slotRoom->seat(peer).has_value();};
         // No production claims until dedicated input and native acceptance land.
         constexpr bool cardTableAppAccepted=true;
         unsigned cardFixtureStep=0;
@@ -2412,9 +2479,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
         const auto updatePokerAutoStart=[&] {
             const auto now=Poker3D::Phase2::HostTable::Clock::now();
-            hostTable.armFullRoomCooldowns(now);
-            steamRoom->completePokerLeaves([&](unsigned table){return hostTable.active(table);});
-            hostTable.updateAutoStart(now);
+            Poker3D::advanceHostPokerFrame(hostTable,now,[&](auto handActive) {
+                steamRoom->completePokerLeaves(handActive);
+            });
         };
         const auto netWallet=[&](unsigned peer) {
             const auto w=hostTable.cashierState(static_cast<int>(peer));
@@ -2446,7 +2513,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const auto oldRound=netRound;
             if(rouletteGate.apply(peer,cmd,{steamRoom->peerReady(peer),pose.active &&
                 pose.scene==Poker3D::Net::PoseScene::Interior, near && glm::length(glm::vec2(p.x-sp.x,p.z-sp.z))<.90f,
-                steamRoom->seatTagFor(peer)<Poker3D::TableSeatWire::noSeat || hostTable.activeTable(peer).has_value() ||
+                steamRoom->seatTagFor(peer)<Poker3D::TableSeatWire::noSeat || slotHeld(peer) || hostTable.activeTable(peer).has_value() ||
                 (cardTableRoom && (cardTableRoom->seat(peer) || cardTableRoom->walletBusy(peer))) || (chessRoom && chessRoom->seat(peer)) ||
                 !RW::canSitAtRoulette(rouletteNet,peer,cmd.table)},
                 time,netRound,w,RW::otherExposure(rouletteNet,peer,cmd.table))==RW::Result::Accepted) {
@@ -2509,6 +2576,19 @@ int runRoom(int argc, char** argv,unsigned resets) {
             return onlineSnapshot->street>=Poker3D::Street::Preflop && onlineSnapshot->street<=Poker3D::Street::River;
         };
 #endif
+        const auto slotOwnSeat=[&]() -> std::optional<unsigned> {
+#ifdef POKER3D_STEAM_PLAYTEST
+            if(slotRoom) return slotRoom->ownSeat();
+            if(steamRoom) return {};
+#endif
+            return soloSlots.seat(0);
+        };
+        const auto slotView=[&](unsigned id) -> const std::optional<Slot::State>& {
+#ifdef POKER3D_STEAM_PLAYTEST
+            if(slotRoom) return slotRoom->view(id);
+#endif
+            return soloSlotView.view(id);
+        };
         Poker3D::RoulettePreview::Bets rouletteBets;
         Caldera::Core::Camera rouletteSavedCamera;
         glm::vec3 rouletteStand{}, pokerStand{};
@@ -2548,6 +2628,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
 #ifdef POKER3D_SCREEN_HUD
         Poker3D::PokerMenus menus(*engine);
+        menus.bindSettings([&]{return jukebox.settingsGains();},[&](const auto& draft){jukebox.applySettingsGains(draft);});
         if (titleLaunch) { avatars.hideAll(); menus.openTitle(); }
         int turnNoticeHeight=0;
         std::string turnNoticeText;
@@ -2593,6 +2674,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
             for(const char* k:{"chess.turn","chess.status","chess.help","chess.prompt","chess.export","chess.export-notice"}) roomHud.remove(k);
             roomHud.remove("inventory.pickup");
+            for(const char* k:{"slots.prompt","slots.title","slots.reels","slots.stake","slots.controls","slots.notice"}) roomHud.remove(k);
             roomHud.remove("room.jukebox");
             drawTurnNotice(false,0);
             for (const char* k : {"wallet.cash","wallet.chips","holdem.pot","holdem.turn",
@@ -2610,7 +2692,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             clearWheelFoley();
 #ifdef POKER3D_STEAM_PLAYTEST
             localCardPending.reset(); pendingCardBet.reset(); cardWasSeated=false; cardOnlineEngaged=false; cardBWas=false; cardKeysWas={}; baccaratStakeWas={}; baccaratStakeIndex=0;
-            chessRoom.reset(); cardTableRoom.reset(); steamRoom.reset(); lobby.leave();
+            slotRoom.reset(); chessRoom.reset(); cardTableRoom.reset(); steamRoom.reset(); lobby.leave();
             remoteFootsteps.reset();
             for(auto& view:onlineViews) if(view) view->clear();
             onlineView=nullptr; onlineSnapshots={}; renderedRevision={}; sentRevisions={}; sentCountdown={};
@@ -2621,6 +2703,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             lastCatHand=0; catPetEvent=0; catPetter=Poker3D::Net::capacity;
             if(cat) cat->hide();
 #endif
+            resetSlotApp();
             localChess=chess::Room{}; chessOwn.reset(); chessPending=false; chessSelected=chessPromotionTarget=-1;
             remotePoses=nullptr; localSlot=0; showHostId=false; inRoom=false;
             holdem.reset(); resetRoomPosition(0); avatars.hideAll(); clearRoomHud();
@@ -2642,7 +2725,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 };
                 cardTableRoom=std::make_unique<CR::SteamBinding>(room,hostTable,
                     [&,authority=&room,insideRoom](unsigned slot,CW::Key key,unsigned chair) {
-                        if(!insideRoom(slot) || (chessRoom && chessRoom->seat(slot))) return false;
+                        if(!insideRoom(slot) || slotHeld(slot) || (chessRoom && chessRoom->seat(slot))) return false;
                         const auto tag=authority->seatTagFor(slot);
                         if(Poker3D::TableSeatWire::table(tag)<tableCount) return false;
                         if(!rouletteFree(slot,netClock())) return false;
@@ -2660,7 +2743,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 };
                 chessRoom=std::make_unique<chess::SteamBinding>(room,
                     [&,authority=&room,insideChess](unsigned peer,int side) {
-                        if(!insideChess(peer) ||
+                        if(!insideChess(peer) || slotHeld(peer) ||
                            Poker3D::TableSeatWire::table(authority->seatTagFor(peer))<tableCount ||
                            (cardTableRoom && cardTableRoom->seat(peer)) ||
                            std::any_of(rouletteNet.begin(),rouletteNet.end(),
@@ -2701,6 +2784,23 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         authorizedSeat,next.motion==static_cast<std::uint8_t>(Poker3D::Motion::Sit));
             });
             rouletteNet={};
+            #ifdef POKER3D_SCREEN_HUD
+            if(Slot::Cabinet::enabled && casinoTravel) {
+                slotRoom=std::make_unique<Slot::SteamBinding>(room,hostTable,
+                    [&,authority=&room](unsigned peer,unsigned machine) {
+                        if(peer>=Poker3D::Net::capacity || !authority->peerReady(peer) || onlineItems.down(peer)) return false;
+                        const auto& pose=authority->poses()[peer];
+                        return pose.active && pose.scene==Poker3D::Net::PoseScene::Interior &&
+                            pose.motion!=static_cast<std::uint8_t>(Poker3D::Motion::Sit) &&
+                            authority->seatTagFor(peer)>=Poker3D::TableSeatWire::noSeat &&
+                            !hostTable.activeTable(static_cast<int>(peer)) &&
+                            rouletteFree(peer,netClock()) &&
+                            !(cardTableRoom && (cardTableRoom->seat(peer) || cardTableRoom->walletBusy(peer))) &&
+                            !(chessRoom && chessRoom->seat(peer)) &&
+                            Slot::Cabinet::approachNear(machine,{pose.x,pose.y,pose.z});
+                    },syncOnlineSeats,slotClock);
+            }
+            #endif
             // Private Steam playtests fund fresh participants without touching solo balances.
             onlineItems.begin(room.isHost(),100);
             onlineItems.setRespawnPlacement([&,authority=&room](unsigned peer)->std::optional<Poker3D::Net::Pose> {
@@ -2716,6 +2816,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     return false;
                 });
                 if(!spawn) return {};
+                if(slotRoom) slotRoom->forceStand(peer);
                 if(cardTableRoom) cardTableRoom->forceStand(peer);
                 if(chessRoom) chessRoom->forceStand(peer);
                 for(auto& station:rouletteNet) if(station.gate.forceStand(peer)) station.sendAt=0;
@@ -2728,7 +2829,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             room.setTableSeatClaimCheck(tableCount,[&](unsigned peer,unsigned table,unsigned stool,const Poker3D::Net::Pose& pose) {
                 const bool rouletteSeated=std::any_of(rouletteNet.begin(),rouletteNet.end(),
                     [&](const auto& station){return station.gate.seated(peer);});
-                if(onlineItems.down(peer) || rouletteSeated || (cardTableRoom && cardTableRoom->seat(peer)) || (chessRoom && chessRoom->seat(peer)) || table>=tableCount ||
+                if(onlineItems.down(peer) || slotHeld(peer) || rouletteSeated || (cardTableRoom && cardTableRoom->seat(peer)) || (chessRoom && chessRoom->seat(peer)) || table>=tableCount ||
                    (!rouletteFree(peer,netClock()) && hostTable.activeTable(peer)!=table) ||
                    (casinoTravel && pose.scene!=Poker3D::Net::PoseScene::Interior)) return false;
                 return hostTable.permitsSeatClaim(static_cast<int>(peer),{table,static_cast<int>(stool)}) &&
@@ -2738,6 +2839,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             // final seat map after all incoming packets have been processed.
             room.setSeatsChanged(syncOnlineSeats);
             room.setPeerDeparture([&](unsigned peer) {
+                if(slotRoom) slotRoom->depart(peer);
                 if(cardTableRoom) cardTableRoom->depart(peer);
                 if(chessRoom) chessRoom->depart(peer);
                 for(auto& station:rouletteNet) station.gate.disconnect(peer,station.round.snapshot(netClock()));
@@ -2749,6 +2851,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
             });
             room.setTableHandlers(
                 [&](unsigned peer,std::string_view packet) {
+                    // Jukebox state is host-to-guest only; no peer can start a cabinet.
+                    auto jukeboxPacket=packet;
+                    if(Poker3D::Net::type(jukeboxPacket,Poker3D::JukeboxRoom::stateMsg)) return;
                     if(auto cmd=RW::decodeCommand(packet)) {if(!onlineItems.down(peer)) handleRoulette(peer,*cmd);return;}
                     if(steamRoom && peer<Poker3D::Net::capacity) {
                         const auto& p=steamRoom->poses()[peer];
@@ -2774,7 +2879,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         const auto& pose=steamRoom->poses()[peer];
                         const bool reachable=pose.active && pose.y<=.35f &&
                             std::abs(pose.y)<.35f && Stations::reachable(casinoInterior,Stations::Cashier,{pose.x,1.4f,pose.z},.30f);
-                        hostTable.submitCashier(static_cast<int>(peer),*request,reachable && rouletteFree(peer,netClock()));
+                        hostTable.submitCashier(static_cast<int>(peer),*request,reachable && !slotHeld(peer) && rouletteFree(peer,netClock()));
                         return;
                     }
                     Poker3D::Phase2::ActionRequest action;
@@ -3152,6 +3257,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #ifdef POKER3D_STEAM_PLAYTEST
                 (cardTableRoom && (cardWasSeated || localCardPending || cardSeatFor(localSlot))) ||
 #endif
+                slotOwnSeat().has_value() || slotClaimPending.has_value() || slotLeavePending.has_value() ||
                 chessOwn.has_value() || chessPending || cashier.active() || prizeBooth.active() || jukebox.active() || inventory.active() || rouletteMenu || (rouletteSeat>=0 && rouletteBlend>.001f) || blackjackSolo[blackjackTable].ui.seated || soloBaccaratActive();
 #ifdef POKER3D_SCREEN_HUD
 #ifdef POKER3D_STEAM_PLAYTEST
@@ -3507,6 +3613,61 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #ifdef POKER3D_STEAM_PLAYTEST
             if(cardTableRoom && steamRoom && inRoom) cardTableRoom->update();
             if(chessRoom && steamRoom && inRoom) chessRoom->update();
+            if(slotRoom && steamRoom && inRoom) slotRoom->update();
+#endif
+#ifdef POKER3D_STEAM_PLAYTEST
+            // Common network cat simulation. Local pet input stays in the
+            // walking branch; seated slot UI still advances and broadcasts the
+            // room-owned cat and every remote disturbance exactly once.
+            const auto prepareNetworkCat=[&] {
+                if(!steamRoom)return false;
+                const bool host=steamRoom->isHost();
+                if(!onlineCatStarted && (host || catReplica.ready)) {
+                    if(!cat) cat=std::make_unique<Poker3D::CatNpc>(*engine,false);
+                    else cat->behavior=Poker3D::CatBehavior(false,std::random_device{}());
+                    onlineCatStarted=true;
+                }
+                if(onlineCatStarted && !host)catReplica.tick(glm::clamp(dt,0.f,.05f));
+                return onlineCatStarted;
+            };
+            const auto tickNetworkCat=[&](bool localDisturbed) {
+                if(!steamRoom || !onlineCatStarted)return;
+                using namespace Poker3D::Net;
+                const bool host=steamRoom->isHost();
+                auto& npc=cat->behavior;
+                const float step=glm::clamp(dt,0.f,.05f);
+                if(host) {
+                    bool disturbed=localDisturbed;
+                    for(unsigned i=1;i<capacity;++i) {
+                        const auto& p=steamRoom->poses()[i];
+                        if(steamRoom->peerReady(i) && p.active && p.motion!=static_cast<unsigned>(Poker3D::Motion::Idle) &&
+                           p.motion!=static_cast<unsigned>(Poker3D::Motion::Sit) &&
+                           glm::distance(glm::vec2(p.x,p.z),glm::vec2(npc.position.x,npc.position.z))<.28f)
+                            disturbed=true;
+                    }
+                    if(npc.table() && onlineViews[0] && onlineViews[0]->chipNear(npc.position+glm::vec3(-.15f,0.f,.04f)))
+                        disturbed=true;
+                    if(onlineSnapshot && onlineSnapshot->street==Poker3D::Street::Complete && onlineSnapshot->handId!=lastCatHand) {
+                        lastCatHand=onlineSnapshot->handId;
+                        if(Poker3D::catBadBeat(hostTable.completedGame())) npc.laugh();
+                    }
+                    npc.tick(step,hostTable.active(),disturbed);
+                    if((catBroadcast-=step)<=0.f) {
+                        const auto packet=encodeCat(catFrame(npc,catPetter,catPetEvent));
+                        for(unsigned i=1;i<capacity;++i)
+                            if(steamRoom->peerReady(i)) steamRoom->sendTableState(i,packet);
+                        catBroadcast=.05f;
+                    }
+                    cat->drawPose();
+                } else {
+                    const auto f=catReplica.sample();
+                    if(auto pet=catReplica.takePet(); pet &&
+                       (pet->petter==localSlot || (steamRoom->poses()[pet->petter].active &&
+                                  (!casinoTravel || steamRoom->poses()[pet->petter].scene==PoseScene::Interior))))
+                        avatars.pet(pet->petter,pet->petPoint());
+                    cat->drawPose(f.pos,f.yaw,f.motion,f.phase);
+                }
+            };
 #endif
             bool rouletteWalletBusy=false;
 #ifdef POKER3D_SCREEN_HUD
@@ -4049,6 +4210,432 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 const auto& v=rouletteAllViews[t];
                 rouletteWinnerViews[t].update(*engine,outdoor?Round::Phase::Idle:v.phase,v.pocket,t);
             }
+#ifdef POKER3D_SCREEN_HUD
+            // Local cabinet controls own all interaction edges while the
+            // admitted player stands at the machine. Visual camera never moves
+            // their accepted physical root or claims a poker/card chair.
+            const unsigned slotFixtureFrame=frames%12u;
+            const bool slotFixtureReserve=frames>=12u;
+            const unsigned slotFixtureMachine=slotFixtureReserve?Slot::houseMachines:0u;
+            const int slotFixtureControl=slotFixtureFrame==1u?1:
+                (slotFixtureFrame==2u || slotFixtureFrame==3u)?4:
+                slotFixtureFrame==4u?3:slotFixtureFrame==5u?2:slotFixtureFrame==10u?5:-1;
+            if(slotNativeSmoke && slotFixtureFrame==0u) {
+                if(!holdem || !Slot::Cabinet::enabled) throw std::runtime_error("Slot smoke requires the real solo room");
+                slotFixtureBefore=holdem->localStack();slotFixtureStake=0;
+                const auto front=Slot::Cabinet::design(slotFixtureMachine).bounds.max.z;
+                walk.eye=Slot::Cabinet::toWorld(slotFixtureMachine,{0.f,1.464f,front+.75f});
+                walk.velocity={};
+                slotFixtureWalkEye=walk.eye;
+                aimCardSeat(walk.eye,Slot::Cabinet::toWorld(slotFixtureMachine,{0.f,1.10f,front}));
+            }
+            const bool rawSlotE=slotNativeSmoke?slotFixtureFrame==0u:glfwGetKey(native,GLFW_KEY_E)==GLFW_PRESS;
+            const bool rawSlotSpace=glfwGetKey(native,GLFW_KEY_SPACE)==GLFW_PRESS;
+            const bool rawSlotUp=glfwGetKey(native,GLFW_KEY_UP)==GLFW_PRESS;
+            const bool rawSlotDown=glfwGetKey(native,GLFW_KEY_DOWN)==GLFW_PRESS;
+            const bool rawSlotMouse=glfwGetMouseButton(native,GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS;
+            const bool rawSlotMax=glfwGetKey(native,GLFW_KEY_M)==GLFW_PRESS;
+            const bool rawSlotPay=glfwGetKey(native,GLFW_KEY_P)==GLFW_PRESS;
+            const bool slotE=rawSlotE&&!slotEWas,slotSpace=rawSlotSpace&&!slotSpaceWas;
+            const bool slotUp=rawSlotUp&&!slotUpWas,slotDown=rawSlotDown&&!slotDownWas;
+            const bool slotClick=slotNativeSmoke?slotFixtureControl>=0:rawSlotMouse&&!slotMouseWas;
+            const bool slotMax=rawSlotMax&&!slotMaxWas,slotPay=rawSlotPay&&!slotPayWas;
+            slotEWas=rawSlotE;slotSpaceWas=rawSlotSpace;slotUpWas=rawSlotUp;slotDownWas=rawSlotDown;slotMouseWas=rawSlotMouse;
+            slotMaxWas=rawSlotMax;slotPayWas=rawSlotPay;
+            const auto slotTime=slotNativeSmoke?1+Slot::Time(frames)*500:slotClock();
+            const auto slotFeet=walk.eye-glm::vec3(0.f,1.464f,0.f);
+            // Rev03 has independently ticking card-game stations; every unpaid
+            // escrow must block a slot reservation, including away-clock bets.
+            const bool localCardEscrow=std::any_of(blackjackSolo.begin(),blackjackSolo.end(),[](const auto& station) {
+                return station.ui.clock.pending()>0 || station.ui.round.phase()==Poker3D::BlackjackRound::Phase::Playing;
+            })
+#ifdef POKER3D_SCREEN_SPRITES
+                || std::any_of(baccaratSolo.begin(),baccaratSolo.end(),[](const auto& game) {
+                    return game && !game->table().paid() &&
+                        std::any_of(game->table().stakes().begin(),game->table().stakes().end(),[](int n){return n>0;});
+                })
+#endif
+                ;
+            const bool slotSoloAvailable=Slot::Cabinet::enabled && casinoInterior && soloInventory && holdem &&
+                !holdem->handActive() && !rouletteWalletBusy && rouletteSeat<0 &&
+                !blackjackSolo[blackjackTable].ui.seated && !soloBaccaratActive() && !localCardEscrow && !chessOwn && !chessPending && !death.active();
+            const auto localPermit=[&](unsigned p,unsigned id) {
+                return p==0 && slotSoloAvailable && inside && !doorOwnsE && !seated &&
+                    jump.canSit() && Slot::Cabinet::approachNear(id,slotFeet);
+            };
+            const auto refreshSoloSlots=[&] {
+                if(!Slot::Cabinet::enabled || !soloInventory || !holdem) return;
+                if(!soloSlots.generation(0)) soloSlots.connect(0);
+                if(const auto own=soloSlots.seat(0);own && !localPermit(0,*own)) soloSlots.stand(0);
+                soloSlots.update(slotTime);
+                for(unsigned id=0;id<Slot::machineCount;++id) if(const auto state=soloSlots.snapshot(0,id,slotTime)) {
+                    if(!soloSlotView.view(id) || soloSlotView.view(id)->revision!=state->revision)
+                        soloSlotView.accept(0,*state);
+                }
+            };
+            refreshSoloSlots();
+            if(Slot::Cabinet::enabled) for(unsigned id=0;id<Slot::machineCount;++id) {
+                const auto& state=slotView(id);
+                if(!state) continue;
+                if(slotPresentRevision[id]!=state->revision) {
+                    slotPresentRevision[id]=state->revision;
+                    slotPresentSince[id]=slotTime;
+                }
+                if(state->phase==Slot::Phase::Result && state->hasResult)slotLastReels[id]=state->reels;
+                const float progress=state->phase==Slot::Phase::Spinning ?
+                    std::clamp(float(Slot::spinMs-state->ms+slotTime-slotPresentSince[id])/float(Slot::spinMs),0.f,1.f):1.f;
+                Slot::Cabinet::present(id,state->phase,slotLastReels[id],progress);
+            }
+            const auto slotRequest=[&](unsigned id,Slot::Action action,unsigned stake=0) {
+#ifdef POKER3D_STEAM_PLAYTEST
+                if(slotRoom) {
+                    const bool sent=slotRoom->request(id,action,stake);
+                    if(steamRoom && steamRoom->isHost()) slotRoom->update();
+                    return sent;
+                }
+                if(steamRoom) return false;
+#endif
+                if(!slotSoloAvailable && action!=Slot::Action::Leave)return false;
+                const auto intent=soloSlotView.intent(id,action,stake);
+                if(!intent || !holdem)return false;
+                const auto result=soloSlots.consume(0,*intent,slotTime,localPermit,
+                    [&](unsigned p,Slot::Serial g)->std::optional<int> {
+                        if(p!=0 || g!=soloSlots.generation(0) || !slotSoloAvailable) return {};
+                        return holdem->localStack();
+                    },[&](unsigned p,Slot::Serial g,int before,int next) {
+                        if(p!=0 || g!=soloSlots.generation(0) || !slotSoloAvailable ||
+                           holdem->localStack()!=before || next<0 || next>Slot::cap) return false;
+                        holdem->applyRouletteBalance(next,holdem->soloPrizes().tickets());
+                        return holdem->localStack()==next;
+                    },[&]{
+                        if(slotNativeSmoke) {
+                            slotFixtureStake=static_cast<int>(stake);
+                            return slotFixtureReserve?Slot::Reels{Slot::Symbol::Cherry,Slot::Symbol::Cherry,Slot::Symbol::Cherry}:
+                                Slot::Reels{Slot::Symbol::Cherry,Slot::Symbol::Lemon,Slot::Symbol::Plum};
+                        }
+                        return Slot::draw(soloSlotRandom);
+                    });
+                refreshSoloSlots();
+                return result==Slot::Result::Applied;
+            };
+            auto slotOwn=slotOwnSeat();
+            const bool slotModalFree=!menuBlocks && !inventory.active() && !cashier.active() &&
+                !prizeBooth.active() && !jukebox.active();
+            if(!slotModalFree && slotClaimPending) {
+                slotAbandonedClaim=slotClaimPending;slotClaimPending.reset();slotCancelClaim=false;
+            }
+            if(!slotModalFree && slotOwn && !slotLeavePending) {
+                slotAbandonedClaim=slotOwn;
+                if(slotRequest(*slotOwn,Slot::Action::Leave)) {
+                    slotLeavePending=slotOwn;slotLeaveUntil=slotTime+3000;
+                }
+            }
+            if(!inside) {
+                closeSlotPaytable();clearSlotControls();
+                slotClaimPending.reset();slotLeavePending.reset();slotHeldBalance.reset();slotSpinRound.reset();slotRevealRound.reset();
+                if(slotSavedCamera) {slotSavedCamera.reset();setGameplayCursor(true);}
+            }
+            const bool slotFocus=(slotNativeSmoke || glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE) && !menuBlocks && slotModalFree;
+            bool onlineSlotEligible=false;
+#ifdef POKER3D_STEAM_PLAYTEST
+            onlineSlotEligible=slotRoom && steamRoom && onlineInventory && !death.active() && !localPokerHand() &&
+                !rouletteWalletBusy && rouletteSeat<0 && !pendingSeat && !localCardPending &&
+                !(cardTableRoom && cardTableRoom->seated(localSlot)) && !chessOwn && !chessPending;
+#endif
+            std::optional<unsigned> slotCandidate;
+            if(!slotOwn && !slotClaimPending && !slotLeavePending && inside && !doorOwnsE &&
+                Slot::Cabinet::enabled && (slotSoloAvailable || onlineSlotEligible) && slotFocus &&
+                !boothWasOpen && !seated && jump.canSit()) {
+                if(const auto id=Slot::Cabinet::aim(slotFeet,camera.position,camera.forward)) {
+                    const auto& state=slotView(*id);
+                    if(state && state->occupant==Slot::noPeer && state->phase==Slot::Phase::Idle)slotCandidate=id;
+                }
+            }
+            if(slotCandidate && slotE) {
+                closeSlotPaytable();slotDenomination=0;slotNotice.clear();slotCancelClaim=false;
+                if(slotAbandonedClaim==slotCandidate)slotAbandonedClaim.reset();
+                if(slotRequest(*slotCandidate,Slot::Action::Claim)) {
+                    slotClaimPending=slotCandidate;slotClaimUntil=slotTime+3000;
+                } else slotNotice="Cabinet unavailable";
+                slotOwn=slotOwnSeat();
+            }
+            if(slotClaimPending && (escapeEdge || (slotE && !slotCandidate)))slotCancelClaim=true;
+            if(slotClaimPending && slotOwn) {
+                slotClaimPending.reset();
+                if(slotCancelClaim && slotRequest(*slotOwn,Slot::Action::Leave)) {
+                    slotLeavePending=slotOwn;slotLeaveUntil=slotTime+3000;
+                }
+                slotCancelClaim=false;
+            } else if(slotClaimPending && slotTime>=slotClaimUntil) {
+                // If a reliable claim arrives after the display timeout, return
+                // that abandoned cabinet automatically rather than surprising
+                // the player with a late modal or an ownerless role lock.
+                slotAbandonedClaim=slotClaimPending;
+                slotClaimPending.reset();slotCancelClaim=false;slotNotice="Cabinet did not confirm";
+            }
+            if(slotOwn && slotAbandonedClaim==slotOwn && !slotLeavePending) {
+                if(slotRequest(*slotOwn,Slot::Action::Leave)) {
+                    slotLeavePending=slotOwn;slotLeaveUntil=slotTime+3000;
+                }
+            }
+            if(slotLeavePending && !slotOwn) {
+                if(slotAbandonedClaim==slotLeavePending)slotAbandonedClaim.reset();
+                slotLeavePending.reset();
+            }
+            if(slotLeavePending && slotTime>=slotLeaveUntil) {
+                slotLeavePending.reset();slotNotice="Leave not confirmed; try again";
+            }
+            if(slotPaytableMachine && (slotOwn!=slotPaytableMachine || !slotModalFree)) closeSlotPaytable();
+            if(slotControlsMachine && (slotOwn!=slotControlsMachine || !slotModalFree))clearSlotControls();
+            if((!slotOwn || !slotModalFree) && slotSavedCamera) {
+                camera=*slotSavedCamera;slotSavedCamera.reset();if(slotModalFree)setGameplayCursor(true);
+                slotSpinRound.reset();slotRevealRound.reset();slotHeldBalance.reset();
+            }
+            const bool slotOwnInput=inside && slotModalFree && (bool(slotOwn)||bool(slotClaimPending)||bool(slotLeavePending)||(slotCandidate&&slotE));
+            if(slotOwnInput) {
+                using Mount=Caldera::Engine::HudAnchor;
+                constexpr float slotFov=55.f;
+                const auto viewport=Poker3D::HudViewport(native);
+                const bool slotJustOpened=slotOwn && !slotSavedCamera;
+                if(slotJustOpened && !slotLeavePending) {
+                    slotSavedCamera=camera;setGameplayCursor(false);
+                    aimCardSeat(Slot::Cabinet::closeupEye(*slotOwn),Slot::Cabinet::closeupTarget(*slotOwn));
+                }
+                std::optional<unsigned> hoveredControl;
+                if(slotOwn && slotSavedCamera && slotFocus && viewport.hasPointer()) {
+                    double x=0,y=0;glfwGetCursorPos(native,&x,&y);
+                    if(x>=0 && y>=0 && x<viewport.logicalWidth && y<viewport.logicalHeight) {
+                        const float t=std::tan(glm::radians(slotFov)*.5f);
+                        const auto ray=camera.forward+camera.right*(float(2*x/viewport.logicalWidth-1)*t*float(viewport.width)/viewport.height)+
+                            camera.up*(float(1-2*y/viewport.logicalHeight)*t);
+                        hoveredControl=Slot::Cabinet::pickControl(*slotOwn,camera.position,ray);
+                    }
+                }
+                if(slotNativeSmoke && slotFixtureControl>=0) {
+                    if(!slotOwn || *slotOwn!=slotFixtureMachine) throw std::runtime_error("Slot fixture lost the claimed cabinet");
+                    const auto& button=Slot::Cabinet::design(*slotOwn).buttons[static_cast<unsigned>(slotFixtureControl)];
+                    const auto center=Slot::Cabinet::toWorld(*slotOwn,(button.box.min+button.box.max)*.5f+button.pivot);
+                    hoveredControl=Slot::Cabinet::pickControl(*slotOwn,camera.position,glm::normalize(center-camera.position));
+                    if(hoveredControl!=static_cast<unsigned>(slotFixtureControl))
+                        throw std::runtime_error("Slot authored control ray hit the wrong physical button");
+                }
+                const auto control=slotClick?hoveredControl:std::nullopt;
+                std::optional<int> chips=holdem?std::optional<int>(holdem->localStack()):std::nullopt;
+                std::optional<int> money=holdem?std::optional<int>(wallet.cash(0)):std::nullopt;
+                std::optional<unsigned> tickets=holdem?std::optional<unsigned>(holdem->soloPrizes().tickets()):std::nullopt;
+#ifdef POKER3D_STEAM_PLAYTEST
+                if(slotRoom && steamRoom) {
+                    const auto current=steamRoom->isHost()?hostTable.cashierState(0):onlineWallet;
+                    if(current){chips=current->chips;money=current->money;}
+                    tickets=onlineItems.syncedTickets();
+                }
+#endif
+                const auto active=slotOwn?slotOwn:slotClaimPending?slotClaimPending:slotLeavePending;
+                auto view=active?slotView(*active):std::nullopt;
+                constexpr std::array<int,6> houseStakes{{1,5,10,25,50,100}};
+                constexpr std::array<int,4> reserveStakes{{100,500,1000,5000}};
+                const bool reserve=active && *active>=Slot::houseMachines;
+                const auto count=reserve?reserveStakes.size():houseStakes.size();
+                slotDenomination=static_cast<unsigned>(std::min<std::size_t>(slotDenomination,count-1));
+                const auto selectedStake=[&](unsigned i){return reserve?reserveStakes[i]:houseStakes[i];};
+                // The max selector applies the same conservative worst-case
+                // ledger boundary as Host::consume. It does not issue a wager.
+                const auto canAfford=[&](int stake) {
+                    const auto shown=slotHeldBalance?slotHeldBalance:chips;
+                    return active && shown && *shown>=0 && *shown<=Slot::cap && stake<=*shown &&
+                           Slot::allowedStake(*active,stake) &&
+                           std::int64_t(*shown)-stake+std::int64_t(stake)*Slot::sampleRules.maxReturn()<=Slot::cap;
+                };
+                const auto displayAdvance=Slot::advancePendingDisplay(slotTime,slotSpinUntil,view,
+                    slotSpinRound,slotRevealRound,slotHeldBalance);
+                if(displayAdvance==Slot::DisplayAdvance::Revealed)slotNotice.clear();
+                else if(displayAdvance==Slot::DisplayAdvance::TimedOut)
+                    slotNotice="Spin not confirmed; current wallet shown";
+                // Exactly one action per edge: physical click wins over
+                // concurrent denomination/spin keyboard input; exit is first.
+                std::optional<unsigned> action;
+                if(escapeEdge || (slotE && !slotCandidate))action=5;
+                else if(slotJustOpened) {} // Never spend/select on the same edge as entering.
+                else if(slotClick) {if(control && *control<=5)action=*control;}
+                else if(slotPay)action=4;
+                else if(slotMax)action=3;
+                else if(slotUp)action=1;
+                else if(slotDown)action=0;
+                else if(slotSpace)action=2;
+                const bool idleReady=slotOwn && !slotLeavePending && view && view->phase==Slot::Phase::Idle && !slotSpinRound;
+                if(slotOwn && !slotLeavePending && slotFocus && action==5u) {
+                    // CASH OUT is session exit, never a second wallet credit:
+                    // Spin already atomically committed its final net change.
+                    if(slotRequest(*slotOwn,Slot::Action::Leave)) {
+                        closeSlotPaytable();clearSlotControls();slotLeavePending=slotOwn;slotLeaveUntil=slotTime+3000;
+                        slotHeldBalance.reset();slotSpinRound.reset();slotRevealRound.reset();
+                    } else slotNotice="Leave not accepted";
+                } else if(slotOwn && !slotLeavePending && slotFocus && action==4u && view && !slotSpinRound &&
+                          view->phase!=Slot::Phase::Spinning) {
+                    if(slotPaytableMachine) closeSlotPaytable();
+                    else {
+                        slotPaytableMachine=slotOwn;
+                        Slot::Cabinet::presentPaytable(*slotOwn,true);
+                    }
+                    slotNotice.clear();
+                } else if(idleReady && slotFocus && !slotPaytableMachine) {
+                    if(action==1u) {slotDenomination=static_cast<unsigned>((slotDenomination+1)%count);slotNotice.clear();}
+                    else if(action==0u) {slotDenomination=static_cast<unsigned>((slotDenomination+count-1)%count);slotNotice.clear();}
+                    else if(action==3u) {
+                        std::optional<unsigned> maximum;
+                        for(unsigned i=0;i<count;++i)if(canAfford(selectedStake(i)))maximum=i;
+                        if(maximum){slotDenomination=*maximum;slotNotice.clear();}
+                        else slotNotice="No affordable stake within balance limit";
+                    } else if(action==2u) {
+                        const int stake=selectedStake(slotDenomination);
+                        if(!chips)slotNotice="Wallet syncing";
+                        else if(slotHeldBalance.value_or(*chips)<stake)slotNotice="Not enough chips";
+                        else if(!canAfford(stake))slotNotice="Balance limit";
+                        else {
+                            const auto round=view->round;
+                            if(slotRequest(*slotOwn,Slot::Action::Spin,static_cast<unsigned>(stake))) {
+                                slotSpinRound=round;slotRevealRound=round;slotSpinUntil=slotTime+3000;
+                            if(!slotHeldBalance)slotHeldBalance=chips;
+                            slotNotice.clear();
+                            } else slotNotice="Spin not accepted";
+                        }
+                    }
+                }
+                const int stake=selectedStake(slotDenomination);
+                if(slotOwn && !slotLeavePending && chips && *chips>=0 && *chips<=Slot::cap) {
+                    slotControlsMachine=slotOwn;
+                    const bool canPlay=idleReady && !slotPaytableMachine && !slotSpinRound && !slotLeavePending && canAfford(stake);
+                    const int shownChips=slotHeldBalance.value_or(*chips);
+                    Slot::Cabinet::presentControls(*slotOwn,static_cast<unsigned>(stake),
+                        static_cast<unsigned>(shownChips),canPlay);
+                }
+                // DRINK REQUEST has no input mapping and no service/wallet action.
+                if(active)view=slotView(*active);
+                if(slotNativeSmoke) {
+                    if(!view) throw std::runtime_error("Slot fixture reached no authoritative view");
+                    if(slotFixtureFrame<5u && holdem->localStack()!=slotFixtureBefore)
+                        throw std::runtime_error("Slot preview/selector improperly moved wallet");
+                    if(slotFixtureFrame==1u && slotDenomination!=1u)
+                        throw std::runtime_error("Slot BET+ did not advance denomination");
+                    if((slotFixtureFrame==2u || slotFixtureFrame==3u) &&
+                       bool(slotPaytableMachine)!=(slotFixtureFrame==2u))
+                        throw std::runtime_error("Slot paytable did not open and close");
+                    if(slotFixtureFrame==4u) {
+                        int expected=0;
+                        for(unsigned i=0;i<count;++i)
+                            if(selectedStake(i)<=slotFixtureBefore) expected=selectedStake(i);
+                        if(selectedStake(slotDenomination)!=expected) throw std::runtime_error("Slot MAX BET selected the wrong stake");
+                    }
+                    if(slotFixtureFrame==5u) {
+                        slotFixtureAfter=slotFixtureBefore+slotFixtureStake*(slotFixtureReserve?3:-1);
+                        if(slotFixtureStake<=0 || view->phase!=Slot::Phase::Spinning ||
+                           view->hasResult || holdem->localStack()!=slotFixtureAfter)
+                            throw std::runtime_error("Slot authority did not commit exactly one masked spin");
+                    }
+                    if(slotFixtureFrame==9u && (view->phase!=Slot::Phase::Result || !view->hasResult ||
+                       view->stake!=slotFixtureStake || view->gross!=(slotFixtureReserve?4u:0u)*static_cast<unsigned>(slotFixtureStake) ||
+                       holdem->localStack()!=slotFixtureAfter))
+                        throw std::runtime_error("Slot result or retained net wallet mismatch");
+                    if(slotFixtureFrame==10u && (slotOwnSeat() || holdem->localStack()!=slotFixtureAfter))
+                        throw std::runtime_error("Slot CASH OUT failed to release without another wallet change");
+                }
+                std::string resultStatus;
+                if(view && view->phase==Slot::Phase::Spinning) resultStatus="Spinning...";
+                else if(view && view->phase==Slot::Phase::Result && view->hasResult) {
+                    const auto net=static_cast<std::int64_t>(view->gross)-view->stake;
+                    resultStatus="Returned "+std::to_string(view->gross)+" | Net "+(net>0?"+":"")+std::to_string(net);
+                } else if(slotClaimPending) resultStatus="Waiting for cabinet...";
+                else if(slotSpinRound) resultStatus="Waiting for host...";
+                roomHud.remove("slots.prompt");
+                // Actual cabinet display receives authoritative phase/reels via present().
+                // The small status is a chip receipt, not a detached reel panel.
+                roomHud.set("slots.reels",resultStatus,Mount::BottomLeft,24.f,-90.f);
+                roomHud.set("slots.stake","Stake: "+std::to_string(stake)+" chips",Mount::BottomLeft,24.f,-45.f);
+                constexpr std::array<const char*,6> slotControlNames{{"BET -","BET +","SPIN","MAX BET","PAYTABLE","CASH OUT / LEAVE"}};
+                std::string slotHint="UP/DOWN stake | SPACE spin | M max | P paytable | E/ESC leave";
+                if(hoveredControl && *hoveredControl<slotControlNames.size())
+                    slotHint=std::string("Click: ")+slotControlNames[*hoveredControl]+" | E/ESC leave";
+                roomHud.set("slots.controls",slotHint,Mount::BottomRight,-24.f,-45.f);
+                roomHud.set("slots.notice",slotNotice,Mount::BottomRight,-24.f,-90.f);
+                for(const char* k:{"room.cashier","room.prize","room.jukebox","room.cat-pet","inventory.pickup","casino.cards.prompt","chess.prompt","roulette.prompt"})roomHud.remove(k);
+                walletHud.suppress(false);
+                walletHud.refreshBalances(money,slotHeldBalance?slotHeldBalance:chips,tickets,true);
+                wasSeat=rouletteWasE=cashierEWas=chessEWas=blackjackEWas=rawSlotE;
+#ifdef POKER3D_SCREEN_SPRITES
+                baccaratWasE=rawSlotE;
+#endif
+#ifdef POKER3D_STEAM_PLAYTEST
+                cardEWas=rawSlotE;
+                if(slotRoom && steamRoom) {
+                    steamRoom->tick(std::clamp(dt,0.f,.1f),{slotFeet.x,slotFeet.y,slotFeet.z,hostYaw,0.f,
+                        static_cast<std::uint8_t>(Poker3D::Motion::Idle),true,{},{},{},Poker3D::Net::PoseScene::Interior},
+                        [&](unsigned peer){return onlineItems.publicEquipped(*steamRoom,peer);});
+                    if(steamRoom->lostHost()) {toTitle("The host left or the connection was lost.");continue;}
+                    slotRoom->update();
+                    if(steamRoom->isHost()) {
+                        syncOnlineSeats();updatePokerAutoStart();
+                    }
+                    publishTable();
+                }
+#endif
+                // Modal owns local interaction only, not host simulation or
+                // already-launched inventory objects. This render branch
+                // continues below, so the ordinary walking ticks do not repeat.
+                serviceSeatedItems(Poker3D::InventoryMenu::Result{},false,slotFeet);
+                if(holdem) {
+                    const float step=glm::clamp(dt,0.f,.05f);
+                    holdem->tick(step,[](int){return 0.f;},false,false);
+                    if(cat) {
+                        auto& npc=cat->behavior;
+                        const bool hit=npc.table() && holdem->chipNear(npc.position+glm::vec3(-.15f,0.f,.04f));
+                        if(holdem->takeCatLaugh())npc.laugh();
+                        npc.tick(step,holdem->handActive(),hit);
+                        cat->drawPose();
+                    }
+                }
+#ifdef POKER3D_STEAM_PLAYTEST
+                if(prepareNetworkCat())tickNetworkCat(false);
+#endif
+                walk.velocity={};zoomInput.cancel();engine->update(false);
+                const Poker3D::Net::Room* visualPoses=holdem?&holdem->roster():nullptr;
+#ifdef POKER3D_STEAM_PLAYTEST
+                Poker3D::Net::Room slotPoses{};
+                if(slotRoom && steamRoom) {
+                    slotPoses=steamRoom->poses();
+                    for(auto& p:slotPoses)if(p.scene!=Poker3D::Net::PoseScene::Interior)p.active=false;
+                    visualPoses=&slotPoses;
+                    drawRemoteHeldItems(visualPoses);
+                }
+#endif
+                avatars.advance(std::clamp(dt,0.f,.05f),false,slotFeet,hostYaw,
+                    Poker3D::Motion::Idle,0.f,0.f,localSlot,visualPoses);
+                roomHud.draw(viewport.width,viewport.height,true);
+                avatars.maskLocalBodyInFirstPerson();
+                if(slotOwn)engine->drawWithViewFieldOfView(slotFov);else engine->draw();
+                if(slotNativeSmoke) {
+                    const auto visible=engine->getLastValidDrawnFrameForCurrentSurface();
+                    if(!visible || !visible->serial || visible->serial<=slotFixtureSerial)
+                        throw std::runtime_error("Slot fixture did not present a fresh Vulkan frame");
+                    slotFixtureSerial=visible->serial;
+                }
+                ++frames;if(frameLimit && frames>=frameLimit)break;
+                paceGameplay(now);continue;
+            }
+            for(const char* k:{"slots.title","slots.reels","slots.stake","slots.controls","slots.notice"})roomHud.remove(k);
+            slotHeldBalance.reset();slotSpinRound.reset();slotRevealRound.reset();
+            if(slotNativeSmoke) {
+                if(slotFixtureFrame!=11u || slotSavedCamera || slotOwnSeat() ||
+                   glm::distance(camera.position,slotFixtureWalkEye)>.005f || holdem->localStack()!=slotFixtureAfter)
+                    throw std::runtime_error("Slot fixture missed gameplay frame or did not restore walk view");
+                ++slotFixtureCompleted;
+                if(slotFixtureCompleted==2u) {
+                    std::cout<<"Native slot PASS: House/Reserve, inspected physical control rays, paytable and MAX, one real wallet settle each, CASH OUT and fresh hidden frames.\n";
+                    break;
+                }
+                ++frames;continue;
+            }
+            roomHud.set("slots.prompt",slotCandidate?"E: Play slots":"",Caldera::Engine::HudAnchor::Center,0.f,130.f);
+#endif
 #ifdef POKER3D_STEAM_PLAYTEST
             if(cardOnlineSmoke && cardTableRoom && cardFixtureStep<cardFixtureCount) {
                 const auto key=CR::allKeys[cardFixtureStep];
@@ -5675,11 +6262,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         }
                     }
 #endif
-                    bool soloOtherGameBusy=holdem && holdem->handActive();
-#ifdef POKER3D_SCREEN_SPRITES
-                    for(const auto& game:baccaratSolo) if(game && game->table().wagered() && !game->table().paid()) soloOtherGameBusy=true;
-#endif
-                    for(const auto& station:blackjackSolo) if(station.ui.seated) soloOtherGameBusy=true;
+                    const bool soloOtherGameBusy=(holdem && holdem->handActive()) || localCardEscrow ||
+                        soloBaccaratActive() || blackjackSolo[blackjackTable].ui.seated ||
+                        slotOwn || slotClaimPending || slotLeavePending;
                     const bool canSit=focused && !menuBlocks && !boothWasOpen && !seated && !soloOtherGameBusy && jump.canSit() && near && aimed && !cushionAimed;
                     std::string seatPrompt=canSit?"E: Sit at roulette "+std::to_string(t+1):"";
 #ifdef POKER3D_STEAM_PLAYTEST
@@ -6196,7 +6781,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         if(steamRoom->isHost()) {
                             syncOnlineSeats();
                             const auto result=hostTable.submitCashier(0,request,
-                                !seated && jump.canSit() && stationFloor && rouletteFree(0,netClock()) &&
+                                !slotHeld(0) && !seated && jump.canSit() && stationFloor && rouletteFree(0,netClock()) &&
                                 Stations::reachable(casinoInterior,Stations::Cashier,cashierEye));
                             publishTable();
                             return {result,onlineWallet->money,onlineWallet->chips};
@@ -6592,15 +7177,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(steamRoom) {
                 using namespace Poker3D::Net;
                 const bool host=steamRoom->isHost();
-                if(!onlineCatStarted && (host || catReplica.ready)) {
-                    if(!cat) cat=std::make_unique<Poker3D::CatNpc>(*engine,false);
-                    else cat->behavior=Poker3D::CatBehavior(false,std::random_device{}());
-                    onlineCatStarted=true;
-                }
-                if(onlineCatStarted) {
+                if(prepareNetworkCat()) {
                     auto& npc=cat->behavior;
-                    const float step=glm::clamp(dt,0.f,.05f);
-                    if(!host) catReplica.tick(step);
                     const auto before=host ? catFrame(npc) : catReplica.sample();
                     if(before.pettable) petBoundsCenter=catInteraction(before.petPoint()).center;
                     const float distance=glm::distance(glm::vec2(walk.eye.x,walk.eye.z),glm::vec2(before.pos.x,before.pos.z));
@@ -6615,37 +7193,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                             }
                         } else steamRoom->sendTableIntent(begin(catPet));
                     }
-                    if(host) {
-                        bool disturbed=distance<.28f && glm::length(walk.velocity)>.18f && !petCat;
-                        for(unsigned i=1;i<capacity;++i) {
-                            const auto& p=steamRoom->poses()[i];
-                            if(steamRoom->peerReady(i) && p.active && p.motion!=static_cast<unsigned>(Poker3D::Motion::Idle) &&
-                               p.motion!=static_cast<unsigned>(Poker3D::Motion::Sit) &&
-                               glm::distance(glm::vec2(p.x,p.z),glm::vec2(npc.position.x,npc.position.z))<.28f)
-                                disturbed=true;
-                        }
-                        if(npc.table() && onlineViews[0] && onlineViews[0]->chipNear(npc.position+glm::vec3(-.15f,0.f,.04f)))
-                            disturbed=true;
-                        if(onlineSnapshot && onlineSnapshot->street==Poker3D::Street::Complete && onlineSnapshot->handId!=lastCatHand) {
-                            lastCatHand=onlineSnapshot->handId;
-                            if(Poker3D::catBadBeat(hostTable.completedGame())) npc.laugh();
-                        }
-                        npc.tick(step,hostTable.active(),disturbed);
-                        if((catBroadcast-=step)<=0.f) {
-                            const auto packet=encodeCat(catFrame(npc,catPetter,catPetEvent));
-                            for(unsigned i=1;i<capacity;++i)
-                                if(steamRoom->peerReady(i)) steamRoom->sendTableState(i,packet);
-                            catBroadcast=.05f;
-                        }
-                        cat->drawPose();
-                    } else {
-                        const auto f=catReplica.sample();
-                        if(auto pet=catReplica.takePet(); pet &&
-                           (pet->petter==localSlot || (steamRoom->poses()[pet->petter].active &&
-                                 (!casinoTravel || steamRoom->poses()[pet->petter].scene==PoseScene::Interior))))
-                            avatars.pet(pet->petter,pet->petPoint());
-                        cat->drawPose(f.pos,f.yaw,f.motion,f.phase);
-                    }
+                    tickNetworkCat(distance<.28f && glm::length(walk.velocity)>.18f && !petCat);
 #ifdef POKER3D_SCREEN_HUD
                     roomHud.set("room.cat-pet",look ? "E: Pet Gunther" : "",
                     Caldera::Engine::HudAnchor::Center,0.f,55.f);
@@ -7118,7 +7666,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         }
 #ifdef POKER3D_STEAM_PLAYTEST
         for(auto& view:onlineViews) view.reset();
-        chessRoom.reset(); cardTableRoom.reset(); cardGuest.close(); steamRoom.reset(); fixtureCardBinding.reset(); fixtureCardHost.reset();
+        slotRoom.reset(); chessRoom.reset(); cardTableRoom.reset(); cardGuest.close(); steamRoom.reset(); fixtureCardBinding.reset(); fixtureCardHost.reset();
         if(cardOnlineSmoke && cardFixtureStep!=cardFixtureCount) throw std::runtime_error("Hidden online card app timed out.");
 #endif
         if(lightSmoke) {
@@ -7346,6 +7894,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
         }
 #ifdef POKER3D_STEAM_PLAYTEST
         if(cardOnlineSmoke && cardFixtureStep==cardFixtureCount) return 0;
+#endif
+#ifdef POKER3D_SCREEN_HUD
+        if(slotNativeSmoke) return slotFixtureCompleted==2u ? 0 : 4;
 #endif
         return frames && (!frameLimit || frames == frameLimit) ? 0 : 4;
     } catch (const std::exception& e) {

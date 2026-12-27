@@ -1,1 +1,2 @@
 assets/models/room-cat/poker-cat-poses.bin filter=lfs diff=lfs merge=lfs -text
+tools/LocalSlotAssets-v007.json text eol=lf

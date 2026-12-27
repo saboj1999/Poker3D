@@ -1,6 +1,7 @@
 #pragma once
 #include "EntrancePreviewState.h"
 #include "CasinoBarLayout.h"
+#include "SlotCabinetLayout.h"
 
 namespace Poker3D {
 struct CasinoGameplayLayout {
@@ -71,6 +72,7 @@ struct CasinoGameplayLayout {
     }};
     static constexpr float movementSpeed(bool casino,bool sprint) {return sprint ? (casino ? 4.2f : 3.8f) : 2.1f;}
     static bool permitsFeet(glm::vec3 world) {
+        if(Slots::Cabinet::blocksAtFloor(world,0.f))return false;
         for(const auto center:rouletteOrigins) {
             const auto rel=world-center;
             if(std::abs(rel.x)<1.78f && std::abs(rel.z)<.96f) return false;
