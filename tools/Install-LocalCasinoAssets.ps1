@@ -18,7 +18,20 @@ if (!(Test-Path -LiteralPath (Join-Path $target "caldera.toml") -PathType Leaf) 
 }
 if ($IncludeChipLooksV003High) {
     . (Join-Path $PSScriptRoot 'Verify-HighChipArt.ps1')
-    $files = @($files) + @(Get-VerifiedHighChipArt (Join-Path $PSScriptRoot 'ChipLooksV003HighRuntimeAssets.json') $source)
+    $highManifest = Join-Path $PSScriptRoot 'ChipLooksV003HighRuntimeAssets.json'
+    $highChipArt = @(Get-VerifiedHighChipArt $highManifest $source)
+    # Reject an existing conflicting/link destination before any copy.
+    foreach ($row in $highChipArt) {
+        $to = Join-Path $target $row.path
+        if (Test-Path -LiteralPath $to) {
+            $existing = Get-Item -LiteralPath $to
+            if ($existing.PSIsContainer -or $existing.LinkType -or $existing.Length -ne $row.bytes -or
+                (Get-FileHash -LiteralPath $existing.FullName).Hash.ToLowerInvariant() -cne $row.sha256) {
+                throw "Existing high chip art destination differs: $($row.path)"
+            }
+        }
+    }
+    $files = @($files) + $highChipArt
 }
 # Validate every file before copying any of them.
 foreach ($file in $files) {
@@ -34,5 +47,9 @@ foreach ($file in $files) {
     if ($from -eq $to) { continue }
     [void](New-Item -ItemType Directory -Force -Path (Split-Path $to))
     Copy-Item -LiteralPath $from -Destination $to
+}
+if ($IncludeChipLooksV003High) {
+    # Verify exact bytes in the actual runtime after copying, not only source.
+    $null = @(Get-VerifiedHighChipArt $highManifest $target)
 }
 Write-Output "Verified and provisioned $(@($files).Count) local runtime assets."

@@ -27,3 +27,17 @@ with zipfile.ZipFile(source) as original, zipfile.ZipFile(overlay) as delta:
         data=original.read(row['path'].replace('assets/textures/chip-looks/','v003/'))
         assert digest(data)==row['sha256']
 print('60 approved asset bytes verified: 36 existing source SHA, 24 delta SHA + size + exact source, no duplicate/overlap PASS')
+
+# The authoritative PowerShell entrypoints are inspected here; native
+# PowerShell execution is still required on Jake's matching environment.
+pack = (repo/'tools/New-PlaytestZip.ps1').read_text()
+install = (repo/'tools/Install-LocalCasinoAssets.ps1').read_text()
+pre = pack.split('if ($IncludeChipLooksV003High) {',1)[1].split('$assetRoot',1)[0]
+post = pack.split('if ($IncludeChipLooksV003High) {',2)[2]
+assert '$required +=' in pre and '$playtestRuntimeNames +=' in pre and 'Get-VerifiedHighChipArt' in pre
+assert '$entry.Count -ne 1' in post and 'Length -ne $row.bytes' in post and 'ComputeHash($stream)' in post and '$digest -cne $row.sha256' in post
+assert 'Get-VerifiedHighChipArt $highManifest $source' in install and 'Existing high chip art destination differs' in install
+assert install.index('Get-VerifiedHighChipArt $highManifest $target') > install.index('Copy-Item')
+ignore=(repo/'.gitignore').read_text().splitlines()
+assert all('/'+row['path'] in ignore for row in rows)
+print('Exact opt-in required ZIP paths, archive count/length/SHA, installer target readback/conflict and external-only paths statically verified PASS')
