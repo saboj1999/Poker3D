@@ -171,6 +171,12 @@ public:
     }
     Serial generation(unsigned p)const{return peers_.generation(p);}
     std::optional<Seat> occupancy(unsigned peer) const {return peer<rows_.size()?rows_[peer].seat:std::nullopt;}
+    bool walletBusy(unsigned p) const {
+        if(p>=rows_.size())return false;const auto g=peers_.generation(p);if(!g)return false;
+        if(bac_.walletBusy({p,g}))return true;
+        const auto own=rows_[p].blackjackAccount;
+        return own&&own->peerGeneration==g&&blackjack_.walletBusy(*own);
+    }
     bool stand(unsigned p,Time now) {
         if(p>=rows_.size())return false;
         const auto old=blackjack_.phase();

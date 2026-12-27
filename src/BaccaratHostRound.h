@@ -69,6 +69,12 @@ public:
     std::array<std::int64_t,3> confirmedReturns(WalletOwner owner) const {
         return owner.slot<accounts_.size() && accounts_[owner.slot].paid ? returns(owner) : std::array<std::int64_t,3>{};
     }
+    // Host-only generation-bound unsettled escrow, also valid after standing.
+    bool walletBusy(WalletOwner owner) const {
+        if(owner.slot>=accounts_.size()||!owner.peerGeneration)return false;
+        const auto& a=accounts_[owner.slot];
+        return a.peerGeneration==owner.peerGeneration && a.total()>0 && !a.paid;
+    }
     Stakes totals() const {
         Stakes out{};
         for(const auto& a:accounts_)
