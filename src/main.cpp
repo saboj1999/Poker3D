@@ -1474,6 +1474,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         std::array<std::array<std::uint32_t,Poker3D::JukeboxRoom::sources>,Poker3D::Net::capacity> sentJukeboxRevisions{};
 #endif
         Poker3D::InventoryMenu inventory(*engine);
+        Poker3D::InventoryReference pokerResultOverlay(*engine,"poker.result.overlay.");
         Poker3D::SoloWorldItems worldItems(*engine);
         struct ItemVisual {
             Poker3D::PrizeKind kind=Poker3D::PrizeKind::Count;
@@ -3359,6 +3360,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     engine->setAmbientLightStrength(Entrance::outdoorAmbient);
                 }
                 Poker3D::CasinoExteriorBounds::applyViewRange(*engine,casinoTravel);
+                pokerResultOverlay.clear();
                 engine->draw();
                 ++frames;
                 if(titleUiSmoke && frames>=frameLimit) break;
@@ -3784,6 +3786,17 @@ int runRoom(int argc, char** argv,unsigned resets) {
 
             static Poker3D::PrizeSession::InstanceId soloHeldPop{};
             static Poker3D::PartyToys::Tick soloStarted{};
+            const auto pokerContext=[&]()->std::optional<Poker3D::PokerResultUi::Context> {
+#ifdef POKER3D_STEAM_PLAYTEST
+                if(steamRoom) {
+                    if(occupiedTable<onlineSnapshots.size()&&onlineSnapshots[occupiedTable])
+                        return Poker3D::PokerResultUi::project(*onlineSnapshots[occupiedTable]);
+                    return {};
+                }
+#endif
+                if(holdem)return holdem->pokerContext();
+                return {};
+            };
             const auto tickInventory=[&](bool inventoryAllowed,bool allowClosedGameplay=true,
                 std::optional<Poker3D::InventoryMenu::FixtureInput> fixture={},bool compactPoker=false) {
                 Poker3D::InventoryBalances inventoryBalances;
@@ -5231,6 +5244,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     roomHud.set("chess.help",current?help:"",Mount::Center,0.f,375.f);
                     roomHud.remove("casino.cards.prompt");
                     const Poker3D::HudViewport viewport(native);
+                    pokerResultOverlay.clear();
                     roomHud.draw(viewport.width,viewport.height,!menuBlocks && !inventory.statsVisible());
                     engine->drawWithViewFieldOfView(chessFov);
                     if(chessSmoke) {
@@ -5710,6 +5724,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     }
                     if(cardOnlineSmoke && seatAt && relaxFov!=ordinaryCardFov)
                         throw std::runtime_error("Online seat or camera focus overrode walking FOV");
+                    pokerResultOverlay.clear();
                     roomHud.draw(viewport.width,viewport.height,!menuBlocks && !inventory.statsVisible());
                     if(!cardOnlineEngaged && peek==CardLook::Peek::None) avatars.maskLocalBodyInFirstPerson();
                     drawCardRoom(relaxFov);
@@ -5953,6 +5968,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 }
                 if(blackjackSmoke && relaxFov!=ordinaryCardFov)
                     throw std::runtime_error("Blackjack seat or camera focus overrode walking FOV");
+                pokerResultOverlay.clear();
                 roomHud.draw(hudWidth,hudHeight,!menuBlocks && !inventory.statsVisible());
                 if(blackjack.seated && !blackjackEngaged && peek==CardLook::Peek::None) avatars.maskLocalBodyInFirstPerson();
                 drawCardRoom(relaxFov);
@@ -6093,6 +6109,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         const Poker3D::HudViewport bacViewport(native);
                         Poker3D::clearPokerTableHud(roomHud,"holdem");
                         Poker3D::clearPokerTableHud(roomHud,"online");
+                        pokerResultOverlay.clear();
                         roomHud.draw(bacViewport.width,bacViewport.height,!menuBlocks && !inventory.active());
                         if(!baccaratMenu) avatars.maskLocalBodyInFirstPerson();
                         drawCardRoom(relaxFov);
@@ -6104,6 +6121,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         paceGameplay(now);
                         continue;
                     }
+                    pokerResultOverlay.clear();
                     engine->draw();
                     if(++frames==1) std::cout<<"Poker3D first draw completed.\n"<<std::flush;
                     if(frameLimit && frames>=frameLimit) break;
@@ -6603,6 +6621,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         Poker3D::clearPokerTableHud(roomHud,"holdem");
                         Poker3D::clearPokerTableHud(roomHud,"online");
                         Poker3D::setPokerCountdown(roomHud,{});
+                        pokerResultOverlay.clear();
                         roomHud.draw(hudViewport.width,hudViewport.height,!inventory.statsVisible());
                         if(!thirdPerson && rouletteBlend<.01f) avatars.maskLocalBodyInFirstPerson();
                         drawHeldInventory(soloInventory || onlineInventory);
@@ -7054,6 +7073,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
                 vitalsHud.draw(hudWidth,hudHeight,vitals,!menuBlocks && !inventory.statsVisible() && !inventory.compactStatsVisible());
                 roomHud.draw(hudWidth,hudHeight,!menuBlocks && !inventory.statsVisible());
+                if(const auto context=pokerContext())pokerResultOverlay.drawPokerResult(Poker3D::HudViewport(native),*context,seated&&!menuBlocks&&!inventory.active());
+                else pokerResultOverlay.clear();
                 if(!handOrbit) avatars.maskLocalBodyInFirstPerson();
                 drawHeldInventory(soloInventory);
                 const bool cardView=amount>.001f || ownPeek || boardPeek;
@@ -7514,6 +7535,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
             }
 #endif
             roomHud.draw(hudWidth,hudHeight,!menuBlocks && !inventory.statsVisible(),drawWaypoints);
+            if(const auto context=pokerContext())pokerResultOverlay.drawPokerResult(Poker3D::HudViewport(native),*context,seated&&!menuBlocks&&!inventory.active());
+            else pokerResultOverlay.clear();
             if(!thirdPerson) avatars.maskLocalBodyInFirstPerson();
             drawHeldInventory(soloInventory || onlineInventory);
             if(soloInventory) tickPainting(!menuBlocks && glfwGetWindowAttrib(native,GLFW_FOCUSED),dt);

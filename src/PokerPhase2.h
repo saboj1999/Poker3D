@@ -20,6 +20,8 @@ struct PublicPlayer {
     bool connected{},inHand{},folded{};
     int stool=-1,stack{},payout{};
     std::array<Card,2> revealed{};
+    // Public hand identity; differs from current stool when a player stands/reseats.
+    int handStool=-1;
 };
 struct Snapshot {
     std::uint32_t revision{};
@@ -277,7 +279,7 @@ public:
             if(!validPeer(s)) continue;
             // A new peer using a departed peer's slot is not dealt into that hand.
             if(!handConnection_[p] && connected_[p]) continue;
-            out.inHand=true; out.folded=game_.players[s].folded;
+            out.inHand=true; out.handStool=s; out.folded=game_.players[s].folded;
             out.payout=game_.payouts[s];
             if(r.showdown && !out.folded) out.revealed=game_.players[s].hole;
             if(out.connected && p==recipientPeer && physicalStools_[p]==s) r.ownHole=game_.players[s].hole;
@@ -408,13 +410,14 @@ inline std::string encodeSnapshot(const Snapshot& s) {
         byte(out,unsigned(p.connected)|(unsigned(p.inHand)<<1)|(unsigned(p.folded)<<2));
         index(out,p.stool); num(out,static_cast<unsigned>(p.stack)); num(out,static_cast<unsigned>(p.payout));
         for(Card c:p.revealed) card(out,c);
+        index(out,p.handStool);
     }
     for(Card c:s.ownHole) card(out,c);
     byte(out,s.countdownSeconds);
     return out;
 }
 inline bool decodeSnapshot(std::string_view packet,Snapshot& s) {
-    if(!Net::type(packet,snapshotMsg) || packet.size()!=109) return false;
+    if(!Net::type(packet,snapshotMsg) || packet.size()!=113) return false;
     Detail::Reader r{packet}; Snapshot x;
     x.revision=r.num(); x.handId=r.num(); x.soundRevision=r.num();
     const unsigned sound=r.byte();
@@ -434,11 +437,15 @@ inline bool decodeSnapshot(std::string_view packet,Snapshot& s) {
     x.canRaise=(flags&1)!=0; x.showdown=(flags&2)!=0;
     if(x.showdown && (x.street!=Street::Complete || x.boardCount!=5)) return false;
     for(int i=0;i<5;++i) { x.board[i]=r.card(); if(bool(x.board[i].rank)!=(i<x.boardCount)) return false; }
+    std::array<bool,capacity> handStools{};
     for(auto& p:x.players) {
         const unsigned f=r.byte(); if(f>7) return false;
         p.connected=(f&1)!=0; p.inHand=(f&2)!=0; p.folded=(f&4)!=0;
         p.stool=r.index(); p.stack=r.chips(); p.payout=r.chips();
         for(auto& c:p.revealed) c=r.card();
+        p.handStool=r.index();
+        if(p.inHand!=validPeer(p.handStool)) return false;
+        if(p.inHand) { if(handStools[p.handStool])return false; handStools[p.handStool]=true; }
         if(bool(p.revealed[0].rank)!=bool(p.revealed[1].rank) ||
            (p.revealed[0].rank && (!x.showdown || p.folded || !p.inHand))) return false;
     }

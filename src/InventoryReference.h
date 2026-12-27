@@ -1,5 +1,6 @@
 #pragma once
 #include "InventorySkin.h"
+#include "PokerResultUi.h"
 #include <optional>
 #include <string>
 #include <vector>
@@ -25,7 +26,7 @@ class InventoryReference {
         }
     };
     Caldera::Engine::Engine& engine_;
-    uint32_t skin_,glyphs_,deco_,prizes_;
+    uint32_t skin_,glyphs_,deco_,prizes_,cards_;
     std::vector<Stamp> shown_,desired_;
     const std::string prefix_;
     float scale_=1.f, ox_=0.f, oy_=0.f;
@@ -71,6 +72,19 @@ class InventoryReference {
             x+=s*DecoHudArt::advance(c);
         }
     }
+    void card(Card c,float x,float y,float w,float h,bool used=false) {
+        box(used?2:1,x-3,y-3,w+6,h+6);
+        if(!PokerResultUi::known(c)){label("--",x+w*.22f,y+h*.38f,16,1);return;}
+        if(cards_!=INVALID_ID){
+            const float u=(c.rank-2)*152.f,v=c.suit*212.f;
+            stamp(cards_,x,y,w,h,{(u+1.5f)/2048.f,(v+1.5f)/1024.f,(u+150.5f)/2048.f,(v+210.5f)/1024.f});
+        } else {
+            constexpr std::array ranks{"2","3","4","5","6","7","8","9","10","J","Q","K","A"};
+            constexpr std::array suits{"C","D","H","S"};
+            label(std::string(ranks[c.rank-2])+suits[c.suit],x+5,y+h*.30f,14,0);
+        }
+        if(used)label("USED",x+3,y+h+6,12,2);
+    }
     static std::string number(std::optional<long long> n) {
         if(!n) return "--";
         auto v=std::to_string(*n);
@@ -102,7 +116,7 @@ public:
     explicit InventoryReference(Caldera::Engine::Engine& engine,std::string prefix="inventory.reference.")
         :engine_(engine),skin_(engine.addTexture("hud-inventory-reference.png")),
          glyphs_(engine.addTexture(DecoHudArt::glyphAtlas)),deco_(engine.addTexture(DecoHudArt::atlas)),
-         prizes_(engine.addTexture(PrizeIconArt::texture.data())),prefix_(std::move(prefix)) {}
+         prizes_(engine.addTexture(PrizeIconArt::texture.data())),cards_(engine.addTexture("poker3d-holdem-atlas.png")),prefix_(std::move(prefix)) {}
     bool ready() const { return skin_!=INVALID_ID && glyphs_!=INVALID_ID && deco_!=INVALID_ID; }
     void clear() { if(!shown_.empty()) flush(); }
 
@@ -153,6 +167,34 @@ public:
         float hintWidth=0.f;
         for(unsigned char c:hint) hintWidth+=DecoHudArt::advance(c)*(14.f/16.f);
         label(hint,(width-hintWidth)*.5f,58.f,14.f,1);
+        flush();
+    }
+
+    // Independent result overlay uses the exact existing in-game card atlas.
+    void drawPokerResult(const HudViewport& vp,const PokerResultUi::Context& c,bool visible) {
+        if(!visible||c.street!=Street::Complete||!vp.valid()||!ready()) {clear();return;}
+        const auto result=PokerResultUi::awards(c);
+        if(result.empty()){clear();return;}
+        constexpr float width=820.f,rowHeight=145.f;
+        const float height=72.f+rowHeight*result.size();
+        scale_=std::min(Layout::overlayScale(vp),vp.height/(height+200.f));
+        ox_=(vp.width-width*scale_)*.5f;oy_=32.f*scale_;
+        box(0,0,0,width,height);
+        label(c.showdown?"SHOWDOWN":"HAND COMPLETE",22,20,20,2);label("PAID "+std::to_string(c.pot),width-24,20,20,0,true);
+        if(c.countdown)label("Next hand in "+std::to_string(c.countdown)+"s",22,47,15,1);
+        for(unsigned j=0;j<result.size();++j){
+            const auto& a=result[j];const float y=64.f+j*rowHeight;
+            const auto lines=PokerResultUi::awardLines(a);
+            constexpr float lineY[]{5.f,33.f,64.f,94.f};
+            for(unsigned n=0;n<lines.size();++n)
+                if(!lines[n].empty())label(lines[n],22,y+lineY[n],PokerResultUi::awardLineSizes[n],n==2||a.contested&&n==1?2:n==3?1:0);
+            if(a.contested&&a.best.score) {
+                label("BOARD",271,y+4,12,1);label("HOLE",650,y+4,12,1);
+                for(unsigned i=0;i<5;++i)card(c.board[i],274+i*61.f,y+25,49,69,a.best.used&(1u<<(i+2)));
+                for(unsigned i=0;i<2;++i)card(a.hole[i],653+i*61.f,y+25,49,69,a.best.used&(1u<<i));
+            }
+            if(j+1<result.size())fill(5,22,y+rowHeight-6,width-44,1);
+        }
         flush();
     }
 
