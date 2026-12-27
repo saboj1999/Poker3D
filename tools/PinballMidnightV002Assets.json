@@ -1,0 +1,337 @@
+[
+  {
+    "path": "assets/models/pinball-midnight-express-v002/ball-caldera.glb",
+    "bytes": 39992,
+    "sha256": "f922544fa602a9f504c9c5ef323255db166d8118432863e10c4178f7c013a422"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/bank-1-caldera.glb",
+    "bytes": 10516,
+    "sha256": "0d0930dd8b7f864cfa24ce7b05dce6b20d889ad579fbe693f36ddcfd0bebccf5"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/bank-1-hit-caldera.glb",
+    "bytes": 10528,
+    "sha256": "4973dcfa17d5e8716ff89c50992dca7345d64dca48d8c989c40004f4aa8d9c72"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/bank-2-caldera.glb",
+    "bytes": 10516,
+    "sha256": "4542e9da8a121ef90a13c624b6c116f8aaa68fcebb1984b894c825887ea40c54"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/bank-2-hit-caldera.glb",
+    "bytes": 10528,
+    "sha256": "34d53d1a8ee0cbb2a9f5a650463791c337166e465790d3f161ac86d52518bfee"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/bank-3-caldera.glb",
+    "bytes": 10516,
+    "sha256": "0215fcc8d7a753ed115f93deddbe7246ac976c0e3bb931e935f6ebb5e95bc1eb"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/bank-3-hit-caldera.glb",
+    "bytes": 10528,
+    "sha256": "5f34e2886ca90fb6859c2929a5b48c95cabe35b9946432090779b8575e423413"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/bank-4-caldera.glb",
+    "bytes": 10516,
+    "sha256": "f8c17b834e0e6df4b0f1eaed861f67cfccacf8b6aa75dd183611001bf7a73a87"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/bank-4-hit-caldera.glb",
+    "bytes": 10528,
+    "sha256": "93893ebf8d011d896331113306b2ac8d941b9fffbc029cdd4427f66d9fb41e25"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/bank-5-caldera.glb",
+    "bytes": 10516,
+    "sha256": "41ab741ac8f92710d557a872333ebe328e212cc7da1bf90ec37ca036323904c7"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/bank-5-hit-caldera.glb",
+    "bytes": 10528,
+    "sha256": "38a11cfd52e02d4f7bd38c17e050a0ec8a5a011a7801cedd953c75adab971630"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/cabinet-caldera.glb",
+    "bytes": 513260,
+    "sha256": "9b076c6e76ef137c9bcd957b36cb61c9a6b285ee64051bf50fb238a2188b5038"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/flipper-left-caldera.glb",
+    "bytes": 17556,
+    "sha256": "abe8e2f01a18a7170b11817340ce00c455a352ed3d1860db73fd1f7c2243df0d"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/flipper-right-caldera.glb",
+    "bytes": 17568,
+    "sha256": "38df33d280b5aa317450ea81c3c247792cbe6999bcc09814d49e5f8f0887fcb0"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/plunger-caldera.glb",
+    "bytes": 11416,
+    "sha256": "0713a25ccf2d374aede7bf36f876269264698bf82bced9356fbe7a556515a71b"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/pop-1-caldera.glb",
+    "bytes": 27584,
+    "sha256": "df4d34e2013c33a84061fe7ee7618a411c68a6720a718f4ba916f330c7ad67cf"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/pop-1-hit-caldera.glb",
+    "bytes": 27596,
+    "sha256": "0db9abbe80f5cf18ec320565808acc02a10956c2846a332220438d175471578f"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/pop-2-caldera.glb",
+    "bytes": 27588,
+    "sha256": "d49fe7af5af2295eea2be01a5a08582f434c2604848ab9bb4b9ef1474146be31"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/pop-2-hit-caldera.glb",
+    "bytes": 27596,
+    "sha256": "9f7a7f85aaccf650ee5f84a60f7e2bd430554e9b8fd45db8c13d7ac7e58a5ec5"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/pop-3-caldera.glb",
+    "bytes": 27580,
+    "sha256": "2735db82f066b06064929b916f6271216cf0e8f2de52b11b1e141c2c79eb0bc3"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/pop-3-hit-caldera.glb",
+    "bytes": 27588,
+    "sha256": "77c3930c8b865696807ec37dfc0fc224f420d040e01c6c6e4148557781762d47"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/rollover-1-caldera.glb",
+    "bytes": 7004,
+    "sha256": "2561b11ad22d43a106bbb32c8c65a9328de0dca9feab25509025ce6605f646d7"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/rollover-1-hit-caldera.glb",
+    "bytes": 7016,
+    "sha256": "56006b3365751e2d405d94357965c261d4fc43dc1750f083860d38d33c8cb503"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/rollover-2-caldera.glb",
+    "bytes": 7004,
+    "sha256": "d27f82957bd28c71c1984e44bc16ef85b95119f92b03657cebbc38aaa62befac"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/rollover-2-hit-caldera.glb",
+    "bytes": 7016,
+    "sha256": "04621af063b40420af83658bb6aa5477e38d6f8190652ff6d6edce5f07373105"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/rollover-3-caldera.glb",
+    "bytes": 7004,
+    "sha256": "6492658bcf7468f8ef537213ae241c5ab44d62b27f3cf90cd20f1f96de6b8a9d"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/rollover-3-hit-caldera.glb",
+    "bytes": 7016,
+    "sha256": "372250a808addcaf20e7a77b121c65218842affaadf9b5e1d258763772a00c51"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/score-face-caldera.glb",
+    "bytes": 1868,
+    "sha256": "edd7b73185c2b0d2b5fee78df115afb044879cbe4b7909f81c31c3686c8f5d21"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/slingshot-left-caldera.glb",
+    "bytes": 3992,
+    "sha256": "11c23b8664fb9863da40e197789b780b106a055060e6fd57f4735d7c8995bfe0"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/slingshot-left-hit-caldera.glb",
+    "bytes": 4004,
+    "sha256": "db928a8223b6f5ec90e56a08561c98afae3e8b39a37c4fa50447f914d7ae339b"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/slingshot-right-caldera.glb",
+    "bytes": 3996,
+    "sha256": "4e61ee64c0f8508ec3f82f11122e93e5768ff101de1d01f65e01dfe31dbd37d9"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/slingshot-right-hit-caldera.glb",
+    "bytes": 4004,
+    "sha256": "3c05cd68dd9c1acbb537446be9b63f8150237ec80935b7a7cd45a03889880985"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/spinner-caldera.glb",
+    "bytes": 9400,
+    "sha256": "34658efceef03d13c757d34374539439d66fa861a1713a06f1a73b90a3fe5e6a"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v002/spinner-hit-caldera.glb",
+    "bytes": 9412,
+    "sha256": "2908b17c715dd44f55735cc0c5e5e6ac0219b758d9c15d578cd272199d9c08a7"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-base-00b35349ce236c8e.png",
+    "bytes": 86,
+    "sha256": "00b35349ce236c8e5c91cd9c0d1606a2b3550dcebe4767828f8c6674697e7d2e"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-base-04cbfbd17468d4b2.png",
+    "bytes": 86,
+    "sha256": "04cbfbd17468d4b22acd3dbd5f22da77928df0cf276688027ac6b9916fcf7d77"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-base-149c7e7d9920ab53.png",
+    "bytes": 86,
+    "sha256": "149c7e7d9920ab53b48c99a29fb2c72f775f097eff0a77b62f5039c1d89172af"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-base-258cb34c7a24a116.png",
+    "bytes": 86,
+    "sha256": "258cb34c7a24a116e558d441c33586198434bd47de3627a17f920854d6ae4ce8"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-base-2716d570d8d27f3e.png",
+    "bytes": 86,
+    "sha256": "2716d570d8d27f3ee9b0b9b961dcaca8b3bbca7b746e3d445a2849b84b38575a"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-base-3211ab94bbbe5f3e.png",
+    "bytes": 49480,
+    "sha256": "3211ab94bbbe5f3e7c88529f51027bcf1a0a9894ce8e5b50e49753a5db02a7b6"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-base-34ff569203a3e81c.png",
+    "bytes": 87,
+    "sha256": "34ff569203a3e81c4ef1d63f4bdcb6faeca26ab0f994a77cf3a83fcd4e6d2c8a"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-base-433621d1142fd0ec.png",
+    "bytes": 86,
+    "sha256": "433621d1142fd0ec8fe2b6b73ef8a47908fdacc7d7134a8bd525d9432b89459c"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-base-57b2e87fc95f4436.png",
+    "bytes": 86,
+    "sha256": "57b2e87fc95f4436ef7d424a75e5186c066104ab019c08c936ee3f24b3d9b2db"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-base-66af9792e0a5a1de.png",
+    "bytes": 86,
+    "sha256": "66af9792e0a5a1de9df1129ffb9db86c81d92fbea240dd7d8198bc44b53a2aff"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-base-76461eb218f6d21b.png",
+    "bytes": 86,
+    "sha256": "76461eb218f6d21b9981bafb8be4d8d2da455af8fbeef3e79f3561fb7d007a4b"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-base-8190a06fd22ea97e.png",
+    "bytes": 86,
+    "sha256": "8190a06fd22ea97edf073c37931b4db556c2e93eb1d8c1af17c92da7bd3861a6"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-base-82d52fd952768222.png",
+    "bytes": 86,
+    "sha256": "82d52fd952768222fe1dd063ffd25e76db623bf1070bf11a505db2c2e244bd4e"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-base-8404064124589496.png",
+    "bytes": 86,
+    "sha256": "84040641245894963937a0237435bce41aaa8502e5e48ec40b5b54d005ac59d7"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-base-8b3437708bc3728a.png",
+    "bytes": 86,
+    "sha256": "8b3437708bc3728ab25836ffdd2c8eabf97f0ce2c1b398b92c7aece40d5e4395"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-base-8b6a45d64320b182.png",
+    "bytes": 86,
+    "sha256": "8b6a45d64320b182dd484c582e9d4aaa18a5321b3e6e79dcd50dcb063008a874"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-base-9daa34927a43c606.png",
+    "bytes": 34109,
+    "sha256": "9daa34927a43c60679f6adac201551c1e120ff11815fe7bab73420eac4aca539"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-base-a23915a17b34f1a7.png",
+    "bytes": 86,
+    "sha256": "a23915a17b34f1a7e00093fabfbafb88bfb05e2e0f0e4167cb593723ffe7081a"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-base-a57b9590f7a788cf.png",
+    "bytes": 15667,
+    "sha256": "a57b9590f7a788cf90b158403cd0ea938ada399bbcd00301b409bd26f5f51f02"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-base-d5a9bdbc3efe0e84.png",
+    "bytes": 67674,
+    "sha256": "d5a9bdbc3efe0e84445eaf4dc724f198578da27b7b64a2e4b0d28d67a2fad8c2"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-base-f64013ebab0d285b.png",
+    "bytes": 86,
+    "sha256": "f64013ebab0d285b3d5ac5581efea28b01199048d578b6df750acee127e486b0"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-base-f7223ab9d307f920.png",
+    "bytes": 86,
+    "sha256": "f7223ab9d307f920947639ed51e87fc8a82d50d4669c075233c273f062a655de"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-emissive-22d5cf7cd51523c8.png",
+    "bytes": 86,
+    "sha256": "22d5cf7cd51523c8bf323de9e932823b48ced94478a4e60553592358de2a6342"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-emissive-3dcd472f3e947607.png",
+    "bytes": 86,
+    "sha256": "3dcd472f3e947607f00f62df9f348e5ca00d7e406feb5739e08e588cbfc560fc"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-emissive-6af874b91adfb753.png",
+    "bytes": 86,
+    "sha256": "6af874b91adfb753118ee06dcdea5db8134ddc18b540b60e65b9ea4ea88f891d"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-emissive-6ebaff3e73f7de2d.png",
+    "bytes": 86,
+    "sha256": "6ebaff3e73f7de2dab48599273f4d5c7d5c1af9431633ac0b7c4f294c4941965"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-emissive-9734a137f15dd39e.png",
+    "bytes": 86,
+    "sha256": "9734a137f15dd39e63926816a392106f35268b6c329dab08491f7cf92be3d23d"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-emissive-a113c7a6c2635725.png",
+    "bytes": 86,
+    "sha256": "a113c7a6c2635725695e8ccbb1deafab1fa89016f9e451a7c1e6a51424e3fcdb"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-emissive-b0a2dba2d8565281.png",
+    "bytes": 48001,
+    "sha256": "b0a2dba2d8565281b894a50d868f33a4d94187e748473b29076252db2a96e8cc"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-emissive-ba16107ea1232225.png",
+    "bytes": 86,
+    "sha256": "ba16107ea1232225522b152ed6de60b56bc746f83d4df782fceffef6bd20e986"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-emissive-fc5456475d21f597.png",
+    "bytes": 86,
+    "sha256": "fc5456475d21f59727a6d4ccdbdeaac5f1cb543bb480b0c4b5539486eaa841aa"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-emissive-ff65082bb94870b7.png",
+    "bytes": 86,
+    "sha256": "ff65082bb94870b7a82fe6c48d38788ab720afbba2091cf5491a53d12554bbd1"
+  },
+  {
+    "path": "assets/textures/wh-pinball-v002-emissive-ffbe2fd43ce37fbb.png",
+    "bytes": 86,
+    "sha256": "ffbe2fd43ce37fbb424a59e9bf190ef53ce539437f4cbca012871f972e8d56c8"
+  }
+]
