@@ -69,4 +69,3 @@ int main(int argc,char**) {
     }
     if(argc==1)std::cout<<"Blackjack layout: 16 split combinations, all 12 cards/hand + dealer, non-overlap, tray and peek clearance PASS\n";
 }
-
