@@ -73,7 +73,7 @@ public:
                         }
                     }
                     if(!textures_) textures_.emplace(engine);
-                    const auto tex=textures_->get(look,code-1);
+                    const auto tex=textures_->getForDenomination(look,RouletteRound::chipAmounts[code-1]);
                     for(unsigned j=0;j<objects.size();++j) {
                         auto& o=objects[j];
                         if(o) o->setTexture(tex[j]);
