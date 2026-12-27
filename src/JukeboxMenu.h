@@ -2,6 +2,7 @@
 #include "StationV010.h"
 #include "Jukebox.h"
 #include "JukeboxStations.h"
+#include "SettingsState.h"
 #include <GLFW/glfw3.h>
 
 namespace Poker3D {
@@ -119,6 +120,13 @@ public:
         if(!side) return false;
         receivedMs_[*side]=nowMs();
         return true;
+    }
+    SettingsV002::Snapshot settingsGains() const {
+        return SettingsV002::readGains(stations_.size(),[&](unsigned side)->const auto& {return gains_[side];},[&](unsigned side){return stations_[side].name;});
+    }
+    void applySettingsGains(const SettingsV002::Snapshot& snapshot) {
+        // Single local menu/input producer; never select room tracks or send state.
+        SettingsV002::applyGains(snapshot,stations_.size(),[&](unsigned side)->auto& {return gains_[side];});
     }
     bool active() const {return menu_.panel()!=nullptr;}
     void setListener(glm::vec3 eye,glm::vec3 facing,bool inside) {
