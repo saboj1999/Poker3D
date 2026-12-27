@@ -2486,6 +2486,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         std::optional<unsigned> slotPaytableMachine,slotControlsMachine;
         std::string slotNotice;
         std::optional<decltype(camera)> slotSavedCamera;
+        Poker3D::NeutralInputRelease pinballJumpRelease;
 #ifdef POKER3D_SCREEN_HUD
         Poker3D::PinballMidnight::Game pinballGame;
         std::optional<decltype(camera)> pinballSavedCamera;
@@ -4647,6 +4648,16 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     pinballGame.suspendInputs();pinballKeysArmed=false;ownsFrame=true;
                 }
                 roomHud.set("pinball.prompt",candidate&&!ownsFrame?"E: Play Midnight Express (free)":"",Mount::Center,0.f,130.f);
+                if(ownsFrame) {
+                    // Pinball owns these inputs until a focused release,
+                    // including a close that falls through to another modal.
+                    inventory.suspendInput(native);
+                    vitalsHud.clear();
+#ifdef POKER3D_SCREEN_SPRITES
+                    if(playerMapView)playerMapView->clear();
+#endif
+                    pinballJumpRelease.suppress();
+                }
                 if(pinballSavedCamera && (!eligible || (wasPlaying && (escapeEdge || slotE)))) {
                     const bool restoreWalking=inside&&!menuBlocks&&!death.active()&&!inventory.active()&&!cashier.active()&&!prizeBooth.active()&&!jukebox.active();
                     closePinball(restoreWalking);
@@ -7844,7 +7855,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const auto priorPhase = jump.phase();
             const bool ctrl=pressed(GLFW_KEY_LEFT_CONTROL)!=0.f || pressed(GLFW_KEY_RIGHT_CONTROL)!=0.f ||
                 (crouchSmoke && frames>=15 && frames<61);
-            jump.step(simDt,(!doorLocksMovement && !ctrl && pressed(GLFW_KEY_SPACE)!=0.f) || (jumpTest && frames==30),seated);
+            const bool jumpReady=pinballJumpRelease.ready(glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE,
+                glfwGetKey(native,GLFW_KEY_SPACE)==GLFW_PRESS);
+            jump.step(simDt,(jumpReady && !doorLocksMovement && !ctrl && pressed(GLFW_KEY_SPACE)!=0.f) || (jumpTest && frames==30),seated);
             const float crouched=crouch.step(simDt,ctrl,jump.canSit(),seated);
             const bool airborne = jump.phase() == JumpPhase::Takeoff || jump.phase() == JumpPhase::Fall;
             if (jumpTest && jump.phase() == JumpPhase::Takeoff && priorPhase == JumpPhase::Grounded)
