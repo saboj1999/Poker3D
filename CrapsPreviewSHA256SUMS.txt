@@ -1,0 +1,15 @@
+e8531f3de81b9aa4c7bee72223ee8e4faf161e97ae36a2cdddca9eeef1a5f400  assets/models/craps/craps-regular-caldera.glb
+dd8204073594def99176414fbb3118d9221d9a5e3448e2fedc54add09f03d29a  assets/models/craps/craps-regular-drink-holders-caldera.glb
+4c920fd14d1e441a7b9ab419f9fff762eecf6e1962d7d03d09bd81238e4e339c  assets/models/craps/craps-regular-rail-stitch-caldera.glb
+e827f03a6293a778efe7eaf191b95b1761ddd9b73b9315a89fbec30669cd2c11  assets/textures/wh-craps-v003-antique-brass.png
+971f09f3afe3078f08d77315f5f7f662c4e1cea198778966eb3cbe37852032da  assets/textures/wh-craps-v003-black-leather.png
+54f83038a8c87d73947145171c543816716fe806bb5e930bda37b76a0e59ba6d  assets/textures/wh-craps-v003-black-walnut-recess.png
+e827f03a6293a778efe7eaf191b95b1761ddd9b73b9315a89fbec30669cd2c11  assets/textures/wh-craps-v003-craps-holder-aged-brass.png
+8738aee85d04c137bf2cf3bed9954bb92162f96fbf7f41440e38140143760e24  assets/textures/wh-craps-v003-craps-regular-rail-stitch-thread.png
+862914c00fb1393f49efbb811c1f9efc3c3ebc0a7bc76c0760ba4c20f2870345  assets/textures/wh-craps-v003-dark-bronze-bracket-shadow.png
+3a5042f5f69220343765950a3c729ebde2107f3441861ad28a3108357d52642d  assets/textures/wh-craps-v003-dark-bumper-side.png
+234c548617b2a0999161d90b31004798972aa059d4563f4c2b72eb864e052c8b  assets/textures/wh-craps-v003-pyramid-end-rubber.png
+97a5bda85a881166f7c674c8ad614267206dac2aba66d9871e383b290ffe4e4c  assets/textures/wh-craps-v003-recessed-plinth-black.png
+d40fe7a010eea82090b2ee1adbbfe4087f71b1cd94f6edf77493854e419bae31  assets/textures/wh-craps-v003-regular-felt.png
+13c7e74d38d6121c57051ad5b440dd89e3d384916c47b8df43212f60f66003b5  assets/textures/wh-craps-v003-stained-walnut.png
+265cfd8f578c26063afee7f217c38ade99389f3e5eb1b3e144b2f15eacb7421b  assets/textures/wh-craps-v003-wh-coaster-exact-roulette-v022.png

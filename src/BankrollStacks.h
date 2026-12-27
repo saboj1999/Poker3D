@@ -1,5 +1,6 @@
 #pragma once
 #include "TableProps.h"
+#include "ChipLookTextures.h"
 #include "TableVisualAnchor.h"
 #include <glm/gtc/matrix_transform.hpp>
 #include <algorithm>
@@ -57,20 +58,22 @@ inline glm::vec3 position(int index,int count,glm::vec3 center,float yaw) {
 // Meshes/textures are shared and object pairs are retained for later hands/seats.
 class BankrollStacks {
     using Object=Caldera::Engine::CalderaObject;
-    struct Display { Object face, side; unsigned color; bool visible; };
+    struct Display { Object face, side; unsigned color; bool visible; ChipLook look; };
     Caldera::Engine::Engine& engine_;
     const TableVisualAnchor layout_;
     std::vector<Display> pool_;
     std::array<std::uint32_t,2> meshIds_{};
-    std::array<std::array<std::uint32_t,2>,6> textures_{};
+    ChipLookTextures textures_;
+    std::array<ChipLook,4> previousLooks_{};
     std::array<int,4> previous_{-1,-1,-1,-1};
     std::array<glm::vec3,4> previousCenters_{};
     std::array<float,4> previousYaws_{};
-    Display& get(unsigned i,unsigned color) {
-        if(i==pool_.size()) pool_.push_back({
-            engine_.addObject(meshIds_[0],textures_[color][0]),
-            engine_.addObject(meshIds_[1],textures_[color][1]),color,true
-        });
+    Display& get(unsigned i,unsigned color,ChipLook look) {
+        if(i==pool_.size()) {
+            const auto tex=textures_.get(look,5u-color);
+            pool_.push_back({engine_.addObject(meshIds_[0],tex[0]),
+                             engine_.addObject(meshIds_[1],tex[1]),color,true,look});
+        }
         return pool_[i];
     }
     static void move(Display& d,glm::vec3 p) {
@@ -78,26 +81,23 @@ class BankrollStacks {
         d.side.setPosition(p);
     }
 public:
-    explicit BankrollStacks(Caldera::Engine::Engine& engine,TableVisualAnchor layout={}):engine_(engine),layout_(layout) {
+    explicit BankrollStacks(Caldera::Engine::Engine& engine,TableVisualAnchor layout={}):engine_(engine),layout_(layout),textures_(engine) {
         using namespace bankrollGeometry;
         pool_.reserve(4*perSeatCap);
         tableProps::Batches m;
         tableProps::chip(m,{},0.f,colors[0]);
-        for(unsigned i=0;i<colors.size();++i) for(unsigned j=0;j<2;++j) {
-            const std::string asset=std::string("poker3d-chip-")+colors[i]+(j?"-side.png":"-face.png");
-            textures_[i][j]=engine_.addTexture(asset);
-            if(textures_[i][j]==INVALID_ID) throw std::runtime_error("Missing bankroll chip texture: "+asset);
-            if(i==0) {
-                auto& geom=m.at(asset);
-                meshIds_[j]=engine_.addMesh(geom.vertices,geom.indices);
-                if(meshIds_[j]==INVALID_ID) throw std::runtime_error("Could not allocate bankroll chip mesh");
-            }
+        textures_.ready(ChipLook::Standard);
+        for(unsigned j=0;j<2;++j) {
+            const std::string asset=std::string("poker3d-chip-")+colors[0]+(j?"-side.png":"-face.png");
+            auto& geom=m.at(asset);
+            meshIds_[j]=engine_.addMesh(geom.vertices,geom.indices);
+            if(meshIds_[j]==INVALID_ID) throw std::runtime_error("Could not allocate bankroll chip mesh");
         }
     }
     void refresh(const std::array<int,4>& balances,const std::array<glm::vec3,4>& stackCenters,
-                 const std::array<float,4>& seatYaws) {
+                 const std::array<float,4>& seatYaws,const std::array<ChipLook,4>& looks={}) {
         using namespace bankrollGeometry;
-        if(balances==previous_ && stackCenters==previousCenters_ && seatYaws==previousYaws_) return;
+        if(balances==previous_ && stackCenters==previousCenters_ && seatYaws==previousYaws_ && looks==previousLooks_) return;
         for(unsigned i=0;i<balances.size();++i)
             if(balances[i]<0 || !std::isfinite(stackCenters[i].x) ||
                !std::isfinite(stackCenters[i].z) || !std::isfinite(seatYaws[i]))
@@ -108,11 +108,13 @@ public:
             const auto size=numberOfChips(count);
             int chip=0;
             for(unsigned color=0;color<count.size();++color) for(int n=0;n<count[color];++n) {
-                auto& instance=get(used++,color);
-                if(instance.color!=color) {
-                    instance.face.setTexture(textures_[color][0]);
-                    instance.side.setTexture(textures_[color][1]);
-                    instance.color=color;
+                const auto look=looks[seat];
+                auto& instance=get(used++,color,look);
+                if(instance.color!=color || instance.look!=look) {
+                    const auto tex=textures_.get(look,5u-color);
+                    instance.face.setTexture(tex[0]);
+                    instance.side.setTexture(tex[1]);
+                    instance.color=color;instance.look=look;
                 }
                 move(instance,layout_.world(position(chip++,size,stackCenters[seat],seatYaws[seat])));
                 instance.visible=true;
@@ -122,7 +124,7 @@ public:
             move(pool_[i],{0,-20,0});
             pool_[i].visible=false;
         }
-        previous_=balances;
+        previous_=balances;previousLooks_=looks;
         previousCenters_=stackCenters;
         previousYaws_=seatYaws;
     }

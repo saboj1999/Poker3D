@@ -16,7 +16,8 @@ int main() {
     for(unsigned table=0;table<2;++table)
     for(const auto size: {glm::ivec4(1280,720,1280,720),glm::ivec4(960,640,960,640),
                          glm::ivec4(720,960,720,960),glm::ivec4(480,640,960,1280),
-                         glm::ivec4(1920,1080,3840,2160)}) {
+                         glm::ivec4(1920,1080,3840,2160),glm::ivec4(3440,1440,3440,1440),
+                         glm::ivec4(576,1024,864,1536),glm::ivec4(540,1080,1080,2160)}) {
         const auto pose=view.compose(seat,R::localToWorld({.41f,3.05f,0},table),
                                      R::localToWorld(R::wheelMount,table),float(size.z)/size.w);
         if(size.z>=size.w*4/3) assert(std::abs(pose.fov-46.f)<.001f);

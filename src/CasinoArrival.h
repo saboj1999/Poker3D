@@ -27,7 +27,15 @@ inline bool closeEnough(glm::vec3 a,glm::vec3 b,float max) {
 }
 // Input is active and decoded before this callback. There is no portal if
 // the host isn't running the casino layout, and first pose must be outside.
-inline bool admitPose(unsigned slot,Net::Pose prior,Net::Pose incoming) {
+inline bool exactGroundSeat(Net::Pose p,glm::vec3 anchor) {
+    const auto d=coordinates(p)-anchor;
+    return p.active && p.scene==Net::PoseScene::Interior && p.motion==Net::seatedPoseMotion &&
+           std::abs(d.y)<.04f && glm::dot(d,d)<.06f*.06f &&
+           std::abs(anchor.y)<.04f &&
+           Entrance::walkable(Entrance::Scene::Interior,anchor-CasinoGameplayLayout::shellOrigin);
+}
+inline bool admitPose(unsigned slot,Net::Pose prior,Net::Pose incoming,
+                      std::optional<glm::vec3> authorizedSeat={}) {
     if(slot>=Net::capacity || incoming.scene==Net::PoseScene::Legacy) return false;
     const auto next=coordinates(incoming), last=coordinates(prior);
     std::optional<float> insideGround;
@@ -36,13 +44,20 @@ inline bool admitPose(unsigned slot,Net::Pose prior,Net::Pose incoming) {
         if(!std::isfinite(ground) || next.y<ground-.05f || next.y>ground+.87f) return false;
     } else {
         insideGround=CasinoInteriorStairs::advertisedGround(next,incoming.motion,incoming.phase);
+        // Some authored stools underlap the controller-expanded table hull.
+        // Require an already-authorized exact seated root; a pose cannot claim a chair.
+        if(!insideGround && prior.active && prior.scene==Net::PoseScene::Interior &&
+           authorizedSeat && exactGroundSeat(incoming,*authorizedSeat)) insideGround=0.f;
         if(!insideGround) return false;
     }
     if(!prior.active)
         return incoming.scene==Net::PoseScene::Exterior && closeEnough(next,spawnFeet(slot),2.25f);
     if(prior.scene==incoming.scene) {
         if(!insideGround) return true;
-        const auto from=CasinoInteriorStairs::advertisedGround(last,prior.motion,prior.phase);
+        auto from=CasinoInteriorStairs::advertisedGround(last,prior.motion,prior.phase);
+        // 'prior' was previously accepted by the host. Seat authority may already
+        // have been released by the stand command; allow exit to valid ground.
+        if(!from && exactGroundSeat(prior,{last.x,0.f,last.z})) from=0.f;
         if(!from) return false;
         if(*from==0.f && *insideGround==0.f) return true;
         return CasinoInteriorStairs::followsRaisedRoute(last,*from,next,*insideGround);

@@ -1,5 +1,6 @@
 #pragma once
 #include "Holdem.h"
+#include "PokerPresentation.h"
 #include "CardMotionRenderer.h"
 #include "TableProps.h"
 #include "BankrollStacks.h"
@@ -13,6 +14,7 @@ class HoldemTable {
     Caldera::Engine::Engine& engine;
     const TableVisualAnchor layout_;
     BankrollStacks bankroll;
+    std::array<ChipLook,4> chipLooks_{};
     unsigned atlas{},back{},backs{};
     std::array<unsigned,52> faces{};
     std::array<unsigned,3> marker{};
@@ -91,6 +93,7 @@ public:
     void clearCardMotion(){cardMotion_.clear();}
     void tick(float dt) {cardMotion_.tick(dt);drawCards();}
     static constexpr std::array<float,4> seatYaws{.36f,.12f,-.12f,-.36f};
+    void setChipLooks(const std::array<ChipLook,4>& looks) {chipLooks_=looks;}
     void refreshBankroll(const Holdem& game) {
         constexpr float felt=tableProps::feltY;
         constexpr std::array<glm::vec3,4> stackCenters{{
@@ -100,7 +103,7 @@ public:
         std::array<int,4> amounts{};
         if(game.street!=Street::Idle)
             for(std::size_t i=0;i<amounts.size();++i) amounts[i]=game.players[i].stack;
-        bankroll.refresh(amounts,stackCenters,seatYaws);
+        bankroll.refresh(amounts,stackCenters,seatYaws,chipLooks_);
     }
     // Seat anchors here are table-local (same template for each translated table).
     void refresh(const Holdem& game,int smallBlind,int bigBlind,const std::array<glm::vec3,4>& seats, const CardVisibility* visibility=nullptr) {
@@ -117,9 +120,13 @@ public:
             const float c=std::cos(yaw[seat]),s=std::sin(yaw[seat]);
             return hands[seat]+glm::vec3(c*side-s*inward,0,-s*side-c*inward);
         };
+        std::array<bool,4> dealt{};
+        for(unsigned i=0;i<4;++i) dealt[i]=visibility ? visibility->dealt[i] : game.players[i].hole[0].rank>=2;
+        const auto order=PokerPresentation::dealPositions(game.dealer,dealt);
+        const auto count=static_cast<unsigned>(std::count(dealt.begin(),dealt.end(),true));
         for(unsigned i=0;i<4;++i) {
             const auto& player=game.players[i];
-            if(visibility ? !visibility->dealt[i] : player.hole[0].rank<2) continue;
+            if(!dealt[i]) continue;
             const bool reveal=visibility ? visibility->faceUp[i] : i==0 || game.showdown;
             // Texture V increases toward local +Z (the bottom of the rank).
             // Point that edge at the actual stool; spread the pair across the seat's view.
@@ -135,14 +142,14 @@ public:
                 const bool known=reveal && card.rank>=2 && card.rank<=14 && card.suit<4;
                 cards[2*i+c]={known?CardMotion::Surface::Face:CardMotion::Surface::Back,
                     static_cast<std::uint8_t>(known ? 1+13*card.suit+card.rank-2 : 0),
-                    cardMotion_.pose(from,angle),4*c+i};
+                    cardMotion_.pose(from,angle),count*c+order[i]};
             }
         }
         for(unsigned i=0;i<game.boardCount && i<5;++i){
             const auto card=game.board[i];
             if(card.rank<2 || card.rank>14 || card.suit>=4) continue;
             cards[8+i]={CardMotion::Surface::Face,static_cast<std::uint8_t>(1+13*card.suit+card.rank-2),
-                cardMotion_.pose({-.23f+.084f*i,y,-.092f}),game.street==Street::Flop?i:0u};
+                cardMotion_.pose({-.23f+.084f*i,y,-.092f}),i<3?i:i-3u};
         }
         project(cards);
         // Roles sit in a short row above each hand. Dealer stays left when heads-up

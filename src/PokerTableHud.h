@@ -19,7 +19,7 @@ inline void setPokerTableStatus(NeutralHud& hud,std::string_view prefix,bool sea
     if(complete){
         if(winners.empty())winners="No payout";
         hud.setPanel(key+".pot",{NeutralHud::PanelAnchor::TopLeft,"HAND COMPLETE",
-            {{std::move(winners),{},T::Emphasis,1.75f},{"Paid "+std::to_string(pot),{},T::Normal,1.f}},316.f,true});
+            {{std::move(winners),{},T::Emphasis,1.75f},{"Paid "+std::to_string(pot)+" chips",{},T::Normal,1.f}},316.f,true});
     }else{
         for(auto& c:street)if(c>='a' && c<='z')c-=32;
         hud.setPanel(key+".pot",{NeutralHud::PanelAnchor::TopLeft,street.empty()?"POKER":"POKER / "+street,
@@ -33,9 +33,15 @@ inline void setPokerTableControls(NeutralHud& hud,std::string_view prefix,std::v
     const std::string key(prefix);
     hud.setPanel(key+".actions",{A::BottomCenter,{},std::move(actions)});
     std::vector<PokerHudItem> views;
-    if(hand)views.push_back({"Hold: Hand","H",NeutralHud::Tone::Muted});
-    if(board)views.push_back({"Hold: Board","K",NeutralHud::Tone::Muted});
+    if(hand)views.push_back({"Hold to view hand","H",NeutralHud::Tone::Muted});
+    if(board)views.push_back({"Hold to view board","K",NeutralHud::Tone::Muted});
     hud.setPanel(key+".views",{A::BottomRight,{},std::move(views)});
+}
+inline void setPokerLeave(NeutralHud& hud,bool visible,bool queued) {
+    if(!visible) {hud.remove("room.poker-leave"); return;}
+    hud.setPanel("room.poker-leave",{NeutralHud::PanelAnchor::TopCenter,{},
+        {{queued?"Leaving after hand / Cancel":"Leave after hand","L",
+            queued?NeutralHud::Tone::Emphasis:NeutralHud::Tone::Muted}},260.f});
 }
 inline void setPokerCountdown(NeutralHud& hud,std::string label) {
     if(label.empty()) hud.remove("room.poker-countdown");

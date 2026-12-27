@@ -1,0 +1,19 @@
+{
+  "assets/models/vip-seating/vip-accent-caldera.glb": "628f23e8b386cf9a1d31ea877defa5751552a1dc7e55e9f42e69b42828ee3a44",
+  "assets/models/vip-seating/vip-crescent-caldera.glb": "4363f3cddb9da42263607b18dd879661988a3237c30675878d521332ed302e85",
+  "assets/models/vip-seating/vip-loveseat-caldera.glb": "0d4855f11704f4b010b8cbc2565a43e435d61816a8c61a124ff179c2ebc4e498",
+  "assets/textures/wh-vip-seating-v005-burgundy-velvet.png": "fb5c343046e0adc8c60364e46b16cb81e779e9fbe69b5eb7b67f9f9d61b6b201",
+  "assets/textures/wh-vip-seating-v005-burgundy-welt.png": "e0e1dc41e91d86aba1e05ba40ecfe44eb3534251086b3c5858f1f635e2a5ee02",
+  "assets/textures/wh-vip-seating-v005-charcoal-leather.png": "a927a42a07a26e9f38517c977ebb15d227ede47aa86f80e5d13898d333ddd61a",
+  "assets/textures/wh-vip-seating-v005-dark-leather-welt.png": "7bb52bdff24506099fc3bb4db6189fcbbd4dda4cf9459775435a8cead19a0e77",
+  "assets/textures/wh-vip-seating-v005-emerald-welt.png": "05165e377d415ad20542f71d43ee10541c87a32f97cea06cfa3d291069f74546",
+  "assets/textures/wh-vip-seating-v005-muted-oxblood-arm-stitch.png": "4c7c4a354167c1c7f3eea5a8b4546ce054f10e9cc3a41f53e65f31f2a85b4ba6",
+  "assets/textures/wh-vip-seating-v005-muted-rose-saddle-stitch.png": "4c7c4a354167c1c7f3eea5a8b4546ce054f10e9cc3a41f53e65f31f2a85b4ba6",
+  "assets/textures/wh-vip-seating-v005-recessed-foot-black.png": "4d6f575145482bbefde505da578f79d862ee19013e6258b084fb9c3688835eba",
+  "assets/textures/wh-vip-seating-v005-satin-antique-brass.png": "56a31a27e7fdd3997a58b673390e29a061779b519aaf1761bf46057819c23dbc",
+  "assets/textures/wh-vip-seating-v005-subtle-contrast-leather-thread.png": "d49b922315014e4ef73e3a1c80de6a4eaa2dfbf10d7e3528bc1f5ce6454f1f7a",
+  "assets/textures/wh-vip-seating-v005-warm-walnut.png": "8598dcddc2905f8d3e4db7d25bf2d0dd42b9beb69418954227fbd80eca3c368a",
+  "source:vip-accent-collision.glb": "7640a18551da2446f0c5848afb0dc20343f911ed09d202ff252425edb7c04a53",
+  "source:vip-crescent-collision.glb": "e83f709f8e24101f5e4de10dc0ce4cc3c1e7bcc230f66ffb29a1a9a5ed15a7ce",
+  "source:vip-loveseat-collision.glb": "8f5ecb7803e25c6070673ab013478693c5693da75d23819c40fed438911066ef"
+}

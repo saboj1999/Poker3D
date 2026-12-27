@@ -4,34 +4,36 @@
 
 namespace Poker3D {
 struct CasinoGameplayLayout {
-    // Temporary main-hall poker cluster. Keep all legacy interaction anchors together.
+    // Ground-floor Revision 03; P1 is the legacy zero and calibrates the shell.
     static constexpr glm::vec3 loungeInShell{-4.f,0.f,-8.f};
     static constexpr glm::vec3 shellOrigin=-loungeInShell;
     static constexpr glm::vec3 lobbySpawn=EntrancePreview::interior.spawn+shellOrigin;
     static constexpr glm::vec3 floorCenter=glm::vec3(0,-.05f,-13.4f)+shellOrigin;
     static constexpr glm::vec3 floorHalf{49.f,.05f,31.f};
     static constexpr float maxCeiling=30.85f;
-    // Fixed table IDs are independent of the player-facing geometry. Preserve
-    // the legacy first table and keep the main east/west circulation lanes open.
+    // Stable IDs are independent of placement. P2 is in the west/north room,
+    // R2 in the opposite east/north room; guests still face the +Z aisle.
     static constexpr std::array<glm::vec3,2> pokerOrigins{{
-        shellOrigin+loungeInShell, shellOrigin+glm::vec3{-4.f,0.f,-16.f}
+        shellOrigin+loungeInShell, shellOrigin+glm::vec3{-37.5f,0.f,-22.85f}
     }};
-    static constexpr glm::vec3 rouletteInShell{5.5f,0.f,-8.f};
+    static constexpr glm::vec3 rouletteInShell{3.95f,0.f,-13.45f};
     static constexpr std::array<glm::vec3,2> rouletteOrigins{{
-        shellOrigin+rouletteInShell, shellOrigin+glm::vec3{5.5f,0.f,-16.f}
+        shellOrigin+rouletteInShell, shellOrigin+glm::vec3{36.6f,0.f,-22.85f}
     }};
     static constexpr glm::vec3 rouletteOrigin=rouletteOrigins[0];
+    static constexpr glm::vec3 chessOrigin=shellOrigin+glm::vec3{-36.55f,0.f,5.13f};
     struct PreviewTable { const char* model; glm::vec3 origin; glm::vec3 bodyOffset; glm::vec3 bodyHalf; };
-    // Visual-only v005 placements. Guest-facing +Z, floor-centered pivots.
+    // Baccarat west/south; Blackjack northwest and northeast in Grand Hall.
+    // Keep the v005 +Z guest-facing orientation and floor-centered pivots.
     // Hull AABBs are conservative walk barriers; never use them for chip contacts.
     static constexpr std::array<PreviewTable,4> newGamePreviews{{
-        {"assets/models/baccarat/baccarat-emerald.glb",shellOrigin+glm::vec3{-10.f,0.f,-11.f},
+        {"assets/models/baccarat/baccarat-emerald.glb",shellOrigin+glm::vec3{-39.55f,0.f,-.1f},
             {0.f,.4275f,.207915f},{1.386f,.428f,.772f}},
-        {"assets/models/blackjack/blackjack-emerald.glb",shellOrigin+glm::vec3{11.5f,0.f,-11.f},
+        {"assets/models/blackjack/blackjack-emerald.glb",shellOrigin+glm::vec3{-8.4f,0.f,-16.95f},
             {0.f,.4255f,.1995f},{1.326f,.426f,.675f}},
-        {"assets/models/baccarat/baccarat-emerald.glb",shellOrigin+glm::vec3{-10.f,0.f,-17.f},
+        {"assets/models/baccarat/baccarat-emerald.glb",shellOrigin+glm::vec3{-32.6f,0.f,-.1f},
             {0.f,.4275f,.207915f},{1.386f,.428f,.772f}},
-        {"assets/models/blackjack/blackjack-emerald.glb",shellOrigin+glm::vec3{11.5f,0.f,-17.f},
+        {"assets/models/blackjack/blackjack-emerald.glb",shellOrigin+glm::vec3{8.4f,0.f,-21.35f},
             {0.f,.4255f,.1995f},{1.326f,.426f,.675f}},
     }};
     static constexpr glm::vec3 cardTableOrigin(unsigned variant,unsigned ordinal) {

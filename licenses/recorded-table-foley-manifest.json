@@ -1,0 +1,118 @@
+{
+  "format": "24,000 Hz mono PCM16 WAV",
+  "sources": {
+    "wheel": {
+      "original": "Glass Marbles Rolling on Wood.wav, Solar01, CC0 1.0",
+      "original_url": "https://freesound.org/people/Solar01/sounds/661650/",
+      "edit": "Labyrinth roll-wood.mp3, Jaume Sanchez, MIT notice in sources/",
+      "editor_url": "https://github.com/spite/codevember-2026/blob/main/13/README.md",
+      "file_url": "https://raw.githubusercontent.com/spite/codevember-2026/main/13/sounds/roll-wood.mp3",
+      "download_sha256": "0e437ab2d77690e364743c4cda28089049efd426fb47963eafd73d83ae783e91",
+      "crop": "0.30\u00e2\u20ac\u201c2.688 seconds (continuous, no repeated material)",
+      "changes": "PCM decode; mono; antialias resample; low-cut, continuously decreasing playback speed, progressively softer/brighter-to-dark roll, smooth boundaries; level set."
+    },
+    "chips": {
+      "original": "Poker Chips #2 and #4, Clarisse, BigSoundBank studio recordings, CC0",
+      "urls": [
+        "https://bigsoundbank.com/poker-chips-2-s0943.html",
+        "https://bigsoundbank.com/poker-chips-4-s0945.html"
+      ],
+      "downloads_sha256": [
+        "d6b8b4431ccd60e9e10667a39a4e8e0965a70f359ad405e6c75794db92244c95",
+        "07085de312c963d88d250bea87244a554cf0063c84477d7fa3af19941f08963f"
+      ],
+      "sources": [
+        {
+          "slice": [
+            0.133,
+            0.302
+          ],
+          "channels": "L+R mono",
+          "rail_samples": [
+            0,
+            0
+          ]
+        },
+        {
+          "slice": [
+            0.097,
+            0.319
+          ],
+          "channels": "clean left",
+          "rail_samples": [
+            0,
+            1
+          ]
+        }
+      ],
+      "changes": "PCM decode; run off isolated transient sections; mono conversion; antialias resample; low-cut, short fades, snip spacing, levels."
+    }
+  },
+  "licensing": {
+    "public_domain": "https://creativecommons.org/publicdomain/zero/1.0/",
+    "bigsoundbank": "https://bigsoundbank.com/licenses.html",
+    "labyrinth_mit": "https://github.com/spite/codevember-2026/blob/main/LICENSE"
+  },
+  "approved_inputs": [
+    {
+      "file": "roul-rim-roll-recorded-proxy.wav",
+      "label": "2.80 s real marble-on-wood texture decelerating on a wooden rim proxy; not a casino field recording",
+      "frames": 67200,
+      "seconds": 2.8,
+      "peak_dBFS": -14.5,
+      "RMS_dBFS": -30.18,
+      "sha256": "1899d03cbbbdf6b30a0fcbbacb8052e64c4730546f37835523cc6fcacf133e1f"
+    },
+    {
+      "file": "chip-clacks-recorded.wav",
+      "label": "Three short hits across two distinct recorded poker-chip bets; source does not identify chip material or table surface",
+      "frames": 15672,
+      "seconds": 0.653,
+      "peak_dBFS": -12.0,
+      "RMS_dBFS": -33.68,
+      "sha256": "28891fb300325634da5a22e45a4653bc5f285274016b2b2759219f3d48f64c45"
+    }
+  ],
+  "runtime_outputs": [
+    {
+      "file": "roulette-wheel-roll-recorded-fast.wav",
+      "frames": 9864,
+      "ms": 411.0,
+      "peak": 5546,
+      "rms_dBFS": -31.32,
+      "sha256": "ad42da485dfff3a4603a66fbf5a9fa99e43d45ba6038379479041745258e78bc",
+      "edit": "Approved proxy 0.735 to 1.242s; raised-cosine circular equal-gain overlap 96ms; DC center; no gain boost.",
+      "wrap_step_pcm": 195,
+      "interior_delta_p95_pcm": 826
+    },
+    {
+      "file": "roulette-wheel-roll-recorded-slow.wav",
+      "frames": 14304,
+      "ms": 596.0,
+      "peak": 4742,
+      "rms_dBFS": -31.09,
+      "sha256": "222a2fa88ac82f03e74c7787ea1ddcbb43f968cd73273c57af303c9406bf9df9",
+      "edit": "Approved proxy 1.577 to 2.278s; raised-cosine circular equal-gain overlap 105ms; DC center; no gain boost.",
+      "wrap_step_pcm": 175,
+      "interior_delta_p95_pcm": 449
+    },
+    {
+      "file": "chip-contact-recorded-01.wav",
+      "frames": 4056,
+      "ms": 169.0,
+      "peak": 6538,
+      "rms_dBFS": -36.04,
+      "sha256": "f372c05be4234369857d6f8d444e3a22b5e8b144cbc82bc433781cec72e52f45",
+      "edit": "Approved chip audition slice 0.032 to 0.201s; one attack; second slice has a 4ms raised-cosine lead-in."
+    },
+    {
+      "file": "chip-contact-recorded-02.wav",
+      "frames": 3600,
+      "ms": 150.0,
+      "peak": 8231,
+      "rms_dBFS": -31.31,
+      "sha256": "bbd8bcb933f8756a8926fbc8fa475d21ee4c2f835eb36014b0d1199e0837d67c",
+      "edit": "Approved chip audition slice 0.451 to 0.601s; one attack; second slice has a 4ms raised-cosine lead-in."
+    }
+  ]
+}

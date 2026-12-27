@@ -1,0 +1,1046 @@
+{
+  "shell_sha256": "e10316cd0a0153bc6e2f5e5b4fcf5257b434b5fafcc6395313897a3111da45c1",
+  "placements": [
+    {
+      "id": "wayfinding/grand-hall",
+      "path": "assets/models/wayfinding/WH-wayfinding-room-grand-hall-v002-caldera.glb",
+      "shell_xyz": [
+        5.0,
+        1.88,
+        9.722
+      ],
+      "yaw": 0,
+      "wall_center_y": 1.88,
+      "shell_surface": 9.72,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.34200000762939453,
+          -0.11599999666213989,
+          -0.0
+        ],
+        [
+          0.34200000762939453,
+          0.11599999666213989,
+          0.05000000074505806
+        ]
+      ]
+    },
+    {
+      "id": "wayfinding/exit",
+      "path": "assets/models/wayfinding/WH-wayfinding-room-exit-v002-caldera.glb",
+      "shell_xyz": [
+        -4.2,
+        1.88,
+        16.878
+      ],
+      "yaw": 3.14159265,
+      "wall_center_y": 1.88,
+      "shell_surface": 16.88,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.34200000762939453,
+          -0.11599999666213989,
+          -0.0
+        ],
+        [
+          0.34200000762939453,
+          0.11599999666213989,
+          0.05000000074505806
+        ]
+      ]
+    },
+    {
+      "id": "wayfinding/poker",
+      "path": "assets/models/wayfinding/WH-wayfinding-room-poker-v002-caldera.glb",
+      "shell_xyz": [
+        -36.5,
+        1.88,
+        -30.678
+      ],
+      "yaw": 0,
+      "wall_center_y": 1.88,
+      "shell_surface": -30.68,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.34200000762939453,
+          -0.11599999666213989,
+          -0.0
+        ],
+        [
+          0.34200000762939453,
+          0.11599999666213989,
+          0.05000000074505806
+        ]
+      ]
+    },
+    {
+      "id": "wayfinding/roulette",
+      "path": "assets/models/wayfinding/WH-wayfinding-room-roulette-v002-caldera.glb",
+      "shell_xyz": [
+        36.6,
+        1.88,
+        -30.678
+      ],
+      "yaw": 0,
+      "wall_center_y": 1.88,
+      "shell_surface": -30.68,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.34200000762939453,
+          -0.11599999666213989,
+          -0.0
+        ],
+        [
+          0.34200000762939453,
+          0.11599999666213989,
+          0.05000000074505806
+        ]
+      ]
+    },
+    {
+      "id": "wayfinding/baccarat",
+      "path": "assets/models/wayfinding/WH-wayfinding-room-baccarat-v002-caldera.glb",
+      "shell_xyz": [
+        -40,
+        1.88,
+        8.978
+      ],
+      "yaw": 3.14159265,
+      "wall_center_y": 1.88,
+      "shell_surface": 8.98,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.34200000762939453,
+          -0.11599999666213989,
+          -0.0
+        ],
+        [
+          0.34200000762939453,
+          0.11599999666213989,
+          0.05000000074505806
+        ]
+      ]
+    },
+    {
+      "id": "wayfinding/chess",
+      "path": "assets/models/wayfinding/WH-wayfinding-room-chess-v002-caldera.glb",
+      "shell_xyz": [
+        -36.5,
+        1.88,
+        8.978
+      ],
+      "yaw": 3.14159265,
+      "wall_center_y": 1.88,
+      "shell_surface": 8.98,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.34200000762939453,
+          -0.11599999666213989,
+          -0.0
+        ],
+        [
+          0.34200000762939453,
+          0.11599999666213989,
+          0.05000000074505806
+        ]
+      ]
+    },
+    {
+      "id": "wayfinding/blackjack",
+      "path": "assets/models/wayfinding/WH-wayfinding-room-blackjack-v002-caldera.glb",
+      "shell_xyz": [
+        8.4,
+        1.88,
+        -26.278
+      ],
+      "yaw": 0,
+      "wall_center_y": 1.88,
+      "shell_surface": -26.28,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.34200000762939453,
+          -0.11599999666213989,
+          -0.0
+        ],
+        [
+          0.34200000762939453,
+          0.11599999666213989,
+          0.05000000074505806
+        ]
+      ]
+    },
+    {
+      "id": "wayfinding/main-bar",
+      "path": "assets/models/wayfinding/WH-wayfinding-room-main-bar-v002-caldera.glb",
+      "shell_xyz": [
+        -8.7,
+        1.88,
+        -26.278
+      ],
+      "yaw": 0,
+      "wall_center_y": 1.88,
+      "shell_surface": -26.28,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.34200000762939453,
+          -0.11599999666213989,
+          -0.0
+        ],
+        [
+          0.34200000762939453,
+          0.11599999666213989,
+          0.05000000074505806
+        ]
+      ]
+    },
+    {
+      "id": "wall-art/grand-hall",
+      "path": "assets/models/wall-art/WH-wall-art-grand-hall-v001-caldera.glb",
+      "shell_xyz": [
+        8.0,
+        1.397,
+        9.478
+      ],
+      "yaw": 3.14159265,
+      "wall_center_y": 2.1,
+      "shell_surface": 9.48,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.5120000243186951,
+          0.0,
+          -0.0
+        ],
+        [
+          0.5120000243186951,
+          1.406000018119812,
+          0.06450000405311584
+        ]
+      ]
+    },
+    {
+      "id": "wall-art/night-service",
+      "path": "assets/models/wall-art/WH-wall-art-night-service-v001-caldera.glb",
+      "shell_xyz": [
+        -7.0,
+        1.424,
+        9.478
+      ],
+      "yaw": 3.14159265,
+      "wall_center_y": 1.95,
+      "shell_surface": 9.48,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.37299999594688416,
+          0.0,
+          -0.0
+        ],
+        [
+          0.37299999594688416,
+          1.0520000457763672,
+          0.057999998331069946
+        ]
+      ]
+    },
+    {
+      "id": "wall-art/blue-hour",
+      "path": "assets/models/wall-art/WH-wall-art-blue-hour-v001-caldera.glb",
+      "shell_xyz": [
+        7.0,
+        1.2645,
+        16.878
+      ],
+      "yaw": 3.14159265,
+      "wall_center_y": 1.76,
+      "shell_surface": 16.88,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.5879999995231628,
+          0.0,
+          -0.0
+        ],
+        [
+          0.5879999995231628,
+          0.9909999966621399,
+          0.057999998331069946
+        ]
+      ]
+    },
+    {
+      "id": "wall-art/house-archive",
+      "path": "assets/models/wall-art/WH-wall-art-house-archive-v001-caldera.glb",
+      "shell_xyz": [
+        6.5,
+        1.407,
+        9.478
+      ],
+      "yaw": 3.14159265,
+      "wall_center_y": 1.95,
+      "shell_surface": 9.48,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.44200000166893005,
+          0.0,
+          -0.0
+        ],
+        [
+          0.44200000166893005,
+          1.0859999656677246,
+          0.057999998331069946
+        ]
+      ]
+    },
+    {
+      "id": "wall-art/high-desert",
+      "path": "assets/models/wall-art/WH-wall-art-high-desert-v001-caldera.glb",
+      "shell_xyz": [
+        -32.8,
+        1.257,
+        8.978
+      ],
+      "yaw": 3.14159265,
+      "wall_center_y": 1.76,
+      "shell_surface": 8.98,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.5979999899864197,
+          0.0,
+          -0.0
+        ],
+        [
+          0.5979999899864197,
+          1.00600004196167,
+          0.057999998331069946
+        ]
+      ]
+    },
+    {
+      "id": "wall-art/nocturne-garnet",
+      "path": "assets/models/wall-art/WH-wall-art-nocturne-garnet-v001-caldera.glb",
+      "shell_xyz": [
+        37.5,
+        1.331,
+        8.978
+      ],
+      "yaw": 3.14159265,
+      "wall_center_y": 1.95,
+      "shell_surface": 8.98,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.5070000290870667,
+          0.0,
+          -0.0
+        ],
+        [
+          0.5070000290870667,
+          1.2380000352859497,
+          0.06450000405311584
+        ]
+      ]
+    },
+    {
+      "id": "advertisements/northern-uncomfortability",
+      "path": "assets/models/advertisements/WH-advertisement-ad-northern-uncomfortability-v005-caldera.glb",
+      "shell_xyz": [
+        6.878,
+        1.269,
+        -30.9
+      ],
+      "yaw": -1.57079633,
+      "wall_center_y": 1.76,
+      "shell_surface": 6.88,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.34200000762939453,
+          0.0,
+          -0.0
+        ],
+        [
+          0.34200000762939453,
+          0.9819999933242798,
+          0.057999998331069946
+        ]
+      ]
+    },
+    {
+      "id": "advertisements/guest-citrus-tide",
+      "path": "assets/models/advertisements/WH-advertisement-ad-guest-citrus-tide-v005-caldera.glb",
+      "shell_xyz": [
+        6.878,
+        1.297,
+        -28.7
+      ],
+      "yaw": -1.57079633,
+      "wall_center_y": 1.76,
+      "shell_surface": 6.88,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.32199999690055847,
+          0.0,
+          -0.0
+        ],
+        [
+          0.32199999690055847,
+          0.9259999990463257,
+          0.057999998331069946
+        ]
+      ]
+    },
+    {
+      "id": "advertisements/white-rabbit",
+      "path": "assets/models/advertisements/WH-advertisement-ad-white-rabbit-v005-caldera.glb",
+      "shell_xyz": [
+        -6.878,
+        1.269,
+        -30.2
+      ],
+      "yaw": 1.57079633,
+      "wall_center_y": 1.76,
+      "shell_surface": -6.88,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.34200000762939453,
+          0.0,
+          -0.0
+        ],
+        [
+          0.34200000762939453,
+          0.9819999933242798,
+          0.057999998331069946
+        ]
+      ]
+    },
+    {
+      "id": "advertisements/riva-chiara-pinot-grigio",
+      "path": "assets/models/advertisements/WH-advertisement-ad-riva-chiara-pinot-grigio-v005-caldera.glb",
+      "shell_xyz": [
+        -6.878,
+        1.255,
+        -35.0
+      ],
+      "yaw": 1.57079633,
+      "wall_center_y": 1.76,
+      "shell_surface": -6.88,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.35199999809265137,
+          0.0,
+          -0.0
+        ],
+        [
+          0.35199999809265137,
+          1.0099999904632568,
+          0.057999998331069946
+        ]
+      ]
+    },
+    {
+      "id": "advertisements/racardi",
+      "path": "assets/models/advertisements/WH-advertisement-ad-racardi-v005-caldera.glb",
+      "shell_xyz": [
+        40.0,
+        1.269,
+        8.978
+      ],
+      "yaw": 3.14159265,
+      "wall_center_y": 1.76,
+      "shell_surface": 8.98,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.34200000762939453,
+          0.0,
+          -0.0
+        ],
+        [
+          0.34200000762939453,
+          0.9819999933242798,
+          0.057999998331069946
+        ]
+      ]
+    },
+    {
+      "id": "advertisements/jose-mendez",
+      "path": "assets/models/advertisements/WH-advertisement-ad-jose-mendez-v005-caldera.glb",
+      "shell_xyz": [
+        43.0,
+        1.269,
+        8.978
+      ],
+      "yaw": 3.14159265,
+      "wall_center_y": 1.76,
+      "shell_surface": 8.98,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.34200000762939453,
+          0.0,
+          -0.0
+        ],
+        [
+          0.34200000762939453,
+          0.9819999933242798,
+          0.057999998331069946
+        ]
+      ]
+    },
+    {
+      "id": "advertisements/guest-cloudbank",
+      "path": "assets/models/advertisements/WH-advertisement-ad-guest-cloudbank-v005-caldera.glb",
+      "shell_xyz": [
+        -43.0,
+        1.297,
+        8.978
+      ],
+      "yaw": 3.14159265,
+      "wall_center_y": 1.76,
+      "shell_surface": 8.98,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.32199999690055847,
+          0.0,
+          -0.0
+        ],
+        [
+          0.32199999690055847,
+          0.9259999990463257,
+          0.057999998331069946
+        ]
+      ]
+    },
+    {
+      "id": "advertisements/hoodford-reserve",
+      "path": "assets/models/advertisements/WH-advertisement-ad-hoodford-reserve-v005-caldera.glb",
+      "shell_xyz": [
+        -40,
+        1.269,
+        -30.678
+      ],
+      "yaw": 0,
+      "wall_center_y": 1.76,
+      "shell_surface": -30.68,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.34200000762939453,
+          0.0,
+          -0.0
+        ],
+        [
+          0.34200000762939453,
+          0.9819999933242798,
+          0.057999998331069946
+        ]
+      ]
+    },
+    {
+      "id": "advertisements/vallenera-montepulciano",
+      "path": "assets/models/advertisements/WH-advertisement-ad-vallenera-montepulciano-v005-caldera.glb",
+      "shell_xyz": [
+        33.5,
+        1.255,
+        -30.678
+      ],
+      "yaw": 0,
+      "wall_center_y": 1.76,
+      "shell_surface": -30.68,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.35199999809265137,
+          0.0,
+          -0.0
+        ],
+        [
+          0.35199999809265137,
+          1.0099999904632568,
+          0.057999998331069946
+        ]
+      ]
+    },
+    {
+      "id": "advertisements/monkey-drank",
+      "path": "assets/models/advertisements/WH-advertisement-ad-monkey-drank-v005-caldera.glb",
+      "shell_xyz": [
+        40.0,
+        1.269,
+        -30.678
+      ],
+      "yaw": 0,
+      "wall_center_y": 1.76,
+      "shell_surface": -30.68,
+      "wall_samples": 143,
+      "approach_cells": 12,
+      "bounds": [
+        [
+          -0.34200000762939453,
+          0.0,
+          -0.0
+        ],
+        [
+          0.34200000762939453,
+          0.9819999933242798,
+          0.057999998331069946
+        ]
+      ]
+    }
+  ],
+  "assets": {
+    "assets/models/advertisements/WH-advertisement-ad-guest-citrus-tide-v005-caldera.glb": {
+      "sha256": "97326458dac78c38849703478780f29ec88569d47c4134364f64aff389d91a56",
+      "bytes": 16160,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/models/advertisements/WH-advertisement-ad-guest-cloudbank-v005-caldera.glb": {
+      "sha256": "352c15bf90ab7c033832caed65f3e33c55d6b82c9fb7506824337dc9a9635cf5",
+      "bytes": 16152,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/models/advertisements/WH-advertisement-ad-hoodford-reserve-v005-caldera.glb": {
+      "sha256": "4eab3293e795854d997539bb45480c33453c3a17d5490ee195b04ee84df408f5",
+      "bytes": 16148,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/models/advertisements/WH-advertisement-ad-jose-mendez-v005-caldera.glb": {
+      "sha256": "5056517b1495cd4978e53f5f7bafa4c5a50d7aa8a43b2c2235b7efd1655dd2e8",
+      "bytes": 16132,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/models/advertisements/WH-advertisement-ad-monkey-drank-v005-caldera.glb": {
+      "sha256": "40ef5fdc5e94585cb30ca8c1acc4c3238af99ebda0bddf1f7e92c66c8591fd77",
+      "bytes": 16136,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/models/advertisements/WH-advertisement-ad-northern-uncomfortability-v005-caldera.glb": {
+      "sha256": "5d9afd6cbc3247f2626d595897852626ef2a234a832d8274aed6c14e6442d088",
+      "bytes": 16176,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/models/advertisements/WH-advertisement-ad-racardi-v005-caldera.glb": {
+      "sha256": "dc0f8c0a632ca498e073cc5c388b53c703efb54560bc55f071e4eb9d17e3667e",
+      "bytes": 16120,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/models/advertisements/WH-advertisement-ad-riva-chiara-pinot-grigio-v005-caldera.glb": {
+      "sha256": "50ff0fb8a9d14ea1dcde5fccf1c5540b5ad3dc6de4e6198577e58ea281f51965",
+      "bytes": 16176,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/models/advertisements/WH-advertisement-ad-vallenera-montepulciano-v005-caldera.glb": {
+      "sha256": "365696cd950d635e173b37ecb0287d87f06b0ff08e084a6a5f8060744d9bc08f",
+      "bytes": 16172,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/models/advertisements/WH-advertisement-ad-white-rabbit-v005-caldera.glb": {
+      "sha256": "e761da134dc600bb527713111f866009bf951e0e0fec52a783b802bf44283159",
+      "bytes": 16136,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/models/wall-art/WH-wall-art-blue-hour-v001-caldera.glb": {
+      "sha256": "b300c2ba351185475837f441c06c63282fc3009537159c78a6d85276aa9ce50c",
+      "bytes": 16064,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/models/wall-art/WH-wall-art-grand-hall-v001-caldera.glb": {
+      "sha256": "05480f49eb814fa53139c197ff9393c2ac635a37755b5faefe754c611d5dff0b",
+      "bytes": 25244,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/models/wall-art/WH-wall-art-high-desert-v001-caldera.glb": {
+      "sha256": "d5d12112addcb3b7fd4a8a61ba1746422b93ef9e506672a9b54caf8a727b9dff",
+      "bytes": 16068,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/models/wall-art/WH-wall-art-house-archive-v001-caldera.glb": {
+      "sha256": "ce2adb38f9616b4bdd59f47f0b47050a0afaa07540017c007659e7a719295d91",
+      "bytes": 16092,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/models/wall-art/WH-wall-art-night-service-v001-caldera.glb": {
+      "sha256": "f43ffee582417e493d782f9f0c58ab3737b84b5d49c15fcbdf6be749dcbaf4c8",
+      "bytes": 16088,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/models/wall-art/WH-wall-art-nocturne-garnet-v001-caldera.glb": {
+      "sha256": "9f3f023ab133f7ecbc72f7c603e61438e3c1aba1bb579950ff32541b495a895b",
+      "bytes": 25372,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/models/wayfinding/WH-wayfinding-room-baccarat-v002-caldera.glb": {
+      "sha256": "d9a8b4a31f40df59147ecaab260d8e1a67a4accac1dd70eac563bc16d33ce6e5",
+      "bytes": 29420,
+      "pack": "White-House-Wayfinding-v002-REVIEW.zip"
+    },
+    "assets/models/wayfinding/WH-wayfinding-room-blackjack-v002-caldera.glb": {
+      "sha256": "54f3a4eea54ca1e0b3718e7266234026abef4638e0e569bf8a222c3fc1f65a8b",
+      "bytes": 29424,
+      "pack": "White-House-Wayfinding-v002-REVIEW.zip"
+    },
+    "assets/models/wayfinding/WH-wayfinding-room-chess-v002-caldera.glb": {
+      "sha256": "e278df22bc4bee43f670759680d1e1d0dc7d80ac8defec30c13a04e52aea8eed",
+      "bytes": 29412,
+      "pack": "White-House-Wayfinding-v002-REVIEW.zip"
+    },
+    "assets/models/wayfinding/WH-wayfinding-room-exit-v002-caldera.glb": {
+      "sha256": "66383e2f3cb9a7cdc80cb0c6955b5fdd32eff4f32220a56bc4612f4cebbed7cf",
+      "bytes": 29408,
+      "pack": "White-House-Wayfinding-v002-REVIEW.zip"
+    },
+    "assets/models/wayfinding/WH-wayfinding-room-grand-hall-v002-caldera.glb": {
+      "sha256": "0f34ae1804c56d31fd777251ecd56e998a32ac33baa322f7c6640214e9df59e9",
+      "bytes": 29424,
+      "pack": "White-House-Wayfinding-v002-REVIEW.zip"
+    },
+    "assets/models/wayfinding/WH-wayfinding-room-main-bar-v002-caldera.glb": {
+      "sha256": "6aeb7679ac84d541f9af1e1a900350836d3ec116a4774e44a03c8f31b3f5c897",
+      "bytes": 29420,
+      "pack": "White-House-Wayfinding-v002-REVIEW.zip"
+    },
+    "assets/models/wayfinding/WH-wayfinding-room-poker-v002-caldera.glb": {
+      "sha256": "f2a9a83a1b747582b9899b35b0afecc4e7027135d60826af63debe2253df8217",
+      "bytes": 29412,
+      "pack": "White-House-Wayfinding-v002-REVIEW.zip"
+    },
+    "assets/models/wayfinding/WH-wayfinding-room-roulette-v002-caldera.glb": {
+      "sha256": "965541bb3e9d7625b72de2fee5e1a83bd4bd944013e2ed8c7793c2e457001ef9",
+      "bytes": 29420,
+      "pack": "White-House-Wayfinding-v002-REVIEW.zip"
+    },
+    "assets/textures/wayfinding-panels/baccarat-none-classic.png": {
+      "sha256": "8b85145cfdac8475288e988994f488024f8e36c2830fb4ce4393159d2d50f3c5",
+      "bytes": 11585,
+      "pack": "White-House-Wayfinding-v002-REVIEW.zip"
+    },
+    "assets/textures/wayfinding-panels/blackjack-none-classic.png": {
+      "sha256": "c41bd194178f141cc0575968c85d0f55b66a3b7f05f25de45a096aed69d313c5",
+      "bytes": 12694,
+      "pack": "White-House-Wayfinding-v002-REVIEW.zip"
+    },
+    "assets/textures/wayfinding-panels/chess-none-classic.png": {
+      "sha256": "3698b0c93dfe5511f6c58c7776d64de57d2de6b0fa849c49a5543f58a2cb215d",
+      "bytes": 9028,
+      "pack": "White-House-Wayfinding-v002-REVIEW.zip"
+    },
+    "assets/textures/wayfinding-panels/exit-none-classic.png": {
+      "sha256": "65c6bcb205e447c2fdadb51c9ec2d400a08e17160ed0587e09602d06b6f7aaad",
+      "bytes": 5433,
+      "pack": "White-House-Wayfinding-v002-REVIEW.zip"
+    },
+    "assets/textures/wayfinding-panels/grand-hall-none-classic.png": {
+      "sha256": "e6669111e46081ab3be253a4114bebf81bcf169da593ef150f3bac81657c4767",
+      "bytes": 12433,
+      "pack": "White-House-Wayfinding-v002-REVIEW.zip"
+    },
+    "assets/textures/wayfinding-panels/main-bar-none-classic.png": {
+      "sha256": "d0efc879d785352382f1410c10e2ca5b09547e401f992166e1d9102a028ad1a2",
+      "bytes": 11650,
+      "pack": "White-House-Wayfinding-v002-REVIEW.zip"
+    },
+    "assets/textures/wayfinding-panels/poker-none-classic.png": {
+      "sha256": "99785d896b79386ac2d0be2e8bf4c7a1c0a3eb4086a3ff9981357e4678a7ffeb",
+      "bytes": 10604,
+      "pack": "White-House-Wayfinding-v002-REVIEW.zip"
+    },
+    "assets/textures/wayfinding-panels/roulette-none-classic.png": {
+      "sha256": "85311ad6154e5c68d23e8ac6a31f27b5facf3a46c8587774b4bd14bb289cc885",
+      "bytes": 10010,
+      "pack": "White-House-Wayfinding-v002-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-10b9786c394cd2503d86.png": {
+      "sha256": "a3848e7d1001fe9471886e1c5b1351bba89e869d86ee9e486a923f86a753dac0",
+      "bytes": 1435484,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-20b7dfd15fd78e5ea26e.png": {
+      "sha256": "2c4dfafa0214808787b886546e31aa6d349dbeeccc703e90e8a5365f3af37732",
+      "bytes": 78,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-216b9ff6d906251df41a.png": {
+      "sha256": "097d1ae5c40aec0b5e69fed16d5eefab89732594e39909ad4276c6fb38c5825f",
+      "bytes": 9668,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-25a5f8cfc6dfc657b23f.png": {
+      "sha256": "746efd0c7be8cfea1881cca21327d5f83cba9578bccf65f8ad5a070a80c96994",
+      "bytes": 1332561,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-331a7996a0e6e8560bbd.png": {
+      "sha256": "fbf29e754740e2eb837020d13c675fe4b8b38140cf67041c8840f799c0744bc1",
+      "bytes": 9591,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-33922f43628c1c6d239e.png": {
+      "sha256": "65685608237d7db7d6240c19ac92ebd2be5ffe41e3a16e9362bdc7d362595716",
+      "bytes": 78,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-3468ee2b52396583341b.png": {
+      "sha256": "c7590726988fffade25950a2d1f5ef0e545d2ef22223fd5a831a9a0ead0dffe7",
+      "bytes": 1320957,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-3e15f7ef152f82448247.png": {
+      "sha256": "2ace9c1836abd721341ec90156af86117ae1c9d9f878635531ac65ea342bf468",
+      "bytes": 78,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-42c2af9ee07a369f1e72.png": {
+      "sha256": "3f97301e2d3df0a55fd235e1b3a27a0f4d12da4595983ca99ce322aaeb22834d",
+      "bytes": 1330095,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-4652619cfabf8117d191.png": {
+      "sha256": "ee1f3e15d5eb97bc0390bd7fda9a5bb70972e9c6bc3e40630b0e42acda7e76d8",
+      "bytes": 10934,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-52e62bc1d85458306c57.png": {
+      "sha256": "603a2f511e01d3a48d494b760c7ec7e77673fb0dbfd4a8134d8de81ab2382669",
+      "bytes": 14297,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-592cf6bb7d36d635149d.png": {
+      "sha256": "9439aa33c5070c4e167c5f1421c170b80d4dae564faab19c127dba920e7f6dbe",
+      "bytes": 1378637,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-6b710959c2d9d801a926.png": {
+      "sha256": "67483ac2f2faf758e523e39eb06d6d5bca721deab688f844967e5a2a7457e6e6",
+      "bytes": 11593,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-7e3878badacae81e2c94.png": {
+      "sha256": "28e92be5c8f26c9ca17adbf1ed52263c7ca93bb3678706233133813bb47a1248",
+      "bytes": 8720,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-7e8d76c0da0d10715bbc.png": {
+      "sha256": "43415ad550e205231592f48cbe75c66966d75b9a144ce1e80756a4347f55d1e7",
+      "bytes": 10603,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-81b3e6f28292118228b6.png": {
+      "sha256": "9a2727fff41a124e6a7d22e8897eb6c10cbb81886c9ab1eaf9fd2a7b38b1edbc",
+      "bytes": 1320159,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-85888d28080134926e11.png": {
+      "sha256": "5f04166e27ce8c8f935ed81ace0cbea9f4ef6e80468c017ae86b9ff2a0205db7",
+      "bytes": 9787,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-8d7b8d9235385d299f88.png": {
+      "sha256": "0f6ee9f001761f93aa323c6a897e6d1e25314304ef616c041e3f6ffaff320510",
+      "bytes": 1325529,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-9705461a30a71b2f5b82.png": {
+      "sha256": "fa80327cc5da0b45a75bb99a1f7d5b8060e98dacf667043f47a819e8e264fec7",
+      "bytes": 78,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-9db5f27c99a53f2167bf.png": {
+      "sha256": "7029a21284f4fabb68076b6555a28ec0e5f2ed395d255885e94d8333477b2cc6",
+      "bytes": 78,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-b9ebf483052e4ceac26a.png": {
+      "sha256": "1a8900c617652a645e9d72292415d895977f65598933eb28bbe512438252e372",
+      "bytes": 1359182,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-c229ff4794a5db7947fc.png": {
+      "sha256": "fcfe844985b72229327ae37f704ab004f01b81b81740d55fc60278514be5c463",
+      "bytes": 10938,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-c67b1245ed4f3f3c2ea3.png": {
+      "sha256": "91578d4d161669fa903c5e00f068ac304e6a922ec3027b9054c01a4d05ebcca0",
+      "bytes": 1355618,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-c7ec2c78bad455c5c816.png": {
+      "sha256": "89eee591ddf4f7df294bf56be4c39c056f40770dbee09ba8cb1f2453795b9129",
+      "bytes": 222846,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-d5cd496fd360458919b7.png": {
+      "sha256": "1cd111b231ba0994ea125ff3a0e73a9e5898a08d68e32c96896dbb18e37c8296",
+      "bytes": 1344623,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-advertisement-v005-e2e080f212f54fa68a26.png": {
+      "sha256": "8821ab989b592bbb2e7a05f0455fefbfc9bf03192584d96019a3252db7ee01d7",
+      "bytes": 8950,
+      "pack": "White-House-Product-Ads-v005-REVIEW.zip"
+    },
+    "assets/textures/wh-wall-art-v001-05d7f4c9558d5e46c752.png": {
+      "sha256": "fbdfa3341b5b94fee914ce7e0bc5ebdf62477f350a0270878f38f4072e91af48",
+      "bytes": 1136894,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/textures/wh-wall-art-v001-0678d1ccb37ba4549343.png": {
+      "sha256": "c434177353f90e1af43a3ceec343ca15d87bd02071e962de65b9821f34d2b2d2",
+      "bytes": 1136848,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/textures/wh-wall-art-v001-11f503d16f5431bccd4d.png": {
+      "sha256": "f27d1e648d0103000cfa032d6baa8516b589960726651d5274c30a74be3c6f21",
+      "bytes": 8895,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/textures/wh-wall-art-v001-20b7dfd15fd78e5ea26e.png": {
+      "sha256": "2c4dfafa0214808787b886546e31aa6d349dbeeccc703e90e8a5365f3af37732",
+      "bytes": 78,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/textures/wh-wall-art-v001-33922f43628c1c6d239e.png": {
+      "sha256": "65685608237d7db7d6240c19ac92ebd2be5ffe41e3a16e9362bdc7d362595716",
+      "bytes": 78,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/textures/wh-wall-art-v001-3e15f7ef152f82448247.png": {
+      "sha256": "2ace9c1836abd721341ec90156af86117ae1c9d9f878635531ac65ea342bf468",
+      "bytes": 78,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/textures/wh-wall-art-v001-45458c034979ee24b45c.png": {
+      "sha256": "2b2797d56358e30879a15d9f53164d2cbfcc12d50e72fae9e579a0fe99c9cd67",
+      "bytes": 1235728,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/textures/wh-wall-art-v001-470547c45d649dd4461c.png": {
+      "sha256": "41da4827e46700af3f5f3aebc28efd1093cc5e4211ace3b43bd849ed352e0522",
+      "bytes": 11054,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/textures/wh-wall-art-v001-51cb822cf927a05474f1.png": {
+      "sha256": "b77872ce9f85d50c263d6b36e01a4c6d0ef7c4d0c8c47e5c09912e30854af6f1",
+      "bytes": 78,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/textures/wh-wall-art-v001-53aa66293bc79cb74cad.png": {
+      "sha256": "5d1c9f7ce0e18b33153bab53f9f4cea902a09dae04b08d1cb7f280c814fd7d88",
+      "bytes": 12359,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/textures/wh-wall-art-v001-61b4b20ffede6875e740.png": {
+      "sha256": "332218253680e211cf060d9dedfb2b263801dd25657abc902d3d5f90d6cb5e12",
+      "bytes": 78,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/textures/wh-wall-art-v001-9705461a30a71b2f5b82.png": {
+      "sha256": "fa80327cc5da0b45a75bb99a1f7d5b8060e98dacf667043f47a819e8e264fec7",
+      "bytes": 78,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/textures/wh-wall-art-v001-9db5f27c99a53f2167bf.png": {
+      "sha256": "7029a21284f4fabb68076b6555a28ec0e5f2ed395d255885e94d8333477b2cc6",
+      "bytes": 78,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/textures/wh-wall-art-v001-a8e7c6b57c2b102ff777.png": {
+      "sha256": "95487dff3b595a4850566f474c81afabc9106ccd25f8d1ae860a4c902cd75d06",
+      "bytes": 1098322,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/textures/wh-wall-art-v001-b23eba6b56328d6a1f3d.png": {
+      "sha256": "1eec8380ca2adb76ac6757724321d54b05a5d459fda9494a2e2b71902e568a12",
+      "bytes": 10520,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/textures/wh-wall-art-v001-bbbb8e6b0a92aef24ce6.png": {
+      "sha256": "4175f56976f1d764d96f71408f71b2ccf6fe7c010cec31f12fc333ea6f5665c3",
+      "bytes": 9694,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/textures/wh-wall-art-v001-c7ec2c78bad455c5c816.png": {
+      "sha256": "89eee591ddf4f7df294bf56be4c39c056f40770dbee09ba8cb1f2453795b9129",
+      "bytes": 222846,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/textures/wh-wall-art-v001-c83edee72fb77b27d02e.png": {
+      "sha256": "8c4b1aadb20207cc05ff61132b6ee613e28d69c339abea59f599679421cc5e4c",
+      "bytes": 11688,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/textures/wh-wall-art-v001-c8d23d8225c2c2d9ecf2.png": {
+      "sha256": "5af401c0e95a49ffc1d2169085a1d8e3e6c346e7c019e61b84b2d2a16e0c013a",
+      "bytes": 946959,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/textures/wh-wall-art-v001-efacbb93463bb8921080.png": {
+      "sha256": "5339df7e4cf3c7f5ecdd563ce3249879c57ff2d0e20500cf78ffbd2aa790c529",
+      "bytes": 982214,
+      "pack": "White-House-Wall-Art-v001-REVIEW.zip"
+    },
+    "assets/textures/wh-wayfinding-v002-2ac9d6b537f41369fd62.png": {
+      "sha256": "808396df1f8536ed6493bfb1ba674f3e46d219b69ba76d42413f037929d91661",
+      "bytes": 78,
+      "pack": "White-House-Wayfinding-v002-REVIEW.zip"
+    },
+    "assets/textures/wh-wayfinding-v002-401fe151393de273e855.png": {
+      "sha256": "8f4af45a6e263b400090808aff6b916ddbb3cb089e3be68807273d1062bc068d",
+      "bytes": 222845,
+      "pack": "White-House-Wayfinding-v002-REVIEW.zip"
+    },
+    "assets/textures/wh-wayfinding-v002-a2dcd426fd7d971c63c1.png": {
+      "sha256": "ec79559b27086cd607a4d6f3a01b166fa72d8c5e4e81af71b1984621da4de6c1",
+      "bytes": 78,
+      "pack": "White-House-Wayfinding-v002-REVIEW.zip"
+    },
+    "assets/textures/wh-wayfinding-v002-c8114014c28894b04158.png": {
+      "sha256": "ee3b789ed49b736a20b35029a3a8e27a835ae13c542b417bb49ca6537c085621",
+      "bytes": 78,
+      "pack": "White-House-Wayfinding-v002-REVIEW.zip"
+    },
+    "assets/textures/wh-wayfinding-v002-ddcc80528a3bf82ea8f4.png": {
+      "sha256": "20631b28e5bde5bd699dc86d73ad4c4a7c385cc21d4488e1415f791a11acf1b6",
+      "bytes": 78,
+      "pack": "White-House-Wayfinding-v002-REVIEW.zip"
+    }
+  }
+}

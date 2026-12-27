@@ -108,6 +108,18 @@ int main() {
             push(*r,hostPet);
             check(r->takePet().value_or(CatFrame{}).petter==0 && !r->takePet(),"host event not delivered once");
         }
+        CatReplica outside;
+        outside.receive(baseline,false);
+        outside.receive(guestPet,false);
+        check(outside.ready && !outside.takePet(),"outdoor pose update without animating");
+        outside.receive(guestPet,true);
+        check(!outside.takePet(),"re-entry does not play off-scene pet");
+        outside.receive(hostPet,true);
+        outside.clearPetPresentation();
+        outside.receive(hostPet,true);
+        check(!outside.takePet(),"pending event cleared on scene change");
+        outside.receive(catFrame(host,0,2),true);
+        check(outside.takePet().has_value(),"new interior pet still animates");
         std::cout<<"Cat pet PASS: all AI states, unchanged hops, moving actor/cat, focus/edge, authority, two replicas, wrap, late join.\n";
     } catch(const std::exception& e) { std::cerr<<e.what()<<'\n'; return 1; }
 }

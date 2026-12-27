@@ -1,5 +1,7 @@
 #pragma once
 #include "Blackjack.h"
+#include "BlackjackSoloClock.h"
+#include "BlackjackHud.h"
 #include "NeutralHud.h"
 
 namespace Poker3D {
@@ -10,6 +12,7 @@ public:
     bool seated=false;
     int seat=1, wager=10;
     Round round;
+    BlackjackSoloClock clock;
     template<class Key>
     void poll(Key key) {
         constexpr int codes[]{GLFW_KEY_UP,GLFW_KEY_DOWN,GLFW_KEY_N,GLFW_KEY_H,GLFW_KEY_S,GLFW_KEY_D,GLFW_KEY_P};
@@ -18,14 +21,18 @@ public:
             rising_[i]=down&&!held_[i];held_[i]=down;
         }
     }
-    bool act(int& chips,const Round::Deck* testDeck=nullptr) {
+    bool act(int& chips,std::int64_t now) {
         const auto edge=[&](Input k){return rising_[static_cast<unsigned>(k)];};
         if(round.phase()!=Round::Phase::Playing) {
+            if(clock.pending()) return false;
             const int cap=std::min(chips,Round::maxBet)/2*2;
             if(cap>=Round::minBet) wager=std::clamp(wager,Round::minBet,cap);
             if(edge(Input::Raise) && wager+2<=cap) wager+=2;
             else if(edge(Input::Lower) && wager>Round::minBet) wager-=2;
-            else if(edge(Input::Deal)) return round.start(wager,chips,testDeck?*testDeck:Round::shuffled(std::random_device{}()));
+            else if(edge(Input::Deal) && clock.accept(now,wager,chips,round)) {
+                if(round.phase()==Round::Phase::Result) round=Round{};
+                return true;
+            }
         } else {
             const bool actions[]{edge(Input::Hit),edge(Input::Stand),edge(Input::Double),edge(Input::Split)};
             constexpr Round::Move moves[]{Round::Move::Hit,Round::Move::Stand,Round::Move::Double,Round::Move::Split};
@@ -33,54 +40,62 @@ public:
         }
         return false;
     }
-    void hud(NeutralHud& h,bool prompt,int chips,bool engaged=false) const {
-        constexpr auto top=HudAnchor::TopLeft;
-        constexpr auto bottom=HudAnchor::BottomLeft;
+    void hud(NeutralHud& h,bool prompt,int chips,bool engaged=false,std::int64_t now=0) const {
         h.set("blackjack.prompt",prompt?"E: Blackjack":"",HudAnchor::Center,0.f,55.f);
-        for(int i=0;i<7;++i) if(!seated)h.remove("blackjack."+std::to_string(i));
-        if(!seated)return;
-        h.set("blackjack.0","Blackjack",top,24.f,84.f,NeutralHud::Tone::Emphasis);
-        std::string dealer="Dealer";
-        for(int i=0;i<round.dealerCardCount();++i) dealer+=" "+label(round.dealerCard(i));
-        if(round.phase()==Round::Phase::Playing) dealer+=" ?";
-        else if(round.phase()==Round::Phase::Result) dealer+=" / "+std::to_string(round.dealerTotal());
-        h.set("blackjack.1",round.dealerCardCount()?dealer:"",top,24.f,122.f);
-        for(int i=0;i<2;++i) {
-            std::string line;
-            if(i<round.handCount()) {
-                const auto& hand=round.hand(i);
-                line="Hand "+std::to_string(i+1);
-                for(int c=0;c<hand.size;++c) line+=" "+label(hand.cards[c]);
-                line+=" / "+std::to_string(hand.score().value);
-                if(round.phase()==Round::Phase::Result) {
-                    constexpr const char* names[]{""," LOST"," PUSH"," WON"," BLACKJACK"};
-                    line+=names[static_cast<unsigned>(hand.outcome)];
-                }
-            }
-            h.set("blackjack."+std::to_string(2+i),line,top,24.f,160.f+38.f*i,
-                round.phase()==Round::Phase::Playing && i==round.active()?NeutralHud::Tone::Emphasis:NeutralHud::Tone::Normal);
+#ifdef POKER3D_SCREEN_HUD
+        namespace Hud=BlackjackHud;
+        using Tone=NeutralHud::Tone;
+        if(!seated) {h.remove("blackjack.status");h.remove("blackjack.controls");return;}
+        const bool playing=round.phase()==Round::Phase::Playing;
+        const bool result=round.phase()==Round::Phase::Result;
+        std::vector<NeutralHud::PanelItem> status,controls;
+        std::int64_t stake=0,returned=0;
+        for(int i=0;i<round.handCount();++i){stake+=round.hand(i).stake;returned+=round.hand(i).returned;}
+        status.push_back(Hud::line(result?Hud::settlement(stake,returned):playing?
+            (round.handCount()>1?"Your turn | Hand "+std::to_string(round.active()+1):"Your turn"):clock.pending()?"Bet "+std::to_string(clock.pending())+
+            " accepted | Deal in "+std::to_string(clock.seconds(now))+"s":
+            clock.open()?"Bets close in "+std::to_string(clock.seconds(now))+"s":"Set your stake",
+            {},Tone::Emphasis,1.25f));
+        if(round.dealerCardCount()) {
+            const auto up=Hud::cardLabel(round.dealerCard(0));
+            const std::string dealer=result?"Dealer "+std::to_string(round.dealerTotal())+
+                (round.dealerTotal()>21?" | Bust":""):"Dealer "+up+" + ?";
+            status.push_back(Hud::line(dealer));
         }
-        if(round.phase()==Round::Phase::Playing) {
-            std::string legal="H: Hit  S: Stand";
-            if(round.legal(Round::Move::Double,chips)) legal+="  D: Double";
-            if(round.legal(Round::Move::Split,chips)) legal+="  P: Split";
-            h.set("blackjack.4",engaged?legal:"Your turn | B: Play",bottom,24.f,-170.f);
-            h.remove("blackjack.5");
-        } else {
-            h.set("blackjack.4",!engaged?"":chips>=Round::minBet?"N: Deal  Bet "+std::to_string(wager)+"  Up/Down":"Not enough Chips",
-                  bottom,24.f,-170.f);
-            h.set("blackjack.5",round.phase()==Round::Phase::Result?
-                  (round.net()==0?"Round even":(round.net()>0?"Won ":"Lost ")+std::to_string(std::abs(round.net()))+" Chips"):"",
-                  bottom,24.f,-208.f,NeutralHud::Tone::Emphasis);
+        for(int i=0;i<round.handCount();++i) {
+            const auto& hand=round.hand(i);
+            const auto score=hand.score();
+            auto row=(round.handCount()>1?"Hand "+std::to_string(i+1):"You")+" "+std::to_string(score.value);
+            if(score.soft && !result) row+=" soft";
+            const auto out=Hud::outcome(hand.stake,hand.returned,score.value,result);
+            if(!out.empty()) row+=" | "+out;
+            row+=" | Bet "+std::to_string(hand.stake);
+            status.push_back(Hud::line(row,{},playing && i==round.active()?Tone::Emphasis:Tone::Normal));
         }
-        h.remove("blackjack.6");
+        { // Gameplay controls are available in either camera view.
+            if(playing) {
+                constexpr std::array moves{Round::Move::Hit,Round::Move::Stand,Round::Move::Double,Round::Move::Split};
+                unsigned legal=0;
+                for(unsigned i=0;i<moves.size();++i)if(round.legal(moves[i],chips))legal|=1u<<i;
+                Hud::actions(controls,legal);
+            } else if(clock.pending()) {
+                controls.push_back(Hud::line("Waiting for deal",{},Tone::Muted));
+            } else if(chips>=Round::minBet) {
+                const int cap=std::min(chips,Round::maxBet)/2*2;
+                const int amount=std::clamp(wager,Round::minBet,cap);
+                controls.push_back(Hud::line("Deal | Bet "+std::to_string(amount),"N",Tone::Emphasis));
+                if(cap>Round::minBet)
+                    controls.push_back(Hud::line("Change stake","Up/Dn",Tone::Muted));
+            } else controls.push_back(Hud::line("Not enough chips"));
+        }
+        Hud::seatControls(controls,engaged);
+        h.setPanel("blackjack.status",Hud::status(std::move(status)));
+        h.setPanel("blackjack.controls",Hud::controls(std::move(controls)));
+#else
+        (void)chips;(void)engaged;(void)now;
+#endif
     }
 private:
     std::array<bool,static_cast<unsigned>(Input::Count)> rising_{},held_{};
-    static std::string label(Card c) {
-        constexpr const char* ranks[]{"?","?","2","3","4","5","6","7","8","9","10","J","Q","K","A"};
-        constexpr char suits[]{'C','D','H','S'};
-        return std::string(ranks[c.rank])+suits[c.suit];
-    }
 };
 }

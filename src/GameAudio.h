@@ -87,6 +87,7 @@ struct CueRequest {
     unsigned index{};
     float gain{1.f},rightGain{1.f};
     std::chrono::steady_clock::time_point queued{};
+    bool honorMonoGain{};
 };
 class CueQueue {
     static constexpr unsigned count=64;
@@ -114,10 +115,34 @@ public:
 inline constexpr unsigned outputRate=24000;
 inline constexpr auto names=std::to_array<std::string_view>({
     "check","bet","raise","call","fold","deal","win","booth-open","booth-ok","booth-denied",
-    "step-1","step-2","sit","stand","land","turn","duck-squeak","pistol-pop"});
+    "step-1","step-2","sit","stand","land","turn","duck-squeak","pistol-pop","confetti-pop","large-ball-thump","hammer-bonk","chicken-squawk","cushion-pfft","chip-contact-recorded-01","chip-contact-recorded-02"});
 inline constexpr unsigned firstMotion=10, turnIndex=15;
 inline constexpr unsigned firstMotionVoice=3, turnVoice=7;
 inline constexpr unsigned firstItemVoice=8, voiceCount=10, duckIndex=16;
+inline constexpr unsigned chipFeltCue=1,chipCeramicCue=2;
+static_assert(names[chipFeltCue]=="bet" && names[chipCeramicCue]=="raise");
+inline constexpr auto firstRecordedContact=static_cast<unsigned>(names.size()-2u);
+static_assert(names[firstRecordedContact-1]=="cushion-pfft");
+inline constexpr bool isItemCue(unsigned i) noexcept {return i>=duckIndex && i<firstRecordedContact;}
+inline constexpr unsigned chipContactRequest(bool ceramic,unsigned serial) noexcept {
+    return ceramic?firstRecordedContact+(serial&1u):chipFeltCue;
+}
+inline unsigned resolvedChipContact(unsigned requested,const std::array<Clip,names.size()>& clips) noexcept {
+    if(requested<firstRecordedContact)return requested;
+    const auto valid=[&](unsigned i){return clips[i].rate==outputRate && !clips[i].pcm.empty();};
+    const auto other=firstRecordedContact+((requested-firstRecordedContact)^1u);
+    return valid(requested)?requested:valid(other)?other:chipCeramicCue;
+}
+inline std::size_t chipContactCapacity(const std::array<Clip,names.size()>& clips) noexcept {
+    return std::max({clips[chipFeltCue].pcm.size(),clips[chipCeramicCue].pcm.size(),
+        clips[firstRecordedContact].pcm.size(),clips[firstRecordedContact+1].pcm.size()});
+}
+inline bool copyAttenuatedMono(const Clip& clip,std::vector<std::int16_t>& out,float gain) noexcept {
+    if(out.size()<clip.pcm.size())return false;
+    std::transform(clip.pcm.begin(),clip.pcm.end(),out.begin(),
+        [gain](std::int16_t sample){return static_cast<std::int16_t>(sample*gain);});
+    return true;
+}
 inline Clip makeTurnClip() {
     Clip clip{outputRate,std::vector<std::int16_t>(outputRate*16/100)};
     constexpr double pi=3.141592653589793;
@@ -130,6 +155,60 @@ inline Clip makeTurnClip() {
             return env*env*(std::sin(2*pi*freq*(t-start))+.09*std::sin(4*pi*freq*(t-start)));
         };
         clip.pcm[i]=static_cast<std::int16_t>(2900*(voice(0,523.25,.092)+voice(.055,659.25,.104)));
+    }
+    return clip;
+}
+
+inline Clip makeConfettiPop() {
+    Clip clip{outputRate,std::vector<std::int16_t>(outputRate*8/100)};
+    std::uint32_t noise=0x423198abu;
+    double previous=0.0;
+    for(std::size_t i=0;i<clip.pcm.size();++i) {
+        noise=noise*1664525u+1013904223u;
+        const double raw=double(noise>>16)*(2.0/65535.0)-1.0;
+        const double t=double(i)/outputRate;
+        const double rustle=(raw-previous)*std::exp(-80.0*t);
+        const double body=std::sin(3500.0*t-9000.0*t*t)*std::exp(-125.0*t);
+        previous=raw;
+        const double env=std::min(1.0,t*1600.0);
+        clip.pcm[i]=static_cast<std::int16_t>(env*(2400.0*rustle+1750.0*body));
+    }
+    return clip;
+}
+
+inline Clip makeCushionPfft() {
+    Clip clip{outputRate,std::vector<std::int16_t>(outputRate*23/100)};
+    std::uint32_t noise=0x871563ab;
+    double filtered=0;
+    for(std::size_t i=0;i<clip.pcm.size();++i) {
+        const double t=double(i)/outputRate;
+        noise=noise*1664525u+1013904223u;
+        filtered=.86*filtered+.14*(double(noise>>16)/32768.0-1.0);
+        const double amp=std::min(1.0,t*235.0)*std::exp(-20.0*t);
+        clip.pcm[i]=static_cast<std::int16_t>(amp*(3500.0*filtered+820.0*std::sin(680.0*t-1100.0*t*t)));
+    }
+    return clip;
+}
+inline Clip makeBallThump() {
+    Clip clip{outputRate,std::vector<std::int16_t>(outputRate*12/100)};
+    for(std::size_t i=0;i<clip.pcm.size();++i) {
+        const double t=double(i)/outputRate;
+        const double sound=std::sin(449.0*t-390.0*t*t)+.23*std::sin(941.0*t);
+        clip.pcm[i]=static_cast<std::int16_t>(4300.0*sound*std::min(1.0,t*510.0)*std::exp(-49.0*t));
+    }
+    return clip;
+}
+
+inline Clip makeNoveltyVoice(bool hammer) {
+    Clip clip{outputRate,std::vector<std::int16_t>(outputRate*(hammer?11:25)/100)};
+    constexpr double tau=6.283185307;
+    for(std::size_t i=0;i<clip.pcm.size();++i) {
+        const double t=double(i)/outputRate;
+        const double length=hammer?.11:.25;
+        const double envelope=std::min(1.0,t*175.)*std::max(0.0,1.-t/length);
+        const double phase=tau*(hammer?795.0*t-2400.0*t*t:365.0*t+1250.0*t*t-5300.0*t*t*t);
+        const double shake=hammer?.55:.76+.24*std::sin(tau*32.0*t);
+        clip.pcm[i]=static_cast<std::int16_t>(3100.*envelope*shake*(std::sin(phase)+.3*std::sin(2.0*phase)+.15*std::sin(3.0*phase)));
     }
     return clip;
 }
@@ -169,9 +248,7 @@ class Player {
             }
             samples=v.adjusted.data();
         } else if(gain<1.f) {
-            if(v.adjusted.size()<clip.pcm.size()) return;
-            std::transform(clip.pcm.begin(),clip.pcm.end(),v.adjusted.begin(),
-                [gain](std::int16_t sample){return static_cast<std::int16_t>(sample*gain);});
+            if(!copyAttenuatedMono(clip,v.adjusted,gain)) return;
             samples=v.adjusted.data();
         }
         v.header.lpData=reinterpret_cast<LPSTR>(samples);
@@ -187,10 +264,19 @@ class Player {
             for(unsigned i=0;i<names.size();++i)
                 if(i!=turnIndex) clips[i]=readMonoWav(names[i]);
             clips[turnIndex]=makeTurnClip();
+            clips[firstRecordedContact-5]=makeConfettiPop();
+            clips[firstRecordedContact-4]=makeBallThump();
+            clips[firstRecordedContact-3]=makeNoveltyVoice(true);
+            clips[firstRecordedContact-2]=makeNoveltyVoice(false);
+            clips[firstRecordedContact-1]=makeCushionPfft();
+            // Physical chip contacts reuse the table mono lane, but
+            // unlike the action cues they request distance/impact attenuation.
+            const auto tableCapacity=chipContactCapacity(clips);
+            for(unsigned i=0;i<firstMotionVoice;++i) voices[i].adjusted.resize(tableCapacity);
             const auto stepCapacity=std::max(clips[firstMotion].pcm.size(),clips[firstMotion+1].pcm.size());
             for(unsigned i=firstMotionVoice;i<turnVoice;++i) voices[i].adjusted.resize(stepCapacity);
             std::size_t itemCapacity=0;
-            for(unsigned i=duckIndex;i<clips.size();++i) itemCapacity=std::max(itemCapacity,clips[i].pcm.size());
+            for(unsigned i=duckIndex;i<firstRecordedContact;++i) itemCapacity=std::max(itemCapacity,clips[i].pcm.size());
             for(unsigned i=firstItemVoice;i<voiceCount;++i)
                 voices[i].adjusted.resize(itemCapacity*2u);
         } catch (...) { return; }
@@ -204,16 +290,16 @@ class Player {
             CueRequest r;
             if(!queue_.pop(r)){std::this_thread::sleep_for(milliseconds(3));continue;}
             if(steady_clock::now()-r.queued>milliseconds(300)) continue;
-            auto& clip=clips[r.index];
+            auto& clip=clips[resolvedChipContact(r.index,clips)];
             if(clip.pcm.empty() || clip.rate!=outputRate) continue;
             const bool movement=r.index>=firstMotion && r.index<turnIndex;
-            const bool spatial=r.index>=duckIndex;
+            const bool spatial=isItemCue(r.index);
             const unsigned first=spatial ? firstItemVoice : r.index==turnIndex ? turnVoice : movement ? firstMotionVoice : 0u;
             const unsigned end=spatial ? voiceCount : r.index==turnIndex ? turnVoice+1 : movement ? turnVoice : firstMotionVoice;
             for(unsigned i=first;i<end;++i){
                 if(!reclaim(voices[i])) continue;
                 const bool footsteps=r.index==firstMotion || r.index==firstMotion+1;
-                submit(voices[i],clip,spatial || footsteps ? r.gain : 1.f,r.rightGain,spatial);
+                submit(voices[i],clip,spatial || footsteps || r.honorMonoGain ? r.gain : 1.f,r.rightGain,spatial);
                 break;
             }
         }
@@ -230,12 +316,12 @@ public:
         muteTurn_=GetEnvironmentVariableA("POKER3D_MUTE_TURN_CUE",mute,2)==1 && mute[0]=='1';
         thread_=std::jthread([this](std::stop_token stop){run(stop);});
     }
-    void enqueue(std::string_view name,float gain,float rightGain=1.f) noexcept {
+    void enqueue(std::string_view name,float gain,float rightGain=1.f,bool honorMonoGain=false) noexcept {
         if(name.empty() || !thread_.joinable() || !std::isfinite(gain) || !std::isfinite(rightGain) ||
            (gain<=0.f && rightGain<=0.f)) return;
         for(unsigned i=0;i<names.size();++i) if(names[i]==name){
-            if((i!=turnIndex || !muteTurn_) && (i>=duckIndex || gain>0.f))
-                static_cast<void>(queue_.push({i,std::clamp(gain,0.f,1.f),std::clamp(rightGain,0.f,1.f),std::chrono::steady_clock::now()}));
+            if((i!=turnIndex || !muteTurn_) && (isItemCue(i) || gain>0.f))
+                static_cast<void>(queue_.push({i,std::clamp(gain,0.f,1.f),std::clamp(rightGain,0.f,1.f),std::chrono::steady_clock::now(),honorMonoGain}));
             return;
         }
     }
@@ -257,6 +343,15 @@ inline void playItemEffect(std::string_view name,ItemAudio::StereoGains gains) n
     if(gains.left>0.f || gains.right>0.f) AudioDetail::player().enqueue(name,gains.left,gains.right);
 #else
     static_cast<void>(name); static_cast<void>(gains);
+#endif
+}
+inline void playChipContact(bool ceramic,float gain) noexcept {
+#ifdef _WIN32
+    static std::atomic<unsigned> nextRecorded{};
+    const auto serial=ceramic && gain>0.f?nextRecorded.fetch_add(1,std::memory_order_relaxed):0u;
+    AudioDetail::player().enqueue(AudioDetail::names[AudioDetail::chipContactRequest(ceramic,serial)],gain,1.f,true);
+#else
+    static_cast<void>(ceramic);static_cast<void>(gain);
 #endif
 }
 inline void playEffect(std::string_view name, bool movement=false,float stepGain=1.f) noexcept {

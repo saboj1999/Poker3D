@@ -1,8 +1,11 @@
 #pragma once
 #include <glm/glm.hpp>
 #include "GrandStations.h"
+#include "ReserveCashier.h"
+#include "JukeboxStations.h"
 #include "PlayerColliderDebug.h"
 #include "ChairCollisions.h"
+#include "CrapsPreview.h"
 #include <cmath>
 #include <algorithm>
 #include <optional>
@@ -18,6 +21,8 @@ struct WalkController {
     std::optional<glm::vec3> (*roomSupport)(glm::vec3 eye, glm::vec3 candidate)=nullptr;
     std::span<const ChairCollisions::Box> chairs{};
     bool grandStations=false;
+    bool serviceFixtures=true;
+    bool crapsPreview=false;
 
     bool usable(glm::vec3 p) const {
         constexpr float radius = PlayerColliderDebug::controllerRadius;
@@ -29,8 +34,15 @@ struct WalkController {
 
     bool clearGroundProps(glm::vec3 p) const {
         constexpr float radius = .20f;
-        for (const auto& prop : GrandStations::layout(grandStations)) if (prop.blocksWalk(p,radius)) return false;
-        if(ChairCollisions::blocks(chairs,p)) return false;
+        if(serviceFixtures) {
+        const auto booths=GrandStations::layout(grandStations);
+        for(unsigned i=0;i<booths.size();++i)
+            if(i%3!=GrandStations::Jukebox && (!grandStations || i%3!=GrandStations::Cashier) &&
+               booths[i].blocksWalk(p,radius)) return false;
+        if(grandStations && GroundCashier::blocksWalk(p,radius)) return false;
+        if(!clearJukeboxes(p)) return false;
+        }
+        if(ChairCollisions::blocks(chairs,p) || (p.y<1.50f && CrapsPreview::blocksFeet(crapsPreview,{p.x,0.f,p.z}))) return false;
         // Match the table's capsule silhouette. This is controller-only
         // clearance, not a general rigid body or chair collider.
         const auto clearOfTable=[&](glm::vec3 local) {
@@ -38,6 +50,13 @@ struct WalkController {
             return dx*dx+local.z*local.z >= (.58f+radius)*(.58f+radius);
         };
         return clearOfTable(p) && (!secondTable || clearOfTable(p-*secondTable));
+    }
+
+    bool clearJukeboxes(glm::vec3 p) const {
+        if(!serviceFixtures) return true;
+        for(const auto& source:JukeboxStations::layout(grandStations))
+            if(JukeboxStations::blocksWalk(source,p,.20f)) return false;
+        return true;
     }
 
     std::optional<glm::vec3> chairEgress(glm::vec3 anchor,glm::vec3 approach) const {
@@ -56,7 +75,9 @@ struct WalkController {
     bool supportedStep(glm::vec3 candidate) {
         if(roomSupport && !roomTravel) {
             const auto supported=roomSupport(eye,candidate);
-            if(!supported || (supported->y<=1.49f && !clearGroundProps(*supported))) return false;
+            if(!supported || !clearJukeboxes(*supported) ||
+               (grandStations && serviceFixtures && ReserveCashier::blocksWalk(*supported,PlayerColliderDebug::controllerRadius)) ||
+               (supported->y<=1.49f && !clearGroundProps(*supported))) return false;
             eye=*supported;
             return true;
         }

@@ -98,6 +98,7 @@ public:
         box(r,!enabled?Cell::Disabled:primary?Cell::Gold:hot?Cell::Hover:Cell::Button);
         label({r.x+10.f,r.y,r.w-20.f,r.h},text,!enabled?Tone::Muted:primary?Tone::Dark:Tone::Ivory,1.1f,Align::Center);
     }
+    void texture(Rect r,std::uint32_t id) {draw(id,r,{0.f,0.f,1.f,1.f});}
     void icon(Rect r,std::string_view sku) {
         const auto i=PrizeIconArt::cell(sku);
         if(i>=0 && prizes_!=INVALID_ID) draw(prizes_,r,PrizeIconArt::uv(i));

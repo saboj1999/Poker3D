@@ -1,5 +1,7 @@
 #pragma once
 #include "BaccaratRules.h"
+#include "CardTableLook.h"
+#include "BaccaratChipMotion.h"
 #include "CardMotionRenderer.h"
 #include "InteractionBounds.h"
 #include "InventoryControls.h"
@@ -21,13 +23,17 @@ class BaccaratGame {
     glm::vec3 origin_;
     Baccarat::Table table_;
     Baccarat::Shoe shoe_;
+    bool smoke_;
     int seat_=-1;
     int displaySeat_=0,amountAt_=0;
     static constexpr std::array<int,4> amounts_{20,40,100,200};
     bool pointerDown_=false,heldPrev_=false,heldNext_=false,heldClear_=false;
     std::array<bool,3> heldChoice_{};
     std::optional<unsigned> pending_;
-    std::vector<Obj> objects_;
+    Baccarat::ChipMotion chipMotion_;
+    std::array<std::array<std::optional<Obj>,2>,Baccarat::ChipMotion::slots> chipObjects_;
+    int onlineChipSeat_=-1;
+    std::uint64_t onlineChipRound_{};
     std::array<std::uint32_t,52> cards_{};
     std::array<std::uint32_t,2> chipMesh_{INVALID_ID,INVALID_ID};
     std::array<std::uint32_t,2> chipTexture_{INVALID_ID,INVALID_ID};
@@ -62,12 +68,12 @@ class BaccaratGame {
     static constexpr std::array<glm::vec3,4> facing_{{
         {-.74564f,0,.07341f},{-.35736f,0,.26038f},{.35736f,0,.26038f},{.74564f,0,.07341f}
     }};
-    static constexpr float hitRadius=.050f;
+    static constexpr float hitRadius=.058f;
     static constexpr std::array<Rect,3> betButtons_{{
-        {-366,295,236,55},{-118,295,236,55},{130,295,236,55}
+        {-366,347,236,48},{-118,347,236,48},{130,347,236,48}
     }};
-    static constexpr Rect less_{-366,360,92,50},more_{-90,360,92,50},clear_{130,360,236,50};
-    static constexpr Rect amount_{-261,360,158,50}, exit_{14,360,104,50};
+    static constexpr Rect less_{-366,407,92,46},more_{-90,407,92,46},clear_{130,407,236,46};
+    static constexpr Rect amount_{-261,407,158,46}, exit_{14,407,104,46};
 
     void resetPointer(GLFWwindow* w) {
         pending_.reset();pointerDown_=glfwGetMouseButton(w,GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS;
@@ -76,16 +82,6 @@ class BaccaratGame {
     void badge(Rect r,const std::string& s,bool selected=false) {
         controls_.box(r,selected?2:0);
         controls_.label(r,s,0,1.f,true); // light glyphs in both normal and accented boxes
-    }
-    void add(std::uint32_t mesh,std::uint32_t tex,glm::vec3 local,float yaw=0.f) {
-        if(mesh==INVALID_ID || tex==INVALID_ID) throw std::runtime_error("Baccarat tabletop asset unavailable");
-        auto item=engine_.addObject(mesh,tex);
-        item.setModelMatrix(glm::rotate(glm::translate(glm::mat4(1.f),origin_+local),yaw,glm::vec3(0,1,0)));
-        objects_.emplace_back(std::move(item));
-    }
-    void clearObjects() {
-        for(auto& o:objects_) o.destroy();
-        objects_.clear();
     }
     std::pair<std::uint32_t,std::uint32_t> faceMesh(unsigned code) {
         constexpr char atlas[]="poker3d-holdem-atlas.png";
@@ -99,17 +95,44 @@ class BaccaratGame {
         }
         return {cards_[n],cardTex_};
     }
-    void chip(glm::vec3 p) {
-        if(chipMesh_[0]==INVALID_ID) {
-            tableProps::Batches b;
-            tableProps::chip(b,{},0.f,"emerald");
-            unsigned i=0;
-            for(const auto& [name,batch]:b) {
-                chipMesh_.at(i)=engine_.addMesh(batch.vertices,batch.indices);
-                chipTexture_.at(i++)=engine_.addTexture(name);
+    void drawChips() {
+        for(unsigned slot=0;slot<chipObjects_.size();++slot) {
+            const auto frame=chipMotion_.sample(slot);
+            if(!frame.visible) {
+                for(auto& o:chipObjects_[slot]) if(o){o->destroy();o.reset();}
+                continue;
+            }
+            if(chipMesh_[0]==INVALID_ID) {
+                tableProps::Batches b;
+                tableProps::chip(b,{},0.f,"emerald");
+                unsigned i=0;
+                for(const auto& [name,batch]:b) {
+                    chipMesh_.at(i)=engine_.addMesh(batch.vertices,batch.indices);
+                    chipTexture_.at(i++)=engine_.addTexture(name);
+                }
+            }
+            const auto& p=frame.pose;
+            const auto place=glm::rotate(glm::translate(glm::mat4(1.f),origin_+glm::vec3(p.x,p.y,p.z)),
+                                         p.yaw,glm::vec3(0,1,0));
+            for(unsigned i=0;i<2;++i) {
+                auto& o=chipObjects_[slot][i];
+                if(!o) o.emplace(engine_.addObject(chipMesh_[i],chipTexture_[i]));
+                o->setModelMatrix(place);
             }
         }
-        for(unsigned i=0;i<2;++i) add(chipMesh_[i],chipTexture_[i],p);
+    }
+    void observeChips(CardMotion::Stamp stamp,bool settled,unsigned seat,
+                      const Baccarat::ChipMotion::Totals& stakes,const Baccarat::ChipMotion::Totals& returns) {
+        Baccarat::ChipMotion::Poses spots{},pocket{};
+        for(unsigned i=0;i<spots.size();++i) {
+            const auto p=bets_.at(seat)[i]+glm::vec3(0,.002f,0);
+            const auto towards=glm::mix(p,seats.at(seat),.29f);
+            spots[i]=cardMotion_.pose(p);
+            pocket[i]=cardMotion_.pose({towards.x,feltY+.025f,towards.z},.65f);
+        }
+        chipMotion_.observe(stamp,settled?Baccarat::WagerPhase::Settled:Baccarat::WagerPhase::Open,
+            stakes,returns,spots,pocket,{0.f,feltY+.025f,-.29f,.65f},
+            unsigned(table_.rules().chipStep),tableProps::chipT);
     }
     void refreshVisuals() {
         const auto stage=table_.stage();
@@ -117,14 +140,16 @@ class BaccaratGame {
         if(stakes==drawnStakes_ && drawnSeat_==displaySeat_ && stage==drawnStage_) return;
         if(drawnStage_==Stage::Result && stage!=Stage::Result) ++visualRound_;
         drawnStakes_=stakes;drawnSeat_=displaySeat_;drawnStage_=stage;
-        clearObjects();
-        if(stage==Stage::Betting) {
-            for(unsigned i=0;i<stakes.size();++i) {
-                const auto spot=bets_[displaySeat_][i];
-                const int count=std::min(8,stakes[i]/table_.rules().chipStep);
-                for(int j=0;j<count;++j) chip(spot+glm::vec3(0,.0005f+tableProps::chipT*j,0));
+        Baccarat::ChipMotion::Totals st{},back{};
+        for(unsigned i=0;i<st.size();++i){
+            st[i]=unsigned(stakes[i]);
+            if(stage==Stage::Result) {
+                Baccarat::Stakes individual{};
+                individual[i]=stakes[i];
+                back[i]=unsigned(Baccarat::credit(individual,table_.result().winner,table_.rules()));
             }
         }
+        observeChips({visualRound_,visualRevision_+1},stage==Stage::Result,displaySeat_,st,back);
         std::array<CardMotion::Target,6> cards{};
         if(stage==Stage::Result) {
             const auto& result=table_.result();
@@ -150,10 +175,11 @@ public:
     }};
     BaccaratGame(Caldera::Engine::Engine& e,NeutralHud& h,glm::vec3 origin,bool smoke=false)
         :engine_(e),hud_(h),controls_(e,"baccarat.ui."),origin_(origin),
-         shoe_(smoke?0xBACCAu:std::random_device{}()){cards_.fill(INVALID_ID);}
+         table_(Baccarat::Rules{.bettingMs=smoke?15000:5000}),
+         shoe_(smoke?0xBACCAu:std::random_device{}()),smoke_(smoke){cards_.fill(INVALID_ID);}
     // Only accepted, recipient-specific room projections reach this view.
     template<class State>
-    void observeOnlineCards(const State& state,bool resolved) {
+    void observeOnlineCards(const State& state,bool resolved,int chair) {
         std::array<CardMotion::Target,6> cards{};
         if(resolved) {
             for(unsigned side=0;side<2;++side) {
@@ -168,10 +194,27 @@ public:
         }
         cardMotion_.observe({state.round,state.revision},cards,{.63f,feltY+.001f,-.24f,0},
                             {-.63f,feltY+.001f,-.24f,0});
+        // Stake values are private; render only this player's accepted online wager.
+        // Keep its accepted chair even if they stand before the host settles it.
+        const bool hasStakes=std::any_of(state.ownStakes.begin(),state.ownStakes.end(),[](auto n){return n!=0;});
+        if(onlineChipRound_!=state.round){onlineChipSeat_=-1;onlineChipRound_=state.round;}
+        if(chair>=0 && chair<int(seats.size()) && (onlineChipSeat_<0 || !hasStakes))
+            onlineChipSeat_=chair;
+        // A first settled snapshot has no previous stakes to animate.
+        constexpr std::array<unsigned,3> wireFromNative{{0,2,1}};
+        Baccarat::ChipMotion::Totals st{},back{};
+        for(unsigned i=0;i<3;++i) {
+            st[i]=state.ownStakes[wireFromNative[i]];
+            back[i]=state.ownReturns[wireFromNative[i]];
+        }
+        if(onlineChipSeat_>=0) observeChips({state.round,state.revision},resolved,unsigned(onlineChipSeat_),st,back);
     }
-    void clearCards(){cardMotion_.clear();}
-    void tickCards(float dt){cardMotion_.tick(dt);drawCards();}
-    void shutdown() {clearObjects();cardMotion_.clear();}
+    void clearCards(){
+        cardMotion_.clear();chipMotion_.clear();
+        onlineChipSeat_=-1;onlineChipRound_=0;drawChips();
+    }
+    void tickCards(float dt){cardMotion_.tick(dt);chipMotion_.tick(dt);drawCards();drawChips();}
+    void shutdown() {clearCards();}
     const Baccarat::Table& table() const {return table_;}
     bool active() const {return seat_>=0;}
     glm::vec3 position() const { return origin_+seats.at(active()?seat_:displaySeat_); }
@@ -183,21 +226,26 @@ public:
     glm::vec3 viewEye() const {return origin_+glm::vec3(0,2.85f,.9f);}
     glm::vec3 viewAim() const {return origin_+glm::vec3(0,.795f,.10f);}
     int eligibleSeat(glm::vec3 eye,glm::vec3 look,glm::vec3 feet) const {
-        if(!rayBox(eye,look,origin_+glm::vec3(0,.78f,.20f),{1.4f,.20f,.80f},3.1f)) return -1;
-        int best=-1;float bestD=.95f*.95f;
-        if(std::abs(feet.y-origin_.y)>.30f) return best;
+        int best=-1;float bestD=1.25f*1.25f+.0001f;
         for(unsigned i=0;i<seats.size();++i){
-            const auto d=glm::vec2(feet.x-origin_.x-seats[i].x,feet.z-origin_.z-seats[i].z);
-            if(glm::dot(d,d)<bestD){bestD=glm::dot(d,d);best=int(i);}
+            const auto at=origin_+seats[i];
+            const auto d=glm::vec2(feet.x-at.x,feet.z-at.z);
+            const auto distance=glm::dot(d,d);
+            if(distance<bestD && CardTableLook::canApproach(eye,look,feet,at)){
+                bestD=distance;best=int(i);
+            }
         }
         return best;
     }
     void prompt(int seat) {
         hud_.set("baccarat.prompt",seat>=0?"E: Sit at baccarat":"",HudAnchor::Center,0,58.f);
     }
-    void enter(int seat,GLFWwindow* w) {
+    void enter(int seat,GLFWwindow* w,std::int64_t now) {
         seat_=seat;
-        if(table_.stage()==Stage::Waiting) displaySeat_=seat;
+        if(table_.stage()==Stage::Waiting) {
+            displaySeat_=seat;
+            if(!smoke_) table_.openEmpty(now);
+        }
         feedback_.clear();prompt(-1);resetPointer(w);
     }
     void suspendPanel(GLFWwindow* w) {
@@ -216,7 +264,7 @@ public:
         refreshVisuals();
     }
     template<class Wallet,class Camera>
-    bool panel(GLFWwindow* w,const Camera& cam,std::int64_t now,int balance,Wallet&& wallet,std::optional<unsigned> injectedClick={}) {
+    bool panel(GLFWwindow* w,const Camera& cam,std::int64_t now,int balance,Wallet&& wallet,std::optional<unsigned> injectedClick={},bool pointer=false,bool focused=false) {
         const HudViewport vp(w);
         if(!vp.hasPointer()) {pending_.reset();return false;}
         double mx=0,my=0;glfwGetCursorPos(w,&mx,&my);
@@ -238,8 +286,8 @@ public:
                 if(glm::distance(hit,bets_[displaySeat_][i])<=hitRadius) return i;
             return {};
         };
-        const auto hover=dst();
-        const bool down=glfwGetMouseButton(w,GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS;
+        const auto hover=pointer?dst():std::nullopt;
+        const bool down=pointer && glfwGetMouseButton(w,GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS;
         std::optional<unsigned> clicked;
         if(down && !pointerDown_) pending_=hover;
         else if(!down && pointerDown_ && pending_) {
@@ -258,18 +306,24 @@ public:
         if(clicked==6u) return true;
         if(keyPrev || clicked==3u) amountAt_=std::max(0,amountAt_-1);
         if(keyNext || clicked==4u) amountAt_=std::min(int(amounts_.size())-1,amountAt_+1);
+        const int beforeWager=table_.wagered();
         if(keyClear || clicked==5u)
             feedback_=table_.clear(now,wallet)?"Bets cleared":"No open bets to clear";
         for(unsigned i=0;i<3;++i) {
             if(edge(GLFW_KEY_1+i,heldChoice_[i]) || clicked==i) {
                 if(table_.stage()==Stage::Waiting) displaySeat_=seat_;
-                feedback_=table_.bet(static_cast<Choice>(i),amounts_[amountAt_],now,wallet)?"Bet placed":"Bet unavailable or not enough Chips";
+                const auto choice=static_cast<Choice>(i);
+                if(!table_.open()) feedback_="Bets closed";
+                else if(balance+beforeWager-table_.wagered()<amounts_[amountAt_]) feedback_="Not enough chips";
+                else if(table_.bet(choice,amounts_[amountAt_],now,wallet))
+                    feedback_=std::to_string(amounts_[amountAt_])+" chips on "+Baccarat::name(choice);
+                else feedback_="Bet unavailable";
             }
         }
         refreshVisuals();
         controls_.begin(vp);
         badge({-366,-419,232,48},"Baccarat",true);
-        badge({-118,-419,236,48},"Chips "+std::to_string(balance));
+        badge({-118,-419,236,48},"Chips "+std::to_string(balance+beforeWager-table_.wagered()));
         badge({130,-419,236,48},table_.stage()==Stage::Betting?"Bets close in "+std::to_string(table_.seconds(now))+"s":
              table_.stage()==Stage::Result?"Round result":"Place a bet");
         if(table_.stage()==Stage::Result){
@@ -278,14 +332,16 @@ public:
                 " | Player "+std::to_string(d.player.total())+" | Banker "+std::to_string(d.banker.total())+
                 " | "+(table_.paid()?"Returned "+std::to_string(table_.returned()):"Payout pending"),true);
         } else {
-            badge({-366,-355,732,45},"Player 1:1  |  Tie 8:1  |  Banker 1:1 less 5%");
-            if(!feedback_.empty()) badge({-366,-300,480,45},feedback_);
+            badge({-366,-355,732,45},table_.wagered()?"Total bet "+std::to_string(table_.wagered()):
+                "Player 1:1  |  Tie 8:1  |  Banker pays 0.95:1");
+            if(!feedback_.empty()) badge({-366,-300,360,45},feedback_);
         }
         for(unsigned i=0;i<3;++i){
-            const std::string label=std::to_string(i+1)+" "+Baccarat::name(static_cast<Choice>(i))+" "+std::to_string(table_.stakes()[i]);
+            const std::string label=std::to_string(i+1)+" "+Baccarat::name(static_cast<Choice>(i))+"  "+std::to_string(table_.stakes()[i]);
             badge(betButtons_[i],label,hover==i || (table_.stage()==Stage::Result && Baccarat::idx(table_.result().winner)==i));
         }
-        badge(less_,"Left -",hover==3u); badge(amount_,"Bet "+std::to_string(amounts_[amountAt_]));
+        badge({10,-300,356,45},std::string(focused?"B Seat view":"B Focus")+(pointer?" | M Hide cursor":" | M Cursor"),false);
+        badge(less_,"Left -",hover==3u); badge(amount_,"Stake "+std::to_string(amounts_[amountAt_]),true);
         badge(more_,"Right +",hover==4u);badge(clear_,"Backspace clear",hover==5u);badge(exit_,"Stand",hover==6u);
         controls_.end();
         return false;

@@ -16,7 +16,7 @@
 
 namespace Poker3D {
 
-enum class MenuAction { None, Host, Join, Invite, Resume, LeaveToTitle, Exit };
+enum class MenuAction { None, Host, Join, Invite, Resume, LeaveToTitle, Exit, CancelPending };
 struct MenuRequest {
     MenuAction action = MenuAction::None;
     std::vector<std::uint64_t> steamIds;
@@ -284,7 +284,7 @@ public:
         if (esc) {
             if (page_==Page::Pause) request.action=MenuAction::Resume;
             else if (page_==Page::HostForm || page_==Page::JoinForm) go(Page::Title);
-            else if (page_==Page::Title) request.action=MenuAction::Exit;
+            else if (page_==Page::Title && steamPending_) request.action=MenuAction::CancelPending;
         } else {
             if (up) navigate(-1,steamEnabled);
             if (down || tab) {

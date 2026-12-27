@@ -1,0 +1,114 @@
+--- a/graphics/src/Renderer.cpp
++++ b/graphics/src/Renderer.cpp
+@@ -148,54 +148,22 @@
+ 
+ void Renderer::onSceneObjectUpdated(uint32_t index, IRenderScene& iRenderScene)
+ {
+-    // TODO: currently relocate/update/add do same thing, 
+-    // good to separate logic now in preparation for staging buffer
+-    const SceneObject& obj = iRenderScene.getObjectByCPUIndex(index);
+-
+-    device->ssbo.scene->updateAll(
+-        &obj,
+-        sizeof(SceneObject),
+-        offsetof(SceneData, objects) + index * sizeof(SceneObject)
+-    );
+-
+-    // TODO: costly/unecessary copy of data -> staging buffer fixes this -> renderer never needs context of the entire sceneData at once
+-    scene.objects[index] = obj;
++    scene.objects[index] = iRenderScene.getObjectByCPUIndex(index);
+ }
+ 
+ void Renderer::onSceneObjectRelocated(uint32_t index, IRenderScene& iRenderScene)
+ {
+-    const SceneObject& obj = iRenderScene.getObjectByCPUIndex(index);
+-
+-    device->ssbo.scene->updateAll(
+-        &obj,
+-        sizeof(SceneObject),
+-        offsetof(SceneData, objects) + index * sizeof(SceneObject)
+-    );
+-
+-    scene.objects[index] = obj;
++    onSceneObjectUpdated(index, iRenderScene);
+ }
+ 
+ void Renderer::onSceneObjectAdded(uint32_t index, IRenderScene& iRenderScene)
+ {
+-    const SceneObject& obj = iRenderScene.getObjectByCPUIndex(index);
+-
+-    device->ssbo.scene->updateAll(
+-        &obj,
+-        sizeof(SceneObject),
+-        offsetof(SceneData, objects) + index * sizeof(SceneObject)
+-    );
+-
+-    scene.objects[index] = obj;
+-}
+-
+-// OPTIMIZE ME!
+-// TODO: use a staging buffer (for a singular GPU write)
++    onSceneObjectUpdated(index, iRenderScene);
++}
++
+ void Renderer::syncSceneSSBO(IRenderScene& iRenderScene)
+ {
+-    // The scene changes whenever objects are created or destroyed.
+-    // This count MUST be synchronized on every frame, not only on firstDraw.
+     const uint32_t liveObjectCount = iRenderScene.getObjectCount();
+-
+     if (liveObjectCount > Core::MAX_OBJECTS)
+     {
+         Caldera::Diagnostics::error("Graphics", "Scene exceeds MAX_OBJECTS (count=" +
+@@ -209,42 +177,24 @@
+     scene.projection = glm::perspective(glm::radians(FOV),
+         swapchain.getAspectRatio(), nearCull, farCull);
+     scene.projection[1][1] *= -1;
++    scene.objectCount = liveObjectCount;
+ 
+     if (firstDraw)
+     {
+-        scene.objectCount = liveObjectCount;
+         for (uint32_t i = 0; i < liveObjectCount; ++i)
+-        {
+             scene.objects[i] = iRenderScene.getObjectByCPUIndex(i);
+-        }
+-
+-        device->ssbo.scene->updateAll(&scene);
+         firstDraw = false;
+     }
+-    else
+-    {
+-        // FOV is per draw, not per swapchain. Upload the projection and view
+-        // together only for this fence-safe frame; other in-flight slots stand.
+-        device->ssbo.scene->update(currentFrame, &scene,
+-            offsetof(Core::SceneData, objectCount), 0);
+-    }
+-
+-    // Rebuild affected object slots using the authoritative scene array.
+-    // In Step 16.6, structural removals invalidate pending stale indices
+-    // and queue fresh events for all surviving objects.
++    // Structural removals supersede stale event indices and mark surviving
++    // dense slots. Reconcile the CPU mirror before recording its draw indices.
+     processSceneEvents(iRenderScene);
+ 
+-    if (scene.objectCount != liveObjectCount)
+-    {
+-        scene.objectCount = liveObjectCount;
+-
+-        // Every frame-in-flight SSBO needs the current live count.
+-        device->ssbo.scene->updateAll(
+-            &scene.objectCount,
+-            sizeof(scene.objectCount),
+-            offsetof(Core::SceneData, objectCount)
+-        );
+-    }
++    // draw() has waited only currentFrame's fence. Publish the matching camera,
++    // count and dense object records in one map; another in-flight frame must
++    // keep its prior index-to-object mapping until its own fence signals.
++    const auto uploadBytes = offsetof(Core::SceneData, objects) +
++        static_cast<VkDeviceSize>(liveObjectCount) * sizeof(Core::SceneObject);
++    device->ssbo.scene->update(currentFrame, &scene, uploadBytes, 0);
+ }
+ 
+ void Renderer::processLightEvents(ILightStore& iLightStore)

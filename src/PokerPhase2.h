@@ -125,16 +125,20 @@ public:
         if(!canStart(0) && !fullRoomCountdown_) cancelCountdown();
         return true;
     }
+    // A new whole-room cooldown may be captured before queued seat releases
+    // are committed; this operation can never deal or advance the hand.
+    void armFullRoomCooldown(Clock::time_point now) {
+        if(!fullRoomCountdown_ && canStart(0)) {
+            deadline_=now+std::chrono::seconds(fullRoomDelaySeconds);
+            fullRoomCountdown_=true;
+        }
+    }
     // Host steady clock only; clients receive whole remaining seconds.
     bool updateAutoStart(Clock::time_point now,std::optional<std::uint32_t> seed={},bool everyoneSeated=false) {
         if(!fullRoomCountdown_) {
             if(!canStart(0)) {cancelCountdown(); return false;}
-            if(everyoneSeated) {
-                deadline_=now+std::chrono::seconds(fullRoomDelaySeconds);
-                fullRoomCountdown_=true;
-            } else if(!deadline_) {
-                deadline_=now+std::chrono::seconds(startDelaySeconds);
-            }
+            if(everyoneSeated) armFullRoomCooldown(now);
+            else if(!deadline_) deadline_=now+std::chrono::seconds(startDelaySeconds);
         }
         // Keep the short deadline even if someone leaves. At zero, deal only
         // if there are still enough eligible players in their seats.

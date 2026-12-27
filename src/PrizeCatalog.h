@@ -33,7 +33,7 @@ inline constexpr std::array defs{
     PrizeDefinition{"novelty-cigarette-pack-fartbreathe","Fartbreathe Novelty Pack",2,A::Unpack},
     PrizeDefinition{"novelty-cigarette-pack-tiger","Tiger Novelty Pack",2,A::Unpack},
     PrizeDefinition{"novelty-confetti-popper","Confetti Popper",3,A::Confetti},
-    PrizeDefinition{"novelty-inert-orange-tip-toy","Orange-Tip Prop (Inert)",2},
+    PrizeDefinition{"novelty-inert-orange-tip-toy","Orange-Tip Prop (Inert)",2,A::Novelty},
     PrizeDefinition{"novelty-paper-airplane","Paper Airplane",2},
     PrizeDefinition{"novelty-rubber-chicken","Rubber Chicken",3,A::Novelty},
     PrizeDefinition{"novelty-whoopee-cushion","Whoopee Cushion",3,A::Novelty},
@@ -82,12 +82,21 @@ inline constexpr bool isCushion(K k) {
 inline constexpr std::string_view trim(K k) {
     return k==K::Cigar?"novelty-cigar-band":std::string_view{};
 }
-struct Toss {float elasticity=.62f;float speed=4.1f;float lift=1.12f;float damping=.20f;float radius=0.f;};
+// Explicit allow-list: scene extensions never enable other item categories.
+inline constexpr bool outdoorToy(K kind) {
+    return kind==K::TestCube || kind==K::RubberDuck || kind==K::BallSmall ||
+        kind==K::BallMedium || kind==K::BallLarge || kind==K::SprayCan ||
+        kind==K::Hammer || kind==K::Confetti || kind==K::Airplane || kind==K::OrangeToy ||
+        kind==K::Chicken || isCushion(kind);
+}
+inline constexpr float duckBodyRadius=.060f;
+struct Toss {float elasticity=.62f;float speed=4.1f;float lift=1.12f;float damping=.20f;float radius=0.f;float mass=.16f;float friction=.55f;};
 inline constexpr Toss toss(K k) {
     switch(k) {
-    case K::BallSmall:return {.88f,4.1f,1.35f,.10f,.0225f};
-    case K::BallMedium:return {.87f,4.1f,1.35f,.11f,.036f};
-    case K::BallLarge:return {.85f,4.1f,1.35f,.14f,.05f};
+    case K::RubberDuck:return {.62f,4.1f,1.12f,.20f,duckBodyRadius};
+    case K::BallSmall:return {.94f,4.25f,1.52f,.11f,.0225f,.10f,.53f};
+    case K::BallMedium:return {.80f,4.1f,1.29f,.16f,.036f,.16f,.52f};
+    case K::BallLarge:return {.61f,3.95f,.98f,.06f,.050f,.30f,.29f};
     case K::Airplane:return {.08f,3.4f,2.4f,.44f,0.f};
     default:return {};
     }

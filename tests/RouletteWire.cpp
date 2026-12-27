@@ -22,8 +22,8 @@ int main(){
     assert(host.apply(2,{3,1,Action::Place,noSeat,1,1},allowed,1001,round,w[2])==Result::Accepted);
     assert(host.apply(2,{4,1,Action::Undo},allowed,1002,round,w[2])==Result::Accepted && w[2].chips==100);
     assert(host.apply(2,{5,1,Action::Place,noSeat,1,1},allowed,1003,round,w[2])==Result::Accepted);
-    assert(round.tick(16000));
-    const auto before=round.snapshot(16000);
+    assert(!round.tick(16000) && round.tick(16001));
+    const auto before=round.snapshot(16001);
     host.disconnect(2,before);w[2]={100,0};
     assert(!host.creditAllowed(2));
     assert(host.apply(2,{1,0,Action::Sit,1},allowed,16001,round,w[2])==Result::Denied);
