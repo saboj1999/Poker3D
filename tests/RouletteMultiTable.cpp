@@ -53,8 +53,8 @@ int main() {
     assert(stations[0].history.pockets()[0]==37 && stations[1].history.pockets()[0]==1);
     assert(RW::availableForOtherGame(stations,0,15500));
     assert(room.cashierState(0)->chips==start+35);
-    const auto a=RW::makeState(1,0,first,stations[0].round,stations[0].gate,balances[0],{},stations[0].history.pockets(),0);
-    const auto b=RW::makeState(1,0,second,stations[1].round,stations[1].gate,balances[0],{},stations[1].history.pockets(),1);
+    const auto a=RW::makeState(1,0,first,stations[0].round,stations[0].gate,balances[0],{},stations[0].history.pockets(),0,stations[0].history.outcome());
+    const auto b=RW::makeState(1,0,second,stations[1].round,stations[1].gate,balances[0],{},stations[1].history.pockets(),1,stations[1].history.outcome());
     RW::Replica replicas[2];
     assert(replicas[0].accept(RW::encode(a),0) && replicas[1].accept(RW::encode(b),0));
     assert(replicas[0].current()->table==0 && replicas[1].current()->table==1);
