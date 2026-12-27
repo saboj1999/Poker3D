@@ -7546,46 +7546,6 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 const Way::View view{camera.position,camera.forward,camera.right,camera.up,
                     renderedFov,float(hudWidth)/hudHeight};
                 const auto feet=walk.eye-glm::vec3(0.f,1.464f,0.f);
-                std::array<std::optional<Way::Marker>,Way::stations.size()> marks;
-                for(unsigned i=0;i<marks.size();++i) {
-                    if(i+1==marks.size() && !hasChess) continue;
-                    marks[i]=Way::locate(view,feet,Way::stations[i]);
-                    // Preserve F9 geometry/occlusion and only suppress a displayed
-                    // label when its actual HUD bounds intersect the minimap.
-                    if(minimapVisible && marks[i]) {
-                        auto box=Poker3D::HudStyleLayout::box(Way::stations[i].label,Caldera::Engine::HudAnchor::Center,0.f,0.f,
-                            hudWidth,hudHeight,0.f,roomHud.usesDecoTypography());
-                        const auto& mark=*marks[i];box.w*=mark.scale;box.h*=mark.scale;
-                        box.x=std::clamp((mark.x+1.f)*hudWidth*.5f-box.w*.5f,0.f,std::max(0.f,hudWidth-box.w));
-                        box.y=std::clamp((1.f-mark.y)*hudHeight*.5f-box.h*.5f,0.f,std::max(0.f,hudHeight-box.h));
-                        if(Poker3D::PlayerMapV004::intersects({box.x,box.y,box.w,box.h},Poker3D::PlayerMapV004::miniBounds(hudWidth,hudHeight)))
-                            marks[i].reset();
-                    }
-                }
-                if(waypointSmoke) {
-                    if(frames==1 && marks[0] && marks[0]->coverage==4) waypointChecks|=1u;
-                    if(frames==6 && marks[0]) waypointChecks|=4u;
-                    if(frames==7 && !marks[0]) waypointChecks|=8u;
-                    if(frames==8 && !marks[0]) waypointChecks|=16u;
-                }
-                // Nearest three, with a conservative text separation on the
-                // projected screen so adjacent stations never pile labels up.
-                std::array<unsigned,Way::stations.size()> order{};
-                for(unsigned i=0;i<order.size();++i) order[i]=i;
-                std::stable_sort(order.begin(),order.end(),[&](unsigned a,unsigned b){
-                    return (marks[a]?marks[a]->distance:Way::range)<(marks[b]?marks[b]->distance:Way::range);
-                });
-                std::array<unsigned,3> picked{};unsigned count=0;
-                for(unsigned i:order) {
-                    if(!marks[i] || count==picked.size()) break;
-                    const auto& m=*marks[i];
-                    bool overlaps=false;
-                    for(unsigned j=0;j<count;++j){
-                        const auto& other=*marks[picked[j]];
-                        overlaps|=std::abs(other.x-m.x)<.30f && std::abs(other.y-m.y)<.13f;
-                    }
-                    if(!overlaps) picked[count++]=i;
-                }
                 // Use public station state only. ActiveGamesHud's per-recipient
                 // cards, stakes and awards are never copied into a walking label.
                 const auto stationStatus=[&](unsigned i)->std::string {
@@ -7639,6 +7599,48 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
                     return state?Poker3D::WorldGameLabels::chessStatus(*state,bool(holdem)):std::string{};
                 };
+                std::array<std::optional<Way::Marker>,Way::stations.size()> marks;
+                for(unsigned i=0;i<marks.size();++i) {
+                    if(i+1==marks.size() && !hasChess) continue;
+                    marks[i]=Way::locate(view,feet,Way::stations[i]);
+                    // Preserve F9 geometry/occlusion and only suppress a displayed
+                    // label when its actual HUD bounds intersect the minimap.
+                    if(minimapVisible && marks[i]) {
+                        const auto& mark=*marks[i];
+                        const auto label=Poker3D::WorldGameLabels::label(Way::stations[i].label,stationStatus(i),mark.distance);
+                        const auto base=Poker3D::HudStyleLayout::box(label,Caldera::Engine::HudAnchor::Center,0.f,0.f,
+                            hudWidth,hudHeight,0.f,roomHud.usesDecoTypography());
+                        const auto snap=[](float v){return std::round(v*480.f)/480.f;};
+                        const auto fitted=Poker3D::HudStyleLayout::waypointBox(base,snap(mark.x),snap(mark.y),
+                            std::round(mark.scale*20.f)/20.f,hudWidth,hudHeight);
+                        if(!fitted || Poker3D::PlayerMapV004::intersects({fitted->x,fitted->y,fitted->w,fitted->h},Poker3D::PlayerMapV004::miniBounds(hudWidth,hudHeight)))
+                            marks[i].reset();
+                    }
+                }
+                if(waypointSmoke) {
+                    if(frames==1 && marks[0] && marks[0]->coverage==4) waypointChecks|=1u;
+                    if(frames==6 && marks[0]) waypointChecks|=4u;
+                    if(frames==7 && !marks[0]) waypointChecks|=8u;
+                    if(frames==8 && !marks[0]) waypointChecks|=16u;
+                }
+                // Nearest three, with a conservative text separation on the
+                // projected screen so adjacent stations never pile labels up.
+                std::array<unsigned,Way::stations.size()> order{};
+                for(unsigned i=0;i<order.size();++i) order[i]=i;
+                std::stable_sort(order.begin(),order.end(),[&](unsigned a,unsigned b){
+                    return (marks[a]?marks[a]->distance:Way::range)<(marks[b]?marks[b]->distance:Way::range);
+                });
+                std::array<unsigned,3> picked{};unsigned count=0;
+                for(unsigned i:order) {
+                    if(!marks[i] || count==picked.size()) break;
+                    const auto& m=*marks[i];
+                    bool overlaps=false;
+                    for(unsigned j=0;j<count;++j){
+                        const auto& other=*marks[picked[j]];
+                        overlaps|=std::abs(other.x-m.x)<.30f && std::abs(other.y-m.y)<.13f;
+                    }
+                    if(!overlaps) picked[count++]=i;
+                }
                 for(unsigned i=0;i<marks.size();++i) {
                     const auto& station=Way::stations[i];
                     const bool shown=std::find(picked.begin(),picked.begin()+count,i)!=picked.begin()+count;
