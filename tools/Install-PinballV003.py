@@ -2,8 +2,10 @@
 """Install the exact owner-authorized solo pinball runtime; no downloads."""
 import argparse,hashlib,json,os,re,tempfile,zipfile
 from pathlib import Path
+from PinballV003NodeBake import derive, MANIFEST as BAKED_MANIFEST
 ZIP_SHA="cf1af996150325a9d0a010c83c7fbe14d195bb546b715204d17b1962023dc89e"
 MANIFEST_SHA="cb8a4f51ea8a87b61f26004649a95d977df9bf279121b79b025e1464ac415f81"
+BAKED_SHA="3372bafda70ef04efbb46153ba5ce975a02e8a656bfc462b9e1193b78b9c26e6"
 MARKER=Path("assets/models/pinball-midnight-express-v003/runtime-installed.sha256")
 PATH=re.compile(r"assets/(models/pinball-midnight-express-v003/[a-z0-9-]+\.glb|textures/wh-pinball-v003-[a-z0-9-]+\.png)")
 def digest(data):return hashlib.sha256(data).hexdigest()
@@ -26,6 +28,13 @@ def install(archive,game):
             b=z.read(p)
             if len(b)!=r["bytes"] or digest(b)!=r["sha256"]:raise ValueError("Asset hash mismatch")
             payload[p]=b
+    baked_manifest=Path(__file__).with_name(BAKED_MANIFEST).read_bytes().replace(b"\r\n",b"\n")
+    if digest(baked_manifest)!=BAKED_SHA:raise ValueError("Exact v003 compatibility catalogue required")
+    baked=derive(payload)
+    expected=[dict(path=p,bytes=len(b),sha256=digest(b)) for p,b in sorted(baked.items())]
+    if len(expected)!=36 or expected!=json.loads(baked_manifest):
+        raise ValueError("Derived model bytes differ from the reviewed bake")
+    payload.update(baked);rows+=expected
     # Reject links/reparse points or escapes before changing runtime. One
     # marker published only after full final SHA readback, lock excludes
     # concurrent installer. Game must be closed; no rollback to suspect files.
@@ -56,7 +65,7 @@ def install(archive,game):
             pending=tmp/"marker";pending.write_text(MANIFEST_SHA+"\n",encoding="ascii",newline="\n")
             marker.parent.mkdir(parents=True,exist_ok=True);os.replace(pending,marker)
     finally:lock.rmdir()
-    print("Verified pinball 69 exact assets. Solo mode only: POKER3D_ENABLE_PINBALL=1, Poker3D.exe --casino-interior")
+    print("Verified pinball 69 exact assets and 36 derived Caldera models. Solo mode only: POKER3D_ENABLE_PINBALL=1, Poker3D.exe --casino-interior")
 if __name__=="__main__":
     parser=argparse.ArgumentParser();parser.add_argument("--overlay",type=Path,required=True);parser.add_argument("--game-root",type=Path,required=True)
     args=parser.parse_args();install(args.overlay,args.game_root)

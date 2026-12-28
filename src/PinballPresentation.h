@@ -24,10 +24,17 @@ inline std::optional<unsigned> findPart(std::string_view name){for(unsigned i=0;
 inline unsigned partIndex(std::string_view name){if(auto id=findPart(name))return *id;throw std::runtime_error("Unknown pinball component");}
 inline constexpr const char* manifestDigest="cb8a4f51ea8a87b61f26004649a95d977df9bf279121b79b025e1464ac415f81";
 inline constexpr const char* installMarker="assets/models/pinball-midnight-express-v003/runtime-installed.sha256";
+// Rev10 Caldera ignores local transforms on imported glTF child meshes.
+inline std::filesystem::path bakedPath(std::string_view source){
+    const auto name=std::filesystem::path(source).filename();
+    return std::filesystem::path("assets/models/pinball-midnight-express-v003-baked")/name;
+}
 inline bool assetsPresent(){
     std::ifstream marker(installMarker);std::string digest,extra;
     if(!(marker>>digest)||digest!=manifestDigest||(marker>>extra))return false;
     for(const auto& p:required){std::error_code ec;if(!std::filesystem::is_regular_file(p.path,ec)||std::filesystem::file_size(p.path,ec)!=p.bytes||ec)return false;}
+    for(const auto& p:parts){std::error_code ec;const auto baked=bakedPath(p.path);
+        if(!std::filesystem::is_regular_file(baked,ec)||ec||std::filesystem::file_size(baked,ec)<28||ec)return false;}
     return true;
 }
 class Visual {
@@ -68,9 +75,9 @@ class Visual {
     }
 public:
     template<class AddCollider> void load(Engine& e,AddCollider addCollider){
-        if(!assetsPresent())throw std::runtime_error("Exact Pinball v003 runtime assets missing; use matching private overlay.");
+        if(!assetsPresent())throw std::runtime_error("Exact Pinball v003 runtime or compatibility bake missing; reinstall matching private overlay.");
         for(unsigned i=0;i<parts.size();++i){
-            auto id=e.loadModel(parts[i].path);if(id==INVALID_ID)throw std::runtime_error(std::string("Pinball component missing: ")+parts[i].path);
+            auto id=e.loadModel(bakedPath(parts[i].path).generic_string());if(id==INVALID_ID)throw std::runtime_error(std::string("Pinball component missing: ")+parts[i].path);
             auto o=e.addModel(id,PinballPlacement::origin+parts[i].pivot);
             if(!o.hasModel())throw std::runtime_error("Pinball component instantiate failed");
             o.setModelMatrix((std::string_view(parts[i].name).ends_with("-hit")||std::string_view(parts[i].name).ends_with("-contact"))?hidden():at(parts[i].pivot));objects_[i].emplace(std::move(o));

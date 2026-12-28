@@ -1,0 +1,182 @@
+[
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/ball-caldera.glb",
+    "bytes": 39992,
+    "sha256": "e4af617fc615dd095b8cf27ce9a7bfb2ead1207a1b19f38fe01ce274f4691b8a"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/bank-1-caldera.glb",
+    "bytes": 16328,
+    "sha256": "e073cce7951a4c7393825d059f23a89bc65db08dfaa9460f7e6cb3f6a956020f"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/bank-1-hit-caldera.glb",
+    "bytes": 16344,
+    "sha256": "027d84dfaed0cbadb7de38888a613d2c02426ca76999af9267a9525b80c4e9c0"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/bank-2-caldera.glb",
+    "bytes": 16328,
+    "sha256": "84a1d2c186d4472df5baeea6a2e9601435167f7642ad290a011a35aaaccf79f0"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/bank-2-hit-caldera.glb",
+    "bytes": 16344,
+    "sha256": "c432ce623e365d1ae2fef6789ff80ce2b7e8af1d8f48db41574c71c3ec787c72"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/bank-3-caldera.glb",
+    "bytes": 16328,
+    "sha256": "2a715b74d8b7c6e051a6e2e48e9133b8290163f6e70416018a22b6848ef7cc86"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/bank-3-hit-caldera.glb",
+    "bytes": 16344,
+    "sha256": "e57ce376c71e9064e57944cf28aeaf58379f81ec920aebdcff6e31720022e226"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/bank-4-caldera.glb",
+    "bytes": 16328,
+    "sha256": "e93b31657ac6452f3039c9e4fe274f340dfd7fcbca5eeb0b1b5589eacbbcdb6a"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/bank-4-hit-caldera.glb",
+    "bytes": 16344,
+    "sha256": "ed1b7def19a055091951fedbe25ae40cb36771133e544adbed4ff3f26e37b158"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/bank-5-caldera.glb",
+    "bytes": 16328,
+    "sha256": "a647517c787970bb1e1ce276873565c36190dc394ce4597db4ff34cdb8e1b379"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/bank-5-hit-caldera.glb",
+    "bytes": 16344,
+    "sha256": "bb75809d48ffbca262bd55c817d1a6e4fd39433c048d36de532aaccab102bf1e"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/cabinet-caldera.glb",
+    "bytes": 855376,
+    "sha256": "e8a0acb26c76217a0bb5dc8abe2417a2f757f421eff6adf78958aa9d65f95f85"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/flipper-left-caldera.glb",
+    "bytes": 27760,
+    "sha256": "907f0c093c71aa1a252c1abb8ef6d3e151c04250282f26e762f9ebb01355d1da"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/flipper-left-contact-caldera.glb",
+    "bytes": 10800,
+    "sha256": "d2cef63c8fcd187f3c1c688901addc09f68a966940a2b3fe13205b24eae2903a"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/flipper-right-caldera.glb",
+    "bytes": 27788,
+    "sha256": "1eb9679d023f1e167379a40cea13db00a6e428aa92ecc9248395d5aa76e3ded7"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/flipper-right-contact-caldera.glb",
+    "bytes": 10804,
+    "sha256": "6e9c078bfeb0228217a9e37681a42891206042cdc56fea98b1d6dbf03834c77b"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/plunger-caldera.glb",
+    "bytes": 17852,
+    "sha256": "2ab41b4b8865115a4b5258c68a79b8168c3a882b4bfa001df16afff936675fe0"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/pop-1-caldera.glb",
+    "bytes": 43132,
+    "sha256": "904771fabd43d162a4588be5a36fa279609ccac4c4b011a1ae71f6a66245fd1e"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/pop-1-hit-caldera.glb",
+    "bytes": 43144,
+    "sha256": "f59c598c75e6621ce6d9ed91a2c77d73571ed1d43bf80bfffa8dae4b4908fd5f"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/pop-2-caldera.glb",
+    "bytes": 43136,
+    "sha256": "59dcb4dbab5ac2b4af9c0168888c52e8b99dc0d42fa39a52dda22d7a43e6571d"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/pop-2-hit-caldera.glb",
+    "bytes": 43144,
+    "sha256": "7b179cbe90372c7ed43cff8ca2d8afa4d46b585620e4f4e4cd5bcec2ba73ad52"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/pop-3-caldera.glb",
+    "bytes": 43132,
+    "sha256": "9d36b0d9e09b603d84b6b6a047c876c208e31bd5dcb4f4b151718ec43365605f"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/pop-3-hit-caldera.glb",
+    "bytes": 43140,
+    "sha256": "0f3dad9ee46054a1e50764c0f58c62d47c7c675800462df2f9739e6cce424813"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/rollover-1-caldera.glb",
+    "bytes": 10772,
+    "sha256": "eaed6128f5f01fa8f400e7bd0b3f1e07f876163b8a398a849cb498a97b1ce883"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/rollover-1-hit-caldera.glb",
+    "bytes": 10784,
+    "sha256": "f60fb9ce04f8e9dbba396eaf07e6d4887a4ff91ea639767408067fb290cd1730"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/rollover-2-caldera.glb",
+    "bytes": 10772,
+    "sha256": "dfb512890d47f770b711c64e6f7e3b1a8394e310caa22f625e280d362d6921a2"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/rollover-2-hit-caldera.glb",
+    "bytes": 10784,
+    "sha256": "90d5038ad365d3dd7b5c46cb100faef4b1957c7eb82a0c229a3d199989e6248d"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/rollover-3-caldera.glb",
+    "bytes": 10772,
+    "sha256": "3ca9fc0182a5b18524cae3a5a01e6dba552937fafcbcb988552e62205aca7075"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/rollover-3-hit-caldera.glb",
+    "bytes": 10784,
+    "sha256": "90166c3ef319c77776e1dc1873d703df599f973971e91502f8d732cf91ac6df0"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/score-face-caldera.glb",
+    "bytes": 1868,
+    "sha256": "2b70afa0dfcd608e9fe67f35aff4b12309e7821346e667080762d4c38d7acca8"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/slingshot-left-caldera.glb",
+    "bytes": 5704,
+    "sha256": "f0daaaf50f6093a6d5216ca913ff6b39af41f356e1eeac97a1154a841d7bed43"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/slingshot-left-hit-caldera.glb",
+    "bytes": 5716,
+    "sha256": "e11dad32d9a6a8590ee1104cb8b803cbae80850fe673f695642ce89620dd9246"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/slingshot-right-caldera.glb",
+    "bytes": 5708,
+    "sha256": "ed92aa2b5ea54e435487bf3d6309eaf1dc992a904876fbade5b84cf1d7fea969"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/slingshot-right-hit-caldera.glb",
+    "bytes": 5716,
+    "sha256": "3eb3a513ee245b1740afd1896cd9bbba0ade01c0d497be53fecfcf5fbbdd7ba1"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/spinner-caldera.glb",
+    "bytes": 14896,
+    "sha256": "b57e02d8a4a167e03cfeeb5d2e7ca8fc2f67cdb7323d6b294ad619c0cb5e6823"
+  },
+  {
+    "path": "assets/models/pinball-midnight-express-v003-baked/spinner-hit-caldera.glb",
+    "bytes": 14908,
+    "sha256": "8292a61e959b75c72657d6b9c0aa9523a01c70c4534c83f9e617a704eb660b82"
+  }
+]

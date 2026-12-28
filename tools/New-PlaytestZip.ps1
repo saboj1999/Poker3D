@@ -300,7 +300,7 @@ if ($IncludePinballV003) {
     $pinballMarker = 'assets/models/pinball-midnight-express-v003/runtime-installed.sha256'
     if ((Get-Content -LiteralPath (Join-Path $release $pinballMarker) -Raw).Trim() -cne $pinballDigest) { throw 'Install exact pinball runtime first.' }
     $exeText = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe')))
-    if (!$exeText.Contains('POKER3D_PINBALL_MIDNIGHT_V003')) { throw 'Build matching Pinball source first.' }
+    if (!$exeText.Contains('POKER3D_PINBALL_MIDNIGHT_V003') -or !$exeText.Contains('assets/models/pinball-midnight-express-v003-baked')) { throw 'Build matching Pinball source first.' }
     $pinballRows = @(Get-Content -LiteralPath $pinballManifest -Raw | ConvertFrom-Json)
     if ($pinballRows.Count -ne 69 -or @($pinballRows.path | Sort-Object -Unique).Count -ne 69) { throw 'Pinball catalogue invalid.' }
     foreach ($row in $pinballRows) {
@@ -308,6 +308,16 @@ if ($IncludePinballV003) {
         $file = Get-Item -LiteralPath (Join-Path $release $row.path)
         if ($file.LinkType -or $file.Length -ne $row.bytes -or (Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant() -cne $row.sha256) { throw "Pinball runtime mismatch: $($row.path)" }
     }
+    $pinballBakeManifest = Join-Path $PSScriptRoot 'PinballMidnightV003BakedAssets.json'
+    if ((Get-FileHash -LiteralPath $pinballBakeManifest).Hash.ToLowerInvariant() -cne '3372bafda70ef04efbb46153ba5ce975a02e8a656bfc462b9e1193b78b9c26e6') { throw 'Pinball compatibility catalogue digest mismatch.' }
+    $pinballBakeRows = @(Get-Content -LiteralPath $pinballBakeManifest -Raw | ConvertFrom-Json)
+    if ($pinballBakeRows.Count -ne 36 -or @($pinballBakeRows.path | Sort-Object -Unique).Count -ne 36) { throw 'Pinball compatibility catalogue invalid.' }
+    foreach ($row in $pinballBakeRows) {
+        if ($row.path -cnotmatch '^assets/models/pinball-midnight-express-v003-baked/[a-z0-9-]+\.glb$') { throw 'Unexpected pinball compatibility path.' }
+        $file = Get-Item -LiteralPath (Join-Path $release $row.path)
+        if ($file.LinkType -or $file.Length -ne $row.bytes -or (Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant() -cne $row.sha256) { throw "Pinball compatibility mismatch: $($row.path)" }
+    }
+    $pinballRows += $pinballBakeRows
     $playtestRuntimeNames += @($pinballRows.path) + @($pinballMarker)
     $required += @($pinballRows | ForEach-Object { $_.path.Replace('/','\') }) + @($pinballMarker.Replace('/','\'))
 }
