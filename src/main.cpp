@@ -479,7 +479,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if (glfwGetInputMode(native, GLFW_CURSOR) != mode)
                 throw std::runtime_error("Could not change game cursor mode");
         };
-        setGameplayCursor(!titleLaunch&&!bubbleNativeSmoke&&!bubbleOnlineSmoke);
+        setGameplayCursor(!titleLaunch&&!bubbleNativeSmoke&&!bubbleOnlineSmoke&&!pinballSteamSmoke);
 
 
         // Build architecture with real static floor/wall boxes. Render panels are local to

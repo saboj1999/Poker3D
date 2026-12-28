@@ -42,7 +42,8 @@ assert 'eligible=!rulesCapture' in solo and '!netMode && !titleLaunch' in solo
 assert 'doorTravel.busy() || pinballSavedCamera.has_value()' in s
 assert 'permitted=!pinballOwnsModal' in s
 pin_draw='roomHud.draw(viewport.width,viewport.height,true)'
-assert online.count(pin_draw)==solo.count(pin_draw)==1 and s.count(pin_draw)==2
+pin_fixture=s[s.index('if(pinballSteamSmoke) {'):s.index('if(pinballNativeSmoke) {',s.index('if(pinballSteamSmoke) {'))]
+assert online.count(pin_draw)==solo.count(pin_draw)==pin_fixture.count(pin_draw)==1 and s.count(pin_draw)==3
 bubble_fixture=s[s.index('if(bubbleNativeSmoke) {'):s.index('std::array<std::uint32_t,6> crapsDiceMeshes')]
 bubble_draw='roomHud.draw(vp.width,vp.height,true)'
 assert s.count(bubble_draw)==bubble_fixture.count(bubble_draw)==1
