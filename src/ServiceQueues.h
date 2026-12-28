@@ -90,12 +90,17 @@ static_assert(queues[0].postCount==16 && queues[0].railCount==14);
 static_assert(queues[1].postCount==12 && queues[1].railCount==10);
 static_assert(queues[2].postCount==6 && queues[2].railCount==4);
 struct Security {Frame frame;glm::vec3 localMin,localMax;};
-inline constexpr std::array<Security,5> secured{{
+// Literal Recovery clipboard attached shelf, exact measured model AABB in the
+// main cashier frame (x=tangent, z=facade-forward). The shared local/host
+// collision path adds only this narrow projection, not a new room grid.
+inline constexpr Security recoveryClipboardShelf{main,{-2.800f,.9285f,-.05f},{-2.690f,1.7585f,.45f}};
+inline constexpr std::array<Security,6> secured{{
     {main,{-mainHalfWidth,0,mainRear},{mainHalfWidth,2.51f,mainFront}},
     {main,{-2.855f,0,mainRear},{-mainHalfWidth,2.51f,-1.24f}},
     {main,{mainHalfWidth,0,mainRear},{2.786f,2.51f,-1.24f}},
     {prize,{-prizeHalfWidth,0,prizeRear},{prizeHalfWidth,2.52f,prizeFront}},
-    {reserve,{-1.615f,0,-1.080f},{1.600f,2.630f,reserveFront}}
+    {reserve,{-1.615f,0,-1.080f},{1.600f,2.630f,reserveFront}},
+    recoveryClipboardShelf
 }};
 inline bool floorMatches(float floor,const Frame& f){return std::abs(floor-f.origin.y)<.08f;}
 inline glm::vec2 xz(glm::vec3 p){return {p.x,p.z};}

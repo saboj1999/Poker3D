@@ -6,13 +6,15 @@
 using namespace Poker3D;namespace C=RecoveryClipboard;namespace Q=RecoveryQuiz;
 int main(){
  unsigned good=0,bad=0;
- for(float a:{1.48f,1.65f,1.8f,1.95f,2.1f})for(float b:{-.35f,-.20f,0.f,.20f,.35f}){
-  auto eye=C::frame.at(a,1.464f,C::side+b);auto target=C::frame.at(C::front+.008f,C::top+.322f,C::side);auto f=glm::normalize(target-eye);
-  if(!(C::publicReach(true,eye)&&C::aimed(true,eye,eye,f)&&!C::aimed(true,eye,eye,-f))){std::cerr<<a<<" "<<b<<" reach="<<C::publicReach(true,eye)<<" aim="<<C::aimed(true,eye,eye,f)<<" reverse="<<C::aimed(true,eye,eye,-f)<<"\n";assert(false);}assert(!GroundCashier::guestZone(eye,0)&&!GroundCashier::guestZone(eye,1));assert(!ServiceQueues::blocksAtFloor(eye,0));++good;
+ for(float a:{.04f,.15f,.25f,.35f,.48f})for(float b:{-3.04f,-3.16f,-3.28f,-3.4f,-3.60f}){
+  auto eye=C::frame.at(a,1.464f,b);auto target=C::frame.at(C::front,C::top+.322f,C::side-.008f);auto f=glm::normalize(target-eye);
+  assert(C::publicReach(true,eye)&&C::aimed(true,eye,eye,f)&&!C::aimed(true,eye,eye,-f));assert(!GroundCashier::guestZone(eye,0)&&!GroundCashier::guestZone(eye,1));assert(!ServiceQueues::blocksAtFloor(eye,0));++good;
  }
- for(float a:{-.5f,1.24f,1.44f,2.16f,2.7f})for(float b:{-.60f,0.f,.60f}){assert(!C::publicReach(true,C::frame.at(a,1.464f,C::side+b)));++bad;}
- for(float b:{-.37f,.37f,-1.048f,1.048f}){assert(!C::publicReach(true,C::frame.at(1.8f,1.464f,C::side+b)));++bad;}
- auto eye=C::frame.at(1.8f,1.464f,C::side);assert(!C::publicReach(false,eye));assert(!C::publicReach(true,C::frame.at(1.8f,6.904f,C::side)));
+ for(float a:{-.5f,-.05f,.6f,1.3f,1.85f})for(float b:{-3.04f,-3.30f,-3.60f}){assert(!C::publicReach(true,C::frame.at(a,1.464f,b)));++bad;}
+ for(float b:{-3.66f,-3.01f,-2.9f,-2.1f,0.f,3.3f}){assert(!C::publicReach(true,C::frame.at(C::front,1.464f,b)));++bad;}
+ // The rejected front-edge position and both ordinary tellers never enter the quiz.
+ for(float b:{-2.1f,-1.048f,1.048f}){assert(!C::publicReach(true,C::frame.at(1.8f,1.464f,b)));++bad;}
+ auto eye=C::frame.at(C::front,1.464f,-3.3f);assert(!C::publicReach(false,eye));assert(!C::publicReach(true,C::frame.at(C::front,6.904f,-3.3f)));assert(!C::aimed(true,eye,C::frame.at(C::front,1.464f,0),glm::vec3(-1,0,0)));
  C::OpenKey key;Q::Controller ctrl;Q::Input i{};i.focused=true;i.permitted=true;
  i.open=key.poll(true,true);assert(i.open);assert(!ctrl.update(i).intent&&!ctrl.open()); // ineligible/inaccurate aim
  i.mayEnter=true;i.open=key.poll(true,true);assert(!i.open&&!ctrl.update(i).intent); // holding E while moving/looking cannot open
@@ -43,6 +45,7 @@ int main(){
   }
   assert(q.phase==Q::Phase::Completed&&q.correct==5&&q.reward==100&&funds.money==200);
  }
- assert(C::front+.030f<ServiceQueues::mainFront);
+ assert(C::front+.24f<ServiceQueues::mainFront&&C::side-.030f<-ServiceQueues::mainHalfWidth);
+ assert(ServiceQueues::blocksAtFloor(C::frame.at(C::front,1.464f,-2.99f),0.f));assert(!ServiceQueues::blocksAtFloor(C::frame.at(C::front,1.464f,-3.02f),0.f));
  std::cout<<good<<" exact front pose/ray/teller-independent positions and "<<bad+2<<" invalid/floor/noncasino; no held E enter or focus replay; fail-closed eligibility PASS\n";
 }

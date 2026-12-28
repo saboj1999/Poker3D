@@ -1,12 +1,12 @@
 {
-  "schema": 1,
-  "marker": "BROKE LOST clipboard v001 ready.",
-  "overlay_sha256": "36669c284bb646b896a75f8ac2cd14d7328a631036acc85f9cb1a94ebc0d57e0",
+  "schema": 2,
+  "marker": "BROKE LOST clipboard v002 literal side ready.",
+  "overlay_sha256": "4c52340fa55bce65df83ac8215b3383aef15ba143089bfdf587ec548da702888",
   "required_assets": [
     {
       "path": "assets/models/recovery-clipboard/wh-broke-lost-clipboard-v001-caldera.glb",
-      "bytes": 9368,
-      "sha256": "453d22f1a3192dfbbda0e0fe2e88a57b523adb213b951a9392b572065129e2eb"
+      "bytes": 17056,
+      "sha256": "1f837dbaabbf2f510a4ac60550000bdc7380f682e60ff559d93edd25069b68b9"
     },
     {
       "path": "assets/textures/recovery-clipboard-v001.png",

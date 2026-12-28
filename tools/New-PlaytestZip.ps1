@@ -389,7 +389,7 @@ $playtestRuntimeNames += @($queueAssets | ForEach-Object { $_.path })
 $required += @($queueAssets + $queueBase | ForEach-Object { $_.path.Replace('/','\') })
 
 # Physical BROKE? LOST? clipboard requires the same verified #48 cage and its exact two assets.
-$recoveryManifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'RecoveryClipboardV001Runtime.json') -Raw | ConvertFrom-Json
+$recoveryManifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'RecoveryClipboardV002Runtime.json') -Raw | ConvertFrom-Json
 $recoveryAssets = @($recoveryManifest.required_assets)
 $recoveryPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 if ($recoveryAssets.Count -ne 2) { throw 'Unexpected recovery clipboard manifest.' }

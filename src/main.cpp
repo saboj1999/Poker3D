@@ -849,7 +849,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
             visual.setRotation({0.f,Cage::yaw,0.f});
             // Explicitly fail closed on missing clipboard geometry or texture:
             // the casino remains playable, but neither local nor host offers it.
-            if(std::filesystem::is_regular_file(RC::model)&&std::filesystem::is_regular_file(RC::texture)){
+            const auto exactClipboardFile=[](const char* path,std::uintmax_t bytes){std::error_code ec;return std::filesystem::is_regular_file(path,ec)&&!ec&&std::filesystem::file_size(path,ec)==bytes&&!ec;};
+            if(exactClipboardFile(RC::model,RC::modelBytes)&&exactClipboardFile(RC::texture,RC::textureBytes)){
                 const auto clipboard=engine->loadModel(RC::model);
                 if(clipboard!=INVALID_ID){
                     auto sign=engine->addModel(clipboard,RC::origin);
@@ -871,6 +872,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 // security wall. Service reach uses the exact frame instead.
             };
             for(const auto& b:Cage::bodies)orientedStatic(Cage::worldCenter(b),b.half,Cage::yaw);
+            if(recoveryClipboardReady){
+                const auto& shelf=Service::recoveryClipboardShelf;
+                const auto center=(shelf.localMin+shelf.localMax)*.5f;
+                orientedStatic(shelf.frame.at(center.z,center.y,center.x),(shelf.localMax-shelf.localMin)*.5f,shelf.frame.yaw);
+            }
             const auto addService=[&](const char* path,glm::vec3 at,float yaw) {
                 const auto model=engine->loadModel(path);
                 if(model==INVALID_ID)throw std::runtime_error(std::string("Service fixture missing: ")+path);
@@ -8396,7 +8402,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             }
 #endif
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
-            // Recovery is a distinct physical clipboard at the bar-facing flank of the ground cashier.
+            // Recovery is a distinct physical clipboard at the perpendicular exterior side nearest the main bar.
             // The same public-side reach is used by solo and authenticated host.
             const auto recoveryEye=glm::vec3(walk.eye.x,1.4f,walk.eye.z);
             const bool recoveryAtDesk=recoveryClipboardReady&&recoveryQuizHud.rulesPointerReady()&&inside&&!tableLab&&!frameLimit&&!death.active()&&!doorOwnsE&&!menuBlocks&&

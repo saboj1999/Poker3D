@@ -2,7 +2,7 @@
 import argparse,hashlib,json,pathlib,zipfile
 def sha(data):return hashlib.sha256(data).hexdigest()
 def load_manifest():
-    return json.loads(pathlib.Path(__file__).with_name("RecoveryClipboardV001Runtime.json").read_text())
+    return json.loads(pathlib.Path(__file__).with_name("RecoveryClipboardV002Runtime.json").read_text())
 def provision(root,overlay,apply=False):
     root=pathlib.Path(root).resolve()
     if (root/".git").exists() or not (root/"Poker3D.exe").is_file() or not (root/"caldera.toml").is_file():
