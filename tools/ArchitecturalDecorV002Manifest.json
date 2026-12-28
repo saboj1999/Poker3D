@@ -1,0 +1,1084 @@
+{
+  "release_base": "6f288d5c45d8eb3be469fd45a8745271e1bdc2de",
+  "asset_kit_sha256": "6f8478e4c1a95770386388dffa3f8ef3e17ef5fb3bff8c88c2a4616bc8456631",
+  "required_shells": [
+    {
+      "path": "assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb",
+      "bytes": 839600,
+      "sha256": "5e49294210871d95e2100b1dd3c9cd9c8b981798280cee58ae4b4b5d4bf2d5f1"
+    },
+    {
+      "path": "assets/models/white-house-interior/white-house-upper-west-caldera.glb",
+      "bytes": 77764,
+      "sha256": "605e1e6d6de63bb232c219c1b367e8eb8457dbef20f68f617ea8954318ea3bb9"
+    },
+    {
+      "path": "assets/models/white-house-interior/white-house-upper-east-caldera.glb",
+      "bytes": 61408,
+      "sha256": "24b7f1794eb4fc49fd1f34777e60e8e3dc28cb148bbc196bcff3291f140771d9"
+    }
+  ],
+  "required_assets": [
+    {
+      "path": "assets/models/decor-v002/WH-decor-v002-gallery-fluted-fan-caldera.glb",
+      "sha256": "38c3f1ad9426acebe7f462fc8d323beae47b87750a657c346f88c26605dc1bc3",
+      "bytes": 23404
+    },
+    {
+      "path": "assets/models/decor-v002/WH-decor-v002-gallery-garnet-cartouche-caldera.glb",
+      "sha256": "b7a6c7e58c5ef88b9b287cd2d8e212a3e341610b300540fcb06538773bc177cf",
+      "bytes": 19196
+    },
+    {
+      "path": "assets/models/decor-v002/WH-decor-v002-reserve-fan-insert-caldera.glb",
+      "sha256": "bfa89777f5479786b842b5584dc0517af8a3e96056402fd280605dbafb4a1abc",
+      "bytes": 29640
+    },
+    {
+      "path": "assets/textures/wh-decor-v002-05a3a35804b140bc24c5.png",
+      "sha256": "1109383b8c2b19e6e6f04d2b03585c35c1b3e7d86e41aee9fab868b759a2acf4",
+      "bytes": 367499
+    },
+    {
+      "path": "assets/textures/wh-decor-v002-40aba00660f34faf04ef.png",
+      "sha256": "893b5c4af1f676604630c6a5bdcc27f34fc5d70b6b317b9df167d3e7d3d32e14",
+      "bytes": 78
+    },
+    {
+      "path": "assets/textures/wh-decor-v002-684fc050bc781a03d792.png",
+      "sha256": "6bd09019d571892f7b4ac3c40cb1973441d8cc45739a9afb5751a3d13fae9d9b",
+      "bytes": 78
+    },
+    {
+      "path": "assets/textures/wh-decor-v002-7c3f57cb24248e7f7dce.png",
+      "sha256": "f0de43fadd9b0530b59fc4cbbe6b55f314ac0c330101d1d1d22ca0f2b88935ff",
+      "bytes": 201665
+    },
+    {
+      "path": "assets/textures/wh-decor-v002-8dc87c1de22a6bbbc1d9.png",
+      "sha256": "c81e13202f3c2f06149b60763037cec2d42203bcc590f189baefc894bce1afef",
+      "bytes": 211987
+    },
+    {
+      "path": "assets/textures/wh-decor-v002-bdfa2cb3c41d683b2952.png",
+      "sha256": "4f5fbe683e9e5c1e5c4d73b4b857809b62716890a1f236e587cf8c52da589824",
+      "bytes": 78
+    },
+    {
+      "path": "assets/textures/wh-decor-v002-dc59554a6166681e52bf.png",
+      "sha256": "a44b194f13277584a2cf2752ce668c198d2024950c888fd728d0b99ef3659fd9",
+      "bytes": 201704
+    }
+  ],
+  "mounts": [
+    {
+      "label": "Lobby west accent",
+      "asset": "assets/models/decor-v002/WH-decor-v002-gallery-fluted-fan-caldera.glb",
+      "module": "lower-shell",
+      "shell_xyz": [
+        5.4,
+        1.3,
+        16.877999
+      ],
+      "yaw_rad": 3.141592653589793,
+      "local_bounds": [
+        [
+          -0.17000000178813934,
+          0.0,
+          -0.0
+        ],
+        [
+          0.17000000178813934,
+          1.2000000476837158,
+          0.04899999871850014
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          5.229999998211861,
+          1.3,
+          16.8289990012815
+        ],
+        [
+          5.57000000178814,
+          2.5000000476837156,
+          16.877999
+        ]
+      ],
+      "triangles": 288,
+      "wall_samples": 255,
+      "wall_surface_axis": -16.8799991607666,
+      "wall_normal": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.0020001607666024768,
+      "projection_m": 0.051000159485102614,
+      "nearest_existing_decor_gap_m": 0.8419999986886975,
+      "nearest_existing_decor": "wall-art/blue-hour"
+    },
+    {
+      "label": "Lobby east accent",
+      "asset": "assets/models/decor-v002/WH-decor-v002-gallery-fluted-fan-caldera.glb",
+      "module": "lower-shell",
+      "shell_xyz": [
+        8.6,
+        1.3,
+        16.877999
+      ],
+      "yaw_rad": 3.141592653589793,
+      "local_bounds": [
+        [
+          -0.17000000178813934,
+          0.0,
+          -0.0
+        ],
+        [
+          0.17000000178813934,
+          1.2000000476837158,
+          0.04899999871850014
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          8.42999999821186,
+          1.3,
+          16.8289990012815
+        ],
+        [
+          8.770000001788139,
+          2.5000000476837156,
+          16.877999
+        ]
+      ],
+      "triangles": 288,
+      "wall_samples": 255,
+      "wall_surface_axis": -16.8799991607666,
+      "wall_normal": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.0020001607666024768,
+      "projection_m": 0.051000159485102614,
+      "nearest_existing_decor_gap_m": 0.8419999984804898,
+      "nearest_existing_decor": "wall-art/blue-hour"
+    },
+    {
+      "label": "Poker exterior wall cartouche",
+      "asset": "assets/models/decor-v002/WH-decor-v002-gallery-garnet-cartouche-caldera.glb",
+      "module": "lower-shell",
+      "shell_xyz": [
+        -48.339484,
+        1.48,
+        -20.5
+      ],
+      "yaw_rad": 1.5707963267948966,
+      "local_bounds": [
+        [
+          -0.23999999463558197,
+          0.0,
+          -0.0
+        ],
+        [
+          0.23999999463558197,
+          0.8100000023841858,
+          0.05900000035762787
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          -48.339484,
+          1.48,
+          -20.739999994635582
+        ],
+        [
+          -48.28048399964237,
+          2.2900000023841858,
+          -20.260000005364418
+        ]
+      ],
+      "triangles": 196,
+      "wall_samples": 255,
+      "wall_surface_axis": -48.34148406982422,
+      "wall_normal": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.0020000698242199633,
+      "projection_m": 0.06100007018184783,
+      "nearest_existing_decor_gap_m": 12.67414408275467,
+      "nearest_existing_decor": "advertisements/hoodford-reserve"
+    },
+    {
+      "label": "Reserve poker north hero",
+      "asset": "assets/models/decor-v002/WH-decor-v002-reserve-fan-insert-caldera.glb",
+      "module": "upper-west",
+      "shell_xyz": [
+        -37.8,
+        7.8,
+        -30.677998
+      ],
+      "yaw_rad": 0.0,
+      "local_bounds": [
+        [
+          -0.8999999761581421,
+          0.0,
+          -0.0
+        ],
+        [
+          0.8999999761581421,
+          1.2000000476837158,
+          0.06300000101327896
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          -38.69999997615814,
+          7.8,
+          -30.677998
+        ],
+        [
+          -36.900000023841855,
+          9.000000047683717,
+          -30.61499799898672
+        ]
+      ],
+      "triangles": 392,
+      "wall_samples": 255,
+      "wall_surface_axis": -30.67999839782715,
+      "wall_normal": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.002000397827149669,
+      "projection_m": 0.06500039884042863,
+      "nearest_existing_decor_gap_m": 5.631089157982692,
+      "nearest_existing_decor": "advertisements/hoodford-reserve"
+    },
+    {
+      "label": "Lobby exit left fan",
+      "asset": "assets/models/decor-v002/WH-decor-v002-gallery-fluted-fan-caldera.glb",
+      "module": "lower-shell",
+      "shell_xyz": [
+        -5.8,
+        1.3,
+        16.877999
+      ],
+      "yaw_rad": 3.141592653589793,
+      "local_bounds": [
+        [
+          -0.17000000178813934,
+          0.0,
+          -0.0
+        ],
+        [
+          0.17000000178813934,
+          1.2000000476837158,
+          0.04899999871850014
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          -5.970000001788139,
+          1.3,
+          16.8289990012815
+        ],
+        [
+          -5.6299999982118605,
+          2.5000000476837156,
+          16.877999
+        ]
+      ],
+      "triangles": 288,
+      "wall_samples": 255,
+      "wall_surface_axis": -16.8799991607666,
+      "wall_normal": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.0020001607666024768,
+      "projection_m": 0.051000159485102614,
+      "nearest_existing_decor_gap_m": 1.0879999905824658,
+      "nearest_existing_decor": "wayfinding/exit"
+    },
+    {
+      "label": "Lobby west gallery fan",
+      "asset": "assets/models/decor-v002/WH-decor-v002-gallery-fluted-fan-caldera.glb",
+      "module": "lower-shell",
+      "shell_xyz": [
+        -8.8,
+        1.3,
+        16.877999
+      ],
+      "yaw_rad": 3.141592653589793,
+      "local_bounds": [
+        [
+          -0.17000000178813934,
+          0.0,
+          -0.0
+        ],
+        [
+          0.17000000178813934,
+          1.2000000476837158,
+          0.04899999871850014
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          -8.97000000178814,
+          1.3,
+          16.8289990012815
+        ],
+        [
+          -8.629999998211861,
+          2.5000000476837156,
+          16.877999
+        ]
+      ],
+      "triangles": 288,
+      "wall_samples": 255,
+      "wall_surface_axis": -16.8799991607666,
+      "wall_normal": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.0020001607666024768,
+      "projection_m": 0.051000159485102614,
+      "nearest_existing_decor_gap_m": 4.087999990582467,
+      "nearest_existing_decor": "wayfinding/exit"
+    },
+    {
+      "label": "Poker north wall rhythm",
+      "asset": "assets/models/decor-v002/WH-decor-v002-gallery-fluted-fan-caldera.glb",
+      "module": "lower-shell",
+      "shell_xyz": [
+        -48.339484,
+        1.3,
+        -25.0
+      ],
+      "yaw_rad": 1.5707963267948966,
+      "local_bounds": [
+        [
+          -0.17000000178813934,
+          0.0,
+          -0.0
+        ],
+        [
+          0.17000000178813934,
+          1.2000000476837158,
+          0.04899999871850014
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          -48.339484,
+          1.3,
+          -25.17000000178814
+        ],
+        [
+          -48.2904840012815,
+          2.5000000476837156,
+          -24.82999999821186
+        ]
+      ],
+      "triangles": 288,
+      "wall_samples": 255,
+      "wall_surface_axis": -48.34148406982422,
+      "wall_normal": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.0020000698242199633,
+      "projection_m": 0.0510000685427201,
+      "nearest_existing_decor_gap_m": 9.637473621029752,
+      "nearest_existing_decor": "advertisements/hoodford-reserve"
+    },
+    {
+      "label": "Poker south wall rhythm",
+      "asset": "assets/models/decor-v002/WH-decor-v002-gallery-fluted-fan-caldera.glb",
+      "module": "lower-shell",
+      "shell_xyz": [
+        -48.339484,
+        1.3,
+        -18.0
+      ],
+      "yaw_rad": 1.5707963267948966,
+      "local_bounds": [
+        [
+          -0.17000000178813934,
+          0.0,
+          -0.0
+        ],
+        [
+          0.17000000178813934,
+          1.2000000476837158,
+          0.04899999871850014
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          -48.339484,
+          1.3,
+          -18.17000000178814
+        ],
+        [
+          -48.2904840012815,
+          2.5000000476837156,
+          -17.82999999821186
+        ]
+      ],
+      "triangles": 288,
+      "wall_samples": 255,
+      "wall_surface_axis": -48.34148406982422,
+      "wall_normal": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.0020000698242199633,
+      "projection_m": 0.0510000685427201,
+      "nearest_existing_decor_gap_m": 14.770947762224854,
+      "nearest_existing_decor": "advertisements/hoodford-reserve"
+    },
+    {
+      "label": "Baccarat west cartouche",
+      "asset": "assets/models/decor-v002/WH-decor-v002-gallery-garnet-cartouche-caldera.glb",
+      "module": "lower-shell",
+      "shell_xyz": [
+        -48.339484,
+        1.48,
+        2.0
+      ],
+      "yaw_rad": 1.5707963267948966,
+      "local_bounds": [
+        [
+          -0.23999999463558197,
+          0.0,
+          -0.0
+        ],
+        [
+          0.23999999463558197,
+          0.8100000023841858,
+          0.05900000035762787
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          -48.339484,
+          1.48,
+          1.760000005364418
+        ],
+        [
+          -48.28048399964237,
+          2.2900000023841858,
+          2.239999994635582
+        ]
+      ],
+      "triangles": 196,
+      "wall_samples": 255,
+      "wall_surface_axis": -48.34148406982422,
+      "wall_normal": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.0020000698242199633,
+      "projection_m": 0.06100007018184783,
+      "nearest_existing_decor_gap_m": 8.319192489897622,
+      "nearest_existing_decor": "advertisements/guest-cloudbank"
+    },
+    {
+      "label": "East roulette north rhythm",
+      "asset": "assets/models/decor-v002/WH-decor-v002-gallery-fluted-fan-caldera.glb",
+      "module": "lower-shell",
+      "shell_xyz": [
+        48.339484,
+        1.3,
+        -24.0
+      ],
+      "yaw_rad": -1.5707963267948966,
+      "local_bounds": [
+        [
+          -0.17000000178813934,
+          0.0,
+          -0.0
+        ],
+        [
+          0.17000000178813934,
+          1.2000000476837158,
+          0.04899999871850014
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          48.2904840012815,
+          1.3,
+          -24.17000000178814
+        ],
+        [
+          48.339484,
+          2.5000000476837156,
+          -23.82999999821186
+        ]
+      ],
+      "triangles": 288,
+      "wall_samples": 255,
+      "wall_surface_axis": -48.34148406982422,
+      "wall_normal": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.0020000698242199633,
+      "projection_m": 0.0510000685427201,
+      "nearest_existing_decor_gap_m": 10.236254090037328,
+      "nearest_existing_decor": "advertisements/monkey-drank"
+    },
+    {
+      "label": "East roulette cartouche",
+      "asset": "assets/models/decor-v002/WH-decor-v002-gallery-garnet-cartouche-caldera.glb",
+      "module": "lower-shell",
+      "shell_xyz": [
+        48.339484,
+        1.48,
+        -20.0
+      ],
+      "yaw_rad": -1.5707963267948966,
+      "local_bounds": [
+        [
+          -0.23999999463558197,
+          0.0,
+          -0.0
+        ],
+        [
+          0.23999999463558197,
+          0.8100000023841858,
+          0.05900000035762787
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          48.28048399964237,
+          1.48,
+          -20.239999994635582
+        ],
+        [
+          48.339484,
+          2.2900000023841858,
+          -19.760000005364418
+        ]
+      ],
+      "triangles": 196,
+      "wall_samples": 255,
+      "wall_surface_axis": -48.34148406982422,
+      "wall_normal": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.0020000698242199633,
+      "projection_m": 0.06100007018184783,
+      "nearest_existing_decor_gap_m": 13.067667283699054,
+      "nearest_existing_decor": "advertisements/monkey-drank"
+    },
+    {
+      "label": "East roulette south rhythm",
+      "asset": "assets/models/decor-v002/WH-decor-v002-gallery-fluted-fan-caldera.glb",
+      "module": "lower-shell",
+      "shell_xyz": [
+        48.339484,
+        1.3,
+        -22.0
+      ],
+      "yaw_rad": -1.5707963267948966,
+      "local_bounds": [
+        [
+          -0.17000000178813934,
+          0.0,
+          -0.0
+        ],
+        [
+          0.17000000178813934,
+          1.2000000476837158,
+          0.04899999871850014
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          48.2904840012815,
+          1.3,
+          -22.17000000178814
+        ],
+        [
+          48.339484,
+          2.5000000476837156,
+          -21.82999999821186
+        ]
+      ],
+      "triangles": 288,
+      "wall_samples": 255,
+      "wall_surface_axis": -48.34148406982422,
+      "wall_normal": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.0020000698242199633,
+      "projection_m": 0.0510000685427201,
+      "nearest_existing_decor_gap_m": 11.600900732069432,
+      "nearest_existing_decor": "advertisements/monkey-drank"
+    },
+    {
+      "label": "Reserve west north fan",
+      "asset": "assets/models/decor-v002/WH-decor-v002-gallery-fluted-fan-caldera.glb",
+      "module": "upper-west",
+      "shell_xyz": [
+        -42.0,
+        7.8,
+        -30.677998
+      ],
+      "yaw_rad": 0.0,
+      "local_bounds": [
+        [
+          -0.17000000178813934,
+          0.0,
+          -0.0
+        ],
+        [
+          0.17000000178813934,
+          1.2000000476837158,
+          0.04899999871850014
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          -42.17000000178814,
+          7.8,
+          -30.677998
+        ],
+        [
+          -41.82999999821186,
+          9.000000047683717,
+          -30.6289980012815
+        ]
+      ],
+      "triangles": 288,
+      "wall_samples": 255,
+      "wall_surface_axis": -30.67999839782715,
+      "wall_normal": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.002000397827149669,
+      "projection_m": 0.051000396545649807,
+      "nearest_existing_decor_gap_m": 5.745045260575461,
+      "nearest_existing_decor": "advertisements/hoodford-reserve"
+    },
+    {
+      "label": "Reserve west south fan",
+      "asset": "assets/models/decor-v002/WH-decor-v002-gallery-fluted-fan-caldera.glb",
+      "module": "upper-west",
+      "shell_xyz": [
+        -33.2,
+        7.8,
+        -30.677998
+      ],
+      "yaw_rad": 0.0,
+      "local_bounds": [
+        [
+          -0.17000000178813934,
+          0.0,
+          -0.0
+        ],
+        [
+          0.17000000178813934,
+          1.2000000476837158,
+          0.04899999871850014
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          -33.37000000178814,
+          7.8,
+          -30.677998
+        ],
+        [
+          -33.02999999821186,
+          9.000000047683717,
+          -30.6289980012815
+        ]
+      ],
+      "triangles": 288,
+      "wall_samples": 255,
+      "wall_surface_axis": -30.67999839782715,
+      "wall_normal": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.002000397827149669,
+      "projection_m": 0.051000396545649807,
+      "nearest_existing_decor_gap_m": 6.438894313951247,
+      "nearest_existing_decor": "wayfinding/poker"
+    },
+    {
+      "label": "Reserve east north hero",
+      "asset": "assets/models/decor-v002/WH-decor-v002-reserve-fan-insert-caldera.glb",
+      "module": "upper-east",
+      "shell_xyz": [
+        34.5,
+        7.8,
+        -30.677998
+      ],
+      "yaw_rad": 0.0,
+      "local_bounds": [
+        [
+          -0.8999999761581421,
+          0.0,
+          -0.0
+        ],
+        [
+          0.8999999761581421,
+          1.2000000476837158,
+          0.06300000101327896
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          33.60000002384186,
+          7.8,
+          -30.677998
+        ],
+        [
+          35.39999997615814,
+          9.000000047683717,
+          -30.61499799898672
+        ]
+      ],
+      "triangles": 392,
+      "wall_samples": 255,
+      "wall_surface_axis": -30.67999839782715,
+      "wall_normal": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.002000397827149669,
+      "projection_m": 0.06500039884042863,
+      "nearest_existing_decor_gap_m": 5.535000009536743,
+      "nearest_existing_decor": "advertisements/vallenera-montepulciano"
+    },
+    {
+      "label": "Reserve east north fan",
+      "asset": "assets/models/decor-v002/WH-decor-v002-gallery-fluted-fan-caldera.glb",
+      "module": "upper-east",
+      "shell_xyz": [
+        30.2,
+        7.8,
+        -30.677998
+      ],
+      "yaw_rad": 0.0,
+      "local_bounds": [
+        [
+          -0.17000000178813934,
+          0.0,
+          -0.0
+        ],
+        [
+          0.17000000178813934,
+          1.2000000476837158,
+          0.04899999871850014
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          30.02999999821186,
+          7.8,
+          -30.677998
+        ],
+        [
+          30.37000000178814,
+          9.000000047683717,
+          -30.6289980012815
+        ]
+      ],
+      "triangles": 288,
+      "wall_samples": 255,
+      "wall_surface_axis": -30.67999839782715,
+      "wall_normal": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.002000397827149669,
+      "projection_m": 0.051000396545649807,
+      "nearest_existing_decor_gap_m": 6.193020999983294,
+      "nearest_existing_decor": "advertisements/vallenera-montepulciano"
+    },
+    {
+      "label": "Reserve east south fan",
+      "asset": "assets/models/decor-v002/WH-decor-v002-gallery-fluted-fan-caldera.glb",
+      "module": "upper-east",
+      "shell_xyz": [
+        38.7,
+        7.8,
+        -30.677998
+      ],
+      "yaw_rad": 0.0,
+      "local_bounds": [
+        [
+          -0.17000000178813934,
+          0.0,
+          -0.0
+        ],
+        [
+          0.17000000178813934,
+          1.2000000476837158,
+          0.04899999871850014
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          38.52999999821186,
+          7.8,
+          -30.677998
+        ],
+        [
+          38.87000000178814,
+          9.000000047683717,
+          -30.6289980012815
+        ]
+      ],
+      "triangles": 288,
+      "wall_samples": 255,
+      "wall_surface_axis": -30.67999839782715,
+      "wall_normal": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.002000397827149669,
+      "projection_m": 0.051000396545649807,
+      "nearest_existing_decor_gap_m": 5.6046717173484035,
+      "nearest_existing_decor": "advertisements/monkey-drank"
+    },
+    {
+      "label": "Reserve west southern gallery crest",
+      "asset": "assets/models/decor-v002/WH-decor-v002-reserve-fan-insert-caldera.glb",
+      "module": "upper-west",
+      "shell_xyz": [
+        -37.5,
+        7.8,
+        8.978
+      ],
+      "yaw_rad": 3.141592653589793,
+      "local_bounds": [
+        [
+          -0.8999999761581421,
+          0.0,
+          -0.0
+        ],
+        [
+          0.8999999761581421,
+          1.2000000476837158,
+          0.06300000101327896
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          -38.39999997615814,
+          7.8,
+          8.91499999898672
+        ],
+        [
+          -36.60000002384186,
+          9.000000047683717,
+          8.978
+        ]
+      ],
+      "triangles": 392,
+      "wall_samples": 255,
+      "wall_surface_axis": -8.980000495910645,
+      "wall_normal": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.002000495910644773,
+      "projection_m": 0.06500049692392373,
+      "nearest_existing_decor_gap_m": 5.80400000333786,
+      "nearest_existing_decor": "wayfinding/chess"
+    },
+    {
+      "label": "Reserve east southern gallery crest",
+      "asset": "assets/models/decor-v002/WH-decor-v002-reserve-fan-insert-caldera.glb",
+      "module": "upper-east",
+      "shell_xyz": [
+        36.0,
+        7.8,
+        8.978
+      ],
+      "yaw_rad": 3.141592653589793,
+      "local_bounds": [
+        [
+          -0.8999999761581421,
+          0.0,
+          -0.0
+        ],
+        [
+          0.8999999761581421,
+          1.2000000476837158,
+          0.06300000101327896
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          35.10000002384186,
+          7.8,
+          8.91499999898672
+        ],
+        [
+          36.89999997615814,
+          9.000000047683717,
+          8.978
+        ]
+      ],
+      "triangles": 392,
+      "wall_samples": 255,
+      "wall_surface_axis": -8.980000495910645,
+      "wall_normal": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.002000495910644773,
+      "projection_m": 0.06500049692392373,
+      "nearest_existing_decor_gap_m": 5.231826605485199,
+      "nearest_existing_decor": "wall-art/nocturne-garnet"
+    },
+    {
+      "label": "Reserve east outer lounge cartouche",
+      "asset": "assets/models/decor-v002/WH-decor-v002-gallery-garnet-cartouche-caldera.glb",
+      "module": "upper-east",
+      "shell_xyz": [
+        48.378001,
+        7.9,
+        1.5
+      ],
+      "yaw_rad": -1.5707963267948966,
+      "local_bounds": [
+        [
+          -0.23999999463558197,
+          0.0,
+          -0.0
+        ],
+        [
+          0.23999999463558197,
+          0.8100000023841858,
+          0.05900000035762787
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          48.31900099964237,
+          7.9,
+          1.260000005364418
+        ],
+        [
+          48.378001,
+          8.710000002384186,
+          1.739999994635582
+        ]
+      ],
+      "triangles": 196,
+      "wall_samples": 255,
+      "wall_surface_axis": -48.380001068115234,
+      "wall_normal": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.002000068115236786,
+      "projection_m": 0.061000068472864655,
+      "nearest_existing_decor_gap_m": 10.403563813963792,
+      "nearest_existing_decor": "advertisements/jose-mendez"
+    },
+    {
+      "label": "Reserve west outer lounge cartouche",
+      "asset": "assets/models/decor-v002/WH-decor-v002-gallery-garnet-cartouche-caldera.glb",
+      "module": "upper-west",
+      "shell_xyz": [
+        -48.378001,
+        7.9,
+        1.5
+      ],
+      "yaw_rad": 1.5707963267948966,
+      "local_bounds": [
+        [
+          -0.23999999463558197,
+          0.0,
+          -0.0
+        ],
+        [
+          0.23999999463558197,
+          0.8100000023841858,
+          0.05900000035762787
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          -48.378001,
+          7.9,
+          1.260000005364418
+        ],
+        [
+          -48.31900099964237,
+          8.710000002384186,
+          1.739999994635582
+        ]
+      ],
+      "triangles": 196,
+      "wall_samples": 255,
+      "wall_surface_axis": -48.380001068115234,
+      "wall_normal": [
+        1.0,
+        0.0,
+        0.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.002000068115236786,
+      "projection_m": 0.061000068472864655,
+      "nearest_existing_decor_gap_m": 10.42836267669238,
+      "nearest_existing_decor": "advertisements/guest-cloudbank"
+    }
+  ],
+  "asset_kit_container_sha256_repack": "dd70b39fe1a1ec41517938bc4086a9b3dbedcf474ab9b37bd452503dd86613aa"
+}
