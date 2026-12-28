@@ -3,3 +3,6 @@ tools/LocalSlotAssets-v007.json text eol=lf
 
 tools/CardDecksV004RuntimeAssets.json text eol=lf
 /tools/ChipLooksV003HighRuntimeAssets.json text eol=lf
+
+/tools/PinballMidnightV003Assets.json text eol=lf
+/tools/PinballMidnightV003BakedAssets.json text eol=lf

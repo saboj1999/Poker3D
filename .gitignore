@@ -64,3 +64,12 @@
 /assets/textures/wh-decor-v002-*
 /assets/models/advertisements-v007/
 /assets/textures/wh-ad-campaign-v007-*
+
+# Pinball v002 exact private runtime only
+/assets/models/pinball-midnight-express-v002/
+/assets/textures/wh-pinball-v002-*
+
+# Pinball v003 exact private runtime only
+/assets/models/pinball-midnight-express-v003/
+/assets/textures/wh-pinball-v003-*
+/assets/models/pinball-midnight-express-v003-baked/
