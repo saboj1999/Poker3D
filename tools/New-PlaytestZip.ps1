@@ -319,7 +319,7 @@ if ($IncludePinballV003) {
     }
     $pinballRows += $pinballBakeRows
     $playtestRuntimeNames += @($pinballRows.path) + @($pinballMarker)
-    $required += @($pinballRows | ForEach-Object { $_.path.Replace('/','\') }) + @($pinballMarker.Replace('/','\'))
+    $required += @($pinballRows | ForEach-Object { $_.path.Replace('/','\') }) + @($pinballMarker.Replace('/','\')) + @('Start-Pinball-Solo.cmd')
 }
 $assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
 $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach-Object {
@@ -399,6 +399,7 @@ function Copy-RuntimeFile([string] $Source, [string] $Relative) {
 }
 try {
     Copy-RuntimeFile (Join-Path $release 'Poker3D.exe') 'Poker3D.exe'
+    if ($IncludePinballV003) { Copy-RuntimeFile (Join-Path $PSScriptRoot 'Start-Pinball-Solo.cmd') 'Start-Pinball-Solo.cmd' }
     if ($PrivateJukeboxWav) {
         Copy-RuntimeFile $track.FullName 'jukebox\crackmas-tree.wav'
         Copy-RuntimeFile (Join-Path $PSScriptRoot 'Start-PrivatePlaytest.cmd') 'Start-PrivatePlaytest.cmd'
@@ -445,6 +446,18 @@ validation_layers = false
     } else {
         'Local packaging verification only, NOT a multiplayer build. Extract the whole folder, then double-click Poker3D.exe.' |
             Set-Content -LiteralPath (Join-Path $unpacked 'START_HERE.txt') -Encoding ASCII
+    }
+    if ($IncludePinballV003) {
+        @(
+            '',
+            'OPTIONAL SOLO PINBALL',
+            'Close this game before launching Start-Pinball-Solo.cmd.',
+            'This opens a separate OFFLINE casino session, not a Steam room.',
+            'In the Grand Hall, face Midnight Express and press E to play.',
+            'Hold/release Space to launch; Left/Right Shift flip; E or Esc leaves.',
+            'R restarts after three balls. Free play, score only, no wagers or rewards.',
+            'Pinball is not available or synchronized inside a multiplayer room.'
+        ) | Add-Content -LiteralPath (Join-Path $unpacked 'START_HERE.txt') -Encoding ASCII
     }
 
     $share = $VcpkgShare
