@@ -554,7 +554,9 @@ validation_layers = false
             'Hold/release Space to launch; Left/Right Shift flip; E or Esc leaves.',
             'R restarts after three balls. Free play, score only, no wagers or rewards.',
             'Traditional Craps is also playable in the East South room in this solo session.',
-            'Pinball and playable Craps are not available in multiplayer rooms.'
+            'Traditional Craps remains solo-only. For multiplayer Pinball, use the regular Steam launcher.',
+            'Midnight Express: E joins the five-second roster, for 1-4 players.',
+            'Each player gets one ball per pass, for three passes. Follow the on-screen turn order.'
         ) | Add-Content -LiteralPath (Join-Path $unpacked 'START_HERE.txt') -Encoding ASCII
     }
 

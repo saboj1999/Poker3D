@@ -146,6 +146,16 @@ public:
         if(!newStamp())return false;
         emit(EventKind::Reset);return true;
     }
+    // Online rooms score one native ball before handing off. Keep the event
+    // serial and monotonically increasing native stamp when changing turns;
+    // never recycle a frozen/previous player's body or replay its contacts.
+    bool resetForRoomBall() {
+        const auto serial=v_.eventSerial, visualReset=v_.visualReset;
+        open_=focused_=true;
+        v_={};v_.explicitLights=true;v_.eventSerial=serial;v_.visualReset=visualReset+1;
+        ready();
+        return newStamp(true);
+    }
     void advanceInput(double elapsed,Input input){
         if(!active()||!std::isfinite(elapsed)||elapsed<0)return;
         const float dt=static_cast<float>(std::min(elapsed,.10));
