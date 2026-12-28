@@ -1,5 +1,5 @@
 {
-  "release_base": "733013d39fa750480310aa905cde38c3a1d7bc15",
+  "release_base": "83b62bd2e462f14748fe68f1c2607f82091798ef",
   "marker": "POKER3D_SERVICE_QUEUES_V001",
   "overlay_sha256": "3b1b67db32f29c71b84c846382714a2b709a3e8ec87a558be42143616b239311",
   "required_baseline": [

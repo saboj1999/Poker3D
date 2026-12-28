@@ -74,7 +74,7 @@ int main(){
  }
  chairs.push_back({L::chessOrigin+glm::vec3(0,.381f,0),{.43f,.381f,.38f}});
  for(auto s:{-1.f,1.f})chairs.push_back({L::chessOrigin+glm::vec3(0,.478f,.6245f*s),{.24f,.478f,.237f}});
- walk.grandStations=true;walk.serviceFixtures=false;walk.crapsPreview=true;walk.pinballPreview=true;walk.roomSupport=S::support;walk.roomNavigation=L::permitsFeet;
+ walk.grandStations=true;walk.serviceFixtures=false;walk.crapsPreview=true;walk.pinballPreview=true;walk.bubblePreview=true;walk.roomSupport=S::support;walk.roomNavigation=L::permitsFeet;
  walk.secondTable=L::pokerOrigins[1];walk.chairs=chairs;walk.halfWidth=49.f;walk.halfDepth=45.f;
  std::vector<char> validCell(nx*nz,0);
  for(int i=0;i<nx*nz;++i)validCell[i]=oldValid(world(i));

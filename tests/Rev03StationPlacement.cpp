@@ -47,7 +47,7 @@ Grid flood(WalkController base,glm::vec3 start) {
     return result;
 }
 int main(){
-    WalkController w{};w.grandStations=true;w.roomSupport=IV::support;
+    WalkController w{};w.grandStations=true;w.roomSupport=IV::support;w.pinballPreview=true;w.bubblePreview=true;w.crapsPreview=true;
     w.secondTable=Layout::pokerOrigins[1];
     const auto ground=flood(w,{Layout::lobbySpawn.x,IV::eyeHeight,Layout::lobbySpawn.z});
     const auto top=flood(w,Layout::shellOrigin+glm::vec3(-8.55f,ReservePlan::floor+IV::eyeHeight,8.5f));
