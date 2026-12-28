@@ -89,5 +89,10 @@ int main(){
  pr();pr({.rules=true});assert(posted.rulePage()==1);
  pr();pr({.leave=true});assert(!posted.active()&&!posted.rulePage()&&posted.busy());
  pr();pr({.enter=true});assert(posted.active()&&!posted.rulePage()&&w4.prizes.value==17);
+ // Global R replay stays fenced until a focused physical release.
+ CrapsSolo::RuleReplayFence replay;assert(replay.allow(false,true,true)); // flag-off ordinary R unchanged
+ assert(!replay.allow(true,true,true));assert(!replay.allow(false,true,true));
+ assert(!replay.allow(false,false,false));assert(!replay.allow(false,true,true));
+ assert(!replay.allow(false,true,false));assert(replay.allow(false,true,true));
  std::cout<<"Craps solo standing controls PASS: neutral entry and release, edge-only actions, ambiguous key rejection, point lock, leave/resume escrow, wrong stand leave, exact win and push, unchanged tickets\n";
 }

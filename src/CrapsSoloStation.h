@@ -11,6 +11,17 @@ struct Keys {
     bool enter{},leave{},increase{},decrease{},pass{},dont{},undo{},roll{},left{},right{},place{},remove{},rules{};
     std::array<bool,13> bits()const{return {enter,leave,increase,decrease,pass,dont,undo,roll,left,right,place,remove,rules};}
 };
+// R is also the existing avatar replay shortcut. A table-owned R never
+// leaks to the walking avatar, even if held through leave or focus loss.
+class RuleReplayFence {
+    bool held_{};
+public:
+    bool allow(bool tableOwns,bool focused,bool rawR) {
+        if(tableOwns)held_=true;
+        else if(focused&&!rawR)held_=false;
+        return focused&&!held_&&rawR;
+    }
+};
 inline const char* statusText(CrapsRound::Status value) {
     using S=CrapsRound::Status;
     switch(value){

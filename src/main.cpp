@@ -3240,6 +3240,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
         std::array<SoloRouletteTable,Roulette::tableCount> rouletteSolo;
         std::mt19937 rouletteRandom(std::random_device{}());
+        Poker3D::CrapsSolo::RuleReplayFence crapsReplayFence;
         std::optional<std::mt19937> crapsRandom;
         if(crapsSolo)crapsRandom.emplace(std::random_device{}());
         const auto rouletteStartTime=std::chrono::steady_clock::now();
@@ -8005,7 +8006,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         != Poker3D::Net::EquippedVisual::Empty);
 #endif
             avatars.setItemHeld(localSlot,localItemHeld);
-            avatars.advance(simDt,pressed(GLFW_KEY_R) != 0.f,root,hostYaw,motion,jump.progress(),
+            avatars.advance(simDt,crapsReplayFence.allow(crapsCapture,glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE,glfwGetKey(native,GLFW_KEY_R)==GLFW_PRESS) && pressed(GLFW_KEY_R)!=0.f,root,hostYaw,motion,jump.progress(),
                             groundSpeed,localSlot,displayPoses,crouched,gaze,eyeZoom);
             drawPlayerColliders(physicsDebug);
             // Follow the gameplay jump height immediately, but damp the

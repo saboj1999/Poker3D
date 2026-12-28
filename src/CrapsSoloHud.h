@@ -17,7 +17,7 @@ inline std::string postedRules(unsigned page){
     case 3:return header+"COME\nNew bet only when point is ON\n7/11 win; 2/3/12 lose\n4/5/6/8/9/10 travels\nOwn number wins; 7 loses (1:1)\nTraveled base locked";
     case 4:return header+"FIELD (ONE ROLL)\n2/12 pay "+std::to_string(fieldPay(2))+":1 (house rule)\n3/4/9/10/11 pay "+std::to_string(fieldPay(3))+":1\n5/6/7/8 lose\nSettles on next roll";
     case 5:return header+"PLACE\n4/10 "+oddsText(placeOdds(4))+"; 5/9 "+oddsText(placeOdds(5))+"; 6/8 "+oddsText(placeOdds(6))+"\nOFF on come-out; ON at point\nNumber wins (stays); 7 loses ON\nTake down anytime; whole chips";
-    case 6:return header+"LINKED ODDS\nPass / Come: 4/10 "+oddsText(trueOdds(4))+"\n5/9 "+oddsText(trueOdds(5))+"; 6/8 "+oddsText(trueOdds(6))+"\nDon't: "+oddsText(trueOdds(4,true))+", "+oddsText(trueOdds(5,true))+", "+oddsText(trueOdds(6,true))+" respectively\nCome odds OFF on come-out\nLinked base required; X take down";
+    case 6:return header+"LINKED ODDS\nPass / Come: 4/10 "+oddsText(trueOdds(4))+"\n5/9 "+oddsText(trueOdds(5))+"; 6/8 "+oddsText(trueOdds(6))+"\nDon't Pass: "+oddsText(trueOdds(4,true))+", "+oddsText(trueOdds(5,true))+", "+oddsText(trueOdds(6,true))+" respectively\nCome odds OFF on come-out\nLinked base required; X take down";
     case 7:return header+"WHITE HOUSE SOLO\nOFF Come odds returned if base settles\nOdds show profit; winning return adds stake\nWhole-chip units; " + std::to_string(CrapsRound::chipLimit) + " cap incl. exposure\nAt cap: winning Place may cash out\nEmpty point: free roll; no reward\nOnly fictional game chips";
     default:return {};
     }
@@ -41,7 +41,7 @@ inline Text active(const CrapsSolo::Rules& round,unsigned chip,const std::string
     auto help=round.help(bet);
     if(bet==Bet::Field)help="2/12 pay 2:1; 3/4/9/10/11 1:1\n5/6/7/8 lose; one roll";
     else if(bet==Bet::Pass&&round.point())help=round.hasWagers()?(round.amount(Bet::Pass)?"Point wins; 7 loses\nContract locked":"New Pass waits for come-out\nPoint before 7 wins"):"ENTER: free point roll\nNo chips at risk";
-    else if(bet==Bet::Come&&round.point())help="7/11 win; 2/3/12 lose\nOther point numbers travel";
+    else if(bet==Bet::Come&&round.point())help="7/11 win; 2/3/12 lose\n4/5/6/8/9/10 travel";
     else if(bet==Bet::DontPass&&!round.point())help="2/3 win; 12 pushes\n7/11 lose";
     else if(isComeOdds(bet))help=help+(round.point()?"\nLinked Come number before 7 wins":"\nIf base settles, odds returned");
     else if(bet==Bet::PassOdds||bet==Bet::DontOdds)help+="\nFollows linked line; X take down";
@@ -50,7 +50,7 @@ inline Text active(const CrapsSolo::Rules& round,unsigned chip,const std::string
         "\n"+(round.allowed(bet)?"ADD "+std::to_string(std::uint64_t(chip)*round.unit(bet)):"BET LOCKED")+"  |  "+held+
         "\n"+help;
     return {status,selection,
-        std::string("FIELD 2/12 double | PLACE / COME ODDS OFF on come-out\nLEFT / RIGHT Bet   UP / DOWN Size\nB Place   X Take down   BACKSPACE Undo\n")+
+        std::string("FIELD 2/12 double | PLACE / COME ODDS OFF on come-out\nLEFT / RIGHT Bet   UP / DOWN Size\nB Add bet   X Take down   BACKSPACE Undo\n")+
          (!round.hasWagers()&&round.point()?"ENTER Free roll   R Rules   E/ESC Leave":"ENTER Roll   R Rules   E/ESC Leave")};
 }
 #ifdef POKER3D_SCREEN_HUD
