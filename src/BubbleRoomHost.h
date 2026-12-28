@@ -64,6 +64,7 @@ class Host {
     std::optional<unsigned> shooterSlot_;
     std::optional<Dice> settled_;
     BubbleSolo::LineEvent line_{};
+    bool freePoint_{};
     bool set(Phase phase,Tick duration=0){
         if(version_.revision==UINT64_MAX||duration>UINT64_MAX-now_)return false;
         ++version_.revision;phase_=phase;until_=now_+duration;return true;
@@ -137,7 +138,7 @@ public:
             if(phase_!=Phase::Waiting&&(phase_!=Phase::Betting||now>=until_))return Status::Locked;
             if(x.action==Action::Shoot){
                 if(phase_!=Phase::Waiting||!point_||any())return Status::Unavailable;
-                now_=now;settled_.reset();line_={};set(Phase::Betting,BubbleSolo::bettingMs);return Status::Applied;
+                now_=now;freePoint_=true;settled_.reset();line_={};set(Phase::Betting,BubbleSolo::bettingMs);return Status::Applied;
             }
             auto ledger=snapshot(p,true,other);if(!ledger)return Status::Unavailable;
             const auto balance=(*ledger)[0].chips;
@@ -151,7 +152,7 @@ public:
             peer.rules=std::move(next);++version_.revision;
             now_=now;
             if(phase_==Phase::Waiting&&any()){settled_.reset();line_={};set(Phase::Betting,BubbleSolo::bettingMs);}
-            else if(phase_==Phase::Betting&&!any())set(Phase::Waiting);
+            else if(phase_==Phase::Betting&&!any()&&!freePoint_)set(Phase::Waiting);
             return Status::Applied;
         };
         return peer.receipt=apply();
@@ -166,6 +167,7 @@ public:
         if(phase_==Phase::Shooter&&(!shooterSlot_||peers_[*shooterSlot_].stand==noStand)){rollStart();return true;}
         if(now_<until_)return true;
         if(phase_==Phase::Betting){
+            if(!any()&&!freePoint_){set(Phase::Waiting);return true;}
             unsigned minStand=noStand;
             for(unsigned p=0;p<seats;++p)
                 if(peers_[p].stand<minStand&&qualifying(p)){minStand=peers_[p].stand;shooterSlot_=p;}
@@ -193,7 +195,7 @@ public:
             }
             if(!wallet_.commitRouletteBalances(updates)){set(Phase::Fault);return false;}
             peers_=std::move(pending);settled_=dice;line_=BubbleSolo::lineEvent(point_,dice);
-            point_=decision->point;++version_.round;set(Phase::Result,BubbleSolo::resultMs);
+            point_=decision->point;freePoint_=false;++version_.round;set(Phase::Result,BubbleSolo::resultMs);
         }else if(phase_==Phase::Result){
             settled_.reset();line_={};
             if(any()&&present())set(Phase::Betting,BubbleSolo::bettingMs);else set(Phase::Waiting);

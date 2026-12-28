@@ -78,5 +78,11 @@ int main(){
     const auto stale=B::Intent{host.version(),100,token,Action::Place,0,Bet::Pass,25};
     assert(host.consume(1,stale,43303,permit,other)==Status::Invalid);
     assert(read(1).balance==1000u&&!read(1).ownLast);
+    assert(host.tick(45802,permit,other,dice));
+    seq[1]=0;
+    assert(send(1,Action::Claim,0,45803)==Status::Applied);
+    assert(send(1,Action::Place,0,45804,Bet::Pass,25)==Status::Applied);
+    assert(host.departResetSession(1,host.generation(1)));wallet.peerDisconnected(1);
+    assert(host.tick(60804,permit,other,dice)&&randomCalls==2&&read(0).display.phase==B::Phase::Waiting);
     std::cout<<"Bubble Room PASS: three local recipients, exact isolated wagers/results, 15s + 5s + 900ms, private payout after leave, read-only observer before bet, away escrow, strict wire/recipient and stale generation rejection.\n";
 }
