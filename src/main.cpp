@@ -916,7 +916,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     if(!instance.hasModel())throw std::runtime_error("Service queue span instance failed");
                     instance.setRotation({0.f,q.ropeYaw(q.rails[i]),0.f});
                 }
-                addService(q.rug,q.frame.at(q.rugA,0,q.rugB),q.frame.yaw);
+                for(unsigned i=0;i<q.rugCount;++i)
+                    addService(q.rug,q.rugPosition(i),q.frame.yaw);
             }
             std::cout<<"POKER3D_SERVICE_QUEUES_V001: secure main + regular prize, west Reserve visual queue; no staff auth/east prize\n";
         }

@@ -13,3 +13,21 @@ All 67 source render placements were compared to the exact artifact manifest by 
 ## Reserve front-access correction (V003 source-only)
 
 Existing v008 cage/door and exact queue art ZIP unchanged. The source manifest overrides only the 11 West Reserve placement rows: the six posts, four spans, and runner all move 1.4m along the public normal. Original ZIP remains the exact installation input; its historical placement review is superseded for these 11 rows by the current source transforms. First post center now 1.845m from the face, leaving 1.245m controller-clear cross apron, both existing teller centers at tangent ±0.80m. Ground/Priority prize layouts, staff security and receipt format unchanged. Both host and guests use accepted standing/grounded public reach; menu presents whole 100-chip increments, converts to the existing base-unit cashier request, and host enforces 100 multiples on Reserve only. No changes to 1:1 shared wallet rate, balance caps, chip ownership or unrelated transaction policies. Build the same source version on all peers, then native-test E at both windows, valid 100/200 exchange, insufficient funds, close/leave/focus, ground cashier and clipboard. CPU source checks and actual model render review only; no native launch or publication.
+
+## Reserve dual till queues (V004 private candidate)
+
+Replaces only the previous single central West Reserve lane. Both burgundy
+runners reuse the exact 1.12 × 2.76m approved GLB and sit centered on their
+respective existing ±0.80m teller windows. Three longitudinal rail rows
+at −1.60, 0, +1.60m tangent establish two separate queues. Nine posts,
+six original 1.4m spans, two runners (17 West Reserve transforms; 73 total).
+Each is 1.60m center-to-center, 1.20m inside the conservative rope envelopes,
+and leaves the same 1.245m controller-clear public apron. Guests may enter
+each lane, reach the corresponding window, and exit around either outside
+end without crossing a rope. Main/prize queue art and anchors are unchanged.
+No cashier economy, wire, staff security, or GLB bytes change.
+Original overlay and exact SHA-256 remain unchanged; historical West
+placement rows in the prior art receipt are superseded by the source
+manifest. Source/actual textured preview only; matching native verification
+and exact latest release replay needed. Rebuild the map from merged source
+before release, including the two lanes and actual availability of Reserve.

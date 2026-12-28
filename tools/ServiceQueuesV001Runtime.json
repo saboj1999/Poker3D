@@ -1034,110 +1034,170 @@
       "world_xyz": [
         -40.33,
         5.44,
-        -14.65
+        -15.6
       ],
       "yaw_rad": 0.0,
-      "zone": "west Reserve cashier revised front apron"
+      "zone": "west Reserve cashier two distinct teller queues"
     },
     {
       "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
       "world_xyz": [
         -38.93,
         5.44,
-        -14.65
+        -15.6
       ],
       "yaw_rad": 0.0,
-      "zone": "west Reserve cashier revised front apron"
+      "zone": "west Reserve cashier two distinct teller queues"
     },
     {
       "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
       "world_xyz": [
         -37.53,
         5.44,
-        -14.65
+        -15.6
       ],
       "yaw_rad": 0.0,
-      "zone": "west Reserve cashier revised front apron"
-    },
-    {
-      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
-      "world_xyz": [
-        -39.63,
-        5.44,
-        -14.65
-      ],
-      "yaw_rad": 0.0,
-      "zone": "west Reserve cashier revised front apron"
-    },
-    {
-      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
-      "world_xyz": [
-        -38.23,
-        5.44,
-        -14.65
-      ],
-      "yaw_rad": 0.0,
-      "zone": "west Reserve cashier revised front apron"
+      "zone": "west Reserve cashier two distinct teller queues"
     },
     {
       "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
       "world_xyz": [
         -40.33,
         5.44,
-        -13.35
+        -14.0
       ],
       "yaw_rad": 0.0,
-      "zone": "west Reserve cashier revised front apron"
+      "zone": "west Reserve cashier two distinct teller queues"
     },
     {
       "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
       "world_xyz": [
         -38.93,
         5.44,
-        -13.35
+        -14.0
       ],
       "yaw_rad": 0.0,
-      "zone": "west Reserve cashier revised front apron"
+      "zone": "west Reserve cashier two distinct teller queues"
     },
     {
       "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
       "world_xyz": [
         -37.53,
         5.44,
-        -13.35
+        -14.0
       ],
       "yaw_rad": 0.0,
-      "zone": "west Reserve cashier revised front apron"
+      "zone": "west Reserve cashier two distinct teller queues"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        -40.33,
+        5.44,
+        -12.4
+      ],
+      "yaw_rad": 0.0,
+      "zone": "west Reserve cashier two distinct teller queues"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        -38.93,
+        5.44,
+        -12.4
+      ],
+      "yaw_rad": 0.0,
+      "zone": "west Reserve cashier two distinct teller queues"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        -37.53,
+        5.44,
+        -12.4
+      ],
+      "yaw_rad": 0.0,
+      "zone": "west Reserve cashier two distinct teller queues"
     },
     {
       "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
       "world_xyz": [
         -39.63,
         5.44,
-        -13.35
+        -15.6
       ],
-      "yaw_rad": 0.0,
-      "zone": "west Reserve cashier revised front apron"
+      "yaw_rad": -0.0,
+      "zone": "west Reserve cashier two distinct teller queues"
     },
     {
       "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
       "world_xyz": [
         -38.23,
         5.44,
-        -13.35
+        -15.6
       ],
-      "yaw_rad": 0.0,
-      "zone": "west Reserve cashier revised front apron"
+      "yaw_rad": -0.0,
+      "zone": "west Reserve cashier two distinct teller queues"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        -39.63,
+        5.44,
+        -14.0
+      ],
+      "yaw_rad": -0.0,
+      "zone": "west Reserve cashier two distinct teller queues"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        -38.23,
+        5.44,
+        -14.0
+      ],
+      "yaw_rad": -0.0,
+      "zone": "west Reserve cashier two distinct teller queues"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        -39.63,
+        5.44,
+        -12.4
+      ],
+      "yaw_rad": -0.0,
+      "zone": "west Reserve cashier two distinct teller queues"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        -38.23,
+        5.44,
+        -12.4
+      ],
+      "yaw_rad": -0.0,
+      "zone": "west Reserve cashier two distinct teller queues"
     },
     {
       "module": "assets/models/service-queue/wh-queue-rug-reserve-caldera.glb",
       "world_xyz": [
         -38.93,
         5.44,
-        -14.0
+        -14.8
       ],
-      "yaw_rad": 1.5707963267948966,
-      "zone": "west Reserve cashier revised front apron"
+      "yaw_rad": 1.57079637,
+      "zone": "west Reserve cashier two distinct teller queues"
+    },
+    {
+      "module": "assets/models/service-queue/wh-queue-rug-reserve-caldera.glb",
+      "world_xyz": [
+        -38.93,
+        5.44,
+        -13.2
+      ],
+      "yaw_rad": 1.57079637,
+      "zone": "west Reserve cashier two distinct teller queues"
     }
   ]
 }

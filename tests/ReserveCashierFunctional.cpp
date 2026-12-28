@@ -8,7 +8,7 @@
 using namespace Poker3D;namespace A=CashierAccess;namespace Q=ServiceQueues;namespace C=CasinoInteriorStairs;
 Net::Pose pose(glm::vec3 p,unsigned motion=0){Net::Pose n{};n.x=p.x;n.y=p.y;n.z=p.z;n.active=true;n.scene=Net::PoseScene::Interior;n.motion=motion;return n;}
 bool step(glm::vec3 a,glm::vec3 b){WalkController w{};w.eye=a+glm::vec3(0,C::eyeHeight,0);w.grandStations=true;w.roomSupport=C::support;w.roomNavigation=CasinoGameplayLayout::permitsFeet;w.halfWidth=49;w.halfDepth=45;Net::Pose n{};return w.supportedStep(b+glm::vec3(0,C::eyeHeight,0))&&Net::decodePose(Net::encodePose(pose(b)),n)&&CasinoArrival::admitPose(1,pose(a),n);}
-int main(){unsigned approach=0,apron=0,paths=0,denied=0;
+int main(){Slots::Cabinet::enabled=true;unsigned approach=0,apron=0,paths=0,denied=0;
  auto at=[](float a,float b){return Q::reserve.at(a,0,b);};
  auto eye=[](glm::vec3 p){return p+glm::vec3(0,C::eyeHeight,0);};
  for(unsigned teller=0;teller<2;++teller){const float z=A::reserveTellers[teller];
@@ -20,9 +20,18 @@ int main(){unsigned approach=0,apron=0,paths=0,denied=0;
   ++approach;
  }}
  for(float a:{1.50f,1.70f,1.90f,2.10f,2.30f,2.50f})for(int z=-16;z<=16;z++){auto p=at(a,float(z)*.1f);assert(step(p,p));++apron;}
- // Both outward through shared lane and around outer side on independent return routes.
+ // Each register gets its own independent lane, front apron and lateral exit.
  auto traverse=[&](std::initializer_list<glm::vec3> points){auto i=points.begin(),j=i+1;for(;j!=points.end();++i,++j){const unsigned n=unsigned(std::ceil(glm::length(*j-*i)/.04f));auto prev=*i;for(unsigned k=1;k<=n;++k){auto p=glm::mix(*i,*j,float(k)/n);assert(step(prev,p));++paths;prev=p;}}};
- for(float z:A::reserveTellers){float side=z>0?1.35f:-1.35f;traverse({at(6.25f,0),at(2.15f,0),at(2.15f,z),at(1.65f,z),at(1.65f,side),at(6.25f,side)});}
+ for(float z:A::reserveTellers){float side=z>0?2.15f:-2.15f;
+    for(float offset:{-.30f,0.f,.30f})for(float a=2.95f;a<=5.75f;a+=.10f){auto p=at(a,z+offset);assert(step(p,p));}
+    traverse({at(6.25f,z),at(2.15f,z),at(1.65f,z),at(1.65f,side),at(6.25f,side)});
+    traverse({at(6.25f,side),at(2.10f,side),at(2.10f,z),at(1.65f,z),at(2.15f,z),at(6.25f,z)});
+ }
+ // A player may not cross the center or outer rail through the queue.
+ for(float a:{3.2f,4.35f,5.55f})for(float b:{-1.6f,0.f,1.6f}) {
+  auto l=at(a,b-.5f),r=at(a,b+.5f);assert(step(l,l)&&step(r,r));
+  assert(!step(l,r)&&!step(r,l));++denied;
+ }
  traverse({at(1.75f,-1.35f),at(1.75f,1.35f)});traverse({at(2.25f,1.35f),at(2.25f,-1.35f)});
  for(float a:{-.9f,.3f,1.0f,1.20f,3.f,4.5f,6.3f})for(float z:{-.8f,0.f,.8f}){auto p=at(a,z);assert(!A::peerSite(true,pose(p)));++denied;}
  for(unsigned mode:{3u,4u,5u,6u}){assert(!A::peerSite(true,pose(at(1.7f,.8f),mode)));++denied;}
