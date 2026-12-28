@@ -524,7 +524,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(model==INVALID_ID || !engine->addModel(model,CasinoLayout::shellOrigin).hasModel())
                     throw std::runtime_error(std::string("Could not load v031 module: ")+asset);
             }
-            std::cout<<"Casino interior: 28 modules with B+ lower shell, v032 upper wall repair and physical portal seam. POKER3D_UPPER_WALL_V032_AND_PHYSICAL_PORTAL_SEAM_V001_PROTOCOL_0X3A\n";
+            std::cout<<"Casino interior: 28 modules with B+ lower shell, v032 upper wall repair and physical portal seam. POKER3D_UPPER_WALL_V032_AND_PHYSICAL_PORTAL_SEAM_V001_PROTOCOL_0X3A POKER3D_WEST_RESERVE_RETURN_BAR_V001\n";
             unsigned mountedWallDecor=0;
             for(const auto& mount:Poker3D::CasinoWallDecor::mounts) {
                 std::error_code ec;
@@ -649,7 +649,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     label=="Reserve Baccarat"?"assets/models/baccarat/baccarat-burgundy-caldera.glb":
                     label=="Reserve Blackjack"?"assets/models/blackjack/blackjack-burgundy-caldera.glb":prop.model;
                 if(!placeReserve(art,prop.shellOrigin,prop.yaw) &&
-                   !placeReserve(prop.model,prop.shellOrigin,prop.yaw)) continue;
+                   !placeReserve(prop.model,prop.shellOrigin,prop.yaw)) {
+                    if(label=="Reserve Bar Service")throw std::runtime_error("Missing exact Reserve bar service unit; install matching v001 assets before loading the room");
+                    continue;
+                }
                 if(label=="Reserve Roulette")
                     for(const auto& part:Reserve::rouletteParts) placeReserve(part.model,part.shell,part.yaw);
                 if(label=="Reserve Bar" && std::string_view(art)==Poker3D::CasinoBars::satellite) {
@@ -660,7 +663,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     std::cout<<"Reserve bar accessories and tap badges: "<<mounted<<"/"
                              <<Poker3D::HighRollerVisuals::mounts.size()<<" visual mounts.\n";
                 }
-                const float mid=label=="Reserve Roulette"?.59f:label=="Reserve Bar"?.61f:.43f;
+                const float mid=label=="Reserve Roulette"?.59f:label=="Reserve Bar"?.61f:label=="Reserve Bar Service"?.5475f:.43f;
                 const auto p=prop.shellOrigin+CasinoLayout::shellOrigin+glm::vec3(0.f,mid,0.f);
                 auto body=engine->addObject(propProxyMesh);
                 body.setPosition(p);

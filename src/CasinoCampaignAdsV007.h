@@ -17,7 +17,7 @@ inline constexpr std::array<const char*,5> models{{
 }};
 inline constexpr std::array<Asset,2> requiredShells{{
     {"assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb",839600},
-    {"assets/models/white-house-interior/white-house-upper-west-caldera.glb",77764},
+    {"assets/models/white-house-interior/white-house-upper-west-caldera.glb",141656},
 }};
 inline constexpr std::array<Asset,6> sharedTextures{{
     {"assets/textures/wh-advertisement-v005-20b7dfd15fd78e5ea26e.png",78},

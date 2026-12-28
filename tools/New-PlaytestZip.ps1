@@ -425,6 +425,18 @@ $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach
         [pscustomobject]@{ Source = $_.FullName; Relative = $relative }
     }
 })
+# West Reserve actual wall return and original matching service unit.
+$westReserve = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'ReserveMiniBarV001Runtime.json') -Raw | ConvertFrom-Json
+$westReserveRows = @($westReserve.required_assets) + @($westReserve.required_baseline)
+if (@($westReserve.required_assets).Count -ne 2 -or @($westReserve.required_baseline).Count -ne 19) { throw 'Invalid West Reserve miniature bar/return manifest.' }
+$westReservePaths=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+foreach ($asset in $westReserveRows) {
+    if ($asset.path -cnotmatch '^assets/(models|textures)/[a-zA-Z0-9_./-]+$' -or $asset.path -match '(^|/)\.{1,2}(/|$)' -or !$westReservePaths.Add($asset.path)) { throw 'Unexpected West Reserve path.' }
+    $file=Get-Item -LiteralPath (Join-Path $release $asset.path)
+    if ($file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $file.Length -ne $asset.bytes -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne $asset.sha256) { throw "West Reserve exact asset differs: $($asset.path)" }
+}
+if (!$InventoryOnly -and !([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe'))).Contains($westReserve.marker))) { throw 'Build matching Reserve bar/return source before packaging.' }
+$required += @($westReserveRows | ForEach-Object { $_.path.Replace('/','\') })
 # Physical floor and shared movement bake must be the matching release pair.
 $portalSeam = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'UpperPortalSeamRuntimeAssets.json') -Raw | ConvertFrom-Json
 $portalSeamFiles = @($portalSeam.required_assets.PSObject.Properties)
@@ -866,6 +878,15 @@ validation_layers = false
                 $actual=([BitConverter]::ToString($sha.ComputeHash($stream))).Replace('-','').ToLowerInvariant()
                 if ($actual -cne $row.sha256) {throw "ZIP selector art SHA mismatch: $($row.path)"}
             } finally {$stream.Dispose();$sha.Dispose()}
+        }
+        foreach ($asset in $westReserveRows) {
+            $name='Poker3D/'+$asset.path
+            $match=@($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })
+            if ($match.Count -ne 1 -or $match[0].FullName.Replace('\','/') -cne $name -or $match[0].Length -ne $asset.bytes) { throw "West Reserve ZIP missing/misnamed/duplicate: $name" }
+            $stream=$match[0].Open();$hasher=[Security.Cryptography.SHA256]::Create()
+            try { $digest=([BitConverter]::ToString($hasher.ComputeHash($stream))).Replace('-','').ToLowerInvariant() }
+            finally { $stream.Dispose(); $hasher.Dispose() }
+            if ($digest -cne $asset.sha256) { throw "West Reserve asset checksum mismatch: $name" }
         }
         foreach ($asset in $portalSeamFiles) {
             $entry = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ceq ('Poker3D/'+$asset.Name) })

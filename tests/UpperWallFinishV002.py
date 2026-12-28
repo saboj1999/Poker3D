@@ -18,7 +18,8 @@ def verify(zold,znew):
     for path,req in contract['required_assets'].items():
         before=zold.read(path);after=znew.read('caldera/'+path)
         assert sha(before)==contract['visual_finish']['previous_composed_sha256'][path]
-        assert sha(after)==req['sha256'] and len(after)==req['bytes']==len(before)
+        historic=contract.get('west_reserve_bar',{}).get('previous_composed_west',req) if path.endswith('upper-west-caldera.glb') else req
+        assert sha(after)==historic['sha256'] and len(after)==historic['bytes']==len(before)
         for rows in (source,deco):
             assert [r['sha256'] for r in rows if r['path']==path]==[req['sha256']]
         n=struct.unpack_from('<I',before,12)[0]
