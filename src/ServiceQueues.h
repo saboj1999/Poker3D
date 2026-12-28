@@ -78,7 +78,7 @@ constexpr Layout snake(Frame f,int start,int half,int shift,const char* rug) {
 }
 constexpr Layout direct() {
     Layout l{};l.frame=reserve;l.rugA=2.95f;l.rugB=0;l.rug=reserveRug;
-    for(int b:{-650,650})for(int k=0;k<2;++k)l.add({1555+1400*k,b,1555+1400*(k+1),b});
+    for(int b:{-650,650})for(int k=0;k<2;++k)l.add({1550+1400*k,b,1550+1400*(k+1),b});
     return l;
 }
 inline constexpr std::array<Layout,3> queues{
