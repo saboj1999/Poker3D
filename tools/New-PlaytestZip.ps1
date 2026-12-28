@@ -780,11 +780,11 @@ validation_layers = false
         foreach ($asset in ($queueAssets + $queueBase + $recoveryAssets)) {
             $name = 'Poker3D/' + $asset.path
             $match = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })
-            if ($match.Count -ne 1 -or $match[0].FullName.Replace('\','/') -cne $name -or $match[0].Length -ne $asset.bytes) { throw "Queue ZIP missing/misnamed/duplicate: $name" }
+            if ($match.Count -ne 1 -or $match[0].FullName.Replace('\','/') -cne $name -or $match[0].Length -ne $asset.bytes) { throw "Service/recovery ZIP missing/misnamed/duplicate: $name" }
             $stream=$match[0].Open();$hasher=[Security.Cryptography.SHA256]::Create()
             try { $digest=([BitConverter]::ToString($hasher.ComputeHash($stream))).Replace('-','').ToLowerInvariant() }
             finally { $stream.Dispose(); $hasher.Dispose() }
-            if ($digest -cne $asset.sha256) { throw "Service queue ZIP checksum mismatch: $name" }
+            if ($digest -cne $asset.sha256) { throw "Service/recovery ZIP checksum mismatch: $name" }
         }
 
         foreach ($pin in $guntherPins) {
