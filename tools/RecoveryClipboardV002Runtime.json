@@ -1,7 +1,7 @@
 {
   "schema": 2,
   "marker": "BROKE LOST clipboard v002 literal side ready.",
-  "overlay_sha256": "4c52340fa55bce65df83ac8215b3383aef15ba143089bfdf587ec548da702888",
+  "overlay_sha256": "99b46de1e837bb4980085f30da3ebdcf6fdff9f62cf8e76a5286d595cb5f4717",
   "required_assets": [
     {
       "path": "assets/models/recovery-clipboard/wh-broke-lost-clipboard-v001-caldera.glb",
