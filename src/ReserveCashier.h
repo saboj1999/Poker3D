@@ -18,9 +18,8 @@ inline constexpr glm::vec3 max=origin+glm::vec3(1.105f,2.630f,1.600f);
 inline bool overlapsXZ(glm::vec3 p,float radius) {
     return p.x>min.x-radius && p.x<max.x+radius && p.z>min.z-radius && p.z<max.z+radius;
 }
-// The cage remains visual-only. Guard the entire footprint, including the
-// inward parked leaf, so
-// players cannot enter its stock room. No exchange target or seat is added.
+// Guard the entire footprint including the inward parked leaf. Public
+// exchange uses the separate two front-window CashierAccess gate; no staff entry.
 inline bool blocksWalk(glm::vec3 eye,float radius) {
     return eye.y>origin.y+1.f && eye.y<max.y+1.47f && overlapsXZ(eye,radius);
 }

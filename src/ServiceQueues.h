@@ -76,9 +76,11 @@ constexpr Layout snake(Frame f,int start,int half,int shift,const char* rug) {
     for(int k=0;k<2;++k)l.add({start+1400*k,half+shift,start+1400*(k+1),half+shift});
     return l;
 }
+// By request the two original stanchion lanes move 1.4m away from the
+// counter: 1.845m face-to-first-post, 1.245m clear controller apron.
 constexpr Layout direct() {
-    Layout l{};l.frame=reserve;l.rugA=2.95f;l.rugB=0;l.rug=reserveRug;
-    for(int b:{-650,650})for(int k=0;k<2;++k)l.add({1550+1400*k,b,1550+1400*(k+1),b});
+    Layout l{};l.frame=reserve;l.rugA=4.35f;l.rugB=0;l.rug=reserveRug;
+    for(int b:{-650,650})for(int k=0;k<2;++k)l.add({2950+1400*k,b,2950+1400*(k+1),b});
     return l;
 }
 inline constexpr std::array<Layout,3> queues{

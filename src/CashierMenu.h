@@ -81,7 +81,7 @@ public:
     }
     template<class Exchange>
     bool tick(GLFWwindow* window,bool eligible,bool aimed,bool openPressed,int money,int chips,
-              const CashierRules& rules,Exchange&& exchange,const TestInput* fixture=nullptr,bool activePokerHand=false) {
+              const CashierRules& rules,Exchange&& exchange,const TestInput* fixture=nullptr,bool activePokerHand=false,bool reserve=false) {
         const HudViewport vp(window);
         const std::array<int,4> size{vp.width,vp.height,vp.logicalWidth,vp.logicalHeight};
         const bool resized=size!=previousSize_;previousSize_=size;
@@ -163,9 +163,9 @@ public:
         auto result=active()&&(!eligible||!io.focused)?menu_.close(input):menu_.update(input);
         cursor(result.cursor);
         if(!active()&&!result.consumeGameplay&&!auxDrain_&&eligible&&aimed&&io.focused&&openPressed) {
-            if(!pending()) {status_.clear();typed_.reset();amount_.lots=cashierLotCount;amount_.clamp(maximum);}
+            if(!pending()) {status_.clear();typed_.reset();amount_.lots=reserve?1:cashierLotCount;amount_.clamp(maximum);}
             const int mode=glfwGetInputMode(window,GLFW_CURSOR);
-            auto opened=menu_.open({"Cashier","",{{Buy,"Buy Chips"},{Sell,"Sell Chips"},{Minus,"-"},{Plus,"+"},
+            auto opened=menu_.open({reserve?"Reserve cashier":"Cashier","",{{Buy,"Buy Chips"},{Sell,"Sell Chips"},{Minus,"-"},{Plus,"+"},
                 {Max,"Max"},{Confirm,"Confirm exchange",maximum>0&&!pending()&&!activePokerHand},{Cancel,"Cancel"}}},
                 mode==GLFW_CURSOR_DISABLED?Menu::Cursor::Captured:
                 mode==GLFW_CURSOR_HIDDEN?Menu::Cursor::Hidden:Menu::Cursor::Normal,input);
@@ -176,7 +176,7 @@ public:
             const auto id=result.activated.value_or(0);
             if(id==Buy||id==Sell) {
                 const auto direction=id==Buy?ExchangeDirection::BuyChips:ExchangeDirection::SellChips;
-                if(direction!=amount_.direction) amount_.lots=cashierLotCount;
+                if(direction!=amount_.direction) amount_.lots=reserve?1:cashierLotCount;
                 typed_.reset();
                 amount_.direction=direction;
                 maximum=CashierAmount::maximum(money,chips,rules,amount_.direction);
@@ -229,7 +229,7 @@ public:
 
             skin_.shade();
             skin_.rect({-324,-315,648,630},S::Panel);
-            skin_.label({-288,-294,395,42},"Cashier",S::Bold,2.6f);
+            skin_.label({-288,-294,395,42},reserve?"Reserve cashier":"Cashier",S::Bold,reserve?2.15f:2.6f);
             skin_.label(closeHintRect(),"Esc Close",input.hovered==Cancel?S::GoldInk:S::Muted,.95f,S::Right);
             skin_.rect({-293,-228,586,79},S::Balance);
             skin_.rect({-.75f,-213,1.5f,49},S::Rule,false);
@@ -267,7 +267,7 @@ public:
             const auto status=pending()?std::string("Host confirmation pending"):
                 activePokerHand?std::string("Finish the poker hand before exchanging"):!status_.empty()?status_:
                 maximum==0?std::string("No affordable exchange"):
-                !validAmount?std::string("Enter an amount within the limit"):std::string{};
+                !validAmount?std::string(reserve?"Enter a multiple of 100 within limit":"Enter an amount within the limit"):std::string{};
             skin_.label({-293,status.empty()?176.f:174.f,586,23},
                 "Rate  "+std::to_string(rules.moneyPerLot)+" Money = "+std::to_string(rules.chipsPerLot)+
                 (rules.chipsPerLot==1?" Chip":" Chips"),S::Muted,.95f,S::Center);
