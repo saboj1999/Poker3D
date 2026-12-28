@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "marker": "BROKE LOST clipboard v001 ready.",
+  "overlay_sha256": "36669c284bb646b896a75f8ac2cd14d7328a631036acc85f9cb1a94ebc0d57e0",
+  "required_assets": [
+    {
+      "path": "assets/models/recovery-clipboard/wh-broke-lost-clipboard-v001-caldera.glb",
+      "bytes": 9368,
+      "sha256": "453d22f1a3192dfbbda0e0fe2e88a57b523adb213b951a9392b572065129e2eb"
+    },
+    {
+      "path": "assets/textures/recovery-clipboard-v001.png",
+      "bytes": 424880,
+      "sha256": "473fe3173d1d1ca4c7a4bb74b3cad65128ea4d84b409fc3b62ddfbb07690007a"
+    }
+  ],
+  "required_baseline": [
+    {
+      "path": "assets/models/cashier-cage-v006/cashier-counter-caldera.glb",
+      "bytes": 2376944,
+      "sha256": "a9d06803c1a9f6ae84817c116c937e9fabd78d4007919f7a7cd0f2bc41094793"
+    },
+    {
+      "path": "assets/models/service-queue/wh-main-cashier-fitted-return-caldera.glb",
+      "bytes": 15792,
+      "sha256": "965afeb74e315706bdfe52e01032f324146050c8f6e9539c78c5e94fb2f814cd"
+    }
+  ],
+  "review_metadata": []
+}
