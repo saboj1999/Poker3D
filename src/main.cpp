@@ -40,6 +40,10 @@
 #include "CrapsSoloHud.h"
 #include "BubbleSoloStation.h"
 #include "BubbleSoloVisual.h"
+#ifdef POKER3D_STEAM_PLAYTEST
+#include "BubbleRoomClient.h"
+#include "BubbleRoomWire.h"
+#endif
 #include "RoulettePlacement.h"
 #include "RouletteSeatPose.h"
 #include "RouletteBettingPreview.h"
@@ -296,6 +300,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
     const bool crapsSoloSmoke=mode=="--craps-solo-smoke-test";
     const bool bubbleNativeSmoke=mode=="--bubble-craps-native-smoke-test";
     const bool bubbleMode=bubbleNativeSmoke||mode=="--bubble-craps-solo";
+    // Online builds may install the exact optional cabinet; no solo station is created for a Steam room.
+    const bool bubbleOnline=steamEnabled&&casinoTravel&&!bubbleMode&&Poker3D::BubblePreview::available();
     const bool sealedShelfSmoke=mode=="--sealed-backbar-hidden-test";
     const bool wallDecorSmoke=mode=="--wall-decor-smoke-test";
     const bool rev03Photo=wallDecorSmoke || mode=="--rev03-layout-smoke-test";
@@ -649,14 +655,14 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 addStaticBox(body,p,{prop.halfXZ.x,mid,prop.halfXZ.y});
                 ++reserveRendered;
             }
-            if(bubbleMode){
+            if(bubbleMode||bubbleOnline){
 #ifdef POKER3D_SCREEN_HUD
                 bubbleVisual.emplace();
                 bubbleVisual->load(*engine,[&](glm::vec3 center,glm::vec3 half){
                     auto proxy=engine->addObject(propProxyMesh);proxy.setPosition(center);addStaticBox(proxy,center,half);
                 });
                 bubblePreview=true;
-                std::cout<<"Bubble Craps isolated solo preview assets loaded; electronic dice authority, guard fallback.\n";
+                std::cout<<"Bubble Craps v007 cabinet loaded; electronic dice and guard fallback.\n";
 #else
                 throw std::runtime_error("Bubble solo requires matching screen HUD SDK.");
 #endif
@@ -2785,6 +2791,15 @@ int runRoom(int argc, char** argv,unsigned resets) {
         std::unique_ptr<CR::SteamBinding> cardTableRoom;
         std::unique_ptr<chess::SteamBinding> chessRoom;
         std::unique_ptr<Slot::SteamBinding> slotRoom;
+        namespace BR=Poker3D::BubbleRoom;
+        namespace BW=Poker3D::BubbleRoomWire;
+        std::unique_ptr<BR::Host> bubbleHost;
+        std::optional<BR::OwnState> bubbleState;
+        BR::ClientControls bubbleControls;
+        std::array<std::string,Poker3D::Net::capacity> bubbleSent{};
+        std::mt19937 bubbleDice(std::random_device{}());
+        const auto bubbleHeld=[&](unsigned peer){const auto s=bubbleHost?bubbleHost->own(peer):std::nullopt;return s&&s->stand!=BR::noStand;};
+        const auto bubbleReserved=[&](unsigned peer){return bubbleHost&&bubbleHost->reservedGross(peer)!=0;};
         const auto slotHeld=[&](unsigned peer) {return slotRoom && slotRoom->seat(peer).has_value();};
         // No production claims until dedicated input and native acceptance land.
         constexpr bool cardTableAppAccepted=true;
@@ -2926,7 +2941,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             std::array<bool,Poker3D::Net::capacity> pendingRoulette{};
             for(unsigned peer=0;peer<pendingRoulette.size();++peer)
                 pendingRoulette[peer]=!RW::availableForOtherGame(rouletteNet,peer,netClock()) ||
-                    (cardTableRoom && cardTableRoom->walletBusy(peer));
+                    bubbleReserved(peer)||(cardTableRoom && cardTableRoom->walletBusy(peer));
             Poker3D::advanceHostPokerFrame(hostTable,now,[&](auto handActive) {
                 steamRoom->completePokerLeaves(handActive);
             },{},pendingRoulette);
@@ -2943,6 +2958,37 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
         const auto rouletteFree=[&](unsigned peer,Round::ClockMs time,unsigned skip=Roulette::tableCount) {
             return RW::availableForOtherGame(rouletteNet,peer,time,skip);
+        };
+        const auto bubblePermit=[&](unsigned peer,unsigned stand){
+            if(!steamRoom||peer>=Poker3D::Net::capacity||!steamRoom->peerReady(peer)||onlineItems.down(peer)||
+               slotHeld(peer)||(chessRoom&&chessRoom->seat(peer))||(cardTableRoom&&cardTableRoom->seat(peer))||
+               Poker3D::TableSeatWire::table(steamRoom->seatTagFor(peer))<tableCount||
+               std::any_of(rouletteNet.begin(),rouletteNet.end(),[&](const auto& station){return station.gate.seated(peer);}))return false;
+            const auto& p=steamRoom->poses()[peer];
+            const auto feet=peer==0?walk.eye-glm::vec3(0,1.464f,0):glm::vec3(p.x,p.y,p.z);
+            return p.active&&p.scene==Poker3D::Net::PoseScene::Interior&&Poker3D::BubblePreview::near(bubblePreview,stand,feet);
+        };
+        const auto bubbleOtherGross=[&](unsigned p)->std::uint64_t{
+            return hostTable.pendingPokerChipCeiling(p)+RW::otherExposure(rouletteNet,p,static_cast<unsigned>(rouletteNet.size())).chips;
+        };
+        const auto handleBubble=[&](unsigned peer,const BR::Intent& cmd){
+            if(!bubbleHost||!steamRoom||!steamRoom->peerReady(peer))return false;
+            syncOnlineSeats();
+            bubbleHost->connect(peer);
+            // For an existing reservation, other table mutations are fenced
+            // at their authority. Non-funding actions remain possible.
+            const auto permitted=[&](unsigned p,unsigned stand){
+                return bubblePermit(p,stand)&&(cmd.action!=BR::Action::Place||
+                    (rouletteFree(p,netClock())&&!hostTable.activeTable(p)&&
+                     !(cardTableRoom&&cardTableRoom->walletBusy(p))));
+            };
+            bubbleHost->consume(peer,cmd,static_cast<BR::Tick>(netClock()),permitted,bubbleOtherGross);
+            return true;
+        };
+        const auto sendBubble=[&](const BR::Intent& cmd){
+            if(!steamRoom)return false;
+            if(steamRoom->isHost())return handleBubble(0,cmd);
+            return steamRoom->sendBubbleIntent(cmd);
         };
         const auto handleRoulette=[&](unsigned peer,RW::Command cmd) {
             if(!steamRoom || !steamRoom->isHost() || !casinoInterior || peer>=Poker3D::Net::capacity || cmd.table>=rouletteNet.size()) return;
@@ -2967,7 +3013,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 !hostTable.rouletteDebitAllowed(peer,static_cast<int>(w.chips-RW::denominations[cmd.chip]));
             if(rouletteGate.apply(peer,cmd,{steamRoom->peerReady(peer),pose.active &&
                 pose.scene==Poker3D::Net::PoseScene::Interior, near && glm::length(glm::vec2(p.x-sp.x,p.z-sp.z))<.90f,
-                steamRoom->seatTagFor(peer)<Poker3D::TableSeatWire::noSeat || slotHeld(peer) || zeroPokerStack ||
+                steamRoom->seatTagFor(peer)<Poker3D::TableSeatWire::noSeat || slotHeld(peer) || bubbleHeld(peer) || zeroPokerStack ||
+                (cmd.action==RW::Action::Place&&bubbleReserved(peer)) ||
                 (cardTableRoom && (cardTableRoom->seat(peer) ||
                     (cmd.action==RW::Action::Place && cardTableRoom->walletBusy(peer)))) ||
                 (chessRoom && chessRoom->seat(peer)) ||
@@ -3166,6 +3213,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             clearWheelFoley();
 #ifdef POKER3D_STEAM_PLAYTEST
             localCardPending.reset(); pendingCardBet.reset(); cardWasSeated=false; cardOnlineEngaged=false; cardBWas=false; cardKeysWas={}; baccaratStakeWas={}; baccaratStakeIndex=0;
+            bubbleHost.reset();bubbleState.reset();bubbleControls.reset();bubbleSent={};
             slotRoom.reset(); chessRoom.reset(); cardTableRoom.reset(); steamRoom.reset(); lobby.leave();
             remoteFootsteps.reset();
             for(auto& view:onlineViews) if(view) view->clear();
@@ -3191,6 +3239,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
 #ifdef POKER3D_STEAM_PLAYTEST
         const auto setRoomPolicy = [&](Poker3D::Net::SteamRoom& room) {
+            bubbleHost.reset();bubbleState.reset();bubbleControls.reset();bubbleSent={};
+            if(bubbleOnline&&bubblePreview&&room.isHost())bubbleHost=std::make_unique<BR::Host>(hostTable);
             if((cardTableAppAccepted || cardOnlineSmoke) && casinoTravel) {
                 const auto insideRoom=[&,authority=&room](unsigned slot) {
                     if(slot>=Poker3D::Net::capacity || !authority->peerReady(slot) || onlineItems.down(slot)) return false;
@@ -3199,7 +3249,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 };
                 cardTableRoom=std::make_unique<CR::SteamBinding>(room,hostTable,
                     [&,authority=&room,insideRoom](unsigned slot,CW::Key key,unsigned chair) {
-                        if(!insideRoom(slot) || slotHeld(slot) || (chessRoom && chessRoom->seat(slot))) return false;
+                        if(!insideRoom(slot) || slotHeld(slot) || bubbleHeld(slot) || (chessRoom && chessRoom->seat(slot))) return false;
                         const auto tag=authority->seatTagFor(slot);
                         if(Poker3D::TableSeatWire::table(tag)<tableCount) return false;
                         if(std::any_of(rouletteNet.begin(),rouletteNet.end(),
@@ -3209,7 +3259,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         const auto& p=authority->poses()[slot];
                         return cardSeatNear({p.x,p.y,p.z},*anchor);
                     },insideRoom,syncOnlineSeats,netClock,CR::SteamBinding::BlackjackDeck{},
-                    [&](unsigned slot){return rouletteFree(slot,netClock()) && !hostTable.activeTable(slot);});
+                    [&](unsigned slot){return !bubbleReserved(slot)&&rouletteFree(slot,netClock()) && !hostTable.activeTable(slot);});
             }
             if(hasChess && casinoTravel) {
                 const auto insideChess=[&,authority=&room](unsigned p) {
@@ -3219,7 +3269,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 };
                 chessRoom=std::make_unique<chess::SteamBinding>(room,
                     [&,authority=&room,insideChess](unsigned peer,int side) {
-                        if(!insideChess(peer) || slotHeld(peer) ||
+                        if(!insideChess(peer) || slotHeld(peer) || bubbleHeld(peer) ||
                            Poker3D::TableSeatWire::table(authority->seatTagFor(peer))<tableCount ||
                            (cardTableRoom && cardTableRoom->seat(peer)) ||
                            std::any_of(rouletteNet.begin(),rouletteNet.end(),
@@ -3267,7 +3317,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         if(peer>=Poker3D::Net::capacity || !authority->peerReady(peer) || onlineItems.down(peer)) return false;
                         const auto& pose=authority->poses()[peer];
                         return pose.active && pose.scene==Poker3D::Net::PoseScene::Interior &&
-                            pose.motion!=static_cast<std::uint8_t>(Poker3D::Motion::Sit) &&
+                            pose.motion!=static_cast<std::uint8_t>(Poker3D::Motion::Sit) && !bubbleHeld(peer) &&
                             authority->seatTagFor(peer)>=Poker3D::TableSeatWire::noSeat &&
                             !std::any_of(rouletteNet.begin(),rouletteNet.end(),
                                 [&](const auto& t){return t.gate.seated(peer);}) &&
@@ -3275,7 +3325,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                             !(chessRoom && chessRoom->seat(peer)) &&
                             Slot::Cabinet::approachNear(machine,{pose.x,pose.y,pose.z});
                     },syncOnlineSeats,slotClock,[&](unsigned slot){
-                        return rouletteFree(slot,netClock()) && !hostTable.activeTable(slot) &&
+                        return !bubbleReserved(slot)&&rouletteFree(slot,netClock()) && !hostTable.activeTable(slot) &&
                             !(cardTableRoom && cardTableRoom->walletBusy(slot));
                     });
             }
@@ -3295,6 +3345,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     return false;
                 });
                 if(!spawn) return {};
+                if(bubbleHost)bubbleHost->forceLeave(peer);
                 if(slotRoom) slotRoom->forceStand(peer);
                 if(cardTableRoom) cardTableRoom->forceStand(peer);
                 if(chessRoom) chessRoom->forceStand(peer);
@@ -3308,7 +3359,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             room.setTableSeatClaimCheck(tableCount,[&](unsigned peer,unsigned table,unsigned stool,const Poker3D::Net::Pose& pose) {
                 const bool rouletteSeated=std::any_of(rouletteNet.begin(),rouletteNet.end(),
                     [&](const auto& station){return station.gate.seated(peer);});
-                if(onlineItems.down(peer) || slotHeld(peer) || rouletteSeated || (cardTableRoom && cardTableRoom->seat(peer)) || (chessRoom && chessRoom->seat(peer)) || table>=tableCount ||
+                if(onlineItems.down(peer) || slotHeld(peer) || bubbleHeld(peer) || rouletteSeated || (cardTableRoom && cardTableRoom->seat(peer)) || (chessRoom && chessRoom->seat(peer)) || table>=tableCount ||
                    (casinoTravel && pose.scene!=Poker3D::Net::PoseScene::Interior)) return false;
                 return hostTable.permitsSeatClaim(static_cast<int>(peer),{table,static_cast<int>(stool)}) &&
                        pose.active && tableLayouts[table].acceptsClaim(stool,{pose.x,pose.y,pose.z});
@@ -3317,6 +3368,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
             // final seat map after all incoming packets have been processed.
             room.setSeatsChanged(syncOnlineSeats);
             room.setPeerDeparture([&](unsigned peer) {
+                if(bubbleHost)(void)bubbleHost->departResetSession(peer,bubbleHost->generation(peer));
+                bubbleSent.at(peer).clear();
                 if(slotRoom) slotRoom->depart(peer);
                 if(cardTableRoom) cardTableRoom->depart(peer);
                 if(chessRoom) chessRoom->depart(peer);
@@ -3331,6 +3384,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 for(auto& sent:sentNextHand) sent.at(peer).reset();
                 sentWallet.at(peer).reset();
             });
+            room.setBubbleHandlers([&](unsigned peer,const BR::Intent& intent){handleBubble(peer,intent);},
+                [&](const BR::OwnState& own){
+                    if(bubbleOnline&&steamRoom&&own.recipient==steamRoom->slot()&&
+                       (!bubbleState||(own.token.peerGeneration==bubbleState->token.peerGeneration&&
+                                       own.version.revision>=bubbleState->version.revision)))bubbleState=own;
+                });
             room.setTableHandlers(
                 [&](unsigned peer,std::string_view packet) {
                     if(const auto vote=Poker3D::NextHand::decodeRequest(packet)) {
@@ -3369,7 +3428,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         const bool reachable=pose.active && pose.y<=.35f &&
                             std::abs(pose.y)<.35f && Stations::reachable(casinoInterior,Stations::Cashier,{pose.x,1.4f,pose.z},.30f);
                         hostTable.submitCashier(static_cast<int>(peer),*request,reachable && !slotHeld(peer) && rouletteFree(peer,netClock()) &&
-                            !(cardTableRoom && cardTableRoom->blackjackWalletBusy(peer)));
+                            !bubbleReserved(peer) && !(cardTableRoom && cardTableRoom->blackjackWalletBusy(peer)));
                         return;
                     }
                     Poker3D::Phase2::ActionRequest action;
@@ -4294,6 +4353,22 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(cardTableRoom && steamRoom && inRoom) cardTableRoom->update();
             if(chessRoom && steamRoom && inRoom) chessRoom->update();
             if(slotRoom && steamRoom && inRoom) slotRoom->update();
+            if(bubbleHost&&steamRoom&&inRoom){
+                syncOnlineSeats();
+                for(unsigned peer=0;peer<Poker3D::Net::capacity;++peer)
+                    if(steamRoom->peerReady(peer))bubbleHost->connect(peer);
+                bubbleHost->tick(static_cast<BR::Tick>(netClock()),bubblePermit,bubbleOtherGross,[&]{
+                    std::uniform_int_distribution<unsigned> die(1,6);
+                    return BR::Dice{static_cast<std::uint8_t>(die(bubbleDice)),static_cast<std::uint8_t>(die(bubbleDice))};
+                });
+                bubbleState=bubbleHost->own(0);
+                for(unsigned peer=1;peer<Poker3D::Net::capacity;++peer)if(steamRoom->peerReady(peer)){
+                    if(const auto own=bubbleHost->own(peer)){
+                        const auto payload=BW::encodeState(*own);
+                        if(!payload.empty()&&bubbleSent[peer]!=payload&&steamRoom->sendBubbleState(peer,*own))bubbleSent[peer]=payload;
+                    }
+                }
+            }
 #endif
 #ifdef POKER3D_STEAM_PLAYTEST
             // Common network cat simulation. Local pet input stays in the
@@ -5114,6 +5189,47 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 roomHud.set("craps.away",!bubbleSolo->active()&&crapsBusy?"Bubble pending | Return to table":std::string{},
                     Caldera::Engine::HudAnchor::TopLeft,24.f,104.f);
             }
+#ifdef POKER3D_STEAM_PLAYTEST
+            if(bubbleOnline&&bubbleVisual&&steamRoom&&inRoom){
+                namespace BP=Poker3D::BubblePreview;
+                const auto feet=walk.eye-glm::vec3(0,1.464f,0);
+                std::optional<unsigned> near;
+                for(unsigned i=0;i<BR::seats;++i)if(BP::near(true,i,feet)){near=i;break;}
+                const auto aim=BP::origin+glm::vec3(0,.9f,0)-walk.eye;
+                const bool aimed=glm::length(aim)>.001f&&glm::dot(camera.forward,glm::normalize(aim))>.35f;
+                const bool focused=glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE;
+                const bool engaged=bubbleState&&bubbleState->stand!=BR::noStand;
+                const bool allowed=focused&&!rulesCapture&&!menuBlocks&&inside&&!death.active()&&
+                    !doorOwnsE&&!doorLocksMovement&&!inventory.active()&&!cashier.active()&&!prizeBooth.active()&&
+                    !jukebox.active()&&!seated&&!pendingSeat&&!slotOwnSeat()&&!localCardPending&&
+                    !(cardTableRoom&&cardTableRoom->seated(localSlot))&&rouletteSeat<0&&!chessOwn&&!chessPending;
+                const bool click=glfwGetMouseButton(native,GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS;
+                const bool freshClick=click&&!bubbleClickWas;bubbleClickWas=click;
+                const auto picked=allowed&&freshClick&&engaged&&near?
+                    Poker3D::BubbleSoloVisual::pick(*near,camera.position,camera.forward):std::nullopt;
+                const auto allowedClaim=allowed&&aimed&&jump.canSit();
+                bubbleControls.update({keyDown(GLFW_KEY_E),escape,keyDown(GLFW_KEY_UP),keyDown(GLFW_KEY_DOWN),
+                    keyDown(GLFW_KEY_P),keyDown(GLFW_KEY_O),keyDown(GLFW_KEY_BACKSPACE),
+                    keyDown(GLFW_KEY_ENTER)||picked==Poker3D::BubbleSoloVisual::Pick::Roll,
+                    keyDown(GLFW_KEY_LEFT),keyDown(GLFW_KEY_RIGHT),keyDown(GLFW_KEY_B),keyDown(GLFW_KEY_X),
+                    keyDown(GLFW_KEY_R)||picked==Poker3D::BubbleSoloVisual::Pick::Help},
+                    engaged?allowed:allowedClaim,near,bubbleState,static_cast<BR::Tick>(netClock()),sendBubble);
+                bubbleViewCapture=bubbleControls.capture(bubbleState);
+                crapsCapture|=bubbleViewCapture;boothWasOpen|=crapsCapture;
+                if(engaged&&!bubblePreviousThirdPerson){bubblePreviousThirdPerson=thirdPerson;thirdPerson=false;}
+                if(!engaged&&bubblePreviousThirdPerson){thirdPerson=*bubblePreviousThirdPerson;bubblePreviousThirdPerson.reset();}
+                const bool liveStake=bubbleState&&BR::ClientControls::stake(*bubbleState)!=0;
+                crapsBusy|=liveStake;
+                if(bubbleState){
+                    bubbleVisual->update(bubbleState->display);
+                    Poker3D::CrapsSoloHud::draw(roomHud,engaged,false,false,bubbleControls.text(*bubbleState));
+                    roomHud.set("craps.prompt",!engaged&&allowedClaim&&near&&bubbleState->occupants[*near]==BR::noStand?
+                        "E: Join Bubble Craps":"",Caldera::Engine::HudAnchor::Center,0.f,130.f);
+                    roomHud.set("craps.away",!engaged&&liveStake?"Bubble Craps wager in play":"",
+                        Caldera::Engine::HudAnchor::TopLeft,24.f,104.f);
+                }
+            }
+#endif
             const bool cardStakeBlocked=rouletteWalletBusy || ownPokerEscrow || crapsBusy;
             const bool slotStakeBlocked=cardStakeBlocked || otherCardEscrow;
             roomHud.set("seat.escrow",seated && (rouletteWalletBusy || otherCardEscrow) && !ownPokerEscrow?
@@ -7874,7 +7990,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         if(steamRoom->isHost()) {
                             syncOnlineSeats();
                             const auto result=hostTable.submitCashier(0,request,
-                                !slotHeld(0) && !seated && jump.canSit() && stationFloor && rouletteFree(0,netClock()) &&
+                                !slotHeld(0) && !bubbleReserved(0) && !seated && jump.canSit() && stationFloor && rouletteFree(0,netClock()) &&
                                 !(cardTableRoom && cardTableRoom->blackjackWalletBusy(0)) &&
                                 Stations::reachable(casinoInterior,Stations::Cashier,cashierEye));
                             publishTable();
