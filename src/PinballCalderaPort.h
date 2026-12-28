@@ -96,7 +96,8 @@ class Port final : public E::PhysicsPort {
     std::uint64_t poseSeq_{},contactSeq_{};
     std::array<bool,E::partSlots> edge_{};
     std::array<double,2> angles_{C::restAngles};
-    std::array<bool,2> moving_{};
+    std::array<double,2> precedingAngles_{C::restAngles};
+    std::array<bool,2> kicked_{};
     std::optional<Sample> last_;
     std::optional<glm::vec3> lastWorld_;
     glm::vec3 velocity_{},previousVelocity_{},savedVelocity_{};
@@ -135,7 +136,7 @@ class Port final : public E::PhysicsPort {
         b.tip.object->setPosition(world(shape.nose.b,float(C::radius)));
     }
     void clearBall() {
-        ball_.clear();last_.reset();lastWorld_.reset();velocity_={};previousVelocity_={};savedVelocity_={};edge_={};frozen_=false;dtSinceMotion_=0;
+        ball_.clear();last_.reset();lastWorld_.reset();velocity_={};previousVelocity_={};savedVelocity_={};edge_={};kicked_={};frozen_=false;dtSinceMotion_=0;
     }
     void launch(E::Commands commands,E::Session& sink) {
         if(ball_.id!=INVALID_ID||!commands.launch)return;
@@ -144,11 +145,11 @@ class Port final : public E::PhysicsPort {
         ball_.make(e_,proxy_,at,false);
         auto& b=*ball_.object;
         sphere(ball_,float(C::radius));b.setMass(ballMass);
-        b.setDamping(.015f);b.setFriction(.024f);b.setRestitution(.42f);b.setAngularDamping(.040f);
+        b.setDamping(.015f);b.setFriction(.024f);b.setRestitution(L::ballRestitution);b.setAngularDamping(.040f);
         // Only the real body receives the first velocity. Tuning is capped to
         // stay compatible with the installed SDK's discrete 60-Hz contacts.
         recovery_=false;
-        velocity_=rear*float(1.38+1.06*std::clamp(l.charge,0.,1.));
+        velocity_=rear*L::launchSpeed(l.charge);
         b.setVelocity(velocity_);
         if(sink.acknowledgeLaunch(l.stamp,l.sequence)!=E::Receipt::Applied){clearBall();return;}
         lastWorld_=at;last_=sample(at);dtSinceMotion_=0;
@@ -174,7 +175,7 @@ class Port final : public E::PhysicsPort {
         // A solid Begin needs a tight fitted crossing and approach evidence,
         // a very near native rebound, or an actual moving flipper reaching it.
         const bool entersSolid=d<=radius+C::radius+.0007 && (rate<.015f||
-            (incoming<-.055f&&rate>incoming+.07f)||boost>1.f||
+            (incoming<-.055f&&rate>incoming+.07f)||
             endDistance<=radius+C::radius-.001f);
         const bool crossed=closeToPlane&&(solid?entersSolid:d<=enter);
         if(!edge_[slot]&&crossed){
@@ -214,19 +215,19 @@ public:
                 const auto outward=C::Vec{-v.s*sign/len,v.x*sign/(len*planeScale)};
                 const auto offset=outward*(halfDepth-face);
                 line.a=line.a+offset;line.b=line.b+offset;
-                auto& rail=fixed(world((line.a+line.b)*.5,.037f),.49f);
+                auto& rail=fixed(world((line.a+line.b)*.5,.037f),L::railRestitution);
                 boxPose(rail,line,.037f,.085f,halfDepth,.028f);
             }else{
                 const bool lower=i>=6;
                 if(lower)line=L::lowerGuides[i-6];
-                auto& rail=fixed(world((line.a+line.b)*.5,.020f),lower?L::guideRestitution:.49f);
+                auto& rail=fixed(world((line.a+line.b)*.5,.020f),lower?L::guideRestitution:L::railRestitution);
                 boxPose(rail,line,.020f,.031f,lower?L::guideHalf:face,lower?L::guideEnd:.013f);
             }
         }
-        for(const auto p:C::bumpers){auto& b=fixed(world(p,float(C::radius)),.61f);sphere(b,float(C::bumperRadius));}
+        for(const auto p:C::bumpers){auto& b=fixed(world(p,float(C::radius)),L::popRestitution);sphere(b,float(C::bumperRadius));}
         for(const auto p:C::targets){auto& b=fixed(world(p,float(C::radius)),.53f);sphere(b,float(C::targetRadius));}
         for(const auto line:C::slings){
-            auto& b=fixed(world((line.a+line.b)*.5,float(C::radius)),.66f);
+            auto& b=fixed(world((line.a+line.b)*.5,float(C::radius)),L::slingRestitution);
             boxPose(b,line,float(C::radius),.017f,.012f,.006f);
         }
         for(unsigned i=0;i<2;++i) {
@@ -259,10 +260,10 @@ public:
         }
         // The readback below was solved against the preceding actuator command.
         const auto sampleAngles=angles_;
-        const auto sampleMoving=moving_;
+        const auto previousAngles=std::exchange(precedingAngles_,angles_);
         for(unsigned i=0;i<2;++i){
             const auto delta=commands.paddleAngles[i]-angles_[i];
-            moving_[i]=commands.paddleHeld[i]&&std::abs(delta)>.0001;
+            if(!commands.paddleHeld[i])kicked_[i]=false;
             if(std::abs(delta)>.0001){angles_[i]=commands.paddleAngles[i];setPaddle(i,angles_[i]);}
         }
         if(commands.phase==C::Phase::AwaitingLaunch){launch(commands,sink);return;}
@@ -295,9 +296,9 @@ public:
         }
         sink.pose({commands.stamp,++poseSeq_,now.xy,std::max(0.f,now.height)});
         for(unsigned i=0;i<C::bumpers.size();++i)
-            observe(sink,commands,before,now,E::Part::PopBumper,i,{C::bumpers[i],C::bumpers[i]},C::bumperRadius,true,.63f);
+            observe(sink,commands,before,now,E::Part::PopBumper,i,{C::bumpers[i],C::bumpers[i]},C::bumperRadius,true,L::popImpulse);
         for(unsigned i=0;i<C::slings.size();++i)
-            observe(sink,commands,before,now,E::Part::Slingshot,i,C::slings[i],.012,true,.23f);
+            observe(sink,commands,before,now,E::Part::Slingshot,i,C::slings[i],.012,true,L::slingImpulse);
         for(unsigned i=0;i<C::targets.size();++i)
             observe(sink,commands,before,now,E::Part::StationTarget,i,{C::targets[i],C::targets[i]},C::targetRadius,true,0.f);
         for(unsigned i=0;i<C::lanes.size();++i)
@@ -309,7 +310,15 @@ public:
             const bool atShaft=distance(motion,scaled(shape.shaft))-L::paddleShaftRadius
                 <distance(motion,scaled(shape.nose))-L::paddleTipRadius;
             observe(sink,commands,before,now,E::Part::Flipper,i,atShaft?shape.shaft:shape.nose,
-                    atShaft?L::paddleShaftRadius:L::paddleTipRadius,true,sampleMoving[i]?1.42f:0.f);
+                    atShaft?L::paddleShaftRadius:L::paddleTipRadius,true,0.f);
+            if(commands.paddleHeld[i]&&!kicked_[i]&&
+               std::min(before.height,now.height)<float(C::radius+.018)) {
+                if(const auto n=L::sweptUpstroke(i,previousAngles[i],sampleAngles[i],before.xy,now.xy)){
+                    const auto dir=glm::normalize(tangent(*n)*.35f+rear*.85f);
+                    ball_.object->impulse(dir*(ballMass*L::flipperImpulse));
+                    kicked_[i]=true;
+                }
+            }
         }
         last_=now;
     }

@@ -42,6 +42,15 @@ int main() try {
         const Vec witness=p+backNormal*.026;
         demand(edge(witness,up)<-.001,"raised paddle should reach the new aiming witness");
         demand(edge(witness,down)>.025,"rest paddle should not falsely reach that witness");
+        demand(L::sweptUpstroke(i,C::restAngles[i],C::upAngles[i],witness,witness).has_value(),
+               "timed upward sweep reaches matching ball neighborhood");
+        demand(!L::sweptUpstroke(i,C::upAngles[i],C::upAngles[i],witness,witness),
+               "held paddle cannot kick twice");
+        demand(!L::sweptUpstroke(i,C::upAngles[i],C::restAngles[i],witness,witness),
+               "falling paddle cannot kick");
+        const Vec tooFar=witness+backNormal*.015;
+        demand(!L::sweptUpstroke(i,C::restAngles[i],C::upAngles[i],tooFar,tooFar),
+               "nearby but unreachable ball cannot receive a kick");
         auto guide=L::lowerGuides[i];
         const Vec v=guide.b-guide.a, end=v*(L::guideEnd/C::norm(scaled(v)));
         guide.a=guide.a-end;guide.b=guide.b+end;
@@ -50,6 +59,9 @@ int main() try {
     }
     demand(L::lowerGuides[1].a.x==C::rails[5].a.x&&L::lowerGuides[1].b.x<.15,
            "right guide must remain on playfield side of shooter lane");
+    demand(L::launchSpeed(-1.)==L::launchSpeed(0.)&&L::launchSpeed(2.)==L::launchSpeed(1.)
+        && L::launchSpeed(0.)<L::launchSpeed(.5)&&L::launchSpeed(.5)<L::launchSpeed(1.)
+        && L::launchSpeed(1.)<2.30f,"moderate bounded launch curve");
     std::cout<<"Pinball layout PASS: mirror raised-shaft witnesses, down-paddle rejection, shooter and guide clearance, "
              <<"16 mm central down-paddle lane (minimum surplus "<<center*1000<<" mm)\n";
 } catch(const std::exception& e){std::cerr<<e.what()<<'\n'; return 1;}

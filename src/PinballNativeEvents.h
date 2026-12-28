@@ -159,7 +159,7 @@ public:
         held_={input.left,input.right};
         for(unsigned i=0;i<2;++i){
             const double target=held_[i]?C::upAngles[i]:C::restAngles[i];
-            const double delta=target-v_.flippers[i],limit=18.*dt;
+            const double delta=target-v_.flippers[i],limit=(held_[i]?23.:17.)*dt;
             v_.flippers[i]=std::abs(delta)<=limit?target:v_.flippers[i]+std::clamp(delta,-limit,limit);
         }
         if(v_.phase!=Phase::Ready)return;

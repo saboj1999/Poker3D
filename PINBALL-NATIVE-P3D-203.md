@@ -24,3 +24,9 @@ PinballCollisionLayout.cpp locks the 27 mm sphere clearance (a continuous
 reach witnesses, the relaxed paddle miss, and the shooter/pivot clearances.
 These geometry checks are console-only. Live ball response after these
 changes still needs a human playtest.
+
+The private preview also uses a bounded 1.40–2.28 m/s launch curve, softer
+rail and bumper rebounds and a quicker upstroke with a deliberate return.
+A motor kick requires the sampled swing to move its fitted contact face
+toward the native ball, is limited to one per press, and never teleports
+the ball, manufactures a score or moves it out of a stuck state.
