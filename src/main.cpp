@@ -1436,11 +1436,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 throw std::runtime_error("Chip look names alias one runtime texture");
             auto& solo=holdem->soloPrizes();
             solo.applyRouletteTickets(25);
-            if(!solo.equipChipLook(Poker3D::ChipLook::Heritage) ||
-               !solo.buyChipLook(Poker3D::ChipLook::Deco) || !solo.buyChipLook(Poker3D::ChipLook::Reserve) ||
-               solo.buyChipLook(Poker3D::ChipLook::Deco) || solo.tickets()!=5 ||
+            if(solo.chipLooks().active!=Poker3D::ChipLooks::houseDefault ||
+               !solo.equipChipLook(Poker3D::ChipLook::Heritage) ||
+               solo.buyChipLook(Poker3D::ChipLook::Deco) || solo.buyChipLook(Poker3D::ChipLook::Reserve) ||
+               solo.equipChipLook(Poker3D::ChipLook::Reserve) || solo.tickets()!=25 ||
                !solo.equipChipLook(Poker3D::ChipLook::Deco))
-                throw std::runtime_error("Chip looks smoke failed exact room unlock costs");
+                throw std::runtime_error("Chip looks smoke failed House default / Reserve hold policy");
         }
         Poker3D::LocalWallet wallet;
         struct SoloBlackjackStation {
@@ -4589,7 +4590,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 wheelSoundTrace[t].update(false,0,WheelSound::Stage::Idle,{},0.f,{},{},0.f,0.f);
                 wheelFoley.set(t,wheelSoundTrace[t].state());
             }
-            std::array<Poker3D::ChipLook,4> roulettePlayerLooks{};
+            auto roulettePlayerLooks=Poker3D::ChipLooks::houseLooks;
 #ifdef POKER3D_STEAM_PLAYTEST
             if(onlineInventory) roulettePlayerLooks=onlineItems.publicChipLooks();
             else
@@ -8577,7 +8578,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     throw std::runtime_error("Standalone poker lab fixture did not draw an isolated offline stage.");
                 std::cout<<"Standalone table lab PASS: one table, four dealt players, fold, full hand, payout and card peeks; hidden Vulkan draws.\n";
             }
-            if(chipLooksSmoke) std::cout<<"Chip looks PASS: four distinct installed families, two exact unlocks, equipped Art Deco and native dealt/payout draw.\n";
+            if(chipLooksSmoke) std::cout<<"Chip looks PASS: four distinct installed families, House default & free equip, Reserve unavailable without debit, native dealt/payout draw.\n";
         }
         if (jumpTest) {
             if (jumpPhases != 15u || maxJumpHeight < .69f || jump.phase() != JumpPhase::Grounded || !sawLanding || launchSpeed < 1.9f || std::abs(landingSpeed-launchSpeed) > .02f)

@@ -95,7 +95,7 @@ public:
         }
     }
     void refresh(const std::array<int,4>& balances,const std::array<glm::vec3,4>& stackCenters,
-                 const std::array<float,4>& seatYaws,const std::array<ChipLook,4>& looks={}) {
+                 const std::array<float,4>& seatYaws,const std::array<ChipLook,4>& looks=ChipLooks::houseLooks) {
         using namespace bankrollGeometry;
         if(balances==previous_ && stackCenters==previousCenters_ && seatYaws==previousYaws_ && looks==previousLooks_) return;
         for(unsigned i=0;i<balances.size();++i)
@@ -108,7 +108,7 @@ public:
             const auto size=numberOfChips(count);
             int chip=0;
             for(unsigned color=0;color<count.size();++color) for(int n=0;n<count[color];++n) {
-                const auto look=looks[seat];
+                const auto look=ChipLooks::atTable(looks[seat],layout_.chipZone);
                 auto& instance=get(used++,color,look);
                 if(instance.color!=color || instance.look!=look) {
                     const auto tex=textures_.get(look,5u-color);

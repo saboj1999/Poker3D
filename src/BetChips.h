@@ -120,7 +120,8 @@ public:
         }
     }
     // Seat, pot, rail bounds and simulation remain in table-local coordinates.
-    void launch(glm::vec3 seat,std::int64_t amount,ChipLook look=ChipLook::Standard) {
+    void launch(glm::vec3 seat,std::int64_t amount,ChipLook look=ChipLooks::houseDefault) {
+        look=ChipLooks::atTable(look,layout_.chipZone);
         if(amount<=0 || !std::isfinite(seat.x) || !std::isfinite(seat.z)) return;
         // A dramatic handful for bigger bets, capped independently of rules.
         const auto count=static_cast<unsigned>(std::min<std::int64_t>(batchCap,amount<4 ? amount : 4+amount/20));
@@ -156,9 +157,12 @@ public:
     }
     // An animated acknowledgement only. The game has already credited payouts.
     // Keep some air after the final bet/card before sliding the pot to each seat.
-    void award(const std::array<glm::vec3,4>& seats,const std::array<int,4>& amounts,bool showdown,const std::array<ChipLook,4>& looks={}) {
+    void award(const std::array<glm::vec3,4>& seats,const std::array<int,4>& amounts,bool showdown,const std::array<ChipLook,4>& looks=ChipLooks::houseLooks) {
         if(std::none_of(amounts.begin(),amounts.end(),[](int n){return n>0;})) return;
-        payoutSeats_=seats; payoutAmounts_=amounts; payoutLooks_=looks; payoutWait_=showdown?.58f:.44f;
+        payoutSeats_=seats; payoutAmounts_=amounts;
+        for(unsigned seat=0;seat<looks.size();++seat)
+            payoutLooks_[seat]=ChipLooks::atTable(looks[seat],layout_.chipZone);
+        payoutWait_=showdown?.58f:.44f;
     }
     void clear() {
         for(auto& v:pool_) if(v.active) {v.active=false;move(v,hidden());}

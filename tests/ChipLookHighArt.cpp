@@ -65,7 +65,15 @@ int main() {
     display.update(rendered,stakes,0,looks);
     assert(display.count()==rouletteCount && rendered.objects.size()==2*rouletteCount);
     for(unsigned i=0;i<rouletteCount;++i)
-        assert(rendered.loaded.at(rendered.objects[2*i].texture)==filename(families[2],colors[i],"face"));
+        assert(rendered.loaded.at(rendered.objects[2*i].texture)==filename(families[1],colors[i],"face"));
+    // The second playable table uses the same House policy. Reserve sprites
+    // remain installed/validated; do not render them at either live table.
+    Caldera::Engine::Engine otherTable;
+    RoulettePresentation::Chips otherDisplay;
+    otherDisplay.update(otherTable,stakes,1,looks);
+    assert(otherDisplay.count()==rouletteCount);
+    for(unsigned i=0;i<rouletteCount;++i)
+        assert(otherTable.loaded.at(otherTable.objects[2*i].texture)==filename(families[1],colors[i],"face"));
     auto malformed=stakes;
     malformed[0][0].packed[0]|=15u;
     display.update(rendered,malformed,0,looks);
