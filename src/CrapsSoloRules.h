@@ -157,13 +157,18 @@ public:
     if(!fits(std::uint64_t(l[0].chips)+refund,l[0].otherGross,next.reservedGross(0)))return Status::BalanceLimit;
     next.bump();l[0].chips+=static_cast<std::uint32_t>(refund);*this=next;return Status::Applied;
  }
- Status hostRoll(Version expected,Dice d,Ledger& l){
+ Status hostRoll(Version expected,Dice d,Ledger& l){return resolve(expected,d,l,false);}
+ // Shared-room authority samples one outcome, even for empty observing seats.
+ Status hostSharedRoll(Version expected,Dice d,Ledger& l){return resolve(expected,d,l,true);}
+ static Rules joinSharedPoint(unsigned point){Rules r;if(CrapsRound::validPoint(point))r.point_=point;return r;}
+private:
+ Status resolve(Version expected,Dice d,Ledger& l,bool shared){
     if(expected!=version_)return Status::Stale;
     if(!d.valid())return Status::Invalid;
     // Field-only loss or take-down can leave an established point without
     // escrow. An explicit free continuation may resolve that point; a wholly
     // idle come-out still requires a bet. No automatic roll or payment.
-    if(!hasWagers()&&!point_)return Status::Empty;
+    if(!shared&&!hasWagers()&&!point_)return Status::Empty;
     if(auto s=identity(l,false);s!=Status::Applied)return s;
     const auto main=CrapsRound::decide(point_,d);if(!main||!canBump(main->resolved()))return Status::Unavailable;
     if(!fits(l[0].chips,l[0].otherGross,reservedGross(0)))return Status::BalanceLimit;
@@ -211,6 +216,7 @@ public:
     next.last_.payouts[0]={1,previousPass,previousDont,r.returned,r.net};
     next.bump(main->resolved());l[0].chips+=static_cast<std::uint32_t>(r.returned);*this=next;return Status::Applied;
  }
+public:
  Status hostCancel(Version expected,Ledger& l){
     if(expected!=version_)return Status::Stale;if(!hasWagers())return Status::Empty;
     if(auto s=identity(l,false);s!=Status::Applied)return s;
