@@ -206,6 +206,19 @@ class OnlineItemRoom {
         if(outside && r.operation!=O::Select && r.operation!=O::Move && r.operation!=O::Pickup &&
            r.operation!=O::Throw && r.operation!=O::Use) return;
         const glm::vec3 hand{pose.x,pose.y+1.12f,pose.z};
+        const auto prizeHere=[&] {
+            if(!pose.active||std::abs(pose.y)>=.35f||room.seatFor(slot)<Net::capacity ||
+               pose.motion==Net::seatedPoseMotion)return false;
+            if(pose.scene==Net::PoseScene::Interior) {
+                const auto at=GrandStations::reachableStation(true,GrandStations::Prize,
+                    {pose.x,pose.y+1.464f,pose.z});
+                if(!at)return false;
+                booth=GrandStations::prop(true,GrandStations::Prize,*at).center();
+                return true;
+            }
+            return pose.scene==Net::PoseScene::Legacy&&
+                glm::distance(glm::vec3(hand.x,booth.y,hand.z),booth)<=2.25f;
+        };
         D changed;
         std::optional<E> effect;
         switch(r.operation) {
@@ -322,8 +335,7 @@ class OnlineItemRoom {
             break;
         }
         case O::UnlockLook: case O::EquipLook: {
-            const bool near=pose.active && std::abs(pose.y)<.35f && room.seatFor(slot)>=Net::capacity &&
-                glm::distance(glm::vec3(hand.x,booth.y,hand.z),booth)<=2.25f;
+            const bool near=prizeHere();
             if(!near) return;
             const auto look=static_cast<ChipLook>(r.from);
             if(!ChipLooks::availableAtMainBooth(look)) return;
@@ -337,8 +349,7 @@ class OnlineItemRoom {
             break;
         }
         case O::Buy: case O::Equip: case O::Unequip: {
-            const bool near=pose.active && std::abs(pose.y)<.35f && room.seatFor(slot)>=Net::capacity &&
-                glm::distance(glm::vec3(hand.x,booth.y,hand.z),booth)<=2.25f;
+            const bool near=prizeHere();
             if(r.operation==O::Buy) {
                 peer.purchase=authority_->purchase(player,{r.sequence,boothSku(r.from)},ticketAccounts_.at(player).tickets,near,
                     [&](auto transfer) {
@@ -522,13 +533,15 @@ public:
         return yes;
     }
     std::optional<D> aim(glm::vec3 eye,glm::vec3 forward,glm::vec3 hand,Net::PoseScene scene=Net::PoseScene::Legacy,
-                         std::span<const InteractionBounds> barriers={}) const {
+                         std::span<const InteractionBounds> barriers={},bool secureServiceFixtures=false) const {
         std::optional<D> target; float front=4.5f;
         visitWorld([&](const auto& item) {
             const auto k=item.item.kind;
             if(item.occupiedCushion || !sameLooseScene(item.scene,scene) || (k==RoomItemWire::Kind::Grenade && !PrizeSession::WorldTransfer::isBoothDrop(item.item.revision))) return;
             const InteractionBounds b{{item.x,item.y,item.z},BallPickup::extent(k,item.airborne)};
             if(glm::distance(b.center,hand)>BallPickup::reach(k,item.airborne) ||
+               (secureServiceFixtures&&scene!=Net::PoseScene::Exterior&&
+                (ServiceQueues::blocksReach(eye,b.center)||ServiceQueues::blocksReach(hand,b.center))) ||
                (BallPickup::ball(k) && !BallPickup::clear(eye,b.center,scene,barriers))) return;
             if(const auto hit=b.hit(eye,forward,front);hit && *hit<front) {front=*hit;target=item.item;}
         });
