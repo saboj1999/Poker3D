@@ -17,7 +17,8 @@ param(
     [switch] $BplusGeometry,
     [switch] $MapV004,
     [switch] $ReserveCashierV008,
-    [switch] $IncludeArchitecturalDecorV002
+    [switch] $IncludeArchitecturalDecorV002,
+    [switch] $IncludeCampaignAdsV007
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -319,6 +320,36 @@ if ($IncludeArchitecturalDecorV002) {
     $playtestRuntimeNames += @($decor | ForEach-Object { $_.path })
     $required += @($decor + $decorShells | ForEach-Object { $_.path.Replace('/','\') })
 }
+# Five approved campaign ads: exactly fifteen new files and existing exact prerequisites.
+if ($IncludeCampaignAdsV007) {
+    $adManifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'CampaignAdsV007Manifest.json') -Raw | ConvertFrom-Json
+    $adAssets = @($adManifest.required_assets)
+    $adShells = @($adManifest.required_shells)
+    $adShared = @($adManifest.required_shared_frame_textures)
+    if ($adAssets.Count -ne 15 -or $adShells.Count -ne 2 -or $adShared.Count -ne 6) { throw 'Unexpected campaign ads v007 manifest.' }
+    $adPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($asset in $adAssets) {
+        if ($asset.path -cnotmatch '^assets/(models/advertisements-v007/WH-advertisement-campaign-(hoodford-reserve|mack-praniels|monkey-drank|northern-uncomfortability|pitos)-v007-caldera\.glb|textures/wh-ad-campaign-v007-(hoodford-reserve|mack-praniels|monkey-drank|northern-uncomfortability|pitos)-(art|plaque)-spec\.png)$' -or !$adPaths.Add($asset.path)) { throw 'Unexpected campaign ad asset path.' }
+    }
+    foreach ($asset in $adShells) {
+        if ($asset.path -cnotmatch '^assets/models/white-house-interior/white-house-(lower-shell-bar-niche-v004|upper-west)-caldera\.glb$' -or !$adPaths.Add($asset.path)) { throw 'Unexpected campaign ad shell path.' }
+    }
+    foreach ($asset in $adShared) {
+        if ($asset.path -cnotmatch '^assets/textures/wh-advertisement-v005-[a-f0-9]{20}\.png$' -or !$adPaths.Add($asset.path)) { throw 'Unexpected campaign ad shared texture path.' }
+    }
+    foreach ($asset in ($adAssets + $adShells + $adShared)) {
+        $file = Get-Item -LiteralPath (Join-Path $release $asset.path)
+        if ($file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+            $file.Length -ne $asset.bytes -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne $asset.sha256) {
+            throw "Campaign ad requires exact verified runtime bytes: $($asset.path)"
+        }
+    }
+    $exeText = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe')))
+    if (!$exeText.Contains('CampaignAdsV007 five mounts ready.')) { throw 'Build matching five-campaign ads source before packaging.' }
+    $playtestRuntimeNames += @($adAssets | ForEach-Object { $_.path })
+    $required += @($adAssets + $adShells + $adShared | ForEach-Object { $_.path.Replace('/','\') })
+}
+
 $assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
 $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach-Object {
     $relative = 'assets/' + $_.FullName.Substring($assetRoot.Length+1).Replace('\','/')
@@ -596,6 +627,18 @@ validation_layers = false
                 } finally { $stream.Dispose() }
             }
         }
+        if ($IncludeCampaignAdsV007) {
+            foreach ($asset in ($adAssets + $adShells + $adShared)) {
+                $name = 'Poker3D/' + $asset.path
+                $matches = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })
+                if ($matches.Count -ne 1 -or $matches[0].FullName.Replace('\','/') -cne $name -or $matches[0].Length -ne $asset.bytes) { throw "Ad ZIP missing, misnamed or duplicate: $name" }
+                $stream=$matches[0].Open();$hasher=[Security.Cryptography.SHA256]::Create()
+                try { $digest=([BitConverter]::ToString($hasher.ComputeHash($stream))).Replace('-','').ToLowerInvariant() }
+                finally { $stream.Dispose(); $hasher.Dispose() }
+                if ($digest -cne $asset.sha256) { throw "Campaign ad ZIP checksum mismatch: $name" }
+            }
+        }
+
         foreach ($pin in $guntherPins) {
             $name = 'Poker3D/'+$pin.path
             $match = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })

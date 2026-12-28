@@ -94,6 +94,7 @@
 #include "OptionalPainting.h"
 #include "CasinoWallDecor.h"
 #include "CasinoArchitecturalDecor.h"
+#include "CasinoCampaignAdsV007.h"
 #include "PrizeBoothMenu.h"
 #include "PartyToys.h"
 #include "PartyEffects.h"
@@ -514,6 +515,20 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     visual.setRotation({0.f,mount.yaw,0.f});
                 }
                 std::cout<<"ArchitecturalDecorV002 expanded 21 mounts ready.\n";
+            }
+            if(Poker3D::CasinoCampaignAdsV007::filesPresent()) {
+                namespace Ads=Poker3D::CasinoCampaignAdsV007;
+                std::array<decltype(engine->loadModel("")),Ads::models.size()> adModels{};
+                for(unsigned i=0;i<Ads::models.size();++i) {
+                    adModels[i]=engine->loadModel(Ads::models[i]);
+                    if(adModels[i]==INVALID_ID)throw std::runtime_error(std::string("Could not load campaign ad: ")+Ads::models[i]);
+                }
+                for(const auto& mount:Ads::mounts) {
+                    auto visual=engine->addModel(adModels[mount.model],mount.shellPosition+CasinoLayout::shellOrigin);
+                    if(!visual.hasModel())throw std::runtime_error(std::string("Could not mount campaign ad: ")+mount.label);
+                    visual.setRotation({0.f,mount.yaw,0.f});
+                }
+                std::cout<<"CampaignAdsV007 five mounts ready.\n";
             }
             for(const auto& tablePreview:CasinoLayout::newGamePreviews) {
                 const auto id=engine->loadModel(tablePreview.model);

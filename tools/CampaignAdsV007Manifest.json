@@ -1,0 +1,368 @@
+{
+  "release_base": "6f288d5c45d8eb3be469fd45a8745271e1bdc2de",
+  "approved_review_sha256": "9f7d3e257217d0a531c60f5af809273b5a2453caa7e1ed19de5b97439fecb1df",
+  "required_shells": [
+    {
+      "path": "assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb",
+      "bytes": 839600,
+      "sha256": "5e49294210871d95e2100b1dd3c9cd9c8b981798280cee58ae4b4b5d4bf2d5f1"
+    },
+    {
+      "path": "assets/models/white-house-interior/white-house-upper-west-caldera.glb",
+      "bytes": 77764,
+      "sha256": "605e1e6d6de63bb232c219c1b367e8eb8457dbef20f68f617ea8954318ea3bb9"
+    }
+  ],
+  "required_shared_frame_textures": [
+    {
+      "path": "assets/textures/wh-advertisement-v005-20b7dfd15fd78e5ea26e.png",
+      "bytes": 78,
+      "sha256": "2c4dfafa0214808787b886546e31aa6d349dbeeccc703e90e8a5365f3af37732"
+    },
+    {
+      "path": "assets/textures/wh-advertisement-v005-33922f43628c1c6d239e.png",
+      "bytes": 78,
+      "sha256": "65685608237d7db7d6240c19ac92ebd2be5ffe41e3a16e9362bdc7d362595716"
+    },
+    {
+      "path": "assets/textures/wh-advertisement-v005-3e15f7ef152f82448247.png",
+      "bytes": 78,
+      "sha256": "2ace9c1836abd721341ec90156af86117ae1c9d9f878635531ac65ea342bf468"
+    },
+    {
+      "path": "assets/textures/wh-advertisement-v005-9705461a30a71b2f5b82.png",
+      "bytes": 78,
+      "sha256": "fa80327cc5da0b45a75bb99a1f7d5b8060e98dacf667043f47a819e8e264fec7"
+    },
+    {
+      "path": "assets/textures/wh-advertisement-v005-9db5f27c99a53f2167bf.png",
+      "bytes": 78,
+      "sha256": "7029a21284f4fabb68076b6555a28ec0e5f2ed395d255885e94d8333477b2cc6"
+    },
+    {
+      "path": "assets/textures/wh-advertisement-v005-c7ec2c78bad455c5c816.png",
+      "bytes": 222846,
+      "sha256": "89eee591ddf4f7df294bf56be4c39c056f40770dbee09ba8cb1f2453795b9129"
+    }
+  ],
+  "required_assets": [
+    {
+      "path": "assets/models/advertisements-v007/WH-advertisement-campaign-hoodford-reserve-v007-caldera.glb",
+      "bytes": 16152,
+      "sha256": "6ba3762ec9f24f186296c57de822c2bdba8be7c455d36e83269b49c2ce84be1c"
+    },
+    {
+      "path": "assets/models/advertisements-v007/WH-advertisement-campaign-mack-praniels-v007-caldera.glb",
+      "bytes": 16136,
+      "sha256": "2cc25a506ae11cee65c9e71bbfb11d548b98fc75b57079cfb9e753e994c75685"
+    },
+    {
+      "path": "assets/models/advertisements-v007/WH-advertisement-campaign-monkey-drank-v007-caldera.glb",
+      "bytes": 16132,
+      "sha256": "4bd530db1e0f1da4c7f0e8304a93f314bfb215c4cebe40642e43e248ce90a8b7"
+    },
+    {
+      "path": "assets/models/advertisements-v007/WH-advertisement-campaign-northern-uncomfortability-v007-caldera.glb",
+      "bytes": 16196,
+      "sha256": "07c5374513eb4efa0476dced46fd384a0218f2e2fc0e7ae88b47de2507c1a09a"
+    },
+    {
+      "path": "assets/models/advertisements-v007/WH-advertisement-campaign-pitos-v007-caldera.glb",
+      "bytes": 16096,
+      "sha256": "a03b30cd0e7fa3bc2a7f5fa8931285a7ab5a6963ef0c3954c6806b29b1bad1e6"
+    },
+    {
+      "path": "assets/textures/wh-ad-campaign-v007-hoodford-reserve-art-spec.png",
+      "bytes": 1767932,
+      "sha256": "b803bb3f25de5bbb6fc86af53d1abc00ba3a9e3b314f9db5d5d8396ab6b0ad37"
+    },
+    {
+      "path": "assets/textures/wh-ad-campaign-v007-hoodford-reserve-plaque-spec.png",
+      "bytes": 9107,
+      "sha256": "be92c2671de2d045ae78492ebd3e57a5476ede04879d85887e6b3f31c35e6673"
+    },
+    {
+      "path": "assets/textures/wh-ad-campaign-v007-mack-praniels-art-spec.png",
+      "bytes": 1551873,
+      "sha256": "f2658f5cd4b1c971d02807ec731f689f3b8da51af07db738f84d981e5d0fef6b"
+    },
+    {
+      "path": "assets/textures/wh-ad-campaign-v007-mack-praniels-plaque-spec.png",
+      "bytes": 10240,
+      "sha256": "6e73a94eb2b95a408738bf25e0bfbe049c71ee9849d6dcc94015a6012bc61ab0"
+    },
+    {
+      "path": "assets/textures/wh-ad-campaign-v007-monkey-drank-art-spec.png",
+      "bytes": 1607105,
+      "sha256": "ad7434aa8219900824a613a470a9e13fdbd6f81b3fdd48e1aa2ee0b92cc341ac"
+    },
+    {
+      "path": "assets/textures/wh-ad-campaign-v007-monkey-drank-plaque-spec.png",
+      "bytes": 10009,
+      "sha256": "9249deffb7e43666e2ae34d6e86487eaa301a4f635ec9e8110768b9a43763068"
+    },
+    {
+      "path": "assets/textures/wh-ad-campaign-v007-northern-uncomfortability-art-spec.png",
+      "bytes": 1835083,
+      "sha256": "8c1883f8595b9482c32bd742b96059e6823f2a59ff00792694ce865987735cac"
+    },
+    {
+      "path": "assets/textures/wh-ad-campaign-v007-northern-uncomfortability-plaque-spec.png",
+      "bytes": 12440,
+      "sha256": "90c3e5af29d80be9479dea5ea44b7b9d42a4e669cc19ba2eab6df369bbff23fb"
+    },
+    {
+      "path": "assets/textures/wh-ad-campaign-v007-pitos-art-spec.png",
+      "bytes": 1788977,
+      "sha256": "2d48dedda8ce2374f9e69d06a5afc0089e7fc9247125b1f8ebaf3a0987926c03"
+    },
+    {
+      "path": "assets/textures/wh-ad-campaign-v007-pitos-plaque-spec.png",
+      "bytes": 6016,
+      "sha256": "054bc99cfc7ad8969ffc5f814f011e70e6af782eec40e63935afc0cc8de1e629"
+    }
+  ],
+  "mounts": [
+    {
+      "label": "Northern Uncomfortability — main bar entry",
+      "asset": "assets/models/advertisements-v007/WH-advertisement-campaign-northern-uncomfortability-v007-caldera.glb",
+      "module": "lower-shell",
+      "shell_xyz": [
+        -10.3,
+        1.3,
+        -26.277999
+      ],
+      "yaw_rad": 0.0,
+      "local_bounds": [
+        [
+          -0.34200000762939453,
+          0.0,
+          -0.0
+        ],
+        [
+          0.34200000762939453,
+          0.9819999933242798,
+          0.057999998331069946
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          -10.642000007629395,
+          1.3,
+          -26.277999
+        ],
+        [
+          -9.957999992370606,
+          2.2819999933242796,
+          -26.21999900166893
+        ]
+      ],
+      "triangles": 124,
+      "wall_samples": 255,
+      "wall_surface_axis": -26.279998779296875,
+      "wall_normal": [
+        0.0,
+        0.0,
+        1.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.0019997792968737826,
+      "projection_m": 0.05999977762794373,
+      "nearest_existing_decor_gap_m": 0.9159999847412124,
+      "nearest_existing_decor": "wayfinding/main-bar"
+    },
+    {
+      "label": "Mack Praniels — west gaming gallery",
+      "asset": "assets/models/advertisements-v007/WH-advertisement-campaign-mack-praniels-v007-caldera.glb",
+      "module": "lower-shell",
+      "shell_xyz": [
+        -44.2,
+        1.3,
+        8.978
+      ],
+      "yaw_rad": 3.141592653589793,
+      "local_bounds": [
+        [
+          -0.34200000762939453,
+          0.0,
+          -0.0
+        ],
+        [
+          0.34200000762939453,
+          0.9819999933242798,
+          0.057999998331069946
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          -44.5420000076294,
+          1.3,
+          8.92000000166893
+        ],
+        [
+          -43.85799999237061,
+          2.2819999933242796,
+          8.978
+        ]
+      ],
+      "triangles": 124,
+      "wall_samples": 255,
+      "wall_surface_axis": -8.980000495910645,
+      "wall_normal": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.002000495910644773,
+      "projection_m": 0.06000049424171472,
+      "nearest_existing_decor_gap_m": 0.5359999954700498,
+      "nearest_existing_decor": "advertisements/guest-cloudbank"
+    },
+    {
+      "label": "Monkey Drank — east entertainment wall",
+      "asset": "assets/models/advertisements-v007/WH-advertisement-campaign-monkey-drank-v007-caldera.glb",
+      "module": "lower-shell",
+      "shell_xyz": [
+        48.339484,
+        1.3,
+        1.5
+      ],
+      "yaw_rad": -1.5707963267948966,
+      "local_bounds": [
+        [
+          -0.34200000762939453,
+          0.0,
+          -0.0
+        ],
+        [
+          0.34200000762939453,
+          0.9819999933242798,
+          0.057999998331069946
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          48.28148400166893,
+          1.3,
+          1.1579999923706055
+        ],
+        [
+          48.339484,
+          2.2819999933242796,
+          1.8420000076293945
+        ]
+      ],
+      "triangles": 124,
+      "wall_samples": 255,
+      "wall_surface_axis": -48.34148406982422,
+      "wall_normal": [
+        -1.0,
+        0.0,
+        0.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.0020000698242199633,
+      "projection_m": 0.06000006815528991,
+      "nearest_existing_decor_gap_m": 8.63114048220512,
+      "nearest_existing_decor": "advertisements/jose-mendez"
+    },
+    {
+      "label": "Pitos — lobby gallery",
+      "asset": "assets/models/advertisements-v007/WH-advertisement-campaign-pitos-v007-caldera.glb",
+      "module": "lower-shell",
+      "shell_xyz": [
+        -12.0,
+        1.3,
+        16.877999
+      ],
+      "yaw_rad": 3.141592653589793,
+      "local_bounds": [
+        [
+          -0.34200000762939453,
+          0.0,
+          -0.0
+        ],
+        [
+          0.34200000762939453,
+          0.9819999933242798,
+          0.057999998331069946
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          -12.342000007629395,
+          1.3,
+          16.81999900166893
+        ],
+        [
+          -11.657999992370605,
+          2.2819999933242796,
+          16.877999
+        ]
+      ],
+      "triangles": 124,
+      "wall_samples": 255,
+      "wall_surface_axis": -16.8799991607666,
+      "wall_normal": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.0020001607666024768,
+      "projection_m": 0.06000015909767242,
+      "nearest_existing_decor_gap_m": 7.115999984741211,
+      "nearest_existing_decor": "wayfinding/exit"
+    },
+    {
+      "label": "Hoodford Reserve — upper west whiskey gallery",
+      "asset": "assets/models/advertisements-v007/WH-advertisement-campaign-hoodford-reserve-v007-caldera.glb",
+      "module": "upper-west",
+      "shell_xyz": [
+        -42.0,
+        7.8,
+        8.978
+      ],
+      "yaw_rad": 3.141592653589793,
+      "local_bounds": [
+        [
+          -0.34200000762939453,
+          0.0,
+          -0.0
+        ],
+        [
+          0.34200000762939453,
+          0.9819999933242798,
+          0.057999998331069946
+        ]
+      ],
+      "world_aabb_shell": [
+        [
+          -42.342000007629395,
+          7.8,
+          8.92000000166893
+        ],
+        [
+          -41.657999992370605,
+          8.78199999332428,
+          8.978
+        ]
+      ],
+      "triangles": 124,
+      "wall_samples": 255,
+      "wall_surface_axis": -8.980000495910645,
+      "wall_normal": [
+        0.0,
+        0.0,
+        -1.0
+      ],
+      "wall_max_deviation_m": 0.0,
+      "wall_outward_offset_m": 0.002000495910644773,
+      "projection_m": 0.06000049424171472,
+      "nearest_existing_decor_gap_m": 5.587112403330833,
+      "nearest_existing_decor": "advertisements/guest-cloudbank"
+    }
+  ],
+  "architectural_dependency": "603cf3fcef1af5516452d92e59516cfc89eab54c"
+}
