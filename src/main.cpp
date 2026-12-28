@@ -270,9 +270,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
     const bool steamCheck = mode=="--steam-check";
 #ifdef POKER3D_STEAM_PLAYTEST
     const bool cardGuestSmoke=mode=="--card-guest-hidden-test";
-    const bool cardOnlineSmoke=cardGuestSmoke || mode=="--card-online-hidden-test";
+    const bool bubbleOnlineSmoke=mode=="--bubble-room-hidden-test";
+    const bool cardOnlineSmoke=cardGuestSmoke || bubbleOnlineSmoke || mode=="--card-online-hidden-test";
 #else
-    constexpr bool cardOnlineSmoke=false,cardGuestSmoke=false;
+    constexpr bool cardOnlineSmoke=false,cardGuestSmoke=false,bubbleOnlineSmoke=false;
 #endif
 #ifdef POKER3D_STEAM_PLAYTEST
     const bool coldInvite=mode=="+connect_lobby";
@@ -467,7 +468,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if (glfwGetInputMode(native, GLFW_CURSOR) != mode)
                 throw std::runtime_error("Could not change game cursor mode");
         };
-        setGameplayCursor(!titleLaunch&&!bubbleNativeSmoke);
+        setGameplayCursor(!titleLaunch&&!bubbleNativeSmoke&&!bubbleOnlineSmoke);
 
 
         // Build architecture with real static floor/wall boxes. Render panels are local to
@@ -2971,6 +2972,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
         const auto bubbleOtherGross=[&](unsigned p)->std::uint64_t{
             return hostTable.pendingPokerChipCeiling(p)+RW::otherExposure(rouletteNet,p,static_cast<unsigned>(rouletteNet.size())).chips;
         };
+        BR::Tick bubbleTestOffset{};
+        const auto bubbleClock=[&]{return static_cast<BR::Tick>(netClock())+bubbleTestOffset;};
         const auto handleBubble=[&](unsigned peer,const BR::Intent& cmd){
             if(!bubbleHost||!steamRoom||!steamRoom->peerReady(peer))return false;
             syncOnlineSeats();
@@ -2982,13 +2985,31 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     (rouletteFree(p,netClock())&&!hostTable.activeTable(p)&&
                      !(cardTableRoom&&cardTableRoom->walletBusy(p))));
             };
-            bubbleHost->consume(peer,cmd,static_cast<BR::Tick>(netClock()),permitted,bubbleOtherGross);
+            bubbleHost->consume(peer,cmd,bubbleClock(),permitted,bubbleOtherGross);
             return true;
         };
         const auto sendBubble=[&](const BR::Intent& cmd){
             if(!steamRoom)return false;
             if(steamRoom->isHost())return handleBubble(0,cmd);
             return steamRoom->sendBubbleIntent(cmd);
+        };
+        const auto updateBubbleRoom=[&]{
+            if(!bubbleHost||!steamRoom)return;
+            syncOnlineSeats();
+            for(unsigned peer=0;peer<Poker3D::Net::capacity;++peer)
+                if(steamRoom->peerReady(peer))bubbleHost->connect(peer);
+            bubbleHost->tick(bubbleClock(),bubblePermit,bubbleOtherGross,[&]{
+                if(bubbleOnlineSmoke)return BR::Dice{3,4};
+                std::uniform_int_distribution<unsigned> die(1,6);
+                return BR::Dice{static_cast<std::uint8_t>(die(bubbleDice)),static_cast<std::uint8_t>(die(bubbleDice))};
+            });
+            bubbleState=bubbleHost->own(0);
+            for(unsigned peer=1;peer<Poker3D::Net::capacity;++peer)if(steamRoom->peerReady(peer)){
+                if(const auto own=bubbleHost->own(peer)){
+                    const auto payload=BW::encodeState(*own);
+                    if(!payload.empty()&&bubbleSent[peer]!=payload&&steamRoom->sendBubbleState(peer,*own))bubbleSent[peer]=payload;
+                }
+            }
         };
         const auto handleRoulette=[&](unsigned peer,RW::Command cmd) {
             if(!steamRoom || !steamRoom->isHost() || !casinoInterior || peer>=Poker3D::Net::capacity || cmd.table>=rouletteNet.size()) return;
@@ -3470,6 +3491,64 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
         if (steamRoom) {
             setRoomPolicy(*steamRoom);
+#ifdef POKER3D_SCREEN_HUD
+            if(bubbleOnlineSmoke){
+                namespace BP=Poker3D::BubblePreview;
+                if(!bubbleHost||!bubbleVisual||!cardGuest.handle)throw std::runtime_error("Missing online Bubble cabinet or Steam transport");
+                auto guest=Poker3D::Net::SteamRoom::hiddenCardClient(cardGuest.handle);
+                if(!guest)throw std::runtime_error("Missing fixture Bubble guest");
+                using Pose=Poker3D::Net::Pose;
+                using Scene=Poker3D::Net::PoseScene;
+                const auto pos=[](glm::vec3 v){Pose p{};p.x=v.x;p.y=v.y;p.z=v.z;p.scene=Scene::Interior;p.active=true;return p;};
+                const auto p0=BP::origin+BP::approach[0],p1=BP::origin+BP::approach[1];
+                const auto h=pos(p0),g=pos(p1);
+                walk.eye=p0+glm::vec3(0,1.464f,0);
+                // The fixture injects exactly one authored approach in place
+                // of traversing exterior and doors; the real Bubble admission
+                // and wallet callbacks still validate each received request.
+                steamRoom->setPoseAdmission([&](unsigned peer,Pose,Pose next){
+                    return peer==1&&next.active&&next.scene==Scene::Interior&&BP::near(true,1,{next.x,next.y,next.z});
+                });
+                std::optional<BR::OwnState> remote;
+                guest->setBubbleHandlers({},[&](const BR::OwnState& own){remote=own;});
+                const auto pump=[&]{
+                    for(unsigned n=0;n<24;++n){
+                        guest->tick(.05f,g);steamRoom->tick(.05f,h);updateBubbleRoom();
+                        std::this_thread::sleep_for(std::chrono::milliseconds(4));
+                    }
+                };
+                pump();
+                if(!bubbleState||!remote||remote->stand!=BR::noStand||!remote->balance)throw std::runtime_error("No initial Bubble seat state");
+                const auto chips=*remote->balance;
+                const auto entry=[&](BR::Action action,unsigned stand,std::uint32_t amount=0){
+                    return guest->sendBubbleIntent({remote->version,remote->acknowledged+1,remote->token,action,stand,BR::Bet::Pass,amount});
+                };
+                if(!entry(BR::Action::Claim,1))throw std::runtime_error("Bubble claim transport rejected");
+                pump();
+                if(remote->stand!=1||remote->receipt!=BR::Status::Applied||bubbleState->occupants[1]!=1)
+                    throw std::runtime_error("Bubble shared seat missing");
+                if(!entry(BR::Action::Place,1,25))throw std::runtime_error("Bubble wager transport rejected");
+                pump();
+                if(remote->balance!=chips-25||BR::ClientControls::stake(*remote)!=25||BR::ClientControls::stake(*bubbleState)!=0)
+                    throw std::runtime_error("Bubble wallet/private state mismatch");
+                if(!entry(BR::Action::Leave,1))throw std::runtime_error("Bubble leave transport rejected");
+                pump();
+                if(remote->stand!=BR::noStand||BR::ClientControls::stake(*remote)!=25)
+                    throw std::runtime_error("Bubble leave lost escrow");
+                bubbleTestOffset+=Poker3D::BubbleSolo::bettingMs; pump();
+                bubbleTestOffset+=Poker3D::BubbleSolo::rollingMs; pump();
+                if(remote->balance!=chips+25||!remote->ownLast||!remote->display.settledDice||
+                   !bubbleState->display.settledDice||remote->display.settledDice->total()!=7||
+                   bubbleState->display.settledDice->total()!=7||bubbleState->ownLast)
+                    throw std::runtime_error("Bubble settlement not shared or not private");
+                bubbleVisual->update(bubbleState->display);
+                camera.position=walk.eye;camera.forward=glm::normalize(BP::origin+glm::vec3(0,1,0)-walk.eye);
+                glfwPollEvents();engine->update(false);engine->draw();
+                if(!engine->getLastValidDrawnFrameForCurrentSurface())throw std::runtime_error("Bubble online Vulkan frame not drawn");
+                std::cout<<"Bubble online application PASS: real Steam peer, authored approach, private wager, shared dice, and exact payout after leaving.\n";
+                return 0;
+            }
+#endif
             if(cardGuestSmoke && fixtureCardHost) {
                 // Actual transport normally rejects Interior without a pose
                 // admission policy. Allow only the injected local approach,
@@ -4353,22 +4432,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(cardTableRoom && steamRoom && inRoom) cardTableRoom->update();
             if(chessRoom && steamRoom && inRoom) chessRoom->update();
             if(slotRoom && steamRoom && inRoom) slotRoom->update();
-            if(bubbleHost&&steamRoom&&inRoom){
-                syncOnlineSeats();
-                for(unsigned peer=0;peer<Poker3D::Net::capacity;++peer)
-                    if(steamRoom->peerReady(peer))bubbleHost->connect(peer);
-                bubbleHost->tick(static_cast<BR::Tick>(netClock()),bubblePermit,bubbleOtherGross,[&]{
-                    std::uniform_int_distribution<unsigned> die(1,6);
-                    return BR::Dice{static_cast<std::uint8_t>(die(bubbleDice)),static_cast<std::uint8_t>(die(bubbleDice))};
-                });
-                bubbleState=bubbleHost->own(0);
-                for(unsigned peer=1;peer<Poker3D::Net::capacity;++peer)if(steamRoom->peerReady(peer)){
-                    if(const auto own=bubbleHost->own(peer)){
-                        const auto payload=BW::encodeState(*own);
-                        if(!payload.empty()&&bubbleSent[peer]!=payload&&steamRoom->sendBubbleState(peer,*own))bubbleSent[peer]=payload;
-                    }
-                }
-            }
+            if(inRoom)updateBubbleRoom();
 #endif
 #ifdef POKER3D_STEAM_PLAYTEST
             // Common network cat simulation. Local pet input stays in the
