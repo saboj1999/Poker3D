@@ -14,8 +14,8 @@
     },
     {
       "path": "assets/models/white-house-interior/white-house-upper-east-caldera.glb",
-      "bytes": 61408,
-      "sha256": "24b7f1794eb4fc49fd1f34777e60e8e3dc28cb148bbc196bcff3291f140771d9"
+      "bytes": 136816,
+      "sha256": "6c722277b9bc8f5b30c5501d407a856588f2ea453581fb7ba220effd8f945dea"
     }
   ],
   "required_assets": [

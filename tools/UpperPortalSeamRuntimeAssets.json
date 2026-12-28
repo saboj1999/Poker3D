@@ -1,12 +1,12 @@
 {
   "base_commit": "4e17f6c7c74d928870dae84a3767db9e1962689e",
-  "marker": "POKER3D_UPPER_WALL_V032_AND_PHYSICAL_PORTAL_SEAM_V001_PROTOCOL_0X3A",
+  "marker": "POKER3D_EAST_RESERVE_PORTAL_V001",
   "protocol": "0x3A",
   "required_assets": {
     "assets/models/white-house-interior/white-house-upper-east-caldera.glb": {
-      "sha256": "24b7f1794eb4fc49fd1f34777e60e8e3dc28cb148bbc196bcff3291f140771d9",
-      "bytes": 61408,
-      "prior_sha256": "4c4913a1db9be828f4a7fc2494b39c57713ed5fda03e6574e8610bea3ea6a857"
+      "sha256": "6c722277b9bc8f5b30c5501d407a856588f2ea453581fb7ba220effd8f945dea",
+      "bytes": 136816,
+      "prior_sha256": "24b7f1794eb4fc49fd1f34777e60e8e3dc28cb148bbc196bcff3291f140771d9"
     },
     "assets/models/white-house-interior/white-house-upper-west-caldera.glb": {
       "sha256": "605e1e6d6de63bb232c219c1b367e8eb8457dbef20f68f617ea8954318ea3bb9",
@@ -39,5 +39,25 @@
       "assets/models/white-house-interior/white-house-upper-west-caldera.glb": "005091aa4b7dc834be9467ff6633c5063b60baddf4d917f5698bfc27ca0a0cb8"
     },
     "protocol_unchanged": true
+  },
+  "east_reserve_portal": {
+    "previous_composed_east": {
+      "sha256": "24b7f1794eb4fc49fd1f34777e60e8e3dc28cb148bbc196bcff3291f140771d9",
+      "bytes": 61408,
+      "prior_sha256": "4c4913a1db9be828f4a7fc2494b39c57713ed5fda03e6574e8610bea3ea6a857"
+    },
+    "actual_doorway_clear": [
+      38,
+      39.4,
+      5.44,
+      7.84,
+      -6.22,
+      -5.98
+    ],
+    "deck_before_cells": 365604,
+    "deck_after_cells": 365604,
+    "new_support_cells": 0,
+    "removed_support_cells": 0,
+    "scope": "Physical original closed portal reopened only; no Reserve prize or staff authorization, matched host/client required."
   }
 }

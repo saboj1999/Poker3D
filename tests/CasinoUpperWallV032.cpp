@@ -40,7 +40,7 @@ int main(){
         world.y=5.44f;
         assert(!S::advertisedGround(world,0,0.f));
     }
-    assert(interior==1944&&formerlyOpen>700);
+    assert(interior==W::footprints.size()*36&&formerlyOpen>700);
     for(unsigned i=0;i<4;++i) {assert(regionOld[i]>0);std::cout<<"region "<<i<<": old wall holes "<<regionOld[i]<<", old walkable samples "<<regionSupport[i]<<"\n";}
     unsigned sampled=0, newBlocked=0, preserved=0;
     // Sample around both wings; exact previous support is retained everywhere outside the infill disk.

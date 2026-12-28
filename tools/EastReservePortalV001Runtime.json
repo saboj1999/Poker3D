@@ -1,0 +1,53 @@
+{
+  "overlay_sha256": "cbc52f57f978c7708b5518486828d61b514ef8e639800332a79aa91464567ee1",
+  "required_baseline": [
+    {
+      "path": "assets/textures/wh-v021-wh-bordeaux-ivory-marble.png",
+      "bytes": 168325,
+      "sha256": "7da5952e535402595f9aa39f93bff911cf9abae1c7f9883c0cb2994eb3b61118"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-walnut-art-deco-wainscot.png",
+      "bytes": 132141,
+      "sha256": "0df9a6bfedb80eb1ba8db30a2ffbb173c0dc6bced77cf9d4e03288190040d728"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-warm-ivory-deco-wall.png",
+      "bytes": 17542,
+      "sha256": "a9249522f82b4cd2b7fa512b24192f54aef8993f7fc89f387f71f761b9d90341"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-ivory-gold-flat-ceiling.png",
+      "bytes": 3677,
+      "sha256": "dc273949a6d963ded5f2108980ca74ae8bc50e1b27bea51151c9983a4167293e"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-warm-brass-architectural-trim.png",
+      "bytes": 83,
+      "sha256": "225857ff7d6a8fcf2d0f5e53e5d99ff519d26607ebbd072712b90b56d9730fc4"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-bordeaux-woven-carpet.png",
+      "bytes": 176116,
+      "sha256": "7bc9843d314c8b548c36fd7c56aa9a3ec0b2404303a5e02aa6cb73fa2c54e0ef"
+    },
+    {
+      "path": "assets/models/white-house-interior/white-house-upper-west-caldera.glb",
+      "bytes": 77764,
+      "sha256": "605e1e6d6de63bb232c219c1b367e8eb8457dbef20f68f617ea8954318ea3bb9"
+    },
+    {
+      "path": "assets/models/white-house-interior/white-house-balcony-deck-caldera.glb",
+      "bytes": 9684,
+      "sha256": "608eb181b3e14131a37330c5e5f7714a90a3d5011abb67a9cc1b8a73e6c5295b"
+    }
+  ],
+  "asset": {
+    "path": "assets/models/white-house-interior/white-house-upper-east-caldera.glb",
+    "bytes": 136816,
+    "sha256": "6c722277b9bc8f5b30c5501d407a856588f2ea453581fb7ba220effd8f945dea",
+    "old_sha256": "24b7f1794eb4fc49fd1f34777e60e8e3dc28cb148bbc196bcff3291f140771d9",
+    "old_bytes": 61408
+  },
+  "marker": "POKER3D_EAST_RESERVE_PORTAL_V001"
+}
