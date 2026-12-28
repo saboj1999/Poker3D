@@ -339,7 +339,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
     constexpr unsigned pinballCount=4;
     std::array<std::optional<Poker3D::PinballPresentation::Visual>,pinballCount> pinballVisuals;
     auto& pinballVisual=pinballVisuals[0];
-    const unsigned pinballLayoutCount=pinballNativeSmoke&&!pinballFourSmoke?1u:pinballCount;
+    const unsigned pinballLayoutCount=pinballNativeSmoke&&!pinballFourSmoke&&!pinballSteamSmoke?1u:pinballCount;
     const auto cabinetOrigin=[](unsigned cabinet){return Poker3D::PinballPlacement::onlineOrigins.at(cabinet);};
 #endif
     bool bubblePreview=false;
@@ -2710,14 +2710,18 @@ int runRoom(int argc, char** argv,unsigned resets) {
         const auto syncPinballPhysics=[&](double elapsed=0.){syncPinballCabinet(0,elapsed);};
 #ifdef POKER3D_STEAM_PLAYTEST
         if(pinballSteamSmoke) {
-            if(!pinballPhysics || !pinballVisual)throw std::runtime_error("Online Pinball smoke missing exact native assets.");
-            camera.position=Poker3D::PinballPlacement::viewEye;
-            const auto facing=glm::normalize(Poker3D::PinballPlacement::viewTarget-camera.position);
+            constexpr unsigned testedCabinet=2;
+            soloPinballPort(testedCabinet);
+            auto& port=soloPinballPhysics[testedCabinet];
+            auto& visual=pinballVisuals[testedCabinet];
+            if(!port || !visual)throw std::runtime_error("Online Pinball smoke missing exact native assets.");
+            camera.position=Poker3D::PinballPlacement::viewEyeAt(cabinetOrigin(testedCabinet));
+            const auto facing=glm::normalize(Poker3D::PinballPlacement::viewTargetAt(cabinetOrigin(testedCabinet))-camera.position);
             camera.yaw=glm::degrees(std::atan2(facing.z,facing.x));
             camera.pitch=glm::degrees(std::asin(facing.y));camera.updateVectors();
-            Poker3D::PinballOnlineSmoke::run(*pinballPhysics,
+            Poker3D::PinballOnlineSmoke::run(*port,
                 [&](const auto& v,const auto& received){
-                    pinballVisual->update(v,1./60.,true);
+                    visual->update(v,1./60.,true);
                     const Poker3D::HudViewport viewport(native);
                     roomHud.set("pinball.fixture","P1 SCORE "+std::to_string(received.scores[0])+
                         " | P"+std::to_string(received.active+1)+" UP",Caldera::Engine::HudAnchor::TopLeft,24.f,24.f);
@@ -2728,7 +2732,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     if(!after || (before && after->serial<=before->serial))
                         throw std::runtime_error("Online Pinball smoke did not draw a fresh native frame.");
                 },[&]{glfwPollEvents();engine->update(false);});
-            pinballPhysics.reset();engine->destroy();window.destroy();return 0;
+            for(auto& p:soloPinballPhysics)p.reset();engine->destroy();window.destroy();return 0;
         }
 #endif
         if(pinballFourSmoke){
