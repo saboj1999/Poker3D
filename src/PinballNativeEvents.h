@@ -173,6 +173,12 @@ public:
             v_.phase=Phase::AwaitingLaunch;
         }
     }
+    // Solver escaped or lost the ball: offer the SAME count at Ready.
+    // Not a physical Drain, not a score event, and never replay old authority.
+    bool recoverLostBall(Stamp stamp) {
+        if(stamp!=stamp_||!active()||v_.phase!=Phase::Playing)return false;
+        ready();return newStamp(true);
+    }
     // Exactly one acknowledgment from Jake's native physics when a pending
     // release was actually accepted. A stale acknowledgment is harmless.
     Receipt acknowledgeLaunch(Stamp stamp,std::uint64_t sequence){

@@ -1,5 +1,7 @@
 # MIDNIGHT EXPRESS: RUNAWAY TRAIN — v003 solo machine / developer ball-physics handoff
 
+Native implementation update: see [P3D-203 controls and verification](PINBALL-NATIVE-P3D-203.md). The document below preserves the original v003 developer handoff and its precise assets/event contract; its statements about an intentionally unbound port describe that draft, not this implementation candidate.
+
 **Exact release base:** 0e9f5e11c32a82d007f053595ffa28668ac6d09c, remotely verified Dec 27 2026 at 6:20 PM Eastern. Previous c2e51239082a49629fee68e1320fa4cc5c43011f remains immutable historical candidate.
 
 **Scope:** one score-only free-play machine, revised per owner: actual machine controls, event-driven lamp/target/score output and precise contact contract. Jake owns all native motion of the ball, actual collision solver/impulses and body lifecycles. This branch deliberately does NOT run our historical ball simulation in the game. No wagers, money, chips, tickets, rewards, multiplayer protocol, RNG or wallet changes. Native integration and playtest pending.
