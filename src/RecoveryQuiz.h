@@ -18,7 +18,7 @@ enum class Tier:unsigned {Five=0,Ten=1,Fifteen=2};
 struct Plan {unsigned count,perCorrect;};
 inline constexpr std::array<Plan,3> plans{{{5,20},{10,30},{15,40}}};
 inline constexpr bool valid(Tier t){return unsigned(t)<plans.size();}
-struct Question{std::string_view text;std::array<std::string_view,6> choices;unsigned correct;unsigned level;};
+struct Question{std::string_view text;std::array<std::string_view,6> choices;unsigned correct;unsigned level;bool mercy{},rare{};};
 // Logic, harmless casino facts and White House source trivia only. No betting strategy.
 inline constexpr std::array bank{
 #include "RecoveryQuizBank.inl"
@@ -48,7 +48,15 @@ public:
   if(!room(id)||!valid(tier)||!eligible(b))return false;auto&r=players_[id];invalidate(r,b,now);
   if(r.attempt||now<r.retryAt||serial_==UINT64_MAX)return false;
   Attempt a; a.token=++serial_;a.tier=tier;a.started=now;
-  {const unsigned level=unsigned(tier);std::vector<unsigned> picks;for(unsigned i=0;i<bank.size();++i)if(bank[i].level==level)picks.push_back(i);std::shuffle(picks.begin(),picks.end(),rng_);for(unsigned i=0;i<plans[unsigned(tier)].count;++i){const auto picked=picks[i]; const auto correct=bank[picked].correct; std::array<unsigned,5> distractors{};unsigned used=0;for(unsigned j=0;j<6;++j)if(j!=correct)distractors[used++]=j;std::shuffle(distractors.begin(),distractors.end(),rng_);Entry e{picked,{correct,distractors[0],distractors[1],distractors[2]}};std::shuffle(e.order.begin(),e.order.end(),rng_);a.entries.push_back(e);}}
+  // The hard mode gives a guaranteed three merciful, self-contained easy
+  // logic/math prompts and twelve hard ones, shuffled together. The version-
+  // pinned triangle fact is rare (1/8 hard attempts), at most once.
+  std::vector<unsigned> picks,mercy,rare;const unsigned level=unsigned(tier);
+  for(unsigned i=0;i<bank.size();++i){const auto&q=bank[i];if(q.mercy&&q.level==0)mercy.push_back(i);if(q.level==level)(q.rare?rare:picks).push_back(i);}
+  std::shuffle(picks.begin(),picks.end(),rng_);std::vector<unsigned> chosen;
+  if(tier==Tier::Fifteen){std::shuffle(mercy.begin(),mercy.end(),rng_);chosen.insert(chosen.end(),mercy.begin(),mercy.begin()+3);unsigned hard=12;if(!rare.empty()&&std::uniform_int_distribution<unsigned>(0,7)(rng_)==0){std::shuffle(rare.begin(),rare.end(),rng_);chosen.push_back(rare.front());--hard;}chosen.insert(chosen.end(),picks.begin(),picks.begin()+hard);std::shuffle(chosen.begin(),chosen.end(),rng_);}
+  else chosen.insert(chosen.end(),picks.begin(),picks.begin()+plans[level].count);
+  for(auto picked:chosen){const auto correct=bank[picked].correct;std::array<unsigned,5> distractors{};unsigned used=0;for(unsigned j=0;j<6;++j)if(j!=correct)distractors[used++]=j;std::shuffle(distractors.begin(),distractors.end(),rng_);Entry e{picked,{correct,distractors[0],distractors[1],distractors[2]}};std::shuffle(e.order.begin(),e.order.end(),rng_);a.entries.push_back(e);}
   r.retryAt=add(now,cooldown);r.last={};r.attempt=std::move(a);return true;
  }
  View status(Identity id,Balance b,Tick now){
@@ -70,5 +78,5 @@ public:
  // Host room restart and new solo session reset the existing bankroll too.
  void disconnect(Identity id){abandon(id);}
 };
-static_assert(bank.size()==120);
+static_assert(bank.size()==150);
 }
