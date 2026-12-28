@@ -38,7 +38,8 @@ private:
         const auto now=now_();
         if(x.action!=CW::Action::Leave && !inScene_(peer))return;
         if(!x.stamp.key.valid() || (x.action==CW::Action::Claim && seat(peer))) return;
-        authorities_[x.stamp.key.table]->consume(peer,x,now,allowed_);
+        authorities_[x.stamp.key.table]->consume(peer,x,now,allowed_,
+            x.action==CW::Action::Bet && cardBetBlockedByBlackjack(authorities_,peer,x.stamp.key));
     }
 public:
     SteamBinding(Net::SteamRoom& transport,Phase2::RoomPokerTables& ledger,Permit permit,
@@ -75,6 +76,23 @@ public:
         if(!transport_.isHost()||peer>=CG::roomCapacity)return false;
         return std::any_of(authorities_.begin(),authorities_.end(),[&](const auto* a){return a->walletBusy(peer);});
     }
+    bool blackjackWalletBusy(unsigned peer) const {
+        if(!transport_.isHost()||peer>=CG::roomCapacity)return false;
+        return std::any_of(authorities_.begin(),authorities_.end(),[&](const auto* a){return a->blackjackWalletBusy(peer);});
+    }
+    bool ownBlackjackWalletBusy() const {
+        const auto p=transport_.slot();if(p>=CG::roomCapacity)return false;
+        if(transport_.isHost())return blackjackWalletBusy(p);
+        for(const auto key:allKeys) if(key.game==CG::Game::Blackjack)
+            if(const auto& s=replica_.view(key);s && s->phase!=CW::Phase::Resolved &&
+                std::any_of(s->ownStakes.begin(),s->ownStakes.end(),[](auto n){return n>0;}))return true;
+        return false;
+    }
+    bool ownCardBetBlocked(CG::Key target) const {
+        const auto p=transport_.slot();if(p>=CG::roomCapacity)return true;
+        if(transport_.isHost())return cardBetBlockedByBlackjack(authorities_,p,target);
+        return target.game==CG::Game::Blackjack?ownWalletBusy():ownBlackjackWalletBusy();
+    }
     bool ownWalletBusy() const {
         const auto p=transport_.slot();
         if(p>=CG::roomCapacity) return false;
@@ -98,7 +116,8 @@ public:
         sync_();
         if(move!=CW::Action::Leave && !inScene_(slot))return false;
         if(move==CW::Action::Claim && seat(slot))return false;
-        return key.valid() && authorities_[key.table]->consume(slot,*x,now_(),allowed_)==CG::Result::Accepted;
+        return key.valid() && authorities_[key.table]->consume(slot,*x,now_(),allowed_,
+            move==CW::Action::Bet && cardBetBlockedByBlackjack(authorities_,slot,key))==CG::Result::Accepted;
     }
     // Call unconditionally while admitted, even if player is away, seated at
     // another game, HUD is closed, or simulation is presenting an exterior.

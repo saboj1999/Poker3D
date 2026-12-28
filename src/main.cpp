@@ -3150,7 +3150,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         const auto& pose=steamRoom->poses()[peer];
                         const bool reachable=pose.active && pose.y<=.35f &&
                             std::abs(pose.y)<.35f && Stations::reachable(casinoInterior,Stations::Cashier,{pose.x,1.4f,pose.z},.30f);
-                        hostTable.submitCashier(static_cast<int>(peer),*request,reachable && !slotHeld(peer) && rouletteFree(peer,netClock()));
+                        hostTable.submitCashier(static_cast<int>(peer),*request,reachable && !slotHeld(peer) && rouletteFree(peer,netClock()) &&
+                            !(cardTableRoom && cardTableRoom->blackjackWalletBusy(peer)));
                         return;
                     }
                     Poker3D::Phase2::ActionRequest action;
@@ -4735,19 +4736,25 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const auto slotFeet=walk.eye-glm::vec3(0.f,1.464f,0.f);
             // Rev03 has independently ticking card-game stations; every unpaid
             // escrow must block a slot reservation, including away-clock bets.
-            const bool localCardEscrow=std::any_of(blackjackSolo.begin(),blackjackSolo.end(),[](const auto& station) {
-                return station.ui.clock.pending()>0 || station.ui.round.phase()==Poker3D::BlackjackRound::Phase::Playing;
-            })
+            const auto blackjackEscrow=[](const auto& station) {
+                return station.ui.clock.walletBusy(station.ui.round);
+            };
+            const bool localBlackjackEscrow=std::any_of(blackjackSolo.begin(),blackjackSolo.end(),blackjackEscrow);
+            const bool localBaccaratEscrow=
 #ifdef POKER3D_SCREEN_SPRITES
-                || std::any_of(baccaratSolo.begin(),baccaratSolo.end(),[](const auto& game) {
+                std::any_of(baccaratSolo.begin(),baccaratSolo.end(),[](const auto& game) {
                     return game && !game->table().paid() &&
                         std::any_of(game->table().stakes().begin(),game->table().stakes().end(),[](int n){return n>0;});
                 })
+#else
+                false
 #endif
                 ;
+            const bool localCardEscrow=localBlackjackEscrow || localBaccaratEscrow;
             bool otherCardEscrow=localCardEscrow;
+            bool blackjackWalletReserved=localBlackjackEscrow;
 #ifdef POKER3D_STEAM_PLAYTEST
-            if(steamRoom && cardTableRoom) otherCardEscrow=cardTableRoom->ownWalletBusy();
+            if(steamRoom && cardTableRoom) {otherCardEscrow=cardTableRoom->ownWalletBusy();blackjackWalletReserved=cardTableRoom->ownBlackjackWalletBusy();}
 #endif
             bool ownPokerEscrow=holdem && holdem->handActive();
 #ifdef POKER3D_STEAM_PLAYTEST
@@ -6077,8 +6084,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                pendingCardBet->round!=state->round ||
                                state->ownStakes[pendingCardBet->choice]>=pendingCardBet->previous+pendingCardBet->amount ||
                                netClock()>=pendingCardBet->until)) pendingCardBet.reset();
+                            const bool newCardStakeBlocked=cardStakeBlocked || cardTableRoom->ownCardBetBlocked(own->first);
                             const auto placeCardBet=[&](unsigned choice,unsigned amount) {
-                                if(cardStakeBlocked || pendingCardBet || !cardTableRoom->request(own->first,CW::Action::Bet,choice,amount)) return;
+                                if(newCardStakeBlocked || pendingCardBet || !cardTableRoom->request(own->first,CW::Action::Bet,choice,amount)) return;
                                 pendingCardBet=PendingCardBet{own->first,state->round,choice,amount,
                                     state->ownStakes[choice],netClock()+1500};
                             };
@@ -6100,6 +6108,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
                             title+=cardOnlineEngaged?" | B: Seat view":" | B: Focus";
                             title+=" | I: Inventory | E: Stand";
                             if(bj) {
+                                // Existing online UI uses the fixed 10-chip selector; do not
+                                // advertise or send it when Blackjack cannot pay a possible natural.
+                                const auto bjWallet=steamRoom->isHost()?hostTable.cashierState(0):onlineWallet;
+                                const bool bjCanBet10=bjWallet && Poker3D::BlackjackRound::canFundInitial(bjWallet->chips,10);
+                                const auto bjBetBlocked=!bjWallet?"Wallet syncing":bjWallet->chips<10?"Not enough chips":"Chip balance limit";
                                 if(state->dealerUp) details="Dealer "+label(state->dealerUp)+cards(state->revealedDealerTail);
                                 const auto& playerCards=state->blackjack[own->second];
                                 if(playerCards[0].size) details+=" | You"+cards(playerCards[0]);
@@ -6109,8 +6122,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                     details+=" | Joining next hand";
                                 if((state->phase==CW::Phase::Waiting || state->phase==CW::Phase::Betting) &&
                                    !state->ownStakes[0]) {
-                                    if(!cardStakeBlocked) details+=" | 7: Bet 10";
-                                    if(cardGameInput && cardWasSeated && edges[0]) placeCardBet(0,10);
+                                    if(!newCardStakeBlocked) details+=bjCanBet10?" | 7: Bet 10":" | "+std::string(bjBetBlocked);
+                                    if(bjCanBet10 && cardGameInput && cardWasSeated && edges[0]) placeCardBet(0,10);
                                 }
                                 if(state->turnSlot==localSlot && state->turn) {
                                     details+=" | Hand "+std::to_string(unsigned(state->activeHand)+1);
@@ -6154,7 +6167,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                     else if(!playerCards[0].size) headline="Dealing cards";
                                     else if(state->turnSlot==CW::noTurn) headline=state->ms?"Waiting | "+seconds:"Dealer plays";
                                     else headline="Waiting for player | "+seconds;
-                                    if(cardStakeBlocked && !turn) headline="Earlier wager settling";
+                                    if((cardStakeBlocked || (open && !stake && newCardStakeBlocked)) && !turn) headline="Earlier wager settling";
                                     summary.push_back(BJHud::line(std::move(headline),{},Tone::Emphasis,1.25f));
                                     if(stake && !resolved) summary.push_back(BJHud::line("Total bet "+std::to_string(stake)));
                                     if(const auto up=decode(state->dealerUp);up.rank) {
@@ -6176,8 +6189,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                     }
                                     {
                                         if(turn) BJHud::actions(controls,cardStakeBlocked?state->legalMask&3u:state->legalMask);
-                                        else if(open && !stake && !pendingCardBet && !cardStakeBlocked)
-                                            controls.push_back(BJHud::line("Bet 10","7",Tone::Emphasis));
+                                        else if(open && !stake && !pendingCardBet && !newCardStakeBlocked) {
+                                            if(bjCanBet10)controls.push_back(BJHud::line("Bet 10","7",Tone::Emphasis));
+                                            else controls.push_back(BJHud::line(bjBetBlocked));
+                                        }
                                     }
                                     BJHud::seatControls(controls,cardOnlineEngaged);
                                     cardStatusPanel=BJHud::status(std::move(summary));
@@ -6214,7 +6229,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                     result.push_back({"Player "+std::to_string(player)+"  |  Banker "+std::to_string(banker),{}});
                                     if(stakeTotal) result.push_back({returned?"Returned "+std::to_string(returned):"No payout",{}});
                                 } else {
-                                    result.push_back({cardStakeBlocked?"Earlier wager settling":state->phase==CW::Phase::Betting?"Closes in "+seconds:"Place a bet",
+                                    result.push_back({newCardStakeBlocked?"Earlier wager settling":state->phase==CW::Phase::Betting?"Closes in "+seconds:"Place a bet",
                                         {},BacHud::Tone::Emphasis,1.4f});
                                     result.push_back({"Total bet "+std::to_string(stakeTotal),{}});
                                     if(pendingCardBet) result.push_back({"Pending "+std::to_string(pendingCardBet->amount),
@@ -6222,7 +6237,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                 }
                                 cardStatusPanel=BacHud::Panel{BacHud::PanelAnchor::TopLeft,"BACCARAT",std::move(result),280.f,true};
                                 std::vector<BacHud::PanelItem> controls;
-                                if(open && !cardStakeBlocked){
+                                if(open && !newCardStakeBlocked){
                                     for(unsigned i=0;i<3;++i)
                                         controls.push_back({std::string(bacLabels[i])+" "+std::to_string(state->ownStakes[i]),
                                             std::to_string(i+7),BacHud::Tone::Normal});
@@ -6525,7 +6540,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     blackjackShowCards=false;blackjackCards.clear();
                     Poker3D::playEffect("stand",true);
                 } else if(!joinBlackjack && blackjackEligible && tableInput && !blackjackModeChanged) {
-                    const bool accepted=blackjack.act(chips,blackjackNow,!cardStakeBlocked);
+                    const bool otherBlackjack=std::any_of(blackjackSolo.begin(),blackjackSolo.end(),[&](const auto& station){return &station.ui!=&blackjack && blackjackEscrow(station);});
+                    const bool accepted=blackjack.act(chips,blackjackNow,!cardStakeBlocked && !localBaccaratEscrow && !otherBlackjack);
 #ifdef POKER3D_SCREEN_HUD
                     if(accepted && !blackjackPlaying && blackjack.clock.pending()>0) {
                         const auto t=blackjackTable;
@@ -6598,7 +6614,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 // This seated branch owns the frame and skips poker's usual cleanup.
                 Poker3D::clearPokerTableHud(roomHud,"holdem");
                 Poker3D::clearPokerTableHud(roomHud,"online");
-                blackjack.hud(roomHud,false,chips,blackjackEngaged,blackjackNow,!cardStakeBlocked);
+                blackjack.hud(roomHud,false,chips,blackjackEngaged,blackjackNow,!cardStakeBlocked && !localBaccaratEscrow &&
+                    !std::any_of(blackjackSolo.begin(),blackjackSolo.end(),[&](const auto& station){return &station.ui!=&blackjack && blackjackEscrow(station);}));
                 walletHud.refresh(0,chips,static_cast<unsigned>(tickets),true);
                 vitalsHud.draw(hudWidth,hudHeight,vitals,!rulesOpen && !menuBlocks && !inventory.statsVisible());
                 const auto relaxFov=aimingFov(blackjack.seated && blackjackSeatItems && !blackjackEngaged &&
@@ -6765,7 +6782,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         selected=Poker3D::Baccarat::idx(fixtureShoe.next().winner);
                     }
                     const bool clickedStand=!stand&&panelInput&&
-                        baccaratGame->panel(native,camera,baccaratNow,holdem->localStack(),baccaratWallet,selected,baccaratPointer,baccaratMenu,!cardStakeBlocked);
+                        baccaratGame->panel(native,camera,baccaratNow,holdem->localStack(),baccaratWallet,selected,baccaratPointer,baccaratMenu,!cardStakeBlocked && !localBlackjackEscrow);
                     walletHud.refresh(0,holdem->localStack(),
                         static_cast<unsigned>(holdem->soloPrizes().tickets()),true);
                     if(stand || clickedStand) {
@@ -7441,7 +7458,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 cashier.acceptReceipt(onlineWallet->receipt.sequence,onlineWallet->receipt.result);
             }
 #endif
-            const bool cashierEligible=!crapsBusy && !crapsCapture && !tableLab && !rouletteWalletBusy && (cashierSmoke || (inside && !doorOwnsE && (soloInventory || onlineCashier) && !seated && !menuBlocks &&
+            const bool cashierEligible=!blackjackWalletReserved && !crapsBusy && !crapsCapture && !tableLab && !rouletteWalletBusy && (cashierSmoke || (inside && !doorOwnsE && (soloInventory || onlineCashier) && !seated && !menuBlocks &&
                                        !prizeBooth.active() && !jukebox.active() && !inventory.active()));
             const auto cashierEye=glm::vec3(walk.eye.x,1.4f,walk.eye.z);
             const bool stationFloor=std::abs(walk.eye.y-1.464f)<.40f;
@@ -7469,6 +7486,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                             syncOnlineSeats();
                             const auto result=hostTable.submitCashier(0,request,
                                 !slotHeld(0) && !seated && jump.canSit() && stationFloor && rouletteFree(0,netClock()) &&
+                                !(cardTableRoom && cardTableRoom->blackjackWalletBusy(0)) &&
                                 Stations::reachable(casinoInterior,Stations::Cashier,cashierEye));
                             publishTable();
                             return {result,onlineWallet->money,onlineWallet->chips};

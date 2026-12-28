@@ -66,13 +66,14 @@ public:
         return Reject::None;
     }
     template<class Wallet>
-    Reject wager(unsigned table,std::uint64_t round,Key who,int chips,Wallet&& wallet) {
+    Reject wager(unsigned table,std::uint64_t round,Key who,int chips,int available,Wallet&& wallet) {
         if(const auto reason=check(table,round);reason!=Reject::None) return reason;
         if(phase_!=Phase::Betting) return Reject::Phase;
         const auto seat=seatOf(who);
         if(seat>=capacity || chairs_[seat].departed) return Reject::Seat;
         auto& c=chairs_[seat];
         if(c.stake || chips<Rules::minBet || chips>Rules::maxBet || chips%2) return Reject::Action;
+        if(!Rules::canFundInitial(available,chips))return Reject::Funds;
         if(!wallet(c.key,-chips)) return Reject::Funds;
         c.stake=chips;
         return Reject::None;
@@ -101,7 +102,7 @@ public:
         return Reject::None;
     }
     template<class Wallet>
-    Reject act(unsigned table,std::uint64_t round,std::uint64_t turn,Key who,Move move,Wallet&& wallet) {
+    Reject act(unsigned table,std::uint64_t round,std::uint64_t turn,Key who,Move move,int available,Wallet&& wallet) {
         if(const auto reason=check(table,round);reason!=Reject::None) return reason;
         if(phase_!=Phase::Playing) return Reject::Phase;
         const auto seat=seatOf(who);
@@ -115,10 +116,12 @@ public:
             ++c.active;break;
         case Move::Double:
             if(h.size!=2) return Reject::Action;
+            if(!Rules::canFundExtra(available,c.hands,c.count,c.active,move))return Reject::Funds;
             if(!wallet(c.key,-h.stake)) return Reject::Funds;
             h.stake*=2;h.add(draw());++c.active;break;
         case Move::Split: {
             if(c.count!=1 || h.size!=2 || h.cards[0].rank!=h.cards[1].rank) return Reject::Action;
+            if(!Rules::canFundExtra(available,c.hands,c.count,c.active,move))return Reject::Funds;
             if(!wallet(c.key,-h.stake)) return Reject::Funds;
             auto& second=c.hands[1];second.add(h.cards[1]);h.cards[1]={};h.size=1;
             h.split=second.split=true;second.stake=h.stake;c.count=2;
@@ -130,6 +133,16 @@ public:
         }
         chooseNext(wallet); // Also issues new token on a hit that stays on the same hand.
         return Reject::None;
+    }
+    // The exact same authority predicate drives the recipient's action mask.
+    unsigned legalMask(Key who,int available) const {
+        const auto seat=seatOf(who);
+        if(phase_!=Phase::Playing || seat>=capacity || seat!=actor_ || chairs_[seat].departed)return 0;
+        const auto& c=chairs_[seat];
+        unsigned mask=3;
+        if(Rules::canFundExtra(available,c.hands,c.count,c.active,Move::Double))mask|=4;
+        if(Rules::canFundExtra(available,c.hands,c.count,c.active,Move::Split))mask|=8;
+        return mask;
     }
     template<class Wallet>
     Reject leave(unsigned table,Key who,Wallet&& wallet) {
