@@ -6208,7 +6208,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         if(const auto& state=cardTableRoom->view({game,index})) {
 #ifdef POKER3D_SCREEN_SPRITES
                             if(game==Poker3D::CasinoTable::Game::Baccarat&&state->phase==CW::Phase::Resolved&&
-                               CW::chairFor(*state,localSlot)&&baccaratOnlineVisuals[t]&&!baccaratOnlineVisuals[t]->cardsReady()) {
+                               CW::chairFor(*state,localSlot)&&baccaratOnlineVisuals[t]&&!baccaratOnlineVisuals[t]->onlineResultReady(state->round)) {
                                 const auto bet=state->ownStakes[0]+state->ownStakes[1]+state->ownStakes[2];
                                 if(bet)activeGames.live(slot,state->round,title+"Dealing cards");
                                 else activeGames.live(slot,0,{});
@@ -7048,7 +7048,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                 bool baccaratVisibleResult=true;
 #ifdef POKER3D_SCREEN_SPRITES
                                 if(!open && own->first.table<baccaratOnlineVisuals.size() && baccaratOnlineVisuals[own->first.table])
-                                    baccaratVisibleResult=baccaratOnlineVisuals[own->first.table]->cardsReady();
+                                    baccaratVisibleResult=baccaratOnlineVisuals[own->first.table]->onlineResultReady(state->round);
 #endif
                                 if(baccaratVisibleResult&&(state->baccarat[0].size || state->baccarat[1].size))
                                     details="Player"+cards(state->baccarat[0])+" | Banker"+cards(state->baccarat[1]);
@@ -7232,7 +7232,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                 if(const auto& state=cardTableRoom->view(own->first);state&&state->phase==CW::Phase::Resolved) {
 #ifdef POKER3D_SCREEN_SPRITES
                                     if(own->first.table<baccaratOnlineVisuals.size()&&baccaratOnlineVisuals[own->first.table])
-                                        readResult=baccaratOnlineVisuals[own->first.table]->cardsReady();
+                                        readResult=baccaratOnlineVisuals[own->first.table]->onlineResultReady(state->round);
 #else
                                     readResult=true;
 #endif

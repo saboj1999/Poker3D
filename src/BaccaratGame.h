@@ -34,7 +34,7 @@ class BaccaratGame {
     Baccarat::ChipMotion chipMotion_;
     std::array<std::array<std::optional<Obj>,2>,Baccarat::ChipMotion::slots> chipObjects_;
     int onlineChipSeat_=-1;
-    std::uint64_t onlineChipRound_{};
+    std::uint64_t onlineChipRound_{},onlineResultRound_{};
     std::array<std::uint32_t,52> cards_{};
     std::array<std::uint32_t,2> chipMesh_{INVALID_ID,INVALID_ID};
     std::array<std::uint32_t,2> chipTexture_{INVALID_ID,INVALID_ID};
@@ -198,6 +198,7 @@ public:
         }
         cardMotion_.observe({state.round,state.revision},cards,{.63f,feltY+.001f,-.24f,0},
                             {-.63f,feltY+.001f,-.24f,0});
+        onlineResultRound_=resolved?state.round:0;
         // Stake values are private; render only this player's accepted online wager.
         // Keep its accepted chair even if they stand before the host settles it.
         const bool hasStakes=std::any_of(state.ownStakes.begin(),state.ownStakes.end(),[](auto n){return n!=0;});
@@ -215,7 +216,7 @@ public:
     }
     void clearCards(){
         cardMotion_.clear();chipMotion_.clear();
-        onlineChipSeat_=-1;onlineChipRound_=0;drawChips();
+        onlineChipSeat_=-1;onlineChipRound_=onlineResultRound_=0;drawChips();
     }
     void tickCards(float dt){cardMotion_.tick(dt);chipMotion_.tick(dt);drawCards();drawChips();}
     void shutdown() {clearCards();}
@@ -228,6 +229,7 @@ public:
         return std::atan2(delta.x,delta.z);
     }
     bool cardsReady()const{return cardMotion_.settled();}
+    bool onlineResultReady(std::uint64_t round)const{return round&&onlineResultRound_==round&&cardsReady();}
     template<class Camera>float focus(Camera& c,float ratio)const{
         const auto chair=unsigned(active()?seat_:displaySeat_);
         if(table_.stage()==Stage::Result&&cardsReady())return BaccaratPresentation::resultFocus(c,origin_,chair,ratio);

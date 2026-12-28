@@ -42,5 +42,16 @@ int main(){
   button=GLFW_PRESS;game.suspendPanel(&window);button=GLFW_RELEASE;panel();assert(cash==880);
   game.leave(&window);
  }
+ // A status received before the current frame's visual update must not
+ // expose the result based on a settled, empty previous visual.
+ {struct Row{unsigned size{};std::array<std::uint8_t,3> value{};};
+  struct State{std::uint64_t round=1,revision=1;std::array<Row,2> baccarat{};std::array<unsigned,3> ownStakes{},ownReturns{};};
+  Caldera::Engine::Engine e;NeutralHud hud(e);BaccaratGame v(e,hud,{},true);
+  State s;v.observeOnlineCards(s,false,1);assert(v.cardsReady()&&!v.onlineResultReady(1));
+  s.revision++;s.baccarat={Row{3,{1,2,3}},Row{3,{4,5,6}}};v.observeOnlineCards(s,true,1);assert(!v.onlineResultReady(1));
+  for(unsigned i=0;i<80;++i)v.tickCards(.05f);
+  assert(v.onlineResultReady(1)&&!v.onlineResultReady(2));
+  v.clearCards();assert(!v.onlineResultReady(1));
+ }
  std::cout<<rendered<<" actual source panel draws, "<<picked<<" physical click wager picks through real adapter and HiDPI, focus and held release fixtures PASS\n";
 }
