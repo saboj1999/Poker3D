@@ -19,7 +19,8 @@ param(
     [switch] $ReserveCashierV008,
     [switch] $IncludeArchitecturalDecorV002,
     [switch] $IncludeCampaignAdsV007,
-    [switch] $IncludePinballV003
+    [switch] $IncludePinballV003,
+    [switch] $IncludeBubbleSoloV007
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -400,6 +401,23 @@ if ($IncludePinballV003) {
     $playtestRuntimeNames += @($pinballRows.path) + @($pinballMarker)
     $required += @($pinballRows | ForEach-Object { $_.path.Replace('/','\') }) + @($pinballMarker.Replace('/','\')) + @('Start-Pinball-Solo.cmd')
 }
+if ($IncludeBubbleSoloV007) {
+    $manifest = Join-Path $PSScriptRoot 'BubbleSoloV007Manifest.json'
+    if ((Get-FileHash -LiteralPath $manifest).Hash.ToLowerInvariant() -cne 'e44a36dd34ba7cf7f5d4963462c29e17b03d369d3c50166571808838a7462959') {
+        throw 'Bubble solo manifest digest mismatch.'
+    }
+    $binary = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe')))
+    if (!$binary.Contains('--bubble-craps-solo') -or !$binary.Contains('wh-bubble-v007-live-glyphs.png')) { throw 'Bubble solo feature binary required.' }
+    $bubbleRows = @((Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json).required_files)
+    if ($bubbleRows.Count -ne 29 -or @($bubbleRows.path | Sort-Object -Unique).Count -ne 29) { throw 'Invalid Bubble solo catalogue.' }
+    foreach ($row in $bubbleRows) {
+        if ($row.path -cnotmatch '^assets/(models/bubble-communal-v005/wh-bubble-[a-z0-9-]+\.glb|textures/wh-bubble-[a-z0-9-]+\.png)$') { throw "Unexpected Bubble asset: $($row.path)" }
+        $item = Get-Item -LiteralPath (Join-Path $release $row.path)
+        if ($item.LinkType -or $item.Length -ne $row.bytes -or (Get-FileHash -LiteralPath $item.FullName).Hash.ToLowerInvariant() -cne $row.sha256) { throw "Bubble solo asset mismatch: $($row.path)" }
+    }
+    $playtestRuntimeNames += @($bubbleRows.path)
+    $required += @($bubbleRows.path) + @('Start-Bubble-Craps-Solo.cmd')
+}
 $assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
 $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach-Object {
     $relative = 'assets/' + $_.FullName.Substring($assetRoot.Length+1).Replace('\','/')
@@ -478,6 +496,7 @@ function Copy-RuntimeFile([string] $Source, [string] $Relative) {
 }
 try {
     Copy-RuntimeFile (Join-Path $release 'Poker3D.exe') 'Poker3D.exe'
+    if ($IncludeBubbleSoloV007) { Copy-RuntimeFile (Join-Path $PSScriptRoot 'Start-Bubble-Craps-Solo.cmd') 'Start-Bubble-Craps-Solo.cmd' }
     if ($IncludePinballV003) { Copy-RuntimeFile (Join-Path $PSScriptRoot 'Start-Pinball-Solo.cmd') 'Start-Pinball-Solo.cmd' }
     if ($PrivateJukeboxWav) {
         Copy-RuntimeFile $track.FullName 'jukebox\crackmas-tree.wav'
@@ -537,6 +556,17 @@ validation_layers = false
             'R restarts after three balls. Free play, score only, no wagers or rewards.',
             'Traditional Craps is also playable in the East South room in this solo session.',
             'Pinball and playable Craps are not available in multiplayer rooms.'
+        ) | Add-Content -LiteralPath (Join-Path $unpacked 'START_HERE.txt') -Encoding ASCII
+    }
+
+    if ($IncludeBubbleSoloV007) {
+        @(
+            '',
+            'OPTIONAL OFFLINE BUBBLE CRAPS',
+            'Close the game before launching Start-Bubble-Craps-Solo.cmd.',
+            'This is solo play with fictional chips, not a Steam room.',
+            'Find the machine in the east casino rooms. Face a station and press E.',
+            'Roll with Enter when prompted, R shows rules, E or Esc leaves.'
         ) | Add-Content -LiteralPath (Join-Path $unpacked 'START_HERE.txt') -Encoding ASCII
     }
 
@@ -804,6 +834,19 @@ validation_layers = false
             $reader=[IO.StreamReader]::new($matches[0].Open(),[Text.Encoding]::ASCII)
             try { if ($reader.ReadToEnd().Trim() -cne $pinballDigest) { throw 'Pinball ZIP marker mismatch.' } }
             finally { $reader.Dispose() }
+        }
+        if ($IncludeBubbleSoloV007) {
+            foreach ($row in $bubbleRows) {
+                $name = 'Poker3D/'+$row.path
+                $matches = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })
+                if ($matches.Count -ne 1 -or $matches[0].FullName.Replace('\','/') -cne $name -or $matches[0].Length -ne $row.bytes) { throw "Bubble solo ZIP missing or duplicate: $name" }
+                $stream = $matches[0].Open()
+                try {
+                    $sha = [Security.Cryptography.SHA256]::Create()
+                    try { $hash = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','').ToLowerInvariant() } finally { $sha.Dispose() }
+                } finally { $stream.Dispose() }
+                if ($hash -cne $row.sha256) { throw "Bubble solo ZIP hash mismatch: $name" }
+            }
         }
         $prohibited = @($entries | Where-Object {
             $_ -match '\.(pdb|lib|h|hpp|blend\d*|sculta|log|err|cpp|vcxproj)$' -or
