@@ -207,19 +207,26 @@ public:
         auto& floor=fixed(world({0,.6025},-.033f),.04f);
         floor.object->setRotation({tilt,0,0});
         floor.object->setColliderHalfExtents({.350f,.033f,float(1.285*planeScale*.5)});
-        for(const auto line:C::rails) {
-            auto& rail=fixed(world((line.a+line.b)*.5,.020f),.49f);
-            boxPose(rail,line,.020f,.031f,float(C::railRadius)+.002f,.013f);
-        }
-        // Retain the thin authored face and contain a missed discrete contact
-        // against the deeper cabinet shell, physically outside playable space.
-        // There is intentionally no outer endwall at the open front drain.
-        constexpr std::array<C::Segment,3> cabinetBackstop{{
-            {{-.378,-.035},{-.378,1.268}},{{.378,-.035},{.378,1.268}},{{-.44,1.291},{.44,1.291}}
-        }};
-        for(const auto line:cabinetBackstop){
-            auto& b=fixed(world((line.a+line.b)*.5,.050f),.36f);
-            boxPose(b,line,.050f,.108f,.062f,.014f);
+        for(unsigned i=0;i<C::rails.size();++i) {
+            auto line=C::rails[i];
+            const float face=float(C::railRadius)+.002f;
+            if(i<5) {
+                // One deep outer wall per segment: retain its authored inner
+                // face while removing the gap behind the thin old rail. Use
+                // the actual sloped-plane normal perpendicular to this segment.
+                constexpr float halfDepth=.057f;
+                const auto a=scaled(line.a),b=scaled(line.b);
+                const auto v=b-a;const double len=std::hypot(v.x,v.s);
+                const double sign=(i==1||i==3)?-1.:1.;
+                const auto outward=C::Vec{-v.s*sign/len,v.x*sign/(len*planeScale)};
+                const auto offset=outward*(halfDepth-face);
+                line.a=line.a+offset;line.b=line.b+offset;
+                auto& rail=fixed(world((line.a+line.b)*.5,.037f),.49f);
+                boxPose(rail,line,.037f,.085f,halfDepth,.028f);
+            }else{
+                auto& rail=fixed(world((line.a+line.b)*.5,.020f),.49f);
+                boxPose(rail,line,.020f,.031f,face,.013f);
+            }
         }
         for(const auto p:C::bumpers){auto& b=fixed(world(p,float(C::radius)),.61f);sphere(b,float(C::bumperRadius));}
         for(const auto p:C::targets){auto& b=fixed(world(p,float(C::radius)),.53f);sphere(b,float(C::targetRadius));}

@@ -280,7 +280,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
     constexpr bool steamEnabled = false;
 #endif
     const bool casinoTravel=cardOnlineSmoke || casinoTravelSmoke || mode=="--casino-entrance" || titleLaunch || netMode;
-    const bool pinballNativeSmoke=mode=="--pinball-native-smoke-test";
+    const bool pinballSlowSmoke=mode=="--pinball-native-slow-smoke-test";
+    const bool pinballNativeSmoke=pinballSlowSmoke||mode=="--pinball-native-smoke-test";
     const bool slotNativeSmoke=mode=="--slot-native-smoke-test";
     const bool sealedShelfSmoke=mode=="--sealed-backbar-hidden-test";
     const bool wallDecorSmoke=mode=="--wall-decor-smoke-test";
@@ -2509,7 +2510,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             unsigned draws=0,updates=0,totalLaunches=0,totalDrains=0;
             auto step=[&](Poker3D::PinballMidnight::Input input={},bool draw=false){
                 pinballGame.advanceInput(1./60.,input);syncPinballPhysics(1./60.);
-                std::this_thread::sleep_for(std::chrono::milliseconds(17));
+                std::this_thread::sleep_for(std::chrono::milliseconds(pinballSlowSmoke?34:17));
                 glfwPollEvents();engine->update(false);++updates;
                 pinballVisual->update(pinballGame.view(),1./60.);
                 if(draw){engine->drawWithViewFieldOfView(Poker3D::PinballPlacement::fov);++draws;}
