@@ -113,7 +113,110 @@ inline std::string wrap(std::string_view input,unsigned chars=21) {
 }
 inline float height(std::string_view s){return 36.f+24.f*float(std::count(s.begin(),s.end(),'\n'));}
 inline std::string firstRow(std::string_view line){return std::string(line.substr(0,line.find('\n')));}
-inline std::vector<Card> plan(const ActiveGamesHud& games,double now,bool allowBoard,int maxColumns=4,bool allowCards=false) {
+// The confirmed local station is presentation context, never an action or
+// a recipient permission. Count means a game without a persistent tracker.
+struct Focus { bool active=false; ActiveGamesHud::Slot slot=ActiveGamesHud::Count; };
+inline bool compactUrgent(std::string_view text) {
+    const auto first=text.substr(0,text.find('\n'));
+    const auto has=[&](std::string_view v){return first.find(v)!=first.npos;};
+    // Host marks an away seat as noTurn for everyone. Never imply the
+    // recipient owns that turn. Solo's actual own away line begins this way.
+    return has("Your move")||has("Your turn")||has("Action: You")||has(": Auto-stand in ");
+}
+inline std::string compactStatus(std::string_view text,bool result) {
+    const auto first=text.substr(0,text.find('\n'));
+    const auto has=[&](std::string_view value){return first.find(value)!=first.npos;};
+    if(result) {
+        if(const auto i=first.find("Net ");i!=first.npos) {
+            auto net=first.substr(i);net=net.substr(0,net.find(" | "));
+            return std::string(net);
+        }
+        if(has("White wins"))return "White wins";
+        if(has("Black wins"))return "Black wins";
+        if(has("Draw"))return "Draw";
+        if(has("No payout"))return "No payout";
+        return "Result ready";
+    }
+    if(has("Your move"))return "Your move";
+    if(const auto pos=first.find("Auto-stand in ");pos!=first.npos) {
+        auto timer=first.substr(pos+14);timer=timer.substr(0,timer.find(" | "));
+        if(!timer.empty()&&timer.size()<=5) {
+            if(has("Your turn"))return "Your turn "+std::string(timer);
+            if(has(": Auto-stand in "))return "Stand "+std::string(timer);
+            if(has("Table away turn"))return "Away turn "+std::string(timer);
+            return "Other turn";
+        }
+    }
+    if(has("Your turn")||has("Action: You"))return "Your turn";
+    if(has("Action: Player"))return "Other turn";
+    if(has("Table away turn"))return "Away turn";
+    if(has(": Auto-stand in "))return "Auto-stand";
+    if(has("Payout pending"))return "Payout pending";
+    if(has("Opponent's move"))return "Opponent turn";
+    if(has("Spinning"))return "Spinning";
+    if(has("Folded"))return "Folded";
+    for(const auto prefix:{std::string_view("Closes in "),std::string_view("Deal in ")}) {
+        if(const auto pos=first.find(prefix);pos!=first.npos) {
+            auto timer=first.substr(pos+prefix.size());timer=timer.substr(0,timer.find(" | "));
+            if(!timer.empty()&&timer.size()<=5)return std::string(prefix.starts_with("Deal")?"Deal ":"Closes ")+std::string(timer);
+        }
+    }
+    if(has("Bet ")||has("Bet accepted"))return "Bet accepted";
+    return "In progress";
+}
+inline std::vector<Card> plan(const ActiveGamesHud& games,double now,bool allowBoard,int maxColumns=4,bool allowCards=false,Focus focus={}) {
+    if(focus.active) {
+        // Reserve one complete column for the other-game notices. Detailed
+        // layout is the exact standing layout applied only to the active slot.
+        maxColumns=std::max(2,maxColumns);
+        ActiveGamesHud local;
+        if(focus.slot<ActiveGamesHud::Count)local.entries[focus.slot]=games.entries[focus.slot];
+        auto list=plan(local,now,allowBoard,maxColumns-1,allowCards);
+        float y=top;int col=0;
+        for(const auto& c:list) {
+            col=std::max(col,int(std::lround((-c.x-right)/column)));
+            y=c.y+height(c.text)+(c.board?miniReserve:0.f)+float(c.art.size())*cardRowReserve+gap;
+        }
+        constexpr std::array names{"Chess","Roulette 1","Roulette 2","Poker 1","Poker 2","Baccarat 1","Baccarat 2","Blackjack 1","Blackjack 2"};
+        for(unsigned i=0;i<ActiveGamesHud::Count;++i) {
+            auto slot=static_cast<ActiveGamesHud::Slot>(i);
+            if(slot==focus.slot)continue;
+            const auto& e=games.entries[i];
+            const bool live=!e.live.empty(),result=games.hasResult(slot,now);
+            if(!live&&!result)continue;
+            std::string text=std::string(names[i])+": "+compactStatus(live?e.live:e.result,!live);
+            if(live&&result)text+="\nLast: "+compactStatus(e.result,true);
+            text=wrap(text);
+            const auto h=height(text);
+            if(y+h>bottom){++col;y=top;}
+            // At most 8 unrelated station notices, 3 lines each. The final
+            // reserved column + remaining current column fit the usual case;
+            // overflow retains the current full tracker and uses a concise
+            // two-line per-station summary in a separate compact block.
+            if(col>=maxColumns) {
+                // Fall back to all compact notices in the reserved column
+                // with one 21-character row per state, no duplicate art.
+                list=plan(local,now,allowBoard,maxColumns-1,allowCards);
+                y=top;col=maxColumns-1;
+                for(unsigned j=0;j<ActiveGamesHud::Count;++j) {
+                    auto other=static_cast<ActiveGamesHud::Slot>(j);
+                    if(other==focus.slot)continue;
+                    const auto& v=games.entries[j];bool l=!v.live.empty(),r=games.hasResult(other,now);
+                    if(!l&&!r)continue;
+                    constexpr std::array shortNames{"Chess","Rou 1","Rou 2","Poker 1","Poker 2","Bac 1","Bac 2","BJ 1","BJ 2"};
+                    std::string line=std::string(shortNames[j])+": "+compactStatus(l?v.live:v.result,!l);
+                    if(l&&r)line+="\n"+compactStatus(v.result,true);
+                    line=wrap(line);
+                    list.push_back({other,0,std::move(line),-right-column*float(col),y,0.f,false,{}});
+                    y+=height(list.back().text)+gap;
+                }
+                return list;
+            }
+            list.push_back({slot,0,std::move(text),-right-column*float(col),y,0.f,false,{}});
+            y+=h+gap;
+        }
+        return list;
+    }
     std::vector<Card> list;
     auto pack=[&](bool compact,bool useArt) {
         list.clear();float y=top;int col=0;
