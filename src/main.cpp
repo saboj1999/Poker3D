@@ -94,6 +94,8 @@
 #include "HoldemPlay.h"
 #include "WalletHud.h"
 #include "TableRulesHud.h"
+#include "RecoveryQuizUi.h"
+#include "RecoveryClipboard.h"
 #include "BlackjackTableUi.h"
 #include "CardTableLook.h"
 #include "PlayView.h"
@@ -348,10 +350,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
     const auto stationBlocksCamera=[&](glm::vec3 eye,float radius){
         if(tableLab) return false;
         for(unsigned i=0;i<stationProps.size();++i)
-            if(i%3!=Stations::Jukebox && (!casinoInterior || i%3!=Stations::Cashier) &&
+            if(i%3!=Stations::Jukebox && !casinoInterior &&
                stationProps[i].blocksCamera(eye,radius)) return true;
-        if(casinoInterior && Poker3D::GroundCashier::blocksCamera(eye,radius)) return true;
-        if(casinoInterior && Poker3D::ReserveCashier::blocksCamera(eye,radius)) return true;
+        if(casinoInterior && Poker3D::ServiceQueues::blocksCamera(eye,radius)) return true;
         for(const auto& station:jukeboxStations)
             if(JukeStations::blocksCamera(station,eye,radius)) return true;
         return Craps::blocksCamera(crapsPreview,eye,radius) || Poker3D::PinballPlacement::blocksOnlineCamera(pinballPreview,eye,radius) || Poker3D::BubblePreview::blocksCamera(bubblePreview,eye,radius);
@@ -847,22 +848,77 @@ int runRoom(int argc, char** argv,unsigned resets) {
             doorVisual.setRotation({0.f,Reserve::doorYaw,0.f});
             std::cout<<Reserve::runtimeMarker<<" visual only, unchanged cashier guard\n";
         }
+        bool recoveryClipboardReady=false;
         if(casinoInterior && !tableLab) {
             namespace Cage=Poker3D::GroundCashier;
+            namespace RC=Poker3D::RecoveryClipboard;
             const auto model=engine->loadModel(Cage::model);
             if(model==INVALID_ID) throw std::runtime_error("Main cashier cage failed to load");
             auto visual=engine->addModel(model,Cage::origin);
             if(!visual.hasModel()) throw std::runtime_error("Main cashier cage failed to instantiate");
             visual.setRotation({0.f,Cage::yaw,0.f});
-            for(const auto& b:Cage::bodies) {
-                auto collider=engine->addObject(propProxyMesh);
-                collider.setPosition(b.center);
-                addStaticBox(collider,b.center,b.half);
+            // Explicitly fail closed on missing clipboard geometry or texture:
+            // the casino remains playable, but neither local nor host offers it.
+            const auto exactClipboardFile=[](const char* path,std::uintmax_t bytes){std::error_code ec;return std::filesystem::is_regular_file(path,ec)&&!ec&&std::filesystem::file_size(path,ec)==bytes&&!ec;};
+            if(exactClipboardFile(RC::model,RC::modelBytes)&&exactClipboardFile(RC::texture,RC::textureBytes)){
+                const auto clipboard=engine->loadModel(RC::model);
+                if(clipboard!=INVALID_ID){
+                    auto sign=engine->addModel(clipboard,RC::origin);
+                    if(sign.hasModel()){sign.setRotation({0.f,RC::yaw,0.f});recoveryClipboardReady=true;std::cout<<RC::runtimeMarker<<"\n";}
+                }
             }
+            if(!recoveryClipboardReady)std::cerr<<"Recovery clipboard unavailable; recovery access disabled.\n";
+            namespace Service=Poker3D::ServiceQueues;
+            // Known SDK object orientation sets the associated body orientation.
+            // Real oriented rigid collisions still require matched native testing;
+            // player/host and reach checks are exact analytic source geometry.
+            const auto orientedStatic=[&](glm::vec3 center,glm::vec3 half,float yaw) {
+                auto collider=engine->addObject(propProxyMesh);collider.setPosition(center);
+                const auto id=engine->addBody(center);
+                if(id==INVALID_ID)throw std::runtime_error("Service fixture body allocation failed");
+                collider.setPhysicsBody(id);collider.setStatic(true);collider.setColliderHalfExtents(half);
+                collider.setRotation({0.f,yaw,0.f});
+                // Do not add a world AABB pretending to represent a diagonal
+                // security wall. Service reach uses the exact frame instead.
+            };
+            for(const auto& b:Cage::bodies)orientedStatic(Cage::worldCenter(b),b.half,Cage::yaw);
+            if(recoveryClipboardReady){
+                const auto& shelf=Service::recoveryClipboardShelf;
+                const auto center=(shelf.localMin+shelf.localMax)*.5f;
+                orientedStatic(shelf.frame.at(center.z,center.y,center.x),(shelf.localMax-shelf.localMin)*.5f,shelf.frame.yaw);
+            }
+            const auto addService=[&](const char* path,glm::vec3 at,float yaw) {
+                const auto model=engine->loadModel(path);
+                if(model==INVALID_ID)throw std::runtime_error(std::string("Service fixture missing: ")+path);
+                auto object=engine->addModel(model,at);
+                if(!object.hasModel())throw std::runtime_error(std::string("Service fixture render failed: ")+path);
+                object.setRotation({0.f,yaw,0.f});
+            };
+            addService(Service::mainReturn,Cage::origin,Cage::yaw);
+            addService(Service::prizeModel,Service::prize.origin,Service::prize.yaw);
+            orientedStatic(Service::prize.at((Service::prizeFront+Service::prizeRear)*.5f,1.26f,0),
+                {Service::prizeHalfWidth,1.26f,(Service::prizeFront-Service::prizeRear)*.5f},Service::prize.yaw);
+            // Two reusable model resources. Each post and original span is
+            // instanced once at the integer-mm deduplicated authored anchor.
+            const auto post=engine->loadModel(Service::postModel),rope=engine->loadModel(Service::ropeModel);
+            if(post==INVALID_ID||rope==INVALID_ID)throw std::runtime_error("Service queue original art missing");
+            for(const auto& q:Service::queues) {
+                for(unsigned i=0;i<q.postCount;++i) {
+                    auto instance=engine->addModel(post,q.toWorld(q.posts[i]));
+                    if(!instance.hasModel())throw std::runtime_error("Service queue post instance failed");
+                }
+                for(unsigned i=0;i<q.railCount;++i) {
+                    auto instance=engine->addModel(rope,q.midpoint(q.rails[i]));
+                    if(!instance.hasModel())throw std::runtime_error("Service queue span instance failed");
+                    instance.setRotation({0.f,q.ropeYaw(q.rails[i]),0.f});
+                }
+                addService(q.rug,q.frame.at(q.rugA,0,q.rugB),q.frame.yaw);
+            }
+            std::cout<<"POKER3D_SERVICE_QUEUES_V001: secure main + regular prize, west Reserve visual queue; no staff auth/east prize\n";
         }
         std::array<std::uint32_t,3> stationModels{INVALID_ID,INVALID_ID,INVALID_ID};
         if(!tableLab) for(unsigned i=0;i<stationProps.size();++i) {
-            if(i%3==Stations::Jukebox || (casinoInterior && i%3==Stations::Cashier)) continue;
+            if(i%3==Stations::Jukebox || casinoInterior) continue;
             const auto& prop=stationProps[i];
             auto& model=stationModels[i%3];
             if(model==INVALID_ID) model=engine->loadModel(prop.model);
@@ -1389,6 +1445,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
         Poker3D::NeutralHud roomHud(*engine);
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
         Poker3D::NeutralHud tableRulesHud(*engine);
+        Poker3D::NeutralHud recoveryQuizHud(*engine);
+        Poker3D::RecoveryQuiz::Controller recoveryUi;
+        Poker3D::RecoveryClipboard::OpenKey recoveryKey;
         Poker3D::TableRules::Controller tableRules;
 #endif
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
@@ -1609,6 +1668,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 throw std::runtime_error("Chip looks smoke failed House default / Reserve hold policy");
         }
         Poker3D::LocalWallet wallet;
+        namespace RQ=Poker3D::RecoveryQuiz;
+        namespace RQW=Poker3D::RecoveryQuiz::Wire;
+        RQ::Authority recoveryAuthority;
+        const auto recoveryClock=[] {return static_cast<RQ::Tick>(std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now().time_since_epoch()).count());};
         struct SoloBlackjackStation {
             Poker3D::BlackjackTableUi ui;
             Poker3D::BlackjackCardVisuals cards;
@@ -1738,7 +1801,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const auto initialSku=inventory.inventory().catalog()[static_cast<unsigned>(Poker3D::PrizeCatalog::sales[0])].sku;
             const auto pointCamera=[&](Stations::Kind kind,unsigned side) {
                 const auto& p=Stations::prop(true,kind,side);
-                const auto offset=Stations::approach(true,kind,side,1.6f)-p.floorOrigin;
+                const auto offset=Stations::approach(true,kind,side,kind==Stations::Prize?1.48f:1.8f)-p.floorOrigin;
                 camera.position=p.floorOrigin+offset;
                 const auto d=glm::normalize(p.center()-camera.position);
                 camera.yaw=glm::degrees(std::atan2(d.z,d.x));camera.pitch=glm::degrees(std::asin(d.y));
@@ -2048,6 +2111,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
         worldItems.setModelLookup(prizeModel);
         worldItems.setPickupBoxes(itemVisibilityBoxes);
+        worldItems.setSecureServiceFixtures(casinoInterior&&!tableLab);
         if(prizePackSmoke) {
             unsigned cleanPrizeModels=0;
             for(const auto& authored:Poker3D::PrizeModels::entries)
@@ -2123,7 +2187,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 const auto pad=Stations::prizeDropPad(booth);
                 if(!pad || !CasinoLayout::permitsFeet(pad->mouth))
                     throw std::runtime_error("Prize ejection pad is blocked.");
-                camera.position=Stations::approach(true,Stations::Prize,side,1.7f);
+                camera.position=Stations::approach(true,Stations::Prize,side,1.48f);
                 const auto direction=glm::normalize(pad->mouth-camera.position);
                 camera.yaw=glm::degrees(std::atan2(direction.z,direction.x));
                 camera.pitch=glm::degrees(std::asin(direction.y));
@@ -3117,6 +3181,32 @@ int runRoom(int argc, char** argv,unsigned resets) {
         const auto rouletteFree=[&](unsigned peer,Round::ClockMs time,unsigned skip=Roulette::tableCount) {
             return RW::availableForOtherGame(rouletteNet,peer,time,skip);
         };
+        std::array<RQ::Identity,Poker3D::Net::capacity> recoveryIdentity{};
+        const auto recoveryHost=[&](unsigned peer,RQW::Intent intent)->std::optional<RQW::OwnView> {
+            if(!steamRoom||!steamRoom->isHost()||peer>=Poker3D::Net::capacity||!steamRoom->peerReady(peer))return {};
+            const auto id=steamRoom->authenticatedPeer(peer);if(!id)return {};
+            if(recoveryIdentity[peer]&&recoveryIdentity[peer]!=id)recoveryAuthority.disconnect(recoveryIdentity[peer]);
+            recoveryIdentity[peer]=id;syncOnlineSeats();
+            const auto& pose=steamRoom->poses()[peer];
+            const auto eye=peer==0?glm::vec3(walk.eye.x,1.4f,walk.eye.z):glm::vec3(pose.x,1.4f,pose.z);
+            const bool floor=peer==0?jump.canSit()&&std::abs(walk.eye.y-1.464f)<.35f:pose.active&&std::abs(pose.y)<.35f&&pose.motion<=static_cast<unsigned>(Poker3D::Motion::Run);
+            const bool insideRoom=!casinoTravel||(peer==0?doorTravel.scene()==Entrance::Scene::Interior:pose.scene==Poker3D::Net::PoseScene::Interior);
+            const bool rouletteSeated=std::any_of(rouletteNet.begin(),rouletteNet.end(),[&](const auto& station){return station.gate.seated(peer);});
+            bool pinballRecoveryBusy=false;
+#ifdef POKER3D_SCREEN_HUD
+            pinballRecoveryBusy=std::any_of(pinballAuthorities.begin(),pinballAuthorities.end(),[&](const auto& cabinet){
+                return PBR::maskContains(cabinet.queue(),peer)||
+                    (cabinet.state().phase==PBR::Phase::Playing&&PBR::maskContains(cabinet.state().present,peer));
+            });
+#endif
+            const bool clear=floor&&insideRoom&&!pinballRecoveryBusy&&!onlineItems.down(peer)&&hostTable.recoveryStanding(peer)&&!slotHeld(peer)&&!bubbleHeld(peer)&&!bubbleReserved(peer)&&rouletteFree(peer,netClock())&&!rouletteSeated&&
+                !(cardTableRoom&&(cardTableRoom->walletBusy(peer)||cardTableRoom->seat(peer)))&&!(chessRoom&&chessRoom->seat(peer))&&recoveryClipboardReady&&Poker3D::RecoveryClipboard::publicReach(casinoInterior,eye);
+            auto funds=hostTable.cashierState(peer);if(!funds)return {};
+            // All committed or pending states are rejected rather than estimating escrow.
+            RQ::Balance b{funds->money,funds->chips,clear?0:1,clear};
+            const auto v=RQW::apply(recoveryAuthority,id,intent,b,recoveryClock(),[&](int credit){return clear&&hostTable.creditRecovery(peer,credit);});
+            return RQW::decodeView(RQW::encode(peer,v));
+        };
         const auto bubblePermit=[&](unsigned peer,unsigned stand){
             if(!steamRoom||peer>=Poker3D::Net::capacity||!steamRoom->peerReady(peer)||onlineItems.down(peer)||
                slotHeld(peer)||(chessRoom&&chessRoom->seat(peer))||(cardTableRoom&&cardTableRoom->seat(peer))||
@@ -3222,6 +3312,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
         const auto publishTable = [&] {
             if(!steamRoom || !steamRoom->isHost()) return;
             syncOnlineSeats();
+            for(unsigned peer=0;peer<recoveryIdentity.size();++peer)if(recoveryIdentity[peer]&&recoveryAuthority.active(recoveryIdentity[peer])){
+                if(!steamRoom->peerReady(peer)){recoveryAuthority.disconnect(recoveryIdentity[peer]);continue;}
+                // Losing the desk or opening any game invalidates the outstanding attempt, even without a new quiz packet.
+                (void)recoveryHost(peer,RQW::Intent{RQW::Action::Open});
+            }
             onlineWallet=hostTable.cashierState(0);
             for(unsigned table=0;table<tableCount;++table) {
                 auto& local=onlineSnapshots[table];
@@ -3401,6 +3496,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
             onlineView=nullptr; onlineSnapshots={}; onlineNextHand={}; sentNextHand={}; renderedRevision={}; sentRevisions={}; sentCountdown={};
             focusedTable=occupiedTable=0; rewardedHand={}; roomReward=0; onlineWallet.reset(); sentWallet={};
             hostTable.reset();
+            recoveryAuthority=RQ::Authority{};recoveryIdentity={};
+#if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
+            recoveryUi.reset();RQ::draw(recoveryQuizHud,recoveryUi,Poker3D::HudViewport(native),false);
+#endif
             onlineItems.begin(false);
             catReplica={}; onlineCatStarted=false; catBroadcast=0.f;
             lastCatHand=0; catPetEvent=0; catPetter=Poker3D::Net::capacity;
@@ -3584,6 +3683,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             // final seat map after all incoming packets have been processed.
             room.setSeatsChanged(syncOnlineSeats);
             room.setPeerDeparture([&](unsigned peer) {
+                if(peer<recoveryIdentity.size()&&recoveryIdentity[peer]){recoveryAuthority.disconnect(recoveryIdentity[peer]);recoveryIdentity[peer]=0;}
                 if(bubbleHost)(void)bubbleHost->departResetSession(peer,bubbleHost->generation(peer));
                 bubbleSent.at(peer).clear();
 #ifdef POKER3D_SCREEN_HUD
@@ -3614,6 +3714,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 });
             room.setTableHandlers(
                 [&](unsigned peer,std::string_view packet) {
+                    if(const auto recovery=RQW::decodeIntent(packet)){
+                        if(auto reply=recoveryHost(peer,*recovery))steamRoom->sendTableState(peer,RQW::encode(peer,reply->view()));
+                        return;
+                    }
 #ifdef POKER3D_SCREEN_HUD
                     auto pinballPacket=packet;
                     if(Poker3D::Net::type(pinballPacket,PBW::intentType)) {
@@ -3670,6 +3774,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     hostTable.submit(static_cast<int>(peer),action,table);
                 },
                 [&](std::string_view packet) {
+                    if(auto view=RQW::decodeView(packet)){
+#if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
+                        if(steamRoom&&view->recipient==steamRoom->slot())recoveryUi.receive(std::move(*view),recoveryClock());
+#endif
+                        return;
+                    }
 #ifdef POKER3D_SCREEN_HUD
                     auto pinballPacket=packet;
                     if(Poker3D::Net::type(pinballPacket,PBW::stateType)) {
@@ -4163,13 +4273,17 @@ int runRoom(int argc, char** argv,unsigned resets) {
             lastFrame = now;
             capturedLook.syncMode();
             window.poll();
+#if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
+            const bool recoveryOpenEdge=recoveryKey.poll(glfwGetKey(native,GLFW_KEY_E)==GLFW_PRESS,glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE);
+            roomHud.remove("recovery.hint"); // never leave the old desk prompt on an early branch
+#endif
             // Rules owns local input only; existing game clocks, authority,
             // host ticks, snapshots and settlement branches continue.
             bool rulesCapture=false, rulesOpen=false;
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
             namespace TR=Poker3D::TableRules;
             const auto rulesSeat=[&]() -> std::optional<TR::Seat> {
-                if(!inRoom || frameLimit || menus.active() || death.active() || inventory.active() ||
+                if(recoveryUi.capture() || !inRoom || frameLimit || menus.active() || death.active() || inventory.active() ||
                    cashier.active() || prizeBooth.active() || jukebox.active() || doorTravel.busy() || pinballSavedCamera.has_value() ||
                    (bubbleSolo && bubbleSolo->active()) || !tableRulesHud.rulesPointerReady())return {};
                 if(crapsSolo && crapsSolo->active() && crapsSolo->stand())return TR::Seat{TR::Game::Craps,0,*crapsSolo->stand()};
@@ -4215,7 +4329,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 rulesPointerNormal,neutralRulesInput(),rulesHit(rulesLayout.open),rulesHit(rulesLayout.prev),
                 rulesHit(rulesLayout.next),rulesHit(rulesLayout.close),
                 inRoom&&!menus.active()&&!death.active()&&!inventory.active()&&!cashier.active()&&!prizeBooth.active()&&!jukebox.active()&&!doorTravel.busy()});
-            rulesCapture=rulesResult.consume;rulesOpen=tableRules.open();
+            rulesCapture=rulesResult.consume||recoveryUi.capture();rulesOpen=tableRules.open()||recoveryUi.open();
             if(rulesResult.captureCursor)setGameplayCursor(*rulesResult.captureCursor);
             if(rulesCapture){zoomInput.cancel();walk.velocity={};}
             if(!sampledRulesSeat)TR::draw(tableRulesHud,tableRules,rulesVp,false);
@@ -7980,7 +8094,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     }
 #ifdef POKER3D_STEAM_PLAYTEST
                     if(onlineInventory) {
-                        if(const auto hit=onlineItems.aim(camera.position,camera.forward,hand,currentItemScene(),itemVisibilityBoxes);
+                        if(const auto hit=onlineItems.aim(camera.position,camera.forward,hand,currentItemScene(),itemVisibilityBoxes,casinoInterior&&!tableLab);
                            hit && Poker3D::PrizeCatalog::isCushion(hit->kind)) {
                             onlineItems.visitWorld([&](const auto& at) {
                                 if(at.item!=*hit) return;
@@ -8533,10 +8647,54 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 cashier.acceptReceipt(onlineWallet->receipt.sequence,onlineWallet->receipt.result);
             }
 #endif
-            const bool cashierEligible=!blackjackWalletReserved && !crapsBusy && !crapsCapture && !tableLab && !rouletteWalletBusy && (cashierSmoke || (inside && !doorOwnsE && (soloInventory || onlineCashier) && !seated && !menuBlocks &&
+#if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
+            // Recovery is a distinct physical clipboard at the perpendicular exterior side nearest the main bar.
+            // The same public-side reach is used by solo and authenticated host.
+            const auto recoveryEye=glm::vec3(walk.eye.x,1.4f,walk.eye.z);
+            const bool recoveryAtDesk=recoveryClipboardReady&&recoveryQuizHud.rulesPointerReady()&&inside&&!tableLab&&!frameLimit&&!death.active()&&!doorOwnsE&&!menuBlocks&&
+                !inventory.active()&&!cashier.active()&&!prizeBooth.active()&&!jukebox.active()&&!tableRules.open()&&!seated&&!pendingSeat&&!slotOwnSeat()&&!slotClaimPending&&!slotLeavePending&&
+                !crapsBusy&&!crapsCapture&&!pinballOwnsModal&&!chessOwn&&!chessPending&&!rouletteWalletBusy&&!ownPokerEscrow&&!otherCardEscrow&&
+                rouletteSeat<0&&!blackjackSolo[blackjackTable].ui.seated&&!soloBaccaratActive()&&
+                jump.canSit()&&std::abs(walk.eye.y-1.464f)<.35f&&Poker3D::RecoveryClipboard::publicReach(casinoInterior,recoveryEye)&&(soloInventory||onlineCashier);
+            const bool recoveryAimed=recoveryAtDesk&&Poker3D::RecoveryClipboard::aimed(casinoInterior,recoveryEye,viewOrigin,camera.forward);
+            const bool recoveryEligible=recoveryAimed&&std::int64_t(cashierMoney)+cashierChips<RQ::threshold;
+            const bool recoveryFocused=glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE;
+            auto raw=[&](int key){return glfwGetKey(native,key)==GLFW_PRESS;};
+            const bool leftDown=glfwGetMouseButton(native,GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS;
+            const bool rightDown=glfwGetMouseButton(native,GLFW_MOUSE_BUTTON_RIGHT)==GLFW_PRESS;
+            bool recoveryNeutral=!leftDown&&!rightDown&&glfwGetMouseButton(native,GLFW_MOUSE_BUTTON_MIDDLE)!=GLFW_PRESS;
+            bool recoveryOpenNeutral=recoveryNeutral;
+            for(int k=GLFW_KEY_SPACE;k<=GLFW_KEY_LAST;++k)if(raw(k)){if(k!=GLFW_KEY_E)recoveryOpenNeutral=false;if(recoveryUi.capture())recoveryNeutral=false;}
+            const Poker3D::HudViewport rv(native);double rx=0,ry=0;glfwGetCursorPos(native,&rx,&ry);auto rp=rv.toFramebuffer(rx,ry);
+            auto rl=RQ::layout(rv.width,rv.height,recoveryQuizHud.usesDecoTypography(),recoveryUi.view(),recoveryUi.waiting(),recoveryUi.notesPage());int rh=-1;
+            for(unsigned k=0;k<rl.boxes.size();++k)if(rv.hasPointer()&&!rl.labels[k].empty()&&rl.boxes[k].contains(rp.x,rp.y))rh=int(k);
+            const auto recoveryResult=recoveryUi.update({recoveryAtDesk,recoveryFocused,recoveryOpenEdge,raw(GLFW_KEY_ESCAPE),raw(GLFW_KEY_G),glfwGetInputMode(native,GLFW_CURSOR)==GLFW_CURSOR_NORMAL,recoveryNeutral,leftDown,
+                {raw(GLFW_KEY_1),raw(GLFW_KEY_2),raw(GLFW_KEY_3),raw(GLFW_KEY_4)},rh,recoveryClock(),recoveryEligible&&recoveryOpenNeutral,raw(GLFW_KEY_N),raw(GLFW_KEY_LEFT),raw(GLFW_KEY_RIGHT)});
+            if(recoveryResult.capture)setGameplayCursor(*recoveryResult.capture);
+            if(recoveryResult.intent){
+#ifdef POKER3D_STEAM_PLAYTEST
+                if(onlineCashier&&steamRoom){
+                    if(steamRoom->isHost()){if(auto v=recoveryHost(0,*recoveryResult.intent))recoveryUi.receive(std::move(*v),recoveryClock());publishTable();}
+                    else if(!steamRoom->sendTableIntent(RQW::encode(*recoveryResult.intent))){setGameplayCursor(recoveryUi.savedCaptured());recoveryUi.reset();}
+                }else
+#endif
+                if(soloInventory){
+                    const RQ::Balance b{wallet.cash(0),holdem->localStack(),recoveryAtDesk?0:1,recoveryAtDesk};
+                    auto v=RQW::apply(recoveryAuthority,1,*recoveryResult.intent,b,recoveryClock(),[&](int credit){return recoveryAtDesk&&wallet.creditRecovery(0,credit);});
+                    if(auto reply=RQW::decodeView(RQW::encode(0,v)))recoveryUi.receive(std::move(*reply),recoveryClock());
+                }
+            }
+            rulesCapture|=recoveryResult.consume;rulesOpen|=recoveryUi.open();boothWasOpen|=recoveryResult.consume;
+            if(recoveryResult.consume){walk.velocity={};zoomInput.cancel();}
+            if(recoveryEligible&&!recoveryUi.capture())roomHud.set("recovery.hint","E: BROKE? LOST?",Caldera::Engine::HudAnchor::BottomLeft,24.f,-145.f);else roomHud.remove("recovery.hint");
+            RQ::draw(recoveryQuizHud,recoveryUi,rv,recoveryAtDesk||recoveryUi.capture());
+#endif
+            const bool cashierEligibleBase=!rulesCapture && !blackjackWalletReserved && !crapsBusy && !crapsCapture && !tableLab && !rouletteWalletBusy && (cashierSmoke || (inside && !doorOwnsE && (soloInventory || onlineCashier) && !seated && !menuBlocks &&
                                        !prizeBooth.active() && !jukebox.active() && !inventory.active()));
             const auto cashierEye=glm::vec3(walk.eye.x,1.4f,walk.eye.z);
             const bool stationFloor=std::abs(walk.eye.y-1.464f)<.40f;
+            const bool cashierEligible=cashierEligibleBase&&(!cashier.active()||
+                (stationFloor&&Stations::reachable(casinoInterior,Stations::Cashier,cashierEye)));
             const bool cashierPhysicalAim=cashierEligible && stationFloor &&
                 Stations::aim(casinoInterior,Stations::Cashier,viewOrigin,camera.forward,cashierEye).has_value();
             if(cashierSmoke && frames==0 && (!cashierPhysicalAim || !holdem || holdem->handActive()))
@@ -8596,7 +8754,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(cashierAimed && !cashierHeld)
                 roomHud.set("room.cashier","E: Cashier",Caldera::Engine::HudAnchor::BottomLeft,24.f,-105.f);
             else roomHud.remove("room.cashier");
-            const bool prizeEligible=!crapsCapture && !tableLab && inside && !doorOwnsE && (soloInventory || onlineInventory) && !seated && !menuBlocks && !cashierHeld && !jukebox.active() && !inventory.active();
+            const bool prizeEligible=!rulesCapture && !crapsCapture && !tableLab && inside && !doorOwnsE && (soloInventory || onlineInventory) && !seated && !menuBlocks && !cashierHeld && !jukebox.active() && !inventory.active() &&
+                (!prizeBooth.active()||(stationFloor&&Stations::reachable(casinoInterior,Stations::Prize,cashierEye)));
             const bool prizeAimed=prizeEligible && stationFloor && !cashierAimed &&
                 Stations::aim(casinoInterior,Stations::Prize,viewOrigin,camera.forward,cashierEye).has_value();
             const bool prizeHeld=
@@ -8612,7 +8771,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(prizeAimed && !prizeHeld)
                 roomHud.set("room.prize","E: Prize booth",Caldera::Engine::HudAnchor::BottomLeft,24.f,-105.f);
             else roomHud.remove("room.prize");
-            const bool jukeboxEligible=!crapsCapture && !tableLab && inside && !doorOwnsE && (soloInventory || onlineInventory) && !seated && jump.canSit() && !menuBlocks &&
+            const bool jukeboxEligible=!rulesCapture && !crapsCapture && !tableLab && inside && !doorOwnsE && (soloInventory || onlineInventory) && !seated && jump.canSit() && !menuBlocks &&
                 !cashierHeld && !prizeHeld && !inventory.active() &&
                 JukeStations::reachable(jukeboxStations,walk.eye);
             const auto jukeboxTarget=jukeboxEligible && !cashierAimed && !prizeAimed ?
@@ -8670,7 +8829,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(!rulesCapture && !doorOwnsE && !menuBlocks && glfwGetWindowAttrib(native,GLFW_FOCUSED)) {
                     const glm::vec3 hands=walk.eye+glm::vec3(0.f,-.22f,0.f);
                     if(throwEdge) throwItem(seated);
-                    if(const auto hit=onlineItems.aim(camera.position,camera.forward,hands,currentItemScene(),itemVisibilityBoxes)) {
+                    if(const auto hit=onlineItems.aim(camera.position,camera.forward,hands,currentItemScene(),itemVisibilityBoxes,casinoInterior&&!tableLab)) {
                         pickupPrompt=true;
                         if(interactEdge) { pickupEConsumed=true; onlineItems.pickup(*hit); }
                         roomHud.set("inventory.pickup",std::string(onlineItems.catchCue(*hit)?"E: Catch ":"E: Pick up ")+

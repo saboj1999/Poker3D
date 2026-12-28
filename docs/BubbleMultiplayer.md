@@ -8,7 +8,7 @@ see your own wagers and balance. E or Esc leaves; wagers remain until they
 settle. A session disconnect clears that session rather than transferring it
 to whoever gets its player slot next. Uses fictional chips only.
 
-The room protocol is 0x3C. Everyone must extract the same playtest ZIP.
+The room protocol is 0x3D. Everyone must extract the same playtest ZIP.
 Older v007 slot and upper-portal asset receipts keep their original markers;
 those markers identify the exact art, not this Steam conversation's protocol.
 

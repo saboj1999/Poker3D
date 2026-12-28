@@ -101,6 +101,21 @@ int main() {
     assert(rooms[2].equipChipLook(ChipLook::Heritage));push(2);sync();
     assert(rooms[2].chipLooks().active==ChipLook::Deco);
     transport.room[3].y=0;
+    // Real authenticated Interior scene, not the old Legacy harness.
+    auto move=[&](unsigned guest,glm::vec3 p){auto& q=transport.room[guest+1];q.x=p.x;q.y=p.y;q.z=p.z;q.scene=Net::PoseScene::Interior;q.active=true;q.motion=1;};
+    namespace SQ=ServiceQueues;
+    for(unsigned side=0;side<2;++side){auto p=SQ::prize.at(1.48f,0.f,SQ::prizeTellers[side]);move(1,p);
+        assert(rooms[1].equipChipLook(side?ChipLook::Deco:ChipLook::Heritage));push(1);sync();assert(rooms[1].chipLooks().active==(side?ChipLook::Deco:ChipLook::Heritage));
+    }
+    const int initial=rooms[1].tickets();
+    move(1,SQ::prize.at(-.8f,0.f,SQ::prizeTellers[0]));
+    assert(rooms[1].equipChipLook(ChipLook::Heritage));push(1);sync();assert(rooms[1].chipLooks().active==ChipLook::Deco);
+    rooms[1].buy({1,"rubber-duck"},true);push(1);sync();assert(rooms[1].tickets()==initial&&rooms[1].takePurchaseResult()!=PrizeResult::Applied);
+    move(1,SQ::prize.at(1.48f,0.f,SQ::prizeTellers[1]));
+    rooms[1].buy({2,"rubber-duck"},true);push(1);sync();assert(rooms[1].tickets()==initial-3&&rooms[1].takePurchaseResult()==PrizeResult::Applied);
+    std::cout<<"Interior authenticated two-window front chip equip and purchase; back access rejects without debit.\n";
+    assert(rooms[1].equipChipLook(ChipLook::Standard));push(1);sync();
+    transport.room[2].scene=Net::PoseScene::Legacy;transport.room[2].x=0;transport.room[2].y=0;transport.room[2].z=2;
     // Legacy/forged valid-wire Reserve requests must reach the authority, but
     // neither debit tickets nor grant/equip a presently unusable look.
     RoomItemWire::Request legacy;

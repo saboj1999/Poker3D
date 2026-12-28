@@ -47,7 +47,7 @@ Grid flood(WalkController base,glm::vec3 start) {
     return result;
 }
 int main(){
-    WalkController w{};w.grandStations=true;w.roomSupport=IV::support;
+    WalkController w{};w.grandStations=true;w.roomSupport=IV::support;w.pinballPreview=true;w.bubblePreview=true;w.crapsPreview=true;
     w.secondTable=Layout::pokerOrigins[1];
     const auto ground=flood(w,{Layout::lobbySpawn.x,IV::eyeHeight,Layout::lobbySpawn.z});
     const auto top=flood(w,Layout::shellOrigin+glm::vec3(-8.55f,ReservePlan::floor+IV::eyeHeight,8.5f));
@@ -75,9 +75,9 @@ int main(){
     }
     assert(upstairs==2);
     for(auto kind:{GS::Cashier,GS::Prize})for(unsigned i=0;i<2;++i){
-        const auto p=GS::approach(true,kind,i,1.6f);
+        const auto p=GS::approach(true,kind,i,kind==GS::Prize?1.48f:1.8f);
         const auto fromBack=GS::approach(true,kind,i,-1.4f);
-        const auto to=GS::prop(true,kind,i).center();
+        const auto to=GS::bounds(true,kind,i).center;
         w.eye=p;
         const bool both=ground.reaches(p)&&w.supportedStep(p)&&
             GS::aim(true,kind,p,glm::normalize(to-p),p)==i&&
@@ -93,7 +93,7 @@ int main(){
     }
     namespace RC=ReserveCashier;
     auto upperEye=[](float x,float z){return glm::vec3(x,RC::origin.y+IV::eyeHeight,z);};
-    const auto doorA=upperEye(-41.32f,-14.8f), doorB=upperEye(-41.32f,-13.2f);
+    const auto doorA=upperEye(-41.85f,-15.1f), doorB=upperEye(-41.85f,-12.9f);
     const auto prior=upperEye(-41.f,-14.f), blocked=upperEye(-42.3f,-14.f);
     auto probe=w;probe.eye=prior;
     auto baseline=probe;baseline.serviceFixtures=false;
@@ -111,33 +111,28 @@ int main(){
     assert(glm::distance(GS::prop(true,GS::Cashier,0).floorOrigin,
          GS::prop(true,GS::Cashier,1).floorOrigin)<5.44f);
     std::cout<<"Reserve visual cashier: connected front pad at both windows, closed collision, no upper exchange scope, no ground/camera floor bleed.\n";
-    // Both cashiers remain independently targetable from the old walking pads
-    // and line up exactly with two of the real v006 window centers.
+    // Both existing logical cashiers remain targetable at the relocated
+    // exact diagonal windows. The public rear doorway is intentionally locked.
     namespace Cage=GroundCashier;
-    const auto eye=[](float x,float z){return glm::vec3{x,IV::eyeHeight,z};};
+    namespace SQ=ServiceQueues;
     for(unsigned i=0;i<2;++i) {
         const auto approach=GS::approach(true,GS::Cashier,i,1.8f);
-        const auto rear=eye(18.6f,Cage::tellerZ[i]);
-        const auto old=eye(15.20f,i?4.f:1.25f);
-        const auto closed=eye(15.6f,2.625f);
+        const auto rear=SQ::main.at(-1.74f,IV::eyeHeight,Cage::tellerOffsets[i]);
+        const auto closed=SQ::main.at(0,IV::eyeHeight,0);
         const auto b=GS::bounds(true,GS::Cashier,i);
         auto step=w;step.eye=approach;
-        assert(step.supportedStep(approach) && ground.reaches(old) && ground.reaches(approach));
-        for(auto from:{old,approach})
-            assert(GS::aim(true,GS::Cashier,from,glm::normalize(b.center-from),from)==i);
-        assert(!GS::reachable(true,GS::Cashier,rear) &&
-               !GS::reachable(true,GS::Cashier,closed));
-        assert(std::abs(b.center.z-Cage::tellerZ[i])<.00001f);
+        assert(step.supportedStep(approach) && ground.reaches(approach));
+        assert(GS::aim(true,GS::Cashier,approach,glm::normalize(b.center-approach),approach)==i);
+        assert(!GS::reachable(true,GS::Cashier,rear) && !GS::reachable(true,GS::Cashier,closed));
+        assert(std::abs(SQ::main.local(b.center).x-Cage::tellerOffsets[i])<.0001f);
+        assert(!step.supportedStep(rear));
     }
-    auto entry=w;entry.eye=eye(18.62f,.75f);
-    const auto outside=entry.eye;
+    const auto outside=SQ::main.at(-1.74f,IV::eyeHeight,-3.3f);
+    auto entry=w;entry.eye=outside;
     assert(ground.reaches(outside));
-    for(float x=18.62f;x>=16.9f;x-=.06f) assert(entry.supportedStep(eye(x,.75f)));
-    for(float z=.75f;z<=4.70f;z+=.06f) assert(entry.supportedStep(eye(16.98f,z)));
-    assert(!GS::reachable(true,GS::Cashier,entry.eye));
-    assert(!entry.supportedStep(eye(17.83f,4.5f)));
-    assert(Cage::blocksCamera(eye(18.17f,Cage::tellerZ[0]),.05f));
-    assert(!Cage::blocksCamera(eye(18.17f,.75f),.05f));
-    std::cout<<"Shared v006 cage: two distinct live front scopes, both old pads connected, rear opening and aisle connected, no rear exchange.\n";
+    assert(!entry.supportedStep(SQ::main.at(-1.74f,IV::eyeHeight,-2.5f)));
+    assert(!SQ::publicStaffDoorCanOpen);
+    assert(Cage::blocksCamera(SQ::main.at(-1.74f,IV::eyeHeight,0),.05f));
+    std::cout<<"Shared v006 cage: two live diagonal front scopes, secured rear and no public or rear exchange.\n";
     return okay?0:1;
 }

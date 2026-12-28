@@ -48,6 +48,7 @@ private:
     std::array<std::optional<Item>,capacity> items_{};
     std::function<uint32_t(std::string_view)> loadModel_;
     std::span<const InteractionBounds> pickupBoxes_;
+    bool secureServiceFixtures_=false;
 
     static bool finite(glm::vec3 v) {
         return std::isfinite(v.x)&&std::isfinite(v.y)&&std::isfinite(v.z);
@@ -179,6 +180,7 @@ public:
     const auto& items() const { return items_; }
     void setModelLookup(std::function<uint32_t(std::string_view)> lookup) {loadModel_=std::move(lookup);}
     void setPickupBoxes(std::span<const InteractionBounds> boxes) {pickupBoxes_=boxes;}
+    void setSecureServiceFixtures(bool enabled) {secureServiceFixtures_=enabled;}
     void clear() {
         for(auto& entry:items_) erase(entry);
     }
@@ -317,6 +319,7 @@ public:
     bool pickupVisible(unsigned index,glm::vec3 eye,Net::PoseScene scene) const {
         const auto b=bounds(index);
         if(!b) return false;
+        if(secureServiceFixtures_&&scene!=Net::PoseScene::Exterior&&ServiceQueues::blocksReach(eye,b->center))return false;
         const auto kind=PrizeCatalog::kind(items_[index]->transfer.sku);
         return !BallPickup::ball(kind) || (glm::distance(b->center,eye)<=BallPickup::reach(kind,items_[index]->motion.inFlight) &&
                 BallPickup::clear(eye,b->center,scene,pickupBoxes_));
@@ -374,6 +377,8 @@ public:
             const auto kind=PrizeCatalog::kind(items_[i]->transfer.sku);
             if((items_[i]->transfer.sku=="grenade" && !items_[i]->transfer.boothDrop()) ||
                glm::distance(volume->center,player)>BallPickup::reach(kind,items_[i]->motion.inFlight) ||
+               (secureServiceFixtures_&&scene!=Net::PoseScene::Exterior&&
+                (ServiceQueues::blocksReach(eye,volume->center)||ServiceQueues::blocksReach(player,volume->center))) ||
                (BallPickup::ball(kind) && !BallPickup::clear(eye,volume->center,scene,pickupBoxes_))) continue;
             if(const auto hit=volume->hit(eye,forward,front); hit && *hit<front) {
                 closest=i; front=*hit;

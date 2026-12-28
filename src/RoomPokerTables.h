@@ -146,6 +146,11 @@ public:
         }
         return true;
     }
+    bool recoveryStanding(unsigned peer)const {return peer<capacity&&connected_[peer]&&!physical_[peer]&&!activeTable(int(peer));}
+    bool creditRecovery(unsigned peer,int amount) {
+        // Caller verifies current station, other-game escrow and authoritative quiz score.
+        return recoveryStanding(peer)&&bankroll_.cashier.creditRecovery(peer,amount);
+    }
     ExchangeResult submitCashier(int peer,CashierRequest request,bool reachedCounter) {
         if(!validPeer(peer)) return ExchangeResult::InvalidRequest;
         bool anyActive=false;

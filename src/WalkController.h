@@ -42,9 +42,9 @@ struct WalkController {
         if(serviceFixtures) {
         const auto booths=GrandStations::layout(grandStations);
         for(unsigned i=0;i<booths.size();++i)
-            if(i%3!=GrandStations::Jukebox && (!grandStations || i%3!=GrandStations::Cashier) &&
+            if(i%3!=GrandStations::Jukebox && !grandStations &&
                booths[i].blocksWalk(p,radius)) return false;
-        if(grandStations && GroundCashier::blocksWalk(p,radius)) return false;
+        if(grandStations && ServiceQueues::blocksAtFloor(p,0.f,radius)) return false;
         if(!clearJukeboxes(p)) return false;
         }
         if(ChairCollisions::blocks(chairs,p) || (pinballOnline?PinballPlacement::blocksOnlineWalk(pinballPreview,p):PinballPlacement::blocksWalk(pinballPreview,p)) || (p.y<1.50f && (CrapsPreview::blocksFeet(crapsPreview,{p.x,0.f,p.z})||BubblePreview::blocksFeet(bubblePreview,{p.x,0.f,p.z})))) return false;
@@ -82,7 +82,11 @@ struct WalkController {
         if(roomSupport && !roomTravel) {
             const auto supported=roomSupport(eye,candidate);
             if(!supported || !clearJukeboxes(*supported) ||
-               (grandStations && serviceFixtures && ReserveCashier::blocksWalk(*supported,PlayerColliderDebug::controllerRadius)) ||
+               (grandStations && serviceFixtures &&
+                ServiceQueues::blocksAtFloor(*supported,supported->y-PlayerColliderDebug::standingGuide)) ||
+               (grandStations && serviceFixtures &&
+                std::abs(supported->y-eye.y)<.08f &&
+                ServiceQueues::blocksAtFloor(eye,*supported,supported->y-PlayerColliderDebug::standingGuide)) ||
                (supported->y<=1.49f && !clearGroundProps(*supported))) return false;
             eye=*supported;
             return true;
