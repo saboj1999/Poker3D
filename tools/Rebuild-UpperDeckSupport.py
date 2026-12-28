@@ -18,6 +18,7 @@ EPS=8e-7
 NAMES=('white-house-upper-east-caldera.glb','white-house-upper-west-caldera.glb','white-house-balcony-deck-caldera.glb')
 ORIGINAL_SHA=('4c4913a1db9be828f4a7fc2494b39c57713ed5fda03e6574e8610bea3ea6a857','bf0f61ba809afa13235cb1a76663ba0e8f94841118e28f5b7746b72ecf7a9872','608eb181b3e14131a37330c5e5f7714a90a3d5011abb67a9cc1b8a73e6c5295b')
 REPAIRED_SHA=('8c21d59a83335beffe8878f136f49f2f67e579bfd50cb21e189547566588932a','005091aa4b7dc834be9467ff6633c5063b60baddf4d917f5698bfc27ca0a0cb8',ORIGINAL_SHA[2])
+REPAIRED_FINISH_SHA=('24b7f1794eb4fc49fd1f34777e60e8e3dc28cb148bbc196bcff3291f140771d9','605e1e6d6de63bb232c219c1b367e8eb8457dbef20f68f617ea8954318ea3bb9',ORIGINAL_SHA[2])
 def tris(b):
     n=struct.unpack_from('<I',b,12)[0];j=json.loads(b[20:20+n]);data=b[28+n:]
     assert len(j['nodes'])==1 and len(j['meshes'])==1
@@ -66,7 +67,7 @@ def main():
     ap=argparse.ArgumentParser();ap.add_argument('base',type=Path);ap.add_argument('repaired',type=Path);ap.add_argument('--write',action='store_true');ap.add_argument('--grid',type=Path,default=Path('src/CasinoStairGrid.inl'));a=ap.parse_args()
     orig=[(a.base/n).read_bytes() for n in NAMES];updated=[(a.repaired/n).read_bytes() for n in NAMES[:2]]+[orig[2]]
     assert tuple(hashlib.sha256(b).hexdigest() for b in orig)==ORIGINAL_SHA
-    assert tuple(hashlib.sha256(b).hexdigest() for b in updated)==REPAIRED_SHA
+    assert tuple(hashlib.sha256(b).hexdigest() for b in updated) in (REPAIRED_SHA, REPAIRED_FINISH_SHA)
     source=a.grid.read_text();before=old_grid(source)
     for eps in [5e-7,EPS,1e-6]:
         assert np.array_equal(bake(orig,eps),before),f'original geometry bake mismatch at tolerance {eps}'

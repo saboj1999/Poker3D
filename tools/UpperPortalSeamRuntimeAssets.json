@@ -4,12 +4,12 @@
   "protocol": "0x3A",
   "required_assets": {
     "assets/models/white-house-interior/white-house-upper-east-caldera.glb": {
-      "sha256": "8c21d59a83335beffe8878f136f49f2f67e579bfd50cb21e189547566588932a",
+      "sha256": "24b7f1794eb4fc49fd1f34777e60e8e3dc28cb148bbc196bcff3291f140771d9",
       "bytes": 61408,
       "prior_sha256": "4c4913a1db9be828f4a7fc2494b39c57713ed5fda03e6574e8610bea3ea6a857"
     },
     "assets/models/white-house-interior/white-house-upper-west-caldera.glb": {
-      "sha256": "005091aa4b7dc834be9467ff6633c5063b60baddf4d917f5698bfc27ca0a0cb8",
+      "sha256": "605e1e6d6de63bb232c219c1b367e8eb8457dbef20f68f617ea8954318ea3bb9",
       "bytes": 77764,
       "prior_sha256": "bf0f61ba809afa13235cb1a76663ba0e8f94841118e28f5b7746b72ecf7a9872"
     }
@@ -30,5 +30,14 @@
         "wall_sha256": "da2bba0e4d8444942bbd53ecbf564b997332b55a913e12b58006bb2598c193f7"
       }
     }
+  },
+  "visual_finish": {
+    "revision": "v002",
+    "scope": "U-only on appended walnut/ivory wall faces; original geometry/collision/seam footprint unchanged",
+    "previous_composed_sha256": {
+      "assets/models/white-house-interior/white-house-upper-east-caldera.glb": "8c21d59a83335beffe8878f136f49f2f67e579bfd50cb21e189547566588932a",
+      "assets/models/white-house-interior/white-house-upper-west-caldera.glb": "005091aa4b7dc834be9467ff6633c5063b60baddf4d917f5698bfc27ca0a0cb8"
+    },
+    "protocol_unchanged": true
   }
 }
