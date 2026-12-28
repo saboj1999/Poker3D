@@ -13,6 +13,7 @@ int main(){
     assert(visuals.size()==14 && bodies.size()==11 && L::shellModules.size()==28);
     assert(near(visuals[0].local.z,-37.65f) && near(visuals[1].local.x,1.f) && near(visuals[1].local.z,-40.85f));
     assert(near(rearAssemblyRoot.z-2.45f,backbarRoot.z));
+    for(unsigned i:{3u,6u}){const auto& b=bodies[i];assert(near(std::abs(b.center.x),4.635f)&&near(b.center.z,-38.055f));assert(near(b.half.x,.04f)&&near(b.half.z,.105f));assert(near(b.center.y-b.half.y,1.083f)&&near(b.center.y+b.half.y,1.1094f));}
     assert(near(visuals[3].local.z,-38.115f) && near(visuals[7].local.x,-3.3925f) && near(visuals[7].local.z,-40.51f));
     assert(near(visuals[11].local.z,-38.375f));
     assert(near(visuals[13].local.x,0.f) && near(visuals[13].local.z,0.f));

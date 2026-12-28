@@ -2,7 +2,7 @@
   "base_commit": "535e53b62ec34ba8a10146d1fd6626a0fbee829f",
   "scope": "B+ v004 geometry, #340 closed cabinet/cooler and 67 curated static display props. No full-stock batches, native doors or bottle gameplay. Main tap branding v004 (20 installed placements, 14 distinct beer labels) and 8 static workstation accessories. Existing satellite bars unchanged. ",
   "required_assets": {
-    "assets/models/main-bar-end-returns/wh-main-counter-end-returns-v004-caldera.glb": "9fd114513d7ea6d643000e5840cfc3ff184c830570753d6356b45d2c0a8950e4",
+    "assets/models/main-bar-end-returns/wh-main-counter-end-returns-v004-caldera.glb": "eeec6c7052d2831e14ec30edc902910054dccf9e7a20c084acf4c3dd6109f324",
     "assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb": "5e49294210871d95e2100b1dd3c9cd9c8b981798280cee58ae4b4b5d4bf2d5f1",
     "assets/textures/wh-main-jamb-deep-walnut-grain.010-e2fb38e38c.png": "1b2daea34d31d91c87e0a319812118bda9f776ca84f3654aea85235d3b5d9fc7",
     "assets/textures/wh-main-jamb-warm-polished-brass.012-5866564ce4.png": "b72cf0734ac602612b0b922c170ed9e558e0de78755a8bbd50b941bf1fd01611",
@@ -1182,7 +1182,7 @@
     "White-House-Main-Bar-v004-Original-Stock-Dependencies.zip": "777574af725515bf17ecea9b5faa584b5a61950879631c99e5c069444d8aa2b3",
     "White-House-Tap-Branding-v004-REVIEW.zip": "c831701630618e646f5f0eac7428759ebedea22e5b65a79896addbe870a70cdc"
   },
-  "marker": "POKER3D_BPLUS_MAIN_BAR_V004",
+  "marker": "POKER3D_BPLUS_MAIN_BAR_END_RETURN_V007",
   "replaced_runtime_paths": [
     "assets/models/white-house-interior/white-house-lower-shell-caldera.glb"
   ],
@@ -1514,6 +1514,20 @@
     "assets/models/bar-workstation/wh-bar-hawthorne-strainer-caldera.glb": "White-House-Centerpiece-Bar-v014-Review.zip"
   },
   "post_release_visual_finish": {
+    "version": "v007",
+    "base_commit": "83b62bd2e462f14748fe68f1c2607f82091798ef",
+    "prior_overlay_sha256": "3e6af6cdc283b40f2a90dba7d0cb37170a30e6816ce4bc222804fe9e6f9e3fdb",
+    "composed_archive": "White-House-Bplus-Main-Bar-End-Return-v007-Runtime-Overlay.zip",
+    "composed_archive_sha256": "38bdb5a2f3c766ed4b3e49d67c3a2f4fe014c4cfd53fc52a1e9051f0b7fcc06c",
+    "replaced_only": {
+      "assets/models/main-bar-end-returns/wh-main-counter-end-returns-v004-caldera.glb": {
+        "prior_sha256": "9fd114513d7ea6d643000e5840cfc3ff184c830570753d6356b45d2c0a8950e4",
+        "sha256": "eeec6c7052d2831e14ec30edc902910054dccf9e7a20c084acf4c3dd6109f324",
+        "bytes": 98832
+      }
+    }
+  },
+  "post_release_visual_finish_v006_history": {
     "version": "v006",
     "base_commit": "0e9f5e11c32a82d007f053595ffa28668ac6d09c",
     "prior_overlay_sha256": "b8118acf1ae52ac85545cb9d9697acbdd749a062220588e567293a39a8c43135",
