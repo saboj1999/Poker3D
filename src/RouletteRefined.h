@@ -26,6 +26,7 @@ struct State {
     std::optional<unsigned> spendable;
     RouletteOutcome::Last lastResult{};
     unsigned lastPocket=RouletteRound::noPocket,viewer{},publicTable{};
+    std::uint64_t controlRound{};unsigned controlTable{};
     bool operator==(const State&) const = default;
 };
 inline std::string currency(std::optional<long long> value) {
@@ -163,6 +164,18 @@ public:
         return false;
 #endif
     }
+    ControlHit pickControl(const HudViewport& vp,float x,float y,unsigned table,std::uint64_t round) const {
+#ifdef POKER3D_SCREEN_SPRITES
+        if(!vp.valid()||!count_||public_||!last_.menu||last_.inventory||
+           w_!=vp.width||h_!=vp.height)return {};
+        auto hit=controlHit(controlDisplay(w_,h_,last_.menu,last_.wheel,last_.inventory,last_.result,
+            last_.online,last_.betsOpen,last_.pending),x,y);
+        if(last_.controlTable!=table||last_.controlRound!=round)hit.action=Control::None;
+        return hit;
+#else
+        (void)vp;(void)x;(void)y;(void)table;(void)round;return {};
+#endif
+    }
     bool draw(const HudViewport& vp,const State& v) {
 #ifdef POKER3D_SCREEN_SPRITES
         if(!vp.valid() || atlas_==INVALID_ID || glyphs_==INVALID_ID || skin_==INVALID_ID) {clear();return false;}
@@ -170,7 +183,7 @@ public:
         if(!public_ && count_ && vp.width==w_ && vp.height==h_ && last_==v)return true;
         w_=vp.width;h_=vp.height;last_=v;public_=false;
         const auto before=count_;count_=0;
-        const auto controls=controlDisplay(w_,h_,v.menu,v.wheel,v.inventory,v.result,v.online);
+        const auto controls=controlDisplay(w_,h_,v.menu,v.wheel,v.inventory,v.result,v.online,v.betsOpen,v.pending);
         const auto& a=controls.a;
         const auto l=Layout::make(w_,h_);
         const float s=l.s;
@@ -194,7 +207,7 @@ public:
             panel({controls.x,controls.y,controls.w,controls.h},cs);
             const float cy=controls.y+controls.h*.5f;
             auto x=controls.x+a.padding*cs;
-            if(v.menu && !v.wheel) {
+            if(a.selected>0.f) {
                 auto value=currency(v.chip);
                 if(a.compact && v.chip>=1000 && v.chip%1000==0) value=std::to_string(v.chip/1000)+"K";
                 text("Chip "+value,x,cy,18*cs,2,(a.selected-10.f)*cs);
@@ -202,6 +215,8 @@ public:
             }
             for(unsigned i=0;i<a.count;++i) {
                 const auto& item=a.entries[i];
+                if(v.menu && item.primary!=Control::None)
+                    panel({x,cy-20*cs,(item.width-4)*cs,40*cs},cs);
                 keycap(item.key,x,cy,item.keyWidth,cs);
                 keycap(item.key2,x+(item.keyWidth+keyGap)*cs,cy,item.key2Width,cs);
                 text(item.label,x+item.labelStart()*cs,cy,labelFont*cs,0,item.labelWidth()*cs);

@@ -40,7 +40,7 @@ inline void update(NeutralHud& hud,const std::string& phase,const std::string& b
     }
     hud.set("roulette.last",lastText,HudAnchor::Center,0,-470);
     const bool betting=menu && !inventory && !wheel;
-    hud.set("roulette.selector",betting?"UP / DOWN: Value":"",HudAnchor::TopLeft,22,160);
+    hud.set("roulette.selector",betting&&betsOpen&&!pending?"UP / DOWN: Chip size":"",HudAnchor::TopLeft,22,160);
     const auto selected=std::find(RouletteRound::chipAmounts.begin(),RouletteRound::chipAmounts.end(),chip)-RouletteRound::chipAmounts.begin();
     const auto chipStatus=RouletteSelector::status(static_cast<unsigned>(selected),betsOpen,pending,spendable);
     hud.set("roulette.bet",betting?"Chip "+std::to_string(chip)+(chipStatus.empty()?"":" / "+std::string(chipStatus)):"",HudAnchor::BottomLeft,22,-170);
@@ -49,13 +49,12 @@ inline void update(NeutralHud& hud,const std::string& phase,const std::string& b
     if(menu && !inventory) {
         // The persistent inventory hotbar already owns I: Inventory in both
         // cameras. Do not repeat that prompt among the roulette-only actions.
-        if(wheel) controls={"B / ESC\nRelax",result && !online?"N\nNext":""};
-        else controls={"UP / DOWN\nValue","LMB\nAdd","BACKSPACE\nUndo","B / ESC\nRelax",
-            result && !online?"N\nNext":""};
+        if(wheel||!betsOpen||pending||result) controls={"B / ESC\nSeat view","E\nLeave",result && !online?"N\nNext round":""};
+        else controls={"UP / DOWN\nChip size","LMB\nAdd chip","BACKSPACE\nUndo","B / ESC\nSeat view","E\nLeave"};
     } else if(!menu) {
-        if(wheel) controls={"B\nWatch wheel"};
-        else if(result && !online) controls={"N\nNext","B\nPlay roulette","E\nStand"};
-        else controls={"B\nPlay roulette","E\nStand"};
+        if(wheel) controls={"B\nWatch wheel","E\nLeave"};
+        else if(result && !online) controls={"B\nFocus","E\nLeave"};
+        else controls={"B\nFocus","E\nLeave"};
     }
     float x=22;
     for(unsigned i=0;i<controls.size();++i) {

@@ -37,6 +37,11 @@ inline constexpr unsigned cycleAffordable(unsigned selected,int direction,std::o
     for(int i=0;i<n;++i){pick=(pick+n+(direction>0?1:-1))%n;if(affordable(static_cast<unsigned>(pick),balance))return static_cast<unsigned>(pick);}
     return selected;
 }
+inline constexpr unsigned maximumAffordable(unsigned selected,std::optional<unsigned> balance) {
+    for(unsigned i=static_cast<unsigned>(RouletteRound::chipAmounts.size());i>0;--i)
+        if(affordable(i-1,balance))return i-1;
+    return selected;
+}
 inline constexpr std::string_view status(unsigned pick,bool open,bool pending,std::optional<unsigned> balance) {
     if(!open)return "Closed";
     if(pending)return "Pending";
