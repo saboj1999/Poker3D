@@ -2798,6 +2798,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
         std::optional<BR::OwnState> bubbleState;
         BR::ClientControls bubbleControls;
         std::array<std::string,Poker3D::Net::capacity> bubbleSent{};
+        BR::Serial bubbleToastRound=0;
+        BR::Tick bubbleToastUntil=0;
         std::mt19937 bubbleDice(std::random_device{}());
         const auto bubbleHeld=[&](unsigned peer){const auto s=bubbleHost?bubbleHost->own(peer):std::nullopt;return s&&s->stand!=BR::noStand;};
         const auto bubbleReserved=[&](unsigned peer){return bubbleHost&&bubbleHost->reservedGross(peer)!=0;};
@@ -3234,7 +3236,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             clearWheelFoley();
 #ifdef POKER3D_STEAM_PLAYTEST
             localCardPending.reset(); pendingCardBet.reset(); cardWasSeated=false; cardOnlineEngaged=false; cardBWas=false; cardKeysWas={}; baccaratStakeWas={}; baccaratStakeIndex=0;
-            bubbleHost.reset();bubbleState.reset();bubbleControls.reset();bubbleSent={};
+            bubbleHost.reset();bubbleState.reset();bubbleControls.reset();bubbleSent={};bubbleToastRound=0;bubbleToastUntil=0;
             slotRoom.reset(); chessRoom.reset(); cardTableRoom.reset(); steamRoom.reset(); lobby.leave();
             remoteFootsteps.reset();
             for(auto& view:onlineViews) if(view) view->clear();
@@ -3260,7 +3262,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
 #ifdef POKER3D_STEAM_PLAYTEST
         const auto setRoomPolicy = [&](Poker3D::Net::SteamRoom& room) {
-            bubbleHost.reset();bubbleState.reset();bubbleControls.reset();bubbleSent={};
+            bubbleHost.reset();bubbleState.reset();bubbleControls.reset();bubbleSent={};bubbleToastRound=0;bubbleToastUntil=0;
             if(bubbleOnline&&bubblePreview&&room.isHost())bubbleHost=std::make_unique<BR::Host>(hostTable);
             if((cardTableAppAccepted || cardOnlineSmoke) && casinoTravel) {
                 const auto insideRoom=[&,authority=&room](unsigned slot) {
@@ -4025,6 +4027,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
 #ifdef POKER3D_STEAM_PLAYTEST
                 (cardTableRoom && (cardWasSeated || localCardPending || cardSeatFor(localSlot))) ||
+                (bubbleOnline&&bubbleControls.capture(bubbleState)) ||
 #endif
                 (crapsSolo && crapsSolo->active()) || (bubbleSolo && bubbleSolo->active()) ||
                 slotOwnSeat().has_value() || slotClaimPending.has_value() || slotLeavePending.has_value() ||
@@ -5289,8 +5292,16 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     Poker3D::CrapsSoloHud::draw(roomHud,engaged,false,false,bubbleControls.text(*bubbleState));
                     roomHud.set("craps.prompt",!engaged&&allowedClaim&&near&&bubbleState->occupants[*near]==BR::noStand?
                         "E: Join Bubble Craps":"",Caldera::Engine::HudAnchor::Center,0.f,130.f);
-                    roomHud.set("craps.away",!engaged&&liveStake?"Bubble Craps wager in play":"",
-                        Caldera::Engine::HudAnchor::TopLeft,24.f,104.f);
+                    const auto nowMs=bubbleClock();
+                    if(bubbleState->ownLast&&bubbleState->lastResultRound>bubbleToastRound){
+                        bubbleToastRound=bubbleState->lastResultRound;bubbleToastUntil=nowMs+10000;
+                    }
+                    std::string away;
+                    if(!engaged&&bubbleState->ownLast&&nowMs<bubbleToastUntil){
+                        const auto net=bubbleState->ownLast->net;
+                        away="Bubble Craps: "+std::string(net>0?"+":"")+std::to_string(net)+" chips";
+                    }else if(!engaged&&liveStake)away="Bubble Craps wager in play";
+                    roomHud.set("craps.away",away,Caldera::Engine::HudAnchor::TopLeft,24.f,104.f);
                 }
             }
 #endif

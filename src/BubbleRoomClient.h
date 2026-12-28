@@ -38,7 +38,7 @@ class ClientControls {
     }
 public:
     bool capture(const std::optional<OwnState>& s) const {
-        return fence_||(s&&s->stand!=noStand);
+        return fence_||bool(pending_)||(s&&s->stand!=noStand);
     }
     static std::uint64_t stake(const OwnState& s){
         return std::accumulate(s.ownBets.begin(),s.ownBets.end(),std::uint64_t{})+
