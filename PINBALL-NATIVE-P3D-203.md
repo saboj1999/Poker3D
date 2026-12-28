@@ -9,3 +9,18 @@ The native game creates one Caldera spherical body per accepted plunger release,
 The installed SDK does not expose a public collision manifold event stream. The adapter uses actual sampled native sphere motion and bounded authored solid/rollover/spinner crossing volumes for Begin/End, with proximity/approach tests for solid responses. It does not claim GPU manifold callbacks or continuous physics collision detection. A physical exit across the lower edge sends a Drain; a rare out-of-bounds/readback failure is explicitly logged and returns the same ball to Ready without counting a drain or scoring. In the strict hidden acceptance mode that recovery is a test failure. No timers teleport a stuck ball or invent scoring.
 
 `Poker3D.exe --pinball-native-smoke-test` runs the strict hidden native path with exact assets. It exercises the real port rather than the test-only historical solver. The fixture drives Session actions directly; the human E/Shift/Space modal is not keyboard-driven by this test.
+
+## Forgiving lower playfield preview
+
+The visible cabinet remains unchanged. The lower ball-return guides have
+slightly wider, softer collision faces, with tips shifted inward and toward
+the player-facing paddle corridor. The main paddle collider is wider and
+reaches farther; the tapered nose uses 98 mm reach when down and smoothly
+returns to the visible 105 mm tip when raised. The ready position, scoring,
+plunger, upper enclosure and real lower drain stay unchanged.
+
+PinballCollisionLayout.cpp locks the 27 mm sphere clearance (a continuous
+16 mm band for its center through the resting pair), both raised paddle
+reach witnesses, the relaxed paddle miss, and the shooter/pivot clearances.
+These geometry checks are console-only. Live ball response after these
+changes still needs a human playtest.

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "PinballNativeEvents.h"
+#include "PinballCollisionLayout.h"
 #include "PinballPresentation.h"
 #include <glm/geometric.hpp>
 #include <array>
@@ -15,18 +16,15 @@ namespace Poker3D::PinballCaldera {
 namespace C=PinballMidnight;
 namespace E=PinballNativeEvents;
 namespace P=PinballPresentation;
+namespace L=PinballCollisionLayout;
 using Engine=Caldera::Engine::Engine;
 using Object=Caldera::Engine::CalderaObject;
 
 // One native solver. These coordinates only project its sampled sphere pose
 // onto the authored playfield and turn solid/sensor crossings into score events.
-inline constexpr float slope=.13f/1.20f;
+inline constexpr float slope=L::slope;
 inline constexpr float ballMass=.079f;
 inline constexpr float drainS=-.04f;
-// The tapered outboard contact fit leaves an actual drain gap:
-// nominal full-width lips would leave 17 mm between two resting tips,
-// while the ball is 27 mm wide. Preserve pivots, absolute angles and art.
-inline constexpr double paddleShaft=.080,paddleTipRadius=.0045;
 inline const glm::vec3 up=P::normal;
 inline const glm::vec3 across{1,0,0};
 inline const glm::vec3 rear=glm::normalize(glm::vec3(0,slope,-1));
@@ -38,10 +36,6 @@ inline Sample sample(glm::vec3 position) {
     return {{delta.x,glm::dot(delta,rear)/planeScale},glm::dot(delta,up)};
 }
 inline C::Vec scaled(C::Vec p) {return {p.x,p.s*planeScale};}
-inline C::Vec flipperEnd(unsigned i,double angle) {
-    // Positive angle rotates +X toward the physical unit vector pointing rearward.
-    return C::pivots[i]+C::Vec{std::cos(angle),std::sin(angle)/planeScale}*C::flipperLength;
-}
 inline C::Vec nearest(C::Vec p,C::Segment line) {
     const auto delta=line.b-line.a;
     const double d=C::dot(delta,delta);
@@ -134,12 +128,11 @@ class Port final : public E::PhysicsPort {
     }
     void setPaddle(unsigned i,double angle) {
         auto& b=paddles_[i];
-        const auto tip=flipperEnd(i,angle);
-        const auto shoulder=C::pivots[i]+(tip-C::pivots[i])*(paddleShaft/C::flipperLength);
-        boxPose(b.middle,{C::pivots[i],shoulder},float(C::radius),float(C::flipperRadius),float(C::flipperRadius));
-        boxPose(b.nose,{shoulder,tip},float(C::radius),float(paddleTipRadius),float(paddleTipRadius));
-        b.base.object->setPosition(world(C::pivots[i],float(C::radius)));
-        b.tip.object->setPosition(world(tip,float(C::radius)));
+        const auto shape=L::paddle(i,angle);
+        boxPose(b.middle,shape.shaft,float(C::radius),float(C::flipperRadius),float(L::paddleShaftRadius));
+        boxPose(b.nose,shape.nose,float(C::radius),float(L::paddleTipRadius),float(L::paddleTipRadius));
+        b.base.object->setPosition(world(shape.shaft.a,float(C::radius)));
+        b.tip.object->setPosition(world(shape.nose.b,float(C::radius)));
     }
     void clearBall() {
         ball_.clear();last_.reset();lastWorld_.reset();velocity_={};previousVelocity_={};savedVelocity_={};edge_={};frozen_=false;dtSinceMotion_=0;
@@ -224,8 +217,10 @@ public:
                 auto& rail=fixed(world((line.a+line.b)*.5,.037f),.49f);
                 boxPose(rail,line,.037f,.085f,halfDepth,.028f);
             }else{
-                auto& rail=fixed(world((line.a+line.b)*.5,.020f),.49f);
-                boxPose(rail,line,.020f,.031f,face,.013f);
+                const bool lower=i>=6;
+                if(lower)line=L::lowerGuides[i-6];
+                auto& rail=fixed(world((line.a+line.b)*.5,.020f),lower?L::guideRestitution:.49f);
+                boxPose(rail,line,.020f,.031f,lower?L::guideHalf:face,lower?L::guideEnd:.013f);
             }
         }
         for(const auto p:C::bumpers){auto& b=fixed(world(p,float(C::radius)),.61f);sphere(b,float(C::bumperRadius));}
@@ -239,7 +234,7 @@ public:
                 part->make(e_,proxy_,world(C::pivots[i],float(C::radius)),true);
                 part->object->setRestitution(.55f);part->object->setFriction(.04f);
             }
-            sphere(b.base,float(C::flipperRadius));sphere(b.tip,float(paddleTipRadius));
+            sphere(b.base,float(L::paddleShaftRadius));sphere(b.tip,float(L::paddleTipRadius));
             setPaddle(i,angles_[i]);
         }
     }
@@ -309,13 +304,12 @@ public:
             observe(sink,commands,before,now,E::Part::TopLane,i,{C::lanes[i],C::lanes[i]},C::laneRadius,false,0.f);
         observe(sink,commands,before,now,E::Part::Spinner,0,{C::spinner,C::spinner},C::spinnerRadius,false,0.f);
         for(unsigned i=0;i<2;++i){
-            const auto start=C::pivots[i],tip=flipperEnd(i,sampleAngles[i]);
-            const auto shoulder=start+(tip-start)*(paddleShaft/C::flipperLength);
-            const C::Segment shaft{start,shoulder},nose{shoulder,tip};
+            const auto shape=L::paddle(i,sampleAngles[i]);
             const C::Segment motion{scaled(before.xy),scaled(now.xy)};
-            const bool atShaft=distance(motion,scaled(shaft))-C::flipperRadius<distance(motion,scaled(nose))-paddleTipRadius;
-            observe(sink,commands,before,now,E::Part::Flipper,i,atShaft?shaft:nose,
-                    atShaft?C::flipperRadius:paddleTipRadius,true,sampleMoving[i]?1.42f:0.f);
+            const bool atShaft=distance(motion,scaled(shape.shaft))-L::paddleShaftRadius
+                <distance(motion,scaled(shape.nose))-L::paddleTipRadius;
+            observe(sink,commands,before,now,E::Part::Flipper,i,atShaft?shape.shaft:shape.nose,
+                    atShaft?L::paddleShaftRadius:L::paddleTipRadius,true,sampleMoving[i]?1.42f:0.f);
         }
         last_=now;
     }
