@@ -94,6 +94,7 @@
 #include "HoldemPlay.h"
 #include "WalletHud.h"
 #include "TableRulesHud.h"
+#include "RecoveryQuizUi.h"
 #include "BlackjackTableUi.h"
 #include "CardTableLook.h"
 #include "PlayView.h"
@@ -1414,6 +1415,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
         Poker3D::NeutralHud roomHud(*engine);
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
         Poker3D::NeutralHud tableRulesHud(*engine);
+        Poker3D::NeutralHud recoveryQuizHud(*engine);
+        Poker3D::RecoveryQuiz::Controller recoveryUi;
         Poker3D::TableRules::Controller tableRules;
 #endif
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
@@ -1631,6 +1634,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 throw std::runtime_error("Chip looks smoke failed House default / Reserve hold policy");
         }
         Poker3D::LocalWallet wallet;
+        namespace RQ=Poker3D::RecoveryQuiz;
+        namespace RQW=Poker3D::RecoveryQuiz::Wire;
+        RQ::Authority recoveryAuthority;
+        const auto recoveryClock=[] {return static_cast<RQ::Tick>(std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now().time_since_epoch()).count());};
         struct SoloBlackjackStation {
             Poker3D::BlackjackTableUi ui;
             Poker3D::BlackjackCardVisuals cards;
@@ -3055,6 +3062,25 @@ int runRoom(int argc, char** argv,unsigned resets) {
         const auto rouletteFree=[&](unsigned peer,Round::ClockMs time,unsigned skip=Roulette::tableCount) {
             return RW::availableForOtherGame(rouletteNet,peer,time,skip);
         };
+        std::array<RQ::Identity,Poker3D::Net::capacity> recoveryIdentity{};
+        const auto recoveryHost=[&](unsigned peer,RQW::Intent intent)->std::optional<RQW::OwnView> {
+            if(!steamRoom||!steamRoom->isHost()||peer>=Poker3D::Net::capacity||!steamRoom->peerReady(peer))return {};
+            const auto id=steamRoom->authenticatedPeer(peer);if(!id)return {};
+            if(recoveryIdentity[peer]&&recoveryIdentity[peer]!=id)recoveryAuthority.disconnect(recoveryIdentity[peer]);
+            recoveryIdentity[peer]=id;syncOnlineSeats();
+            const auto& pose=steamRoom->poses()[peer];
+            const auto eye=peer==0?glm::vec3(walk.eye.x,1.4f,walk.eye.z):glm::vec3(pose.x,1.4f,pose.z);
+            const bool floor=peer==0?std::abs(walk.eye.y-1.464f)<.35f:pose.active&&std::abs(pose.y)<.35f;
+            const bool insideRoom=!casinoTravel||(peer==0?doorTravel.scene()==Entrance::Scene::Interior:pose.scene==Poker3D::Net::PoseScene::Interior);
+            const bool rouletteSeated=std::any_of(rouletteNet.begin(),rouletteNet.end(),[&](const auto& station){return station.gate.seated(peer);});
+            const bool clear=floor&&insideRoom&&!onlineItems.down(peer)&&hostTable.recoveryStanding(peer)&&!slotHeld(peer)&&!bubbleHeld(peer)&&!bubbleReserved(peer)&&rouletteFree(peer,netClock())&&!rouletteSeated&&
+                !(cardTableRoom&&(cardTableRoom->walletBusy(peer)||cardTableRoom->seat(peer)))&&!(chessRoom&&chessRoom->seat(peer))&&Stations::reachable(casinoInterior,Stations::Cashier,eye,.30f);
+            auto funds=hostTable.cashierState(peer);if(!funds)return {};
+            // All committed or pending states are rejected rather than estimating escrow.
+            RQ::Balance b{funds->money,funds->chips,clear?0:1,clear};
+            const auto v=RQW::apply(recoveryAuthority,id,intent,b,recoveryClock(),[&](int credit){return clear&&hostTable.creditRecovery(peer,credit);});
+            return RQW::decodeView(RQW::encode(peer,v));
+        };
         const auto bubblePermit=[&](unsigned peer,unsigned stand){
             if(!steamRoom||peer>=Poker3D::Net::capacity||!steamRoom->peerReady(peer)||onlineItems.down(peer)||
                slotHeld(peer)||(chessRoom&&chessRoom->seat(peer))||(cardTableRoom&&cardTableRoom->seat(peer))||
@@ -3160,6 +3186,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
         const auto publishTable = [&] {
             if(!steamRoom || !steamRoom->isHost()) return;
             syncOnlineSeats();
+            for(unsigned peer=0;peer<recoveryIdentity.size();++peer)if(recoveryIdentity[peer]&&recoveryAuthority.active(recoveryIdentity[peer])){
+                if(!steamRoom->peerReady(peer)){recoveryAuthority.disconnect(recoveryIdentity[peer]);continue;}
+                // Losing the desk or opening any game invalidates the outstanding attempt, even without a new quiz packet.
+                (void)recoveryHost(peer,RQW::Intent{RQW::Action::Open});
+            }
             onlineWallet=hostTable.cashierState(0);
             for(unsigned table=0;table<tableCount;++table) {
                 auto& local=onlineSnapshots[table];
@@ -3339,6 +3370,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
             onlineView=nullptr; onlineSnapshots={}; onlineNextHand={}; sentNextHand={}; renderedRevision={}; sentRevisions={}; sentCountdown={};
             focusedTable=occupiedTable=0; rewardedHand={}; roomReward=0; onlineWallet.reset(); sentWallet={};
             hostTable.reset();
+            recoveryAuthority=RQ::Authority{};recoveryIdentity={};
+#if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
+            recoveryUi.reset();RQ::draw(recoveryQuizHud,recoveryUi,Poker3D::HudViewport(native),false);
+#endif
             onlineItems.begin(false);
             catReplica={}; onlineCatStarted=false; catBroadcast=0.f;
             lastCatHand=0; catPetEvent=0; catPetter=Poker3D::Net::capacity;
@@ -3506,6 +3541,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             // final seat map after all incoming packets have been processed.
             room.setSeatsChanged(syncOnlineSeats);
             room.setPeerDeparture([&](unsigned peer) {
+                if(peer<recoveryIdentity.size()&&recoveryIdentity[peer]){recoveryAuthority.disconnect(recoveryIdentity[peer]);recoveryIdentity[peer]=0;}
                 if(bubbleHost)(void)bubbleHost->departResetSession(peer,bubbleHost->generation(peer));
                 bubbleSent.at(peer).clear();
 #ifdef POKER3D_SCREEN_HUD
@@ -3533,6 +3569,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 });
             room.setTableHandlers(
                 [&](unsigned peer,std::string_view packet) {
+                    if(const auto recovery=RQW::decodeIntent(packet)){
+                        if(auto reply=recoveryHost(peer,*recovery))steamRoom->sendTableState(peer,RQW::encode(peer,reply->view()));
+                        return;
+                    }
 #ifdef POKER3D_SCREEN_HUD
                     auto pinballPacket=packet;
                     if(Poker3D::Net::type(pinballPacket,PBW::intentType)) {
@@ -3590,6 +3630,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     hostTable.submit(static_cast<int>(peer),action,table);
                 },
                 [&](std::string_view packet) {
+                    if(auto view=RQW::decodeView(packet)){
+#if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
+                        if(steamRoom&&view->recipient==steamRoom->slot())recoveryUi.receive(std::move(*view));
+#endif
+                        return;
+                    }
 #ifdef POKER3D_SCREEN_HUD
                     auto pinballPacket=packet;
                     if(Poker3D::Net::type(pinballPacket,PBW::stateType)) {
@@ -4089,7 +4135,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
             namespace TR=Poker3D::TableRules;
             const auto rulesSeat=[&]() -> std::optional<TR::Seat> {
-                if(!inRoom || frameLimit || menus.active() || death.active() || inventory.active() ||
+                if(recoveryUi.capture() || !inRoom || frameLimit || menus.active() || death.active() || inventory.active() ||
                    cashier.active() || prizeBooth.active() || jukebox.active() || doorTravel.busy() || pinballSavedCamera.has_value() ||
                    (bubbleSolo && bubbleSolo->active()) || !tableRulesHud.rulesPointerReady())return {};
                 if(crapsSolo && crapsSolo->active() && crapsSolo->stand())return TR::Seat{TR::Game::Craps,0,*crapsSolo->stand()};
@@ -4135,7 +4181,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 rulesPointerNormal,neutralRulesInput(),rulesHit(rulesLayout.open),rulesHit(rulesLayout.prev),
                 rulesHit(rulesLayout.next),rulesHit(rulesLayout.close),
                 inRoom&&!menus.active()&&!death.active()&&!inventory.active()&&!cashier.active()&&!prizeBooth.active()&&!jukebox.active()&&!doorTravel.busy()});
-            rulesCapture=rulesResult.consume;rulesOpen=tableRules.open();
+            rulesCapture=rulesResult.consume||recoveryUi.capture();rulesOpen=tableRules.open()||recoveryUi.open();
             if(rulesResult.captureCursor)setGameplayCursor(*rulesResult.captureCursor);
             if(rulesCapture){zoomInput.cancel();walk.velocity={};}
             if(!sampledRulesSeat)TR::draw(tableRulesHud,tableRules,rulesVp,false);
@@ -8327,7 +8373,47 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 cashier.acceptReceipt(onlineWallet->receipt.sequence,onlineWallet->receipt.result);
             }
 #endif
-            const bool cashierEligibleBase=!blackjackWalletReserved && !crapsBusy && !crapsCapture && !tableLab && !rouletteWalletBusy && (cashierSmoke || (inside && !doorOwnsE && (soloInventory || onlineCashier) && !seated && !menuBlocks &&
+#if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
+            // Recovery opens only at the ground cashier, standing, after all
+            // games have settled. F11 is distinct from the existing E exchange.
+            const auto recoveryEye=glm::vec3(walk.eye.x,1.4f,walk.eye.z);
+            const bool recoveryAtDesk=recoveryQuizHud.rulesPointerReady()&&inside&&!tableLab&&!frameLimit&&!death.active()&&!doorOwnsE&&!menuBlocks&&
+                !inventory.active()&&!cashier.active()&&!prizeBooth.active()&&!jukebox.active()&&!tableRules.open()&&!seated&&!pendingSeat&&!slotOwnSeat()&&!slotClaimPending&&!slotLeavePending&&
+                !crapsBusy&&!crapsCapture&&!pinballOwnsModal&&!chessOwn&&!chessPending&&!rouletteWalletBusy&&!ownPokerEscrow&&!otherCardEscrow&&
+                rouletteSeat<0&&!blackjackSolo[blackjackTable].ui.seated&&!soloBaccaratActive()&&
+                std::abs(walk.eye.y-1.464f)<.35f&&Stations::reachable(casinoInterior,Stations::Cashier,recoveryEye,.30f)&&(soloInventory||onlineCashier);
+            const bool recoveryFocused=glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE;
+            auto raw=[&](int key){return glfwGetKey(native,key)==GLFW_PRESS;};
+            const bool leftDown=glfwGetMouseButton(native,GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS;
+            const bool rightDown=glfwGetMouseButton(native,GLFW_MOUSE_BUTTON_RIGHT)==GLFW_PRESS;
+            bool recoveryNeutral=!leftDown&&!rightDown&&glfwGetMouseButton(native,GLFW_MOUSE_BUTTON_MIDDLE)!=GLFW_PRESS;
+            bool recoveryOpenNeutral=recoveryNeutral;
+            for(int k=GLFW_KEY_SPACE;k<=GLFW_KEY_LAST;++k)if(raw(k)){if(k!=GLFW_KEY_F11)recoveryOpenNeutral=false;if(recoveryUi.capture())recoveryNeutral=false;}
+            const Poker3D::HudViewport rv(native);double rx=0,ry=0;glfwGetCursorPos(native,&rx,&ry);auto rp=rv.toFramebuffer(rx,ry);
+            auto rl=RQ::layout(rv.width,rv.height,recoveryQuizHud.usesDecoTypography(),recoveryUi.view(),recoveryUi.waiting());int rh=-1;
+            for(unsigned k=0;k<rl.boxes.size();++k)if(rv.hasPointer()&&!rl.labels[k].empty()&&rl.boxes[k].contains(rp.x,rp.y))rh=int(k);
+            const auto recoveryResult=recoveryUi.update({recoveryAtDesk,recoveryFocused,raw(GLFW_KEY_F11)&&(recoveryUi.open()||recoveryOpenNeutral),raw(GLFW_KEY_ESCAPE),raw(GLFW_KEY_G),glfwGetInputMode(native,GLFW_CURSOR)==GLFW_CURSOR_NORMAL,recoveryNeutral,leftDown,
+                {raw(GLFW_KEY_1),raw(GLFW_KEY_2),raw(GLFW_KEY_3),raw(GLFW_KEY_4)},rh});
+            if(recoveryResult.capture)setGameplayCursor(*recoveryResult.capture);
+            if(recoveryResult.intent){
+#ifdef POKER3D_STEAM_PLAYTEST
+                if(onlineCashier&&steamRoom){
+                    if(steamRoom->isHost()){if(auto v=recoveryHost(0,*recoveryResult.intent))recoveryUi.receive(std::move(*v));publishTable();}
+                    else if(!steamRoom->sendTableIntent(RQW::encode(*recoveryResult.intent))){setGameplayCursor(recoveryUi.savedCaptured());recoveryUi.reset();}
+                }else
+#endif
+                if(soloInventory){
+                    const RQ::Balance b{wallet.cash(0),holdem->localStack(),recoveryAtDesk?0:1,recoveryAtDesk};
+                    auto v=RQW::apply(recoveryAuthority,1,*recoveryResult.intent,b,recoveryClock(),[&](int credit){return recoveryAtDesk&&wallet.creditRecovery(0,credit);});
+                    if(auto reply=RQW::decodeView(RQW::encode(0,v)))recoveryUi.receive(std::move(*reply));
+                }
+            }
+            rulesCapture|=recoveryResult.consume;rulesOpen|=recoveryUi.open();boothWasOpen|=recoveryResult.consume;
+            if(recoveryResult.consume){walk.velocity={};zoomInput.cancel();}
+            if(recoveryAtDesk&&!recoveryUi.capture()&&std::int64_t(cashierMoney)+cashierChips<RQ::threshold)roomHud.set("recovery.hint","F11: Second Chance quiz",Caldera::Engine::HudAnchor::BottomLeft,24.f,-145.f);else roomHud.remove("recovery.hint");
+            RQ::draw(recoveryQuizHud,recoveryUi,rv,recoveryAtDesk||recoveryUi.capture());
+#endif
+            const bool cashierEligibleBase=!rulesCapture && !blackjackWalletReserved && !crapsBusy && !crapsCapture && !tableLab && !rouletteWalletBusy && (cashierSmoke || (inside && !doorOwnsE && (soloInventory || onlineCashier) && !seated && !menuBlocks &&
                                        !prizeBooth.active() && !jukebox.active() && !inventory.active()));
             const auto cashierEye=glm::vec3(walk.eye.x,1.4f,walk.eye.z);
             const bool stationFloor=std::abs(walk.eye.y-1.464f)<.40f;
@@ -8392,7 +8478,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(cashierAimed && !cashierHeld)
                 roomHud.set("room.cashier","E: Cashier",Caldera::Engine::HudAnchor::BottomLeft,24.f,-105.f);
             else roomHud.remove("room.cashier");
-            const bool prizeEligible=!crapsCapture && !tableLab && inside && !doorOwnsE && (soloInventory || onlineInventory) && !seated && !menuBlocks && !cashierHeld && !jukebox.active() && !inventory.active() &&
+            const bool prizeEligible=!rulesCapture && !crapsCapture && !tableLab && inside && !doorOwnsE && (soloInventory || onlineInventory) && !seated && !menuBlocks && !cashierHeld && !jukebox.active() && !inventory.active() &&
                 (!prizeBooth.active()||(stationFloor&&Stations::reachable(casinoInterior,Stations::Prize,cashierEye)));
             const bool prizeAimed=prizeEligible && stationFloor && !cashierAimed &&
                 Stations::aim(casinoInterior,Stations::Prize,viewOrigin,camera.forward,cashierEye).has_value();
@@ -8409,7 +8495,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(prizeAimed && !prizeHeld)
                 roomHud.set("room.prize","E: Prize booth",Caldera::Engine::HudAnchor::BottomLeft,24.f,-105.f);
             else roomHud.remove("room.prize");
-            const bool jukeboxEligible=!crapsCapture && !tableLab && inside && !doorOwnsE && (soloInventory || onlineInventory) && !seated && jump.canSit() && !menuBlocks &&
+            const bool jukeboxEligible=!rulesCapture && !crapsCapture && !tableLab && inside && !doorOwnsE && (soloInventory || onlineInventory) && !seated && jump.canSit() && !menuBlocks &&
                 !cashierHeld && !prizeHeld && !inventory.active() &&
                 JukeStations::reachable(jukeboxStations,walk.eye);
             const auto jukeboxTarget=jukeboxEligible && !cashierAimed && !prizeAimed ?
