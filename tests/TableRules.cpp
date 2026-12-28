@@ -67,8 +67,8 @@ int main(int argc,char**argv){
       LocalWallet wallet;WalletHud money(h1,wallet);money.refreshBalances(5000,1000,17,true);
       h1.setTracker("tracker.one","Prior result\nConfirmed",HudAnchor::TopRight,-18,350);
       if(game==Game::Craps){CrapsSolo::Rules rr;CrapsSoloHud::draw(h1,true,false,true,CrapsSoloHud::active(rr,5,"Choose a bet"));}
-      h1.set("table.status","Table | Your turn",HudAnchor::TopLeft,22,22);
-      h1.set("table.leave","Leave after hand",HudAnchor::Center,0,-470);
+      if(game!=Game::Craps){h1.set("table.status","Table | Your turn",HudAnchor::TopLeft,22,22);
+      h1.set("table.leave","Leave after hand",HudAnchor::Center,0,-470);}
       Controller ctrl;Input x{};x.seat=Seat{game,0,0};x.focus=true;x.neutral=true;ctrl.update(x);
       auto render=[&](std::string name, bool modal){
         h1.draw(w,h,!modal);draw(h2,ctrl,vp,true);
