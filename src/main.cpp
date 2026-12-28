@@ -8081,7 +8081,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                             // the previous visual must never become a bet beneath it.
                             const auto currentStrip=Poker3D::RouletteHud::controlDisplay(hudWidth,hudHeight,
                                 rouletteMenu,wheelView,inventory.active(),view.phase==Round::Phase::Result,
-                                onlineRoulette,openNow,pendingNow);
+                                onlineRoulette,openNow,pendingNow,Selector::affordable(0,balanceNow));
                             const bool overStrip=!rouletteSmoke && refinedChooser &&
                                 (hudAction.consumed || Poker3D::RouletteHud::controlHit(currentStrip,pointerPx.x,pointerPx.y).consumed);
                             if(openNow && !pendingNow) {

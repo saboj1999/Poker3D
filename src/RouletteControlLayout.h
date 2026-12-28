@@ -28,7 +28,7 @@ struct Actions {
     float width{},padding{},selected{};
     bool compact{};
 };
-constexpr Actions actions(bool menu,bool wheel,bool inventory,bool result,bool online,bool compact=false,bool betsOpen=true,bool pending=false) {
+constexpr Actions actions(bool menu,bool wheel,bool inventory,bool result,bool online,bool compact=false,bool betsOpen=true,bool pending=false,bool canChoose=true) {
     if(inventory)return {};
     Actions a{};a.compact=compact;a.padding=compact?10.f:controlPadding;
     // Compact already displays the selected physical chip in the adjacent selector.
@@ -41,12 +41,14 @@ constexpr Actions actions(bool menu,bool wheel,bool inventory,bool result,bool o
     };
     if(menu) {
         if(!wheel && betsOpen && !result && !pending) {
-            a.width+=a.selected;
-            add(Control::SizeUp,Control::SizeDown,"UP",compact?"DN":"DOWN",compact?"Size":"Chip size");
-            add(Control::None,Control::None,"LMB","","Add");
+            if(canChoose) {
+                a.width+=a.selected;
+                add(Control::SizeUp,Control::SizeDown,"UP",compact?"DN":"DOWN",compact?"Size":"Chip size");
+                add(Control::None,Control::None,"LMB","","Add");
+            } else a.selected=0.f;
             add(Control::Undo,Control::None,compact?"BKSP":"BACKSPACE","","Undo");
             // Not a max wager: the highest affordable existing denomination.
-            add(Control::MaxChip,Control::None,"","","Max chip");
+            if(canChoose)add(Control::MaxChip,Control::None,"","","Max chip");
         } else a.selected=0.f;
         add(Control::Relax,Control::None,"B","ESC",compact?"Back":"Seat view");
         add(Control::Leave,Control::None,"E","","Leave");
@@ -62,12 +64,12 @@ struct ControlDisplay {
     Actions a;
     float scale{},x{},y{},w{},h{};
 };
-inline ControlDisplay controlDisplay(int w,int h,bool menu,bool wheel,bool inventory,bool result,bool online,bool betsOpen=true,bool pending=false) {
+inline ControlDisplay controlDisplay(int w,int h,bool menu,bool wheel,bool inventory,bool result,bool online,bool betsOpen=true,bool pending=false,bool canChoose=true) {
     const auto sceneScale=std::max(0.f,std::min(h/900.f,w/1100.f));
     // At supported 640x480+ choose the abbreviated row and scale it
     // independently from the felt selector. Keep y anchored to the
     // original scene-scale safe area instead of growing up over the felt.
-    auto a=actions(menu,wheel,inventory,result,online,sceneScale<.95f,betsOpen,pending);
+    auto a=actions(menu,wheel,inventory,result,online,sceneScale<.95f,betsOpen,pending,canChoose);
     if(!a.count || w<=0 || h<=0)return {a};
     const float panelUnits=a.compact?52.f:60.f;
     const float y=h-152.f*sceneScale;

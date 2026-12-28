@@ -169,7 +169,7 @@ public:
         if(!vp.valid()||!count_||public_||!last_.menu||last_.inventory||
            w_!=vp.width||h_!=vp.height)return {};
         auto hit=controlHit(controlDisplay(w_,h_,last_.menu,last_.wheel,last_.inventory,last_.result,
-            last_.online,last_.betsOpen,last_.pending),x,y);
+            last_.online,last_.betsOpen,last_.pending,RouletteSelector::affordable(0,last_.spendable)),x,y);
         if(last_.controlTable!=table||last_.controlRound!=round)hit.action=Control::None;
         return hit;
 #else
@@ -183,7 +183,7 @@ public:
         if(!public_ && count_ && vp.width==w_ && vp.height==h_ && last_==v)return true;
         w_=vp.width;h_=vp.height;last_=v;public_=false;
         const auto before=count_;count_=0;
-        const auto controls=controlDisplay(w_,h_,v.menu,v.wheel,v.inventory,v.result,v.online,v.betsOpen,v.pending);
+        const auto controls=controlDisplay(w_,h_,v.menu,v.wheel,v.inventory,v.result,v.online,v.betsOpen,v.pending,RouletteSelector::affordable(0,v.spendable));
         const auto& a=controls.a;
         const auto l=Layout::make(w_,h_);
         const float s=l.s;
@@ -231,11 +231,12 @@ public:
                 const auto status=RouletteSelector::status(i,v.betsOpen,v.pending,v.spendable);
                 const bool selected=RouletteRound::chipAmounts[i]==v.chip;
                 panel({c.x,c.y,c.w,c.h},s,selected?1u:0u);
-                if(chips_[i]!=INVALID_ID)
-                    emit(chips_[i],{c.x+32*s,c.y+3*s,36*s,36*s},{0,0,1,1});
                 const auto label=RouletteSelector::labels[i];
-                centeredText(label,c.x+c.w*.5f,c.y+48*s,15*s,status.empty()?(selected?2u:0u):1u,90*s);
-                if(!status.empty()) centeredText(status,c.x+c.w*.5f,c.y+63*s,10*s,1,92*s);
+                const auto art=RouletteSelector::cellArt(c,s,status);
+                if(chips_[i]!=INVALID_ID)
+                    emit(chips_[i],{c.x+(c.w-art.iconSize)*.5f,c.y+art.iconTop,art.iconSize,art.iconSize},{0,0,1,1});
+                centeredText(label,c.x+c.w*.5f,c.y+art.labelY,art.labelSize,status.empty()?(selected?2u:0u):1u,c.w-4.f);
+                if(!status.empty()) centeredText(art.caption,c.x+c.w*.5f,c.y+art.statusY,art.statusSize,1,c.w-4.f);
             }
         }
         for(unsigned i=count_;i<before;++i)engine_.screenSprites().remove(id(i));

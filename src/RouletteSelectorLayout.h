@@ -26,6 +26,25 @@ struct Layout {
         return {};
     }
 };
+// Keep the existing camera/felt/selector picking geometry unchanged, but preserve
+// legible labels in small cells. A compact status is unambiguous by context.
+struct CellArt {float iconTop,iconSize,labelY,labelSize,statusY,statusSize;std::string_view caption;};
+inline CellArt cellArt(Rect c,float scale,std::string_view status) {
+    if(scale>=.72f)return {3*scale,36*scale,48*scale,15*scale,63*scale,10*scale,status};
+    const float label=std::min(12.f,c.h*.34f),sub=std::min(9.f,c.h*.24f);
+    const float bottom=std::max(1.f,c.h*.026f);
+    const float sy=c.h-bottom-sub*.56f;
+    const float ly=sy-sub*.56f-label*.56f-.7f;
+    const float iconTop=1.f;
+    const float icon=std::max(1.f,std::min(36*scale,ly-label*.56f-iconTop-.8f));
+    std::string_view caption=status;
+    if(status=="Balance limit")caption="CAP";
+    else if(status=="Low balance")caption="LOW";
+    else if(status=="Pending")caption="WAIT";
+    else if(status=="Syncing")caption="SYNC";
+    else if(status=="Closed")caption="CLOSED";
+    return {iconTop,icon,ly,label,sy,sub,caption};
+}
 inline constexpr bool open(RouletteRound::Phase p){return p==RouletteRound::Phase::Waiting||p==RouletteRound::Phase::Betting;}
 inline constexpr bool affordable(unsigned pick,std::optional<unsigned> balance) {
     return pick<RouletteRound::chipAmounts.size()&&balance&&*balance<=RouletteRound::chipLimit&&RouletteRound::chipAmounts[pick]<=*balance;

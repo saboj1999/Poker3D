@@ -12,6 +12,15 @@ int main(){
         for(auto [w,h]:{std::pair{1920,1080},std::pair{1280,720},std::pair{3840,2160},std::pair{640,480},std::pair{720,1280},std::pair{3440,1440}}) {
             const auto row=R::controlDisplay(w,h,menu,wheel,inventory,result,online,open,pending);
             const auto& a=row.a;
+            const auto blocked=R::controlDisplay(w,h,menu,wheel,inventory,result,online,open,pending,false);
+            for(unsigned j=0;j<blocked.a.count;++j)assert(blocked.a.entries[j].primary!=R::Control::SizeUp&&blocked.a.entries[j].primary!=R::Control::MaxChip);
+            const auto chooser=RouletteSelector::Layout::make(w,h);
+            for(auto c:chooser.cells)for(auto status:{"","Balance limit","Low balance","Pending","Syncing","Closed"}){
+                auto art=RouletteSelector::cellArt(c,chooser.s,status);
+                assert(art.iconTop>=0&&art.iconTop+art.iconSize<=art.labelY-art.labelSize*.5f+.01f);
+                assert(art.labelY+art.labelSize*.5f+DecoHudArt::opticalY*art.labelSize/16.f<=art.statusY-art.statusSize*.5f+DecoHudArt::opticalY*art.statusSize/16.f+.01f);
+                assert(art.statusY+art.statusSize*.5f+DecoHudArt::opticalY*art.statusSize/16.f<=c.h+.01f);
+            }
             if(inventory){assert(!a.count);continue;}
             const auto pick=RouletteSelector::Layout::make(w,h);const float s=row.scale;
             assert(row.x>=0 && row.x+row.w<=w+.001f && row.y+row.h<=h+.001f && pick.band.y+pick.band.h<=row.y+.001f);
