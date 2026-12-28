@@ -11,7 +11,16 @@ def provision(root,overlay,apply=False):
     def validate(data,row):
         if len(data)!=row["bytes"] or sha(data)!=row["sha256"]:
             raise ValueError(f"Exact SHA/size mismatch: {row['path']}")
-    for row in m["required_baseline"]:validate((root/row["path"]).read_bytes(),row)
+    def safe_path(row):
+        dest=root/row["path"]
+        dest.resolve().relative_to(root)
+        path=root
+        for part in pathlib.Path(row["path"]).parts:
+            path=path/part
+            if path.is_symlink() or getattr(path,"is_junction",lambda:False)():
+                raise ValueError("Linked path forbidden: "+str(path))
+        return dest
+    for row in m["required_baseline"]:validate(safe_path(row).read_bytes(),row)
     pending=[]
     if sha(pathlib.Path(overlay).read_bytes())!=m["overlay_sha256"]:raise ValueError("Reviewed archive SHA mismatch")
     with zipfile.ZipFile(overlay) as z:
@@ -20,14 +29,7 @@ def provision(root,overlay,apply=False):
             raise ValueError("Overlay must contain exactly 82 approved runtime files and five pinned review receipts.")
         for row in m["review_metadata"]:validate(z.read(row["path"]),row)
         for row in m["required_assets"]:
-            data=z.read(row["path"]);validate(data,row);dest=root/row["path"]
-            # Never overwrite a different version or follow a symlink out of root.
-            dest.resolve().relative_to(root)
-            path=root
-            for part in pathlib.Path(row["path"]).parts:
-                path=path/part
-                if path.is_symlink() or getattr(path,"is_junction",lambda:False)():
-                    raise ValueError("Linked path forbidden: "+str(path))
+            data=z.read(row["path"]);validate(data,row);dest=safe_path(row)
             if dest.exists():
                 validate(dest.read_bytes(),row)
             else:pending.append((dest,data))
