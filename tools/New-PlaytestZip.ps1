@@ -16,7 +16,8 @@ param(
     [switch] $RouletteSelector,
     [switch] $BplusGeometry,
     [switch] $MapV004,
-    [switch] $ReserveCashierV008
+    [switch] $ReserveCashierV008,
+    [switch] $IncludeArchitecturalDecorV002
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -292,6 +293,32 @@ foreach ($row in $reserveRows) {
 $required += @($reserveRows | ForEach-Object { $_.path.Replace('/','\') })
 $playtestRuntimeNames += @($reserveRows.path)
 
+# Optional wall decor v002: only the exact verified assets and all three shells.
+# Baseline ZIPs do not include these new paths.
+if ($IncludeArchitecturalDecorV002) {
+    $decorManifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'ArchitecturalDecorV002Manifest.json') -Raw | ConvertFrom-Json
+    $decor = @($decorManifest.required_assets)
+    $decorShells = @($decorManifest.required_shells)
+    if ($decor.Count -ne 10 -or $decorShells.Count -ne 3) { throw 'Unexpected architectural decor manifest.' }
+    $decorPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($asset in $decor) {
+        if ($asset.path -cnotmatch '^assets/(models/decor-v002/WH-decor-v002-(gallery-fluted-fan|gallery-garnet-cartouche|reserve-fan-insert)-caldera\.glb|textures/wh-decor-v002-[a-f0-9]{20}\.png)$' -or !$decorPaths.Add($asset.path)) { throw 'Unexpected decor path.' }
+    }
+    foreach ($asset in $decorShells) {
+        if ($asset.path -cnotmatch '^assets/models/white-house-interior/white-house-(lower-shell-bar-niche-v004|upper-west|upper-east)-caldera\.glb$' -or !$decorPaths.Add($asset.path)) { throw 'Unexpected decor shell path.' }
+    }
+    foreach ($asset in ($decor + $decorShells)) {
+        $file = Get-Item -LiteralPath (Join-Path $release $asset.path)
+        if ($file.LinkType -or $file.Length -ne $asset.bytes -or
+            (Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant() -cne $asset.sha256) {
+            throw "Architectural decor placement depends on exact reviewed bytes: $($asset.path)"
+        }
+    }
+    $exeText = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe')))
+    if (!$exeText.Contains('ArchitecturalDecorV002 expanded 21 mounts ready.')) { throw 'Build matching expanded architectural decor source before packaging.' }
+    $playtestRuntimeNames += @($decor | ForEach-Object { $_.path })
+    $required += @($decor + $decorShells | ForEach-Object { $_.path.Replace('/','\') })
+}
 $assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
 $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach-Object {
     $relative = 'assets/' + $_.FullName.Substring($assetRoot.Length+1).Replace('\','/')
@@ -556,6 +583,19 @@ validation_layers = false
             }
         }
 
+        if ($IncludeArchitecturalDecorV002) {
+            foreach ($asset in ($decor + $decorShells)) {
+                $entry = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ceq ('Poker3D/'+$asset.path) })
+                if ($entry.Count -ne 1 -or $entry[0].Length -ne $asset.bytes) { throw "Decor ZIP missing or duplicate asset: $($asset.path)" }
+                $stream = $entry[0].Open()
+                try {
+                    $hasher = [Security.Cryptography.SHA256]::Create()
+                    try { $digest = [BitConverter]::ToString($hasher.ComputeHash($stream)).Replace('-','').ToLowerInvariant() }
+                    finally { $hasher.Dispose() }
+                    if ($digest -cne $asset.sha256) { throw "Decor ZIP bytes differ: $($asset.path)" }
+                } finally { $stream.Dispose() }
+            }
+        }
         foreach ($pin in $guntherPins) {
             $name = 'Poker3D/'+$pin.path
             $match = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })
