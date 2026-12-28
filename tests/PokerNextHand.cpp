@@ -8,7 +8,7 @@ using namespace Poker3D::Phase2;
 using namespace std::chrono_literals;
 using Clock=HostTable::Clock;
 constexpr auto zero=Clock::time_point{};
-static void finish(RoomPokerTables& room,unsigned t){ 
+static void finish(RoomPokerTables& room,unsigned t){
     unsigned steps=0;
     while(room.active(t)){
         auto s=room.snapshot(0,t);
