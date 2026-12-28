@@ -47,6 +47,12 @@ int main(int argc,char**argv){
  auto freeText=CrapsSoloHud::active(emptyPoint,5,"ENTER: free point roll",B::Pass);
  assert(freeText.controls.find("ENTER Free roll")!=std::string::npos&&freeText.selection.find("No chips at risk")!=std::string::npos);
  sample.push_back({"freeroll",freeText,995});
+ for(unsigned i=1;i<=CrapsSolo::rulePageCount;++i){
+  auto t=CrapsSoloHud::active(rich,5000,"Confirmed",B::Pass,i);
+  assert(t.selection.find("TABLE RULES "+std::to_string(i)+"/7")!=std::string::npos);
+  assert(t.controls.find("Read only")!=std::string::npos);
+  sample.push_back({"rules"+std::to_string(i),t,static_cast<int>(ledger[0].chips)});
+ }
  unsigned checks=0;
  for(auto [w,h]:{std::pair{1920,1080},std::pair{1280,720},std::pair{720,960},std::pair{1024,768},std::pair{2560,1080},std::pair{800,600}})for(const auto& state:sample){
   Caldera::Engine::Engine e;NeutralHud hud(e);LocalWallet wallet;WalletHud money(hud,wallet);

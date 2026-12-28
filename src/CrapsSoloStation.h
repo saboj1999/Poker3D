@@ -8,8 +8,8 @@ namespace Poker3D::CrapsSolo {
 // Shared controller for the actual standing table (and future independent
 // cabinet presentation). Only the local authority supplies eligibility/RNG.
 struct Keys {
-    bool enter{},leave{},increase{},decrease{},pass{},dont{},undo{},roll{},left{},right{},place{},remove{};
-    std::array<bool,12> bits()const{return {enter,leave,increase,decrease,pass,dont,undo,roll,left,right,place,remove};}
+    bool enter{},leave{},increase{},decrease{},pass{},dont{},undo{},roll{},left{},right{},place{},remove{},rules{};
+    std::array<bool,13> bits()const{return {enter,leave,increase,decrease,pass,dont,undo,roll,left,right,place,remove,rules};}
 };
 inline const char* statusText(CrapsRound::Status value) {
     using S=CrapsRound::Status;
@@ -27,7 +27,8 @@ inline const char* statusText(CrapsRound::Status value) {
 template<class WalletOwner>
 class Station {
     Host<WalletOwner> host_;
-    std::array<bool,12> previous_{};
+    std::array<bool,13> previous_{};
+    unsigned rulePage_{};
     std::optional<unsigned> stand_;
     unsigned denomination_=1;
     Bet selected_=Bet::Pass;
@@ -40,6 +41,7 @@ public:
     bool consumeEnter() const{return active()||enterFence_;}
     unsigned amount()const{return CrapsRound::denominations[denomination_];}
     Bet selected()const{return selected_;}
+    unsigned rulePage()const{return rulePage_;}
     const auto& state()const{return host_.state();}
     const auto& notice()const{return notice_;}
     auto stand()const{return stand_;}
@@ -51,7 +53,7 @@ public:
         if(!keys.enter)enterFence_=false;
         if(stand_) {
             if(!permitted||near!=stand_||edge[0]||edge[1]) {
-                host_.leave();stand_.reset();
+                host_.leave();stand_.reset();rulePage_=0;
                 enterFence_=keys.enter;
                 return;
             }
@@ -62,6 +64,14 @@ public:
                 notice_=host_.reservedGross()?"Resume your earlier roll":host_.state().point()?"ENTER: free point roll":"Choose a bet, then roll";
             }
             return; // never place/roll on the claim frame
+        }
+        // Posted rulebook is view-only; opening, browsing and closing never
+        // place or roll. Raw edges are still sampled, so held action keys
+        // cannot leak when the rules close.
+        if(edge[12]) {rulePage_=rulePage_?0:1;return;}
+        if(rulePage_) {
+            if(edge[8]!=edge[9])rulePage_=edge[8]?(rulePage_+rulePageCount-2)%rulePageCount+1:rulePage_%rulePageCount+1;
+            return;
         }
         using namespace CrapsRound;
         if(edge[2] && !edge[3] && denomination_+1<denominations.size())++denomination_;

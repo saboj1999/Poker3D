@@ -4679,7 +4679,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 const bool wasActive=crapsSolo->active();
                 crapsSolo->update({keyDown(GLFW_KEY_E),escape,keyDown(GLFW_KEY_UP),keyDown(GLFW_KEY_DOWN),
                     keyDown(GLFW_KEY_P),keyDown(GLFW_KEY_O),keyDown(GLFW_KEY_BACKSPACE),keyDown(GLFW_KEY_ENTER),
-                    keyDown(GLFW_KEY_LEFT),keyDown(GLFW_KEY_RIGHT),keyDown(GLFW_KEY_B),keyDown(GLFW_KEY_X)},
+                    keyDown(GLFW_KEY_LEFT),keyDown(GLFW_KEY_RIGHT),keyDown(GLFW_KEY_B),keyDown(GLFW_KEY_X),keyDown(GLFW_KEY_R)},
                     permitted,near,aimed,0,[&]{if(crapsSoloSmoke)return (frames==30 || frames==40)?Poker3D::CrapsRound::Dice{3,3}:Poker3D::CrapsRound::Dice{2,2};
                         std::uniform_int_distribution<unsigned> d(1,6);
                         return Poker3D::CrapsRound::Dice{static_cast<std::uint8_t>(d(*crapsRandom)),
@@ -4728,7 +4728,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     }
                 }
                 Poker3D::CrapsSoloHud::draw(roomHud,crapsSolo->active(),permitted&&near&&aimed,crapsBusy,
-                    Poker3D::CrapsSoloHud::active(round,crapsSolo->amount(),crapsSolo->notice(),crapsSolo->selected()));
+                    Poker3D::CrapsSoloHud::active(round,crapsSolo->amount(),crapsSolo->notice(),crapsSolo->selected(),crapsSolo->rulePage()));
             }
             const bool cardStakeBlocked=rouletteWalletBusy || ownPokerEscrow || crapsBusy;
             const bool slotStakeBlocked=cardStakeBlocked || otherCardEscrow;

@@ -11,6 +11,7 @@ enum class Bet : unsigned { Pass,DontPass,Come,Field,Place4,Place5,Place6,Place8
                             PassOdds,DontOdds,ComeOdds4,ComeOdds5,ComeOdds6,ComeOdds8,ComeOdds9,ComeOdds10,Count };
 inline constexpr unsigned index(Bet b){return static_cast<unsigned>(b);}
 inline constexpr unsigned betCount=index(Bet::Count);
+inline constexpr unsigned rulePageCount=7;
 inline constexpr bool valid(Bet b){return index(b)<betCount;}
 inline constexpr bool isPlace(Bet b){return index(b)>=index(Bet::Place4)&&index(b)<=index(Bet::Place10);}
 inline constexpr bool isComeOdds(Bet b){return index(b)>=index(Bet::ComeOdds4)&&index(b)<=index(Bet::ComeOdds10);}

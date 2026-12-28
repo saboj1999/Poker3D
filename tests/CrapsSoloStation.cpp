@@ -75,5 +75,19 @@ int main(){
  freeDice={2,3};ftap({.roll=true});assert(free.state().point()==6&&freeDraws==2&&w3.localStack()==995);
  freeDice={3,3};ftap({.roll=true});assert(free.state().point()==0&&freeDraws==3&&w3.localStack()==995&&free.notice()=="No bets settled");
  ftap({.roll=true});assert(freeDraws==3&&w3.localStack()==995&&w3.prizes.value==17);
+ // Posted rules are available with zero stake and cannot trigger money actions.
+ Wallet w4;CrapsSolo::Station posted(w4);unsigned postedDraws=0;
+ auto pr=[&](K k={}){posted.update(k,true,0,true,0,[&]{++postedDraws;return D{2,2};});};
+ pr({.enter=true});pr();pr({.pass=true,.roll=true,.rules=true});
+ assert(posted.rulePage()==1&&w4.localStack()==1000&&!postedDraws);
+ pr();pr({.left=true,.place=true});assert(posted.rulePage()==CrapsSolo::rulePageCount);
+ pr();pr({.roll=true,.right=true});assert(posted.rulePage()==1&&!postedDraws);
+ for(unsigned i=2;i<=CrapsSolo::rulePageCount;++i){pr();pr({.right=true});assert(posted.rulePage()==i);}
+ pr();pr({.place=true,.rules=true});assert(!posted.rulePage()&&w4.localStack()==1000);
+ pr({.place=true});assert(w4.localStack()==1000); // held through close
+ pr();pr({.pass=true});assert(w4.localStack()==995);
+ pr();pr({.rules=true});assert(posted.rulePage()==1);
+ pr();pr({.leave=true});assert(!posted.active()&&!posted.rulePage()&&posted.busy());
+ pr();pr({.enter=true});assert(posted.active()&&!posted.rulePage()&&w4.prizes.value==17);
  std::cout<<"Craps solo standing controls PASS: neutral entry and release, edge-only actions, ambiguous key rejection, point lock, leave/resume escrow, wrong stand leave, exact win and push, unchanged tickets\n";
 }
