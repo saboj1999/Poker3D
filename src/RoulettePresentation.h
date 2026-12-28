@@ -45,12 +45,14 @@ public:
         return code ? RouletteRound::chipAmounts[code-1] : 0u;
     }
     void update(Caldera::Engine::Engine& engine,const Stakes& stakes,unsigned table=0,
-                const std::array<ChipLook,RouletteRound::SeatCount>& looks={}) {
+                const std::array<ChipLook,RouletteRound::SeatCount>& looks=ChipLooks::houseLooks) {
         for(unsigned peer=0;peer<stakes.size();++peer) {
             for(unsigned zone=0;zone<stakes[peer].size();++zone) {
                 const auto& stack=stakes[peer][zone];
                 auto& marker=markers_[peer][zone];
-                const auto look=looks[peer];
+                // Both live RoulettePlacement tables are ground-floor House
+                // stations; upper ReservePlan's props do not run this view.
+                const auto look=ChipLooks::atTable(looks[peer]);
                 if(stack==marker.stack && look==marker.look) continue;
                 // Never index denomination art using a malformed stack code.
                 // The authority validates packets; retain the previous marker

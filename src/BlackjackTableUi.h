@@ -25,7 +25,7 @@ public:
         const auto edge=[&](Input k){return rising_[static_cast<unsigned>(k)];};
         if(round.phase()!=Round::Phase::Playing) {
             if(clock.pending() || !mayWager) return false;
-            const int cap=std::min(chips,Round::maxBet)/2*2;
+            const int cap=Round::maxInitialStake(chips);
             if(cap>=Round::minBet) wager=std::clamp(wager,Round::minBet,cap);
             if(edge(Input::Raise) && wager+2<=cap) wager+=2;
             else if(edge(Input::Lower) && wager>Round::minBet) wager-=2;
@@ -81,13 +81,13 @@ public:
                 Hud::actions(controls,legal);
             } else if(clock.pending()) {
                 controls.push_back(Hud::line("Waiting for deal",{},Tone::Muted));
-            } else if(mayWager && chips>=Round::minBet) {
-                const int cap=std::min(chips,Round::maxBet)/2*2;
+            } else if(mayWager && Round::maxInitialStake(chips)>=Round::minBet) {
+                const int cap=Round::maxInitialStake(chips);
                 const int amount=std::clamp(wager,Round::minBet,cap);
                 controls.push_back(Hud::line("Deal | Bet "+std::to_string(amount),"N",Tone::Emphasis));
                 if(cap>Round::minBet)
                     controls.push_back(Hud::line("Change stake","Up/Dn",Tone::Muted));
-            } else if(mayWager) controls.push_back(Hud::line("Not enough chips"));
+            } else if(mayWager) controls.push_back(Hud::line(chips>=Round::minBet?"Chip balance limit":"Not enough chips"));
         }
         Hud::seatControls(controls,engaged);
         h.setPanel("blackjack.status",Hud::status(std::move(status)));

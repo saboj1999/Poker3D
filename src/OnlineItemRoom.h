@@ -326,6 +326,7 @@ class OnlineItemRoom {
                 glm::distance(glm::vec3(hand.x,booth.y,hand.z),booth)<=2.25f;
             if(!near) return;
             const auto look=static_cast<ChipLook>(r.from);
+            if(!ChipLooks::availableAtMainBooth(look)) return;
             auto& account=ticketAccounts_.at(player);
             if(r.operation==O::UnlockLook) {
                 if(!account.looks.unlock(look,ChipLooks::approvedCost(look),account.tickets)) return;
@@ -468,11 +469,11 @@ public:
     const ChipLooks::Selection& chipLooks() const {return looks_.own;}
     const auto& publicChipLooks() const {return looks_.publicLooks;}
     bool buyChipLook(ChipLook look) {
-        return ChipLooks::valid(look) && !looks_.own.has(look) && ChipLooks::approvedCost(look) &&
+        return ChipLooks::availableAtMainBooth(look) && !looks_.own.has(look) && ChipLooks::approvedCost(look) &&
             queue(O::UnlockLook,{},static_cast<unsigned>(look));
     }
     bool equipChipLook(ChipLook look) {
-        return looks_.own.has(look) && queue(O::EquipLook,{},static_cast<unsigned>(look));
+        return ChipLooks::availableAtMainBooth(look) && looks_.own.has(look) && queue(O::EquipLook,{},static_cast<unsigned>(look));
     }
     std::optional<unsigned> syncedTickets() const {
         if(!local_.stamp.epoch || !local_.stamp.revision) return {};

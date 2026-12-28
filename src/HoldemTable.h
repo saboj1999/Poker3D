@@ -14,7 +14,7 @@ class HoldemTable {
     Caldera::Engine::Engine& engine;
     const TableVisualAnchor layout_;
     BankrollStacks bankroll;
-    std::array<ChipLook,4> chipLooks_{};
+    std::array<ChipLook,4> chipLooks_=ChipLooks::houseLooks;
     unsigned atlas{},back{},backs{},markerAtlas{};
     std::array<unsigned,52> faces{};
     std::array<unsigned,3> marker{};

@@ -166,7 +166,7 @@ public:
             if(!prizes || pending(*prizes)) return false;
             if constexpr(hasChipLooks) if(chipPage()) {
                 const auto look=lookFor(selected_);
-                if(!chipArt_.ready(look) || prizes->chipLooks().active==look) return false;
+                if(!ChipLooks::availableAtMainBooth(look) || !chipArt_.ready(look) || prizes->chipLooks().active==look) return false;
                 return prizes->chipLooks().has(look) ||
                     (ChipLooks::approvedCost(look) && prizes->tickets()>=*ChipLooks::approvedCost(look));
             }
@@ -253,14 +253,23 @@ public:
                 skin_.box(r,chosen?Cell::Selection:hot?Cell::Hover:Cell::Card);
                 const float d=chosen?86.f:78.f;
                 const Rect iconRect{r.x+(r.w-d)*.5f,r.y+9.f+(86.f-d)*.5f,d,d};
-                if(chosen) skin_.mark({r.x+r.w-25.f,r.y+12.f,13.f,13.f});
+                // A chip tile's check means actually equipped, not just browsed.
+                // This keeps the disabled Reserve preview from looking claimed.
+                bool marked=chosen;
+                if constexpr(hasChipLooks) if(chipPage())
+                    marked=prizes->chipLooks().active==lookFor(index) &&
+                        ChipLooks::availableAtMainBooth(lookFor(index));
+                if(marked) skin_.mark({r.x+r.w-25.f,r.y+12.f,13.f,13.f});
                 if constexpr(hasChipLooks) if(chipPage()) {
                     const auto look=lookFor(index);
                     const bool available=chipArt_.ready(look);
                     skin_.texture(iconRect,chipArt_.get(look,0)[0]);
                     const auto label=ChipLooks::labels[static_cast<unsigned>(look)];
-                    const std::string state=!available?"Art unavailable":prizes->chipLooks().active==look?"Equipped":
-                        prizes->chipLooks().has(look)?"Available":"10 Tickets";
+                    const std::string state=!ChipLooks::availableAtMainBooth(look) ?
+                        (prizes->chipLooks().has(look)?"Owned / Reserve only":"Reserve only") :
+                        !available?"Art unavailable":prizes->chipLooks().active==look?
+                        (look==ChipLooks::houseDefault?"House / Equipped":"Equipped"):
+                        prizes->chipLooks().has(look)?(look==ChipLooks::houseDefault?"House / Free":"Free to equip"):"10 Tickets";
                     skin_.label({r.x+9.f,r.y+99.f,r.w-18.f,35.f},label,Tone::Ivory,1.12f,Align::Center);
                     skin_.label({r.x+9.f,r.y+135.f,r.w-18.f,28.f},state,Tone::Gold,.9f,Align::Center);
                     continue;
@@ -288,10 +297,15 @@ public:
             if constexpr(hasChipLooks) if(chipPage()) {
                 const auto look=lookFor(selected_);
                 const auto title=std::string(ChipLooks::labels[static_cast<unsigned>(look)]);
-                actionLabel=prizes->chipLooks().active==look?"Equipped: "+title:
-                    prizes->chipLooks().has(look)?"Equip "+title:"Unlock "+title+" - 10 Tickets";
-                reason=!chipArt_.ready(look)?"Chip art is not installed":!status_.empty()?status_:
-                    !prizes->chipLooks().has(look)&&prizes->tickets()<10?"Not enough tickets":"Visible to everyone at your poker table";
+                if(!ChipLooks::availableAtMainBooth(look)) {
+                    actionLabel="Reserve only - unavailable";
+                    reason="Upstairs play not enabled yet. No tickets charged.";
+                } else {
+                    actionLabel=prizes->chipLooks().active==look?"Equipped: "+title:
+                        prizes->chipLooks().has(look)?"Equip "+title:"Unlock "+title+" - 10 Tickets";
+                    reason=!chipArt_.ready(look)?"Chip art is not installed":!status_.empty()?status_:
+                        !prizes->chipLooks().has(look)&&prizes->tickets()<10?"Not enough tickets":"Visible at your poker and roulette tables";
+                }
             }
             if(actionLabel.empty()) {
                 const auto& selection=item(*prizes,selected_);

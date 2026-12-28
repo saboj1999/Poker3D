@@ -78,38 +78,73 @@ int main() {
     };
     sync();
     for(const auto& room:rooms)
-        assert(room.tickets()==15&&room.chipLooks().active==ChipLook::Standard&&room.chipLooks().has(ChipLook::Heritage));
-    assert(!rooms[0].equipChipLook(ChipLook::Deco));
-    assert(rooms[0].buyChipLook(ChipLook::Deco));
-    const auto receipt=push(0);assert(receipt.size()==1);sync();
-    assert(rooms[0].tickets()==5&&rooms[0].chipLooks().has(ChipLook::Deco));
-    assert(!rooms[0].buyChipLook(ChipLook::Deco));
-    assert(host.fromPeer(transport,world,1,receipt.front(),4.5f,4.f,7,booth,quiet));sync();
-    assert(rooms[0].tickets()==5);
-    assert(rooms[0].buyChipLook(ChipLook::Reserve));push(0);sync();
-    assert(rooms[0].tickets()==5&&!rooms[0].chipLooks().has(ChipLook::Reserve));
-    assert(rooms[0].equipChipLook(ChipLook::Deco));push(0);sync();
-    for(const auto& q:rooms) assert(q.publicChipLooks()[1]==ChipLook::Deco);
-    assert(host.publicChipLooks()[1]==ChipLook::Deco);
-    assert(!rooms[1].chipLooks().has(ChipLook::Deco)&&rooms[1].tickets()==15);
-    assert(rooms[1].buyChipLook(ChipLook::Reserve));push(1);sync();
-    assert(rooms[1].tickets()==5&&rooms[1].equipChipLook(ChipLook::Reserve));push(1);sync();
-    assert(rooms[2].equipChipLook(ChipLook::Heritage));push(2);sync();
-    for(const auto& q:rooms) {
-        assert(q.publicChipLooks()[0]==ChipLook::Standard&&q.publicChipLooks()[1]==ChipLook::Deco&&
-               q.publicChipLooks()[2]==ChipLook::Reserve&&q.publicChipLooks()[3]==ChipLook::Heritage);
+        assert(room.tickets()==15&&room.chipLooks().active==ChipLook::Deco&&
+               room.chipLooks().unlocked==7&&room.chipLooks().has(ChipLook::Heritage));
+    for(const auto look:ChipLooks::values) {
+        assert(!rooms[0].buyChipLook(look)); // free House sets, Reserve unavailable
+        assert(rooms[0].tickets()==15);
     }
+    assert(!rooms[0].equipChipLook(ChipLook::Reserve));
+    assert(rooms[0].equipChipLook(ChipLook::Heritage));
+    const auto receipt=push(0);assert(receipt.size()==1);sync();
+    assert(rooms[0].chipLooks().active==ChipLook::Heritage);
+    for(const auto& q:rooms) assert(q.publicChipLooks()[1]==ChipLook::Heritage);
+    assert(host.fromPeer(transport,world,1,receipt.front(),4.5f,4.f,7,booth,quiet));sync();
+    assert(rooms[0].tickets()==15);
+    assert(rooms[1].equipChipLook(ChipLook::Standard));push(1);sync();
+    assert(rooms[1].tickets()==15&&rooms[1].chipLooks().active==ChipLook::Standard);
+    // Walking away or upstairs cannot equip a cosmetic at the main booth.
     transport.room[3].z=8;
-    assert(rooms[2].buyChipLook(ChipLook::Deco));push(2);sync();
-    assert(rooms[2].tickets()==15&&!rooms[2].chipLooks().has(ChipLook::Deco));
-    transport.room[3].z=2;
+    assert(rooms[2].equipChipLook(ChipLook::Heritage));push(2);sync();
+    assert(rooms[2].chipLooks().active==ChipLook::Deco);
+    transport.room[3].z=2;transport.room[3].y=5.44f;
+    assert(rooms[2].equipChipLook(ChipLook::Heritage));push(2);sync();
+    assert(rooms[2].chipLooks().active==ChipLook::Deco);
+    transport.room[3].y=0;
+    // Legacy/forged valid-wire Reserve requests must reach the authority, but
+    // neither debit tickets nor grant/equip a presently unusable look.
+    RoomItemWire::Request legacy;
+    assert(RoomItemWire::decodeRequest(receipt.front(),legacy));
+    legacy.from=static_cast<std::uint8_t>(ChipLook::Reserve);
+    legacy.operation=RoomItemWire::Op::UnlockLook;legacy.sequence+=100;
+    for(unsigned i=0;i<4;++i) {
+        if(i==1) transport.room[1].y=5.44f;
+        if(i==2){transport.room[1].y=0;transport.room[1].z=8;}
+        if(i==3)transport.room[1].z=2;
+        for(auto op:{RoomItemWire::Op::UnlockLook,RoomItemWire::Op::EquipLook}) {
+            legacy.operation=op; ++legacy.sequence;
+            const auto packet=RoomItemWire::encodeRequest(legacy);
+            assert(!packet.empty() && host.fromPeer(transport,world,1,packet,4.5f,4.f,7,booth,quiet));
+            sync();
+            assert(rooms[0].tickets()==15&&!rooms[0].chipLooks().has(ChipLook::Reserve)&&
+                   rooms[0].chipLooks().active==ChipLook::Heritage);
+        }
+    }
+    for(const auto& q:rooms) assert(q.publicChipLooks()[0]==ChipLook::Deco&&q.publicChipLooks()[1]==ChipLook::Heritage&&
+         q.publicChipLooks()[2]==ChipLook::Standard&&q.publicChipLooks()[3]==ChipLook::Deco);
     transport.identity[1]=104;transport.identity[3]=101;rooms[2].begin(false);sync();
-    assert(rooms[2].tickets()==5&&rooms[2].chipLooks().has(ChipLook::Deco));
+    assert(rooms[2].tickets()==15&&rooms[2].chipLooks().active==ChipLook::Heritage);
     SoloPrizes solo;
-    assert(solo.chipLooks().has(ChipLook::Heritage)&&solo.equipChipLook(ChipLook::Heritage));
     solo.applyRouletteTickets(15);
-    assert(solo.buyChipLook(ChipLook::Deco)&&solo.tickets()==5);
-    assert(!solo.buyChipLook(ChipLook::Deco)&&!solo.buyChipLook(ChipLook::Reserve)&&solo.tickets()==5);
-    assert(solo.equipChipLook(ChipLook::Deco)&&solo.chipLooks().active==ChipLook::Deco);
-    std::cout<<"Chip looks PASS: default/free Heritage, 10 Tickets authorized once, insufficient and distant intents rejected, host + three public replicas, private unlock masks, offline.\n";
+    assert(solo.chipLooks().active==ChipLook::Deco&&solo.chipLooks().unlocked==7);
+    assert(solo.equipChipLook(ChipLook::Heritage)&&solo.equipChipLook(ChipLook::Standard)&&solo.equipChipLook(ChipLook::Deco));
+    assert(!solo.buyChipLook(ChipLook::Reserve)&&!solo.equipChipLook(ChipLook::Reserve)&&
+           !solo.buyChipLook(ChipLook::Deco)&&solo.tickets()==15);
+    // The packet codec still accepts the original masks and IDs, including an
+    // already-owned Reserve look (old host or stored selection) without mutation.
+    for(unsigned f=0;f<4;++f) {
+        auto active=static_cast<ChipLook>(f);
+        auto mask=static_cast<std::uint8_t>(3u|ChipLooks::bit(active));
+        ChipLookWire::Snapshot snapshot{{31,7},{ChipLook::Standard,ChipLook::Heritage,ChipLook::Deco,ChipLook::Reserve},{active,mask}}, decoded;
+        const auto wire=ChipLookWire::encode(snapshot);
+        assert(!wire.empty()&&ChipLookWire::decode(wire,decoded)&&decoded==snapshot);
+        if(active==ChipLook::Reserve) {
+            assert(decoded.own.has(ChipLook::Reserve));
+            assert(ChipLooks::atTable(decoded.own.active)==ChipLook::Deco);
+            assert(ChipLooks::atTable(decoded.own.active,ChipLooks::TableZone::Reserve)==ChipLook::Reserve);
+            assert(decoded.own.active==ChipLook::Reserve&&decoded.own.unlocked==mask);
+        } else assert(ChipLooks::atTable(active)==active);
+    }
+    assert(ChipLooks::approvedCost(ChipLook::Reserve)==10);
+    std::cout<<"Chip looks PASS: House Deco default and free Heritage/Standard; 8 legacy Reserve requests denied without debit; main-booth proximity, reconnect, public/own masks; original snapshot compatibility and future table-specific Reserve visual.\n";
 }

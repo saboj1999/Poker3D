@@ -13,6 +13,7 @@ public:
     static constexpr std::int64_t bettingMs=5000,awayMs=30000;
     struct Update {bool dealt{},settled{},refunded{};};
     int pending() const {return pending_;}
+    bool walletBusy(const BlackjackRound& hand)const {return pending_>0 || hand.phase()==BlackjackRound::Phase::Playing;}
     std::optional<int> awaySeconds(std::int64_t now) const {
         if(!awaySince_)return {};
         return static_cast<int>((std::max<std::int64_t>(0,*awaySince_+awayMs-now)+999)/1000);
@@ -26,8 +27,7 @@ public:
     void left(std::int64_t now){awaySince_=now;}
     bool accept(std::int64_t now,int stake,int& wallet,const BlackjackRound& hand) {
         if(awaySince_||pending_||hand.phase()==BlackjackRound::Phase::Playing||
-           (closes_ && now>=*closes_)||stake<BlackjackRound::minBet||stake>BlackjackRound::maxBet||
-           (stake&1)||stake>wallet||wallet>INT_MAX-4*BlackjackRound::maxBet) return false;
+           (closes_ && now>=*closes_)||!BlackjackRound::canFundInitial(wallet,stake)) return false;
         if(!closes_) closes_=now+bettingMs;
         wallet-=stake;pending_=stake;return true;
     }
