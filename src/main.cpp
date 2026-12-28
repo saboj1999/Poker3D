@@ -4178,24 +4178,27 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         using Poker3D::Net::PoseScene;
                         if(!Poker3D::Net::valid(root) || root.scene==PoseScene::Legacy)continue;
                         const bool exterior=root.scene==PoseScene::Exterior;
-                        mapPeers[peer]=PM::PeerPose{peer,{root.x,root.z+(exterior?Door::outsideOrigin.z:0.f),root.y,
+                        static_assert(static_cast<unsigned>(Poker3D::Motion::Takeoff)==4u &&
+                                      static_cast<unsigned>(Poker3D::Motion::Fall)==5u);
+                        mapPeers[peer]=PM::PeerPose{peer,{root.x,root.z+(exterior?Door::outsideOrigin.z:0.f),
+                            PM::supportFeetY(root.y,root.motion,root.phase),
                             std::sin(root.yaw),std::cos(root.yaw),exterior},*seq};
                     }
                 }
 #endif
                 playerMap.updatePeers(mapPeers,mapOwnSlot,std::chrono::duration<double>(now.time_since_epoch()).count());
-                const bool mapAllowed=inRoom&&!menus.active()&&!boothWasOpen&&!seated&&!pendingSeat&&!death.active()&&!doorTravel.busy()&&rouletteSeat<0&&jump.canSit()&&playerMapView->ready()&&mapViewport.valid();
+                const auto mapAccess=PM::availability(inRoom&&!menus.active()&&!boothWasOpen&&!seated&&!pendingSeat&&!death.active()&&!doorTravel.busy()&&rouletteSeat<0&&playerMapView->ready()&&mapViewport.valid(),jump.canSit());
                 const bool mapFocused=glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE;
-                mapConsumes=playerMap.update({mapAllowed,mapFocused,down(GLFW_KEY_M),escape,down(GLFW_KEY_LEFT),down(GLFW_KEY_RIGHT),down(GLFW_KEY_P),
-                    gameplayMouse(GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS,mapLayout.unfit({pointer.x,pointer.y}),down(GLFW_KEY_F10)},position);
+                mapConsumes=playerMap.update({mapAccess.mini,mapFocused,down(GLFW_KEY_M),escape,down(GLFW_KEY_LEFT),down(GLFW_KEY_RIGHT),down(GLFW_KEY_P),
+                    gameplayMouse(GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS,mapLayout.unfit({pointer.x,pointer.y}),down(GLFW_KEY_F10),mapAccess.full},position);
                 if(wasMap!=playerMap.active()){
                     if(playerMap.active())setGameplayCursor(false);
                     else if(inRoom&&!menus.active()&&!boothWasOpen&&!seated&&!pendingSeat&&!death.active()&&!doorTravel.busy())setGameplayCursor(true);
                 }
                 if(playerMap.active()) playerMapView->draw(mapViewport,playerMap,position,Poker3D::Slots::Cabinet::enabled);
                 else {
-                    minimapVisible=playerMap.miniVisible(mapAllowed&&!mapConsumes&&!escapeEdge,mapFocused,mapViewport.width,mapViewport.height);
-                    playerMapView->drawMini(mapViewport,playerMap,position,mapAllowed&&!mapConsumes&&!escapeEdge,mapFocused,Poker3D::Slots::Cabinet::enabled);
+                    minimapVisible=playerMap.miniVisible(mapAccess.mini&&!mapConsumes&&!escapeEdge,mapFocused,mapViewport.width,mapViewport.height);
+                    playerMapView->drawMini(mapViewport,playerMap,position,mapAccess.mini&&!mapConsumes&&!escapeEdge,mapFocused,Poker3D::Slots::Cabinet::enabled);
                 }
                 boothWasOpen|=mapConsumes;
             }

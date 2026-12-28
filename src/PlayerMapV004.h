@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include "JumpController.h"
 namespace Poker3D::PlayerMapV004 {
 enum class Floor { Ground,Reserve,Exterior,Plaza };
 struct Point {float x{},y{};constexpr bool operator==(const Point&)const=default;};
@@ -41,6 +42,18 @@ inline std::optional<float> heading(Pose p){
 struct PeerPose {unsigned slot{}; Pose pose{}; std::int64_t sequence{};};
 struct PeerMarker {Pose pose{};Floor floor=Floor::Ground;std::int64_t sequence{};double refreshed{};bool operator==(const PeerMarker&)const=default;};
 inline constexpr double staleSeconds=3.;
+// Accepted room poses report the rendered avatar root, not controller support.
+// This is the same phase/arc used by JumpController and advertisedGround;
+// keep floor assignment based on support instead of the transient jump offset.
+inline float supportFeetY(float rootY, unsigned motion, float phase) {
+ if(motion!=4u&&motion!=5u)return rootY;
+ if(!std::isfinite(rootY)||!std::isfinite(phase)||phase<0.f||phase>1.f)return rootY;
+ const float t=motion==4u?phase:1.f+phase;
+ return std::max(0.f,rootY-JumpController::apexHeight*t*(2.f-t));
+}
+// The minimap is passive HUD. Full map remains a modal grounded interaction.
+struct Availability {bool mini{},full{};};
+inline constexpr Availability availability(bool context,bool grounded){return {context,context&&grounded};}
 inline Floor locateFloor(Floor prior,Pose p) {
  if(p.outdoor)return Floor::Exterior;
  if(exterior(prior))return p.feetY>=2.72f?Floor::Reserve:Floor::Ground;
@@ -85,7 +98,7 @@ struct MiniCrop {
   return q;
  }
 };
-struct Input {bool allowed{},focused{},m{},escape{},left{},right{},detail{},click{};Point pointer{};bool miniToggle{};};
+struct Input {bool allowed{},focused{},m{},escape{},left{},right{},detail{},click{};Point pointer{};bool miniToggle{};bool fullMapAllowed=true;};
 class Model{
  bool active_=false;Floor current_=Floor::Ground,view_=Floor::Ground;
  bool mWas_=false,armed_=false,escWas_=false,leftWas_=false,rightWas_=false,detailWas_=false,clickWas_=false;
@@ -136,6 +149,7 @@ public:
   if(!i.focused||!i.allowed){active_=false;armed_=false;miniArmed_=false;return was;}
   if(!i.miniToggle)miniArmed_=true;
   if(miniEdge&&miniArmed_&&!active_){mini_=!mini_;miniArmed_=false;}
+  if(!i.fullMapAllowed){active_=false;armed_=false;return was;}
   if(!i.m)armed_=true;
   if(!active_){if(me&&armed_){active_=true;armed_=false;view_=current_;}return active_;}
   if(me||ee){active_=false;armed_=false;return true;}
