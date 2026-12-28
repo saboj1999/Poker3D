@@ -51,6 +51,7 @@ constexpr float textWidth(std::string_view text,bool deco=false) {
 inline constexpr float walletBadgeWidth=264.f;
 struct Box {
     float x,y,w,h,scale;
+    bool operator==(const Box&) const=default;
     bool contains(float px,float py) const { return px>=x && px<x+w && py>=y && py<y+h; }
 };
 inline Box box(std::string_view text,HudAnchor anchor,float dx,float dy,int width,int height,float prefixWidth=0.f,bool deco=false,float minimumWidth=0.f) {
@@ -188,6 +189,21 @@ public:
         (void)fontScale;
 #endif
     }
+    // Explicit pixel box for the independently measured Rules controls.
+    // Only Rules uses this; the ordinary shared HUD retains its original layout.
+    void setRuleBox(std::string key,std::string text,HudStyleLayout::Box box,Tone tone) {
+        set(key,std::move(text),HudAnchor::Center,0,0,tone);
+#ifdef POKER3D_SCREEN_SPRITES
+        for(auto& line:lines_) if(line.key==key && line.ruleBox!=box){line.ruleBox=box;dirty_=true;break;}
+#endif
+    }
+    bool rulesPointerReady() const {
+#ifdef POKER3D_SCREEN_SPRITES
+        return atlas_!=INVALID_ID || decoReady();
+#else
+        return false;
+#endif
+    }
     // Tracker-only stable panel width and centered rows. Never changes
     // ordinary wallet, action, interaction, or waypoint HUD presentation.
     void setTracker(std::string key,std::string text,HudAnchor anchor,float x,float y,Tone tone=Tone::Normal) {
@@ -276,6 +292,7 @@ public:
                 if(line.anchor==HudAnchor::BottomLeft) yy+=height-dh*sc;
                 b={std::clamp(xx,0.f,std::max(0.f,width-dw*sc)),std::clamp(yy,0.f,std::max(0.f,height-dh*sc)),dw*sc,dh*sc,sc};
             }
+            if(line.ruleBox)b=*line.ruleBox;
             if(line.waypoint) {
                 const auto mark=*line.waypoint;
                 const auto fitted=HudStyleLayout::waypointBox(b,mark.x,mark.y,mark.scale,width,height);
@@ -311,8 +328,8 @@ public:
                     stamp(line,96,b.x+inset,b.y+inset,b.w-2*inset,b.h-2*inset);
                 }
             }
-            const auto y0=b.y+paddingY*b.scale;
-            const auto x0=b.x+paddingX*b.scale;
+            const auto y0=b.y+(line.ruleBox?22.f:paddingY)*b.scale;
+            const auto x0=b.x+(line.ruleBox?24.f:paddingX)*b.scale;
             const float inkScale=b.scale*font;
             if(line.icon!=Icon::None) drawIcon(line,x0,y0,b.scale);
             auto rowX=[&](size_t start){
@@ -350,7 +367,7 @@ private:
     struct Fade {TableHudFade state;bool required=false; double lifetime=TableHudFade::holdSeconds+TableHudFade::fadeSeconds;unsigned step=4;};
     std::map<std::string,Fade> fades_;
 #ifdef POKER3D_SCREEN_SPRITES
-    struct Line { std::string key,text; HudAnchor anchor; float x,y; Tone tone; Icon icon; size_t count; unsigned coverage=4; std::optional<Panel> panel={}; std::optional<Waypoint> waypoint={}; bool trackerCentered=false; float gameFontScale=0.f; };
+    struct Line { std::string key,text; HudAnchor anchor; float x,y; Tone tone; Icon icon; size_t count; unsigned coverage=4; std::optional<Panel> panel={}; std::optional<Waypoint> waypoint={}; bool trackerCentered=false; float gameFontScale=0.f; std::optional<HudStyleLayout::Box> ruleBox={}; };
     std::vector<Line> lines_;
     uint32_t atlas_=INVALID_ID;
     uint32_t inventoryAtlas_=INVALID_ID;
