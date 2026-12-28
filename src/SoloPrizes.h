@@ -33,8 +33,13 @@ public:
     }
     int tickets() const { return tickets_; }
     const ChipLooks::Selection& chipLooks() const { return chipLooks_; }
-    bool buyChipLook(ChipLook look) {return chipLooks_.unlock(look,ChipLooks::approvedCost(look),tickets_);}
-    bool equipChipLook(ChipLook look) {return chipLooks_.equip(look);}
+    bool buyChipLook(ChipLook look) {
+        return ChipLooks::availableAtMainBooth(look) &&
+            chipLooks_.unlock(look,ChipLooks::approvedCost(look),tickets_);
+    }
+    bool equipChipLook(ChipLook look) {
+        return ChipLooks::availableAtMainBooth(look) && chipLooks_.equip(look);
+    }
     void applyRouletteTickets(int value) { tickets_=value; }
     const PrizeSession& inventory() const { return inventory_; }
     PrizeSession& itemAuthority() { return inventory_; }

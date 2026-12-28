@@ -43,8 +43,8 @@ public:
             tableSeated_=tableSeated;
             refreshHud();
         }
-        const std::array<ChipLook,4> wanted{soloPrizes_.chipLooks().active,ChipLook::Standard,
-                                             ChipLook::Standard,ChipLook::Standard};
+        const std::array<ChipLook,4> wanted{soloPrizes_.chipLooks().active,ChipLooks::houseDefault,
+                                             ChipLooks::houseDefault,ChipLooks::houseDefault};
         if(wanted!=soloChipLooks_) {
             soloChipLooks_=wanted;table.setChipLooks(wanted);table.refreshBankroll(game);
         }
@@ -153,7 +153,7 @@ public:
 private:
     SoloPrizes soloPrizes_;
     SoloExternalPokerWallet externalWallet_;
-    std::array<ChipLook,4> soloChipLooks_{};
+    std::array<ChipLook,4> soloChipLooks_=ChipLooks::houseLooks;
     std::uint64_t handNumber_ = 0;
     bool payoutMotionSeen_ = false;
     Caldera::Core::Window& window;

@@ -1,13 +1,23 @@
 # Ticket chip looks (White House v003)
 
-At the Prize Booth, go to the last page. **Standard** is the original
-appearance. **Heritage** is available without a purchase. **Art Deco** and
-**Reserve** each cost **10 Tickets**, once per room session. Unlock and Equip
-are separate. Chip looks are visible to everyone; they change poker bankroll,
+At the Prize Booth, go to the last page. **Art Deco** is the default House
+style, unlocked at no cost for all new solo or hosted room players.
+**Heritage** (classic) and **Standard** (legacy appearance) are also free to
+equip. **Reserve** is reserved for an explicitly authored playable upstairs
+table. Current upstairs table models are visual-only and the Reserve cashier
+does not exchange or claim looks yet. The downstairs booth displays Reserve
+but will not unlock/equip it or charge any Tickets; its original 10-Ticket
+price and artwork remain available for a separately approved claim feature.
+Already-owned Reserve masks remain valid and can be read; a request for
+Reserve artwork at any ground table displays House Deco instead. No floor
+height of the player, camera, or untrusted request grants the look.
+Chip looks are visible to everyone; this policy changes poker bankroll,
 thrown chips, payout chips and roulette slate stacks, not denominations or
-wagers. The lobby host checks the booth location and ticket balance. Offline
-uses the same one-time rules. This is a cosmetic reward using game Tickets
-only; no real money or saved account entitlement.
+wagers. The lobby host checks the booth location and rejects Reserve look
+intents, including old clients. Offline uses the same policy. The existing
+wire IDs, mask fields and packet size remain unchanged. Older hosts retain
+their original prices and unlock behavior; use matching builds for complete
+policy consistency. No real money or saved account entitlement.
 
 Install the unmodified local artwork from the approved developer ZIP:
 

@@ -185,10 +185,10 @@ public:
         if(presentationFocused_) clearHud();
     }
 
-    void apply(const Snapshot& s,const std::array<ChipLook,4>& peerLooks={}) {
-        std::array<ChipLook,4> newLooks{};
+    void apply(const Snapshot& s,const std::array<ChipLook,4>& peerLooks=ChipLooks::houseLooks) {
+        std::array<ChipLook,4> newLooks=ChipLooks::houseLooks;
         for(unsigned peer=0;peer<peerLooks.size();++peer)
-            if(OnlineVisual::stool(s.players[peer].stool)) newLooks[s.players[peer].stool]=peerLooks[peer];
+            if(OnlineVisual::stool(s.players[peer].stool)) newLooks[s.players[peer].stool]=ChipLooks::atTable(peerLooks[peer],layout_.chipZone);
         const bool changedLooks=newLooks!=chipLooks_;
         chipLooks_=newLooks;table_.setChipLooks(chipLooks_);
         const auto tableSound=tableCue_.observe(s.soundRevision,s.sound);

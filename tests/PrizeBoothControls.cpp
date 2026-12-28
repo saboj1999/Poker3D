@@ -111,15 +111,15 @@ int main() {
         assert(cosmetics.chipLooks().active==ChipLook::Heritage&&cosmetics.tickets()==15);
         click(looks,cosmetics,Controls::tile(2));
         click(looks,cosmetics,Controls::buy());
-        assert(cosmetics.chipLooks().has(ChipLook::Deco)&&cosmetics.tickets()==5&&
-               cosmetics.chipLooks().active==ChipLook::Heritage);
+        assert(cosmetics.chipLooks().has(ChipLook::Deco)&&cosmetics.tickets()==15&&
+               cosmetics.chipLooks().active==ChipLook::Deco);
         click(looks,cosmetics,Controls::buy());
-        assert(cosmetics.chipLooks().active==ChipLook::Deco&&cosmetics.tickets()==5);
+        assert(cosmetics.chipLooks().active==ChipLook::Deco&&cosmetics.tickets()==15);
         click(looks,cosmetics,Controls::tile(3));
         click(looks,cosmetics,Controls::buy());
-        assert(!cosmetics.chipLooks().has(ChipLook::Reserve)&&cosmetics.tickets()==5);
+        assert(!cosmetics.chipLooks().has(ChipLook::Reserve)&&cosmetics.tickets()==15);
         click(looks,cosmetics,Controls::close());
-        std::cout<<"Chip looks booth: authentic pointer control equip, exact unlock and insufficient funds PASS.\n";
+        std::cout<<"Chip looks booth: authentic pointer control free equip, Reserve held without debit PASS.\n";
     }
     DeferredPrizes remote;remote.applyRouletteTickets(100);
     PrizeBoothMenu joined(engine);joined.tick(&window,&remote,true,true,true);
