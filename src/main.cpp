@@ -3278,7 +3278,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
         std::array<SoloRouletteTable,Roulette::tableCount> rouletteSolo;
         std::mt19937 rouletteRandom(std::random_device{}());
-        Poker3D::CrapsSolo::RuleReplayFence crapsReplayFence;
+        Poker3D::CrapsSolo::RuleReplayFence crapsReplayFence,bubbleViewFence;
         std::optional<std::mt19937> crapsRandom;
         if(crapsSolo||bubbleSolo)crapsRandom.emplace(std::random_device{}());
         const auto rouletteStartTime=std::chrono::steady_clock::now();
@@ -7827,7 +7827,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 paceGameplay(now);
                 continue;
             }
-            const bool viewPressed = pressed(GLFW_KEY_V) != 0.f;
+            const bool viewPressed = bubbleSolo ? bubbleViewFence.allow(bubbleViewCapture,
+                glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE,glfwGetKey(native,GLFW_KEY_V)==GLFW_PRESS)
+                && pressed(GLFW_KEY_V)!=0.f : pressed(GLFW_KEY_V)!=0.f;
             if (viewPressed && !wasView && !bubbleViewCapture) thirdPerson = !thirdPerson;
             wasView = viewPressed;
 #ifdef POKER3D_STEAM_PLAYTEST

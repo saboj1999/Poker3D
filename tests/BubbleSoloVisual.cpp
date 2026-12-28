@@ -10,6 +10,13 @@ struct Wallet {int chips=1000; struct P{int tickets(){return 17;}} p;
  int localStack()const{return chips;} bool handActive()const{return false;} P& soloPrizes(){return p;}
  bool applyRouletteBalance(int n,int t){assert(t==17);chips=n;return true;}};
 int main(int argc,char** argv){
+ // Exact shared camera-key fence used by main: hold V at machine entry,
+ // lose focus/leave, then regain focus before releasing. No camera toggle.
+ CrapsSolo::RuleReplayFence cameraFence;bool priorThird=true,third=priorThird,wasView=false;
+ auto cameraKey=[&](bool owned,bool focused,bool raw){auto allowed=cameraFence.allow(owned,focused,raw);if(allowed&&!wasView&&!owned)third=!third;wasView=allowed;};
+ third=false;cameraKey(true,true,true);assert(!third);third=priorThird;
+ cameraKey(true,false,false);assert(third==priorThird);cameraKey(false,true,true);assert(third==priorThird);
+ cameraKey(false,true,false);cameraKey(false,true,true);assert(third!=priorThird);
  namespace BV=BubbleSoloVisual;namespace BP=BubblePreview;namespace BS=BubbleSolo;
  assert(BP::available());assert(BP::origin==glm::vec3(37.5f,0,9));
  Caldera::Engine::Engine e;BV::Visual visual;unsigned boxes=0;
