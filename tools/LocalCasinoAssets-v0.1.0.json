@@ -1231,12 +1231,12 @@
   },
   {
     "path": "assets/models/white-house-interior/white-house-upper-east-caldera.glb",
-    "sha256": "8c21d59a83335beffe8878f136f49f2f67e579bfd50cb21e189547566588932a",
+    "sha256": "24b7f1794eb4fc49fd1f34777e60e8e3dc28cb148bbc196bcff3291f140771d9",
     "group": "casino"
   },
   {
     "path": "assets/models/white-house-interior/white-house-upper-west-caldera.glb",
-    "sha256": "005091aa4b7dc834be9467ff6633c5063b60baddf4d917f5698bfc27ca0a0cb8",
+    "sha256": "605e1e6d6de63bb232c219c1b367e8eb8457dbef20f68f617ea8954318ea3bb9",
     "group": "casino"
   },
   {

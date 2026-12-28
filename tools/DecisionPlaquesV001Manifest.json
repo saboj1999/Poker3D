@@ -1,0 +1,93 @@
+{
+  "base_commit": "0e9f5e11c32a82d007f053595ffa28668ac6d09c",
+  "scope": "three render-only decision plaques; legacy and separately audited v006 B+ lower shells accepted",
+  "required_assets": [
+    {
+      "path": "assets/models/decision-wayfinding/wh-decision-plaque-east-v001-caldera.glb",
+      "bytes": 19640,
+      "sha256": "dfe63d359517aff1b64c8cf65f281d3094784a1199e365edc61190360cd9a0a1"
+    },
+    {
+      "path": "assets/models/decision-wayfinding/wh-decision-plaque-south-v001-caldera.glb",
+      "bytes": 19644,
+      "sha256": "ec7cc955bc28b627811e5ccb4be408ccc6c186d753f0b8d5beed0729d214c9c2"
+    },
+    {
+      "path": "assets/models/decision-wayfinding/wh-decision-plaque-west-v001-caldera.glb",
+      "bytes": 19640,
+      "sha256": "b1049f226de3d51632e66565ecf84480854d0bee602314f7a866d6461012791b"
+    },
+    {
+      "path": "assets/textures/wh-decision-plaque-east-v001.png",
+      "bytes": 12045,
+      "sha256": "5567cc33ee45f36eebc2f73daf0bf810fb52179a96c9568ca02515ec7dd50ff5"
+    },
+    {
+      "path": "assets/textures/wh-decision-plaque-south-v001.png",
+      "bytes": 14627,
+      "sha256": "4a3ca46f2f338329c5ea61364378c6304ce56d1de6ad041acc956a563778610b"
+    },
+    {
+      "path": "assets/textures/wh-decision-plaque-west-v001.png",
+      "bytes": 15342,
+      "sha256": "abc768109d25333d12cd53eb443d544dba3f62a21326c56923c6c325f319194a"
+    }
+  ],
+  "required_shell": {
+    "path": "assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb",
+    "accepted": [
+      {
+        "bytes": 496316,
+        "sha256": "3fa9d350ef238a63c8041fa29bcaa6a7a4f6e717300c3967c6e313a621cf21d1"
+      },
+      {
+        "bytes": 839600,
+        "sha256": "5e49294210871d95e2100b1dd3c9cd9c8b981798280cee58ae4b4b5d4bf2d5f1"
+      }
+    ]
+  },
+  "mounts": [
+    {
+      "label": "West north / poker",
+      "path": "assets/models/decision-wayfinding/wh-decision-plaque-west-v001-caldera.glb",
+      "position": [
+        -17.035733418866407,
+        1.8800000005558775,
+        -15.284466319058833
+      ],
+      "yaw": 1.0636978116639753,
+      "width": 0.9,
+      "height": 0.324,
+      "depth": 0.034,
+      "triangles": 144
+    },
+    {
+      "label": "East north / roulette",
+      "path": "assets/models/decision-wayfinding/wh-decision-plaque-east-v001-caldera.glb",
+      "position": [
+        17.20003890004694,
+        1.8800000005571196,
+        -14.988716745425785
+      ],
+      "yaw": -1.0636976824890298,
+      "width": 0.9,
+      "height": 0.324,
+      "depth": 0.034,
+      "triangles": 144
+    },
+    {
+      "label": "West south / baccarat & chess",
+      "path": "assets/models/decision-wayfinding/wh-decision-plaque-south-v001-caldera.glb",
+      "position": [
+        -18.451257352181415,
+        1.88,
+        10.323791375276317
+      ],
+      "yaw": 0.7853977003159279,
+      "width": 0.9,
+      "height": 0.324,
+      "depth": 0.034,
+      "triangles": 144
+    }
+  ]
+}
