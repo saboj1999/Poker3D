@@ -31,13 +31,18 @@ for needle in (
  'updatePokerAutoStart();','publishTable();'):
  assert needle in s,needle
 assert s.count('const bool tableInput=!rulesCapture && Poker3D::RouletteInventoryInput::ownsTableInput(')==3
-# The offline-only Pinball renderer has its own HUD and early-return frame.
-pinball=s[s.index('// Local-only score machine.'):s.index('aimCardSeat(PP::viewEye,PP::viewTarget)')]
-assert 'eligible=!rulesCapture' in pinball and '!netMode && !titleLaunch' in pinball
+# Pinball's dedicated renderers own the cabinet HUD, not a card-table Rules panel.
+pin_online=s.index('if(pinballPreview && pinballVisual && pinballOnlineRequested && steamRoom && inRoom)')
+pin_solo=s.index('if(pinballPreview && pinballVisual && !pinballOnlineRequested)')
+assert pin_online<pin_solo
+online=s[pin_online:pin_solo]
+solo=s[pin_solo:s.index('const bool slotSoloAvailable=',pin_solo)]
+assert 'free=inside && !rulesCapture' in online and 'steamRoom->tick(' in online
+assert 'eligible=!rulesCapture' in solo and '!netMode && !titleLaunch' in solo
 assert 'doorTravel.busy() || pinballSavedCamera.has_value()' in s
 assert 'permitted=!pinballOwnsModal' in s
 pin_draw='roomHud.draw(viewport.width,viewport.height,true)'
-assert s.count(pin_draw)==1
+assert online.count(pin_draw)==solo.count(pin_draw)==1 and s.count(pin_draw)==2
 bubble_fixture=s[s.index('if(bubbleNativeSmoke) {'):s.index('std::array<std::uint32_t,6> crapsDiceMeshes')]
 bubble_draw='roomHud.draw(vp.width,vp.height,true)'
 assert s.count(bubble_draw)==bubble_fixture.count(bubble_draw)==1
