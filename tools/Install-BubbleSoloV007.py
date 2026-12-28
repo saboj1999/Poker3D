@@ -6,15 +6,26 @@ parser=argparse.ArgumentParser()
 parser.add_argument('--overlay',type=Path,required=True);parser.add_argument('--game-root',type=Path,required=True)
 parser.add_argument('--apply',action='store_true');a=parser.parse_args()
 m=json.loads((Path(__file__).parent/'BubbleSoloV007Manifest.json').read_text())['required_files']
-expected={i['path']:i for i in m};root=a.game_root.resolve();root.mkdir(parents=True,exist_ok=True) if a.apply else None
+expected={i['path']:i for i in m};root=a.game_root.absolute()
+def linked(path):
+ return path.is_symlink() or getattr(path,'is_junction',lambda:False)()
+if any(linked(p) for p in (root,*root.parents)):raise SystemExit('Linked runtime root forbidden')
+root=root.resolve()
+def safe_target(n):
+ target=root
+ for part in Path(n).parts:
+  target=target/part
+  if linked(target):raise SystemExit('Linked asset destination: '+n)
+ if not target.resolve().is_relative_to(root):raise SystemExit('Invalid target '+n)
+ return target
 with ZipFile(a.overlay) as z:
  if len(z.namelist())!=len(expected) or set(z.namelist())!=set(expected):raise SystemExit('Unexpected, duplicate or missing archive path')
  data={}
  for n,v in expected.items():
   b=z.read(n)
   if len(b)!=v['bytes'] or hashlib.sha256(b).hexdigest()!=v['sha256']:raise SystemExit('Mismatch: '+n)
-  target=(root/n).resolve()
-  if root not in target.parents:raise SystemExit('Invalid target '+n)
+  target=safe_target(n)
+  if target in data:raise SystemExit('Aliased destination: '+n)
   if target.exists() and (not target.is_file() or target.read_bytes()!=b):raise SystemExit('Conflicting existing asset: '+n)
   data[target]=b
  if a.apply:

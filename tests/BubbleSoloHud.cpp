@@ -14,13 +14,16 @@ int main(int argc,char**argv){
  W wallet;BubbleSolo::Station<W> st(wallet);unsigned draws=0;
  auto step=[&](BubbleSolo::Tick t,CrapsSolo::Keys k={}){st.update(k,t,true,0,true,[&]{++draws;return CrapsRound::Dice{3,3};});};
  struct Sample{std::string label;CrapsSoloHud::Text t;int chips;};std::vector<Sample> states;
- auto record=[&](const char* label){states.push_back({label,st.text(),wallet.chips});};
+ auto record=[&](const char* label){auto t=st.text();if(st.view().phase==BubbleSolo::Phase::Shooter||st.view().phase==BubbleSolo::Phase::Rolling||st.view().phase==BubbleSolo::Phase::Result){assert(t.selection.find("X take")==std::string::npos);assert(t.selection.find("ADD ")==std::string::npos);assert(t.controls.find("Undo")==std::string::npos);}states.push_back({label,t,wallet.chips});};
  step(0,{.enter=true});record("waiting");step(1);step(2,{.pass=true});record("betting");
  step(3);step(15002);record("shooter");assert(st.view().shooter==0);
  step(15003,{.roll=true});record("rolling");assert(!st.view().settledDice&&!draws);
  step(15903);record("result");assert(st.view().settledDice&&draws==1);
  step(18403);record("new-betting");step(18404,{.rules=true});record("rules");
  assert(st.rulePage()==1);step(33403);step(38403);step(39303);assert(draws==2&&st.state().point()==0);
+ step(39304);step(39305,{.rules=true});assert(!st.rulePage());record("result-no-escrow");assert(st.text().controls.find("returns to READY")!=std::string::npos);
+ step(39306);step(39307,{.rules=true});assert(st.rulePage()==1);
+ for(unsigned page=2;page<=7;++page){step(39307+page*2);step(39308+page*2,{.right=true});assert(st.rulePage()==page);assert(st.text().selection.find("Take down anytime")==std::string::npos);assert(st.text().selection.find("X take down")==std::string::npos);record(("rules-"+std::to_string(page)).c_str());}
  unsigned checks=0;
  for(const auto& sample:states)for(auto [w,h]:{std::pair{1920,1080},std::pair{1280,720},std::pair{720,960},std::pair{1024,768},std::pair{2560,1080},std::pair{800,600}}){
   Caldera::Engine::Engine e;NeutralHud hud(e);LocalWallet walletStub;WalletHud money(hud,walletStub);

@@ -26,16 +26,27 @@ public:
     "\n"+(v.settledDice?"Dice "+std::to_string(v.settledDice->first)+" + "+std::to_string(v.settledDice->second)+" = "+std::to_string(v.settledDice->total()) :(notice_.empty()?"No settled result":notice_))+
     "\n"+(v.phase==Phase::Result?"LINE: "+std::string(eventLabel(v.line)):"Shooter "+(v.shooter?std::to_string(*v.shooter+1):std::string("NONE")))+
     "\nLIVE "+std::to_string(state().total())+"  LAST RETURN "+std::to_string(state().report().returned)+" NET "+std::to_string(state().report().net);
-  if(rulePage_)t.controls="LEFT / RIGHT Page   R Back\nMachine timer continues while reading\nE / ESC Leave";
+  if(rulePage_){
+    // Traditional table is untimed; Bubble changes are allowed only before lock.
+    auto replace=[&](std::string_view from,std::string_view to){if(auto at=t.selection.find(from);at!=std::string::npos)t.selection.replace(at,from.size(),to);};
+    replace("Take down anytime; no new at point","Take down while open; no new at point");
+    replace("Take down anytime; whole chips","Take down while open; whole chips");
+    replace("Linked base required; X take down","Linked base; take down while open");
+    t.controls="LEFT / RIGHT Page   R Back\nMachine timer continues while reading\nE / ESC Leave";
+   }
   else if(v.phase==Phase::Waiting||v.phase==Phase::Betting)
     t.controls="LEFT / RIGHT Bet   UP / DOWN Size\nB Add bet   X Take down   BACKSPACE Undo\nR Rules   E Leave";
   else {
     const auto start=t.selection.find("ADD ");
     if(start!=std::string::npos){const auto end=t.selection.find("  |",start);if(end!=std::string::npos)t.selection.replace(start,end-start,"BET LOCKED");}
+    // Preserve current bet and held amounts, but never advertise edits while locked.
+    for(auto phrase:{"X takes this bet down","X take down","ENTER: free point roll"}){
+      if(auto at=t.selection.find(phrase);at!=std::string::npos)t.selection.replace(at,std::char_traits<char>::length(phrase),"Changes closed");
+    }
     t.controls=v.phase==Phase::Shooter&&v.shooter==seat()?"ENTER / ROLL button: launch\nBets closed; machine rolls at timeout\nR / HELP Rules   E Leave":
         v.phase==Phase::Rolling?"Dice rolling; bets locked\nNo result until settlement\nR / HELP Rules   E Leave":
         v.phase==Phase::Fault?"Machine fault; escrow retained\nNo automatic retry or duplicate debit\nR / HELP Rules   E Leave":
-        "Result; next betting window after display\nR / HELP Rules   E Leave";
+        (state().hasWagers()&&active()?"Result; next betting window after display\nR / HELP Rules   E Leave":"Result; returns to READY after display\nR / HELP Rules   E Leave");
   }
   if(!rulePage_&&v.phase==Phase::Waiting&&state().point()&&!state().hasWagers())
     t.controls+="\nENTER Free point continuation";

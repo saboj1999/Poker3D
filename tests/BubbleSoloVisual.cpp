@@ -23,6 +23,11 @@ int main(int argc,char** argv){
   for(auto p:BP::placements)if(p.seat==i+1&&(p.module==BP::Module::control_help||p.module==BP::Module::control_wait)){
    auto hit=BV::pick(i,eye,BP::origin+p.local-eye);
    assert(hit==(p.module==BP::Module::control_help?BV::Pick::Help:BV::Pick::Roll));
+   // Actual walking first-person camera adds 7 cm facing direction to eye pivot.
+   auto flat=glm::normalize(glm::vec3(-BP::approach[i].x,0,-BP::approach[i].z));
+   auto actualEye=eye+.07f*flat;
+   auto cameraHit=BV::pick(i,actualEye,BP::origin+p.local-actualEye);
+   assert(cameraHit==hit);
   }
  }
  const glm::vec3 faces[]={{1,0,0},{0,0,1},{0,-1,0},{0,1,0},{0,0,-1},{-1,0,0}};

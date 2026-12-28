@@ -1396,6 +1396,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         std::unique_ptr<Poker3D::CrapsSolo::Station<Poker3D::HoldemPlay>> crapsSolo;
         std::unique_ptr<Poker3D::BubbleSolo::Station<Poker3D::HoldemPlay>> bubbleSolo;
         bool bubbleClickWas=false;
+        std::optional<bool> bubblePreviousThirdPerson;
 #ifdef POKER3D_SCREEN_HUD
         if(bubbleMode && bubblePreview && holdem && !netMode && !titleLaunch && !holdemTogether)
             bubbleSolo=std::make_unique<Poker3D::BubbleSolo::Station<Poker3D::HoldemPlay>>(*holdem);
@@ -2972,7 +2973,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             resetSlotApp();
             localChess=chess::Room{}; chessOwn.reset(); chessPending=false; chessSelected=chessPromotionTarget=-1;
             remotePoses=nullptr; localSlot=0; showHostId=false; inRoom=false;
-            clearCrapsDice(); bubbleSolo.reset(); crapsSolo.reset(); holdem.reset(); resetRoomPosition(0); avatars.hideAll(); clearRoomHud();
+            clearCrapsDice(); bubblePreviousThirdPerson.reset(); bubbleSolo.reset(); crapsSolo.reset(); holdem.reset(); resetRoomPosition(0); avatars.hideAll(); clearRoomHud();
             physicsDebug=false; engine->setPhysicsDebugDraw(false); drawPlayerColliders(false);
             showInteractionBounds=false; clearWires();
             sceneCollisionEnabled=false; clearSceneCollision();
@@ -3588,7 +3589,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const bool escapeEdge=escape && !wasEsc;
             wasEsc=escape;
             bool menuBlocks=false;
-            bool crapsBusy=false,crapsCapture=false; // neutral without optional HUD activation
+            bool crapsBusy=false,crapsCapture=false,bubbleViewCapture=false; // neutral without optional HUD activation
             bool boothWasOpen=
 #ifdef POKER3D_STEAM_PLAYTEST
                 (cardTableRoom && (cardWasSeated || localCardPending || cardSeatFor(localSlot))) ||
@@ -4796,10 +4797,13 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         std::uniform_int_distribution<unsigned> die(1,6);
                         return Poker3D::CrapsRound::Dice{static_cast<std::uint8_t>(die(*crapsRandom)),static_cast<std::uint8_t>(die(*crapsRandom))};
                     });
+                bubbleViewCapture=wasActive||bubbleSolo->active();
+                if(!wasActive&&bubbleSolo->active()){bubblePreviousThirdPerson=thirdPerson;thirdPerson=false;}
+                if(wasActive&&!bubbleSolo->active()&&bubblePreviousThirdPerson){thirdPerson=*bubblePreviousThirdPerson;bubblePreviousThirdPerson.reset();}
                 crapsBusy|=bubbleSolo->busy();crapsCapture|=wasActive||bubbleSolo->consumeEnter();boothWasOpen|=crapsCapture;
                 bubbleVisual->update(bubbleSolo->view());
                 Poker3D::CrapsSoloHud::draw(roomHud,bubbleSolo->active(),permitted&&near&&aimed,crapsBusy,bubbleSolo->text());
-                roomHud.set("craps.prompt",!bubbleSolo->active()&&permitted&&near&&aimed?"E: Play Bubble Craps | R Rules":std::string{},
+                roomHud.set("craps.prompt",!bubbleSolo->active()&&permitted&&near&&aimed?"E: Play Bubble Craps | Rules at table":std::string{},
                     Caldera::Engine::HudAnchor::Center,0.f,130.f);
                 roomHud.set("craps.away",!bubbleSolo->active()&&crapsBusy?"Bubble pending | Return to table":std::string{},
                     Caldera::Engine::HudAnchor::TopLeft,24.f,104.f);
@@ -7824,7 +7828,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 continue;
             }
             const bool viewPressed = pressed(GLFW_KEY_V) != 0.f;
-            if (viewPressed && !wasView) thirdPerson = !thirdPerson;
+            if (viewPressed && !wasView && !bubbleViewCapture) thirdPerson = !thirdPerson;
             wasView = viewPressed;
 #ifdef POKER3D_STEAM_PLAYTEST
             if(steamRoom) {
