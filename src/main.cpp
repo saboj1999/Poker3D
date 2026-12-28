@@ -3572,6 +3572,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(!inRoom || frameLimit || menus.active() || death.active() || inventory.active() ||
                    cashier.active() || prizeBooth.active() || jukebox.active() || doorTravel.busy() ||
                    !tableRulesHud.rulesPointerReady())return {};
+                if(crapsSolo && crapsSolo->active() && crapsSolo->stand())return TR::Seat{TR::Game::Craps,0,*crapsSolo->stand()};
                 if(chessOwn && !chessPending)return TR::Seat{TR::Game::Chess,0,unsigned(*chessOwn)};
 #ifdef POKER3D_STEAM_PLAYTEST
                 if(cardTableRoom && cardWasSeated && !localCardPending)if(const auto own=cardSeatFor(localSlot))
@@ -3607,7 +3608,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const auto rulesLayout=TR::Layout::make(rulesVp.width,rulesVp.height,tableRulesHud.usesDecoTypography(),
                 sampledRulesSeat?sampledRulesSeat->game:TR::Game::Poker,tableRules.page());
             const auto rulesHit=[&](const auto& box){return rulesVp.hasPointer()&&box.contains(rulesPointer.x,rulesPointer.y);};
-            const auto rulesResult=tableRules.update({sampledRulesSeat,rulesFocus,rawRulesKey(GLFW_KEY_F7),
+            const bool sharedCrapsRules=sampledRulesSeat&&sampledRulesSeat->game==TR::Game::Craps;
+            const auto rulesResult=tableRules.update({sampledRulesSeat,rulesFocus,rawRulesKey(GLFW_KEY_F7)||(sharedCrapsRules&&rawRulesKey(GLFW_KEY_R)),
                 rawRulesKey(GLFW_KEY_ESCAPE),rawRulesKey(GLFW_KEY_LEFT),rawRulesKey(GLFW_KEY_RIGHT),
                 rawRulesKey(GLFW_KEY_LEFT_ALT)||rawRulesKey(GLFW_KEY_RIGHT_ALT),rawRulesMouse(GLFW_MOUSE_BUTTON_LEFT),
                 rulesPointerNormal,neutralRulesInput(),rulesHit(rulesLayout.open),rulesHit(rulesLayout.prev),
@@ -3622,6 +3624,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 TR::draw(tableRulesHud,tableRules,Poker3D::HudViewport(native),confirmed&&confirmed==sampledRulesSeat);
             };
 #else
+            const bool sharedCrapsRules=false;
             const auto drawRules=[]{};
 #endif
             const auto gameplayKey=[&](int key){return rulesCapture?GLFW_RELEASE:glfwGetKey(native,key);};
@@ -4734,7 +4737,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                            (key==GLFW_KEY_X && frames==42) ||
                            (key==GLFW_KEY_ENTER && (frames==4 || frames==10 || frames==24 || frames==30 || frames==38 || frames==40));
                 }
-                return glfwGetKey(native,key)==GLFW_PRESS;
+                return gameplayKey(key)==GLFW_PRESS;
             };
             if(crapsSolo) {
                 if(crapsSoloSmoke && frames==0){
@@ -4750,7 +4753,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 const auto aim=Craps::origin+glm::vec3(0.f,Craps::felt,0.f)-walk.eye;
                 const bool aimed=glm::length(aim)>.001f && glm::dot(camera.forward,glm::normalize(aim))>.35f;
                 const bool permitted=inside && !death.active() && !doorOwnsE && !doorLocksMovement &&
-                    !rulesCapture && !menuBlocks && !inventory.active() && !cashier.active() && !prizeBooth.active() &&
+                    (!rulesCapture || (sharedCrapsRules&&crapsSolo->active())) && !menuBlocks && !inventory.active() && !cashier.active() && !prizeBooth.active() &&
                     !jukebox.active() && !seated && !pendingSeat && !rouletteWalletBusy && !ownPokerEscrow &&
                     !otherCardEscrow && rouletteSeat<0 && !blackjackSolo[blackjackTable].ui.seated &&
                     !soloBaccaratActive() && !chessOwn && !chessPending && !slotOwnSeat() &&
@@ -4759,7 +4762,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 const bool wasActive=crapsSolo->active();
                 crapsSolo->update({keyDown(GLFW_KEY_E),escape,keyDown(GLFW_KEY_UP),keyDown(GLFW_KEY_DOWN),
                     keyDown(GLFW_KEY_P),keyDown(GLFW_KEY_O),keyDown(GLFW_KEY_BACKSPACE),keyDown(GLFW_KEY_ENTER),
-                    keyDown(GLFW_KEY_LEFT),keyDown(GLFW_KEY_RIGHT),keyDown(GLFW_KEY_B),keyDown(GLFW_KEY_X),keyDown(GLFW_KEY_R)},
+                    keyDown(GLFW_KEY_LEFT),keyDown(GLFW_KEY_RIGHT),keyDown(GLFW_KEY_B),keyDown(GLFW_KEY_X),!sharedCrapsRules&&keyDown(GLFW_KEY_R)},
                     permitted,near,aimed,0,[&]{if(crapsSoloSmoke)return (frames==30 || frames==40)?Poker3D::CrapsRound::Dice{3,3}:Poker3D::CrapsRound::Dice{2,2};
                         std::uniform_int_distribution<unsigned> d(1,6);
                         return Poker3D::CrapsRound::Dice{static_cast<std::uint8_t>(d(*crapsRandom)),

@@ -2,6 +2,7 @@
 #define POKER3D_SCREEN_SPRITES 1
 #include "TableRulesHud.h"
 #include "WalletHud.h"
+#include "CrapsSoloStation.h"
 #include "PartyToys.h"
 #include <cassert>
 #include <fstream>
@@ -11,7 +12,25 @@
 using namespace Poker3D;
 using namespace Poker3D::TableRules;
 struct Rect{float x=1e9f,y=1e9f,r=-1e9f,b=-1e9f; bool overlaps(Rect q)const{return x<q.r&&r>q.x&&y<q.b&&b>q.y;}};
+struct TestWallet{int chips=1000;struct P{int tickets(){return 17;}} p;int localStack()const{return chips;}bool handActive()const{return false;}P& soloPrizes(){return p;}bool applyRouletteBalance(int n,int t){assert(t==17);chips=n;return true;}};
 int main(int argc,char**argv){
+ // Exact standing station + shared local input controller. The open/close
+ // click fence must retain the active seat, pot and bankroll; held E, B,
+ // ENTER cannot leave, add or roll before neutral release.
+ {
+   TestWallet cash;CrapsSolo::Station<TestWallet> station(cash);unsigned draws=0;
+   Controller c;Input i{};i.focus=true;i.neutral=true;
+   auto step=[&](CrapsSolo::Keys keys={}){i.seat=station.active()?std::optional{Seat{Game::Craps,0,*station.stand()}}:std::nullopt;auto r=c.update(i);station.update(r.consume?CrapsSolo::Keys{}:keys,true,0,true,0,[&]{++draws;return CrapsRound::Dice{2,2};});return r;};
+   step({.enter=true});step();step({.pass=true});step();assert(station.active()&&cash.chips==995&&station.state().total()==5);
+   i.alt=true;i.neutral=false;assert(step({.place=true}).consume&&c.pointer());i.pointerNormal=true;i.click=true;i.hitOpen=true;
+   assert(step({.enter=true,.roll=true}).consume&&c.open());i.alt=false;i.click=false;i.hitOpen=false;step();
+   i.click=true;i.hitNext=true;step({.place=true});assert(c.page()==1);i.click=false;i.hitNext=false;step();
+   i.click=true;i.hitClose=true;assert(step({.enter=true,.roll=true}).consume&&!c.open());i.click=false;i.hitClose=false;
+   assert(step({.enter=true,.roll=true,.place=true}).consume);assert(cash.chips==995&&station.active()&&!draws);
+   i.neutral=true;step();step();i.neutral=false;step({.roll=true});assert(draws==1&&station.state().point()==4&&cash.chips==995);
+   for(unsigned p=1;p<=CrapsSolo::rulePageCount;++p)assert(pages(Game::Craps)[p-1]==CrapsSoloHud::postedRules(p).substr(CrapsSoloHud::postedRules(p).find(" | ")+3));
+ }
+
  unsigned checks=0;
  // An uncommitted held interaction must be cancelled, not released into
  // the underlying game when Rules synthesizes neutral inputs.
@@ -24,7 +43,7 @@ int main(int argc,char**argv){
   assert(!held.arming());
   assert(!held.update(1002,true,false,false));
  }
- for(Game game:{Game::Poker,Game::Blackjack,Game::Baccarat,Game::Roulette,Game::Chess}){
+ for(Game game:{Game::Poker,Game::Blackjack,Game::Baccarat,Game::Roulette,Game::Chess,Game::Craps}){
     Controller c; Input i{};i.seat=Seat{game,1,2};i.focus=true;i.neutral=true;
     assert(!c.update(i).consume);
     i.f7=true;i.neutral=false;auto a=c.update(i);assert(a.consume&&c.open()&&a.captureCursor==false);
@@ -47,6 +66,7 @@ int main(int argc,char**argv){
       GLFWwindow win{w,h};HudViewport vp(&win);Caldera::Engine::Engine e;NeutralHud h1(e),h2(e);
       LocalWallet wallet;WalletHud money(h1,wallet);money.refreshBalances(5000,1000,17,true);
       h1.setTracker("tracker.one","Prior result\nConfirmed",HudAnchor::TopRight,-18,350);
+      if(game==Game::Craps){CrapsSolo::Rules rr;CrapsSoloHud::draw(h1,true,false,true,CrapsSoloHud::active(rr,5,"Choose a bet"));}
       h1.set("table.status","Table | Your turn",HudAnchor::TopLeft,22,22);
       h1.set("table.leave","Leave after hand",HudAnchor::Center,0,-470);
       Controller ctrl;Input x{};x.seat=Seat{game,0,0};x.focus=true;x.neutral=true;ctrl.update(x);

@@ -5,11 +5,12 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include "CrapsSoloHud.h"
 namespace Poker3D::TableRules {
-enum class Game {Poker,Blackjack,Baccarat,Roulette,Chess};
+enum class Game {Poker,Blackjack,Baccarat,Roulette,Chess,Craps};
 struct Seat {Game game;unsigned station{},chair{};bool operator==(const Seat&)const=default;};
-inline const char* label(Game g){switch(g){case Game::Poker:return "TEXAS HOLD'EM";case Game::Blackjack:return "BLACKJACK";case Game::Baccarat:return "BACCARAT";case Game::Roulette:return "ROULETTE";case Game::Chess:return "CHESS";}return "";}
-using Pages=std::vector<std::string_view>;
+inline const char* label(Game g){switch(g){case Game::Poker:return "TEXAS HOLD'EM";case Game::Blackjack:return "BLACKJACK";case Game::Baccarat:return "BACCARAT";case Game::Roulette:return "ROULETTE";case Game::Chess:return "CHESS";case Game::Craps:return "TRADITIONAL CRAPS";}return "";}
+using Pages=std::vector<std::string>;
 inline const Pages& pages(Game g){
  static const Pages poker{
  "Make the best five-card hand, or win by folds.\nTwo private cards; the board is shared.\nFlop: 3 cards. Turn: 1 more. River: 1 more.\nPlay when it is your turn. Blinds start the pot.",
@@ -29,7 +30,9 @@ inline const Pages& pages(Game g){
  "Checkmate the opposing king. White moves first.\nChoose a piece, then a legal destination.\nKing: 1 square. Queen: straight or diagonal.\nRook: straight. Bishop: diagonal.\nKnight: L-shape; can jump over other pieces.",
  "Pawn: forward 1 (or 2 on first move);\ncaptures one diagonal. Promote at the far edge.\nCastling and en passant work when legal.\nEscape check; never leave your king in check.\nCheckmate wins; no legal move without check draws.",
  "Untimed casual game; no wager required.\nThreefold repetition and 50-move rule auto-draw.\nInsufficient mating material also draws."};
- switch(g){case Game::Poker:return poker;case Game::Blackjack:return bj;case Game::Baccarat:return bac;case Game::Roulette:return rou;case Game::Chess:return chess;}return poker;
+ // The exact #39 rulebook owns all odds, house limits and bet restrictions.
+ static const Pages craps=[](){Pages result;for(unsigned page=1;page<=CrapsSolo::rulePageCount;++page){auto text=CrapsSoloHud::postedRules(page);auto head=text.find(" | ");result.push_back(head==std::string::npos?text:text.substr(head+3));}return result;}();
+ switch(g){case Game::Poker:return poker;case Game::Blackjack:return bj;case Game::Baccarat:return bac;case Game::Roulette:return rou;case Game::Chess:return chess;case Game::Craps:return craps;}return poker;
 }
 struct Input{std::optional<Seat> seat;bool focus{},f7{},escape{},left{},right{},alt{},click{},pointerNormal{},neutral{};bool hitOpen{},hitPrev{},hitNext{},hitClose{},restoreWhenLost{};};
 class Controller{

@@ -4,6 +4,11 @@ s=(Path(__file__).parent.parent/'src/main.cpp').read_text()
 p=s.index('const auto rulesResult=tableRules.update')
 assert p<s.index('const auto gameplayKey=')<s.index('const bool escape=cardGuestSmoke')
 for needle in (
+ 'if(crapsSolo && crapsSolo->active() && crapsSolo->stand())return TR::Seat{TR::Game::Craps',
+ 'rawRulesKey(GLFW_KEY_F7)||(sharedCrapsRules&&rawRulesKey(GLFW_KEY_R))',
+ '(!rulesCapture || (sharedCrapsRules&&crapsSolo->active()))',
+ '!sharedCrapsRules&&keyDown(GLFW_KEY_R)',
+ 'return gameplayKey(key)==GLFW_PRESS;',
  'if(chessOwn && !chessPending)return TR::Seat{TR::Game::Chess',
  'if(cardTableRoom && cardWasSeated && !localCardPending)if(const auto own=cardSeatFor(localSlot))',
  'if(blackjackSolo[blackjackTable].ui.seated)return TR::Seat{TR::Game::Blackjack',

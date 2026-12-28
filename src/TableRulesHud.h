@@ -11,7 +11,7 @@ struct Layout{
  static Layout make(int w,int h,bool deco,Game g,unsigned page){
   Layout x; if(w<=0||h<=0)return x;
   const auto& p=pages(g);page=std::min(page,unsigned(p.size()-1));
-  x.bodyText=std::string(label(g))+" | BEGINNER RULES "+std::to_string(page+1)+"/"+std::to_string(p.size())+"\n"+std::string(p[page])+"\nGame continues while you read. No actions here.";
+  x.bodyText=std::string(label(g))+" | BEGINNER RULES "+std::to_string(page+1)+"/"+std::to_string(p.size())+"\n"+std::string(p[page])+(g==Game::Craps?"\nRead only. No roll or bet while reading.":"\nGame continues while you read. No actions here.");
   auto measure=[&](std::string_view str,float maximum,float hmax,float wanted){
    float width=0.f,longest=0.f;unsigned count=1;
    for(char c:str)if(c=='\n'){longest=std::max(longest,width);width=0;count++;}else width+=HudStyleLayout::advance(c,deco);
@@ -19,6 +19,7 @@ struct Layout{
    const float s=std::min({wanted,maximum/dw,hmax/dh});return Box{0,0,dw*s,dh*s,s};
   };
   const float wanted=std::max(.90f,HudViewport::scale(w,h)*1.25f);
+  if(g==Game::Craps)x.labels[0]="RULES [F7 / R] | Hold Alt";
   x.open=measure(x.labels[0],w*.58f,h*.16f,wanted*.85f);
   x.open.x=(w-x.open.w)*.5f;x.open.y=h*.14f;
   // Avoid existing center-top Leave/roulette result labels even at portrait
@@ -29,15 +30,20 @@ struct Layout{
   // Poker's completed award overlay occupies the upper center and may span
   // many rows. Use the empty left flank of its bottom utility strip instead;
   // the entire result remains visible even for all ten awards.
+  if(g==Game::Craps){
+   // Standing status and selection are left-anchored. Use central clearance.
+   x.open.x=std::min(float(w)-x.open.w-6.f,(w-x.open.w)*.5f+w*.055f);
+  }
   if(g==Game::Poker){
    x.labels[0]="Rules [F7] / Hold Alt";
    const auto row=PokerStripLayout::scale(w,h);
-   x.open=measure(x.labels[0],w*.21f,PokerStripLayout::rowHeight*row,row);
+   if(g==Game::Craps)x.labels[0]="RULES [F7 / R] | Hold Alt";
+  x.open=measure(x.labels[0],w*.21f,PokerStripLayout::rowHeight*row,row);
    x.open.x=12.f*row;
    x.open.y=float(h)-PokerStripLayout::utilityInset*row-x.open.h;
   }
 
-  x.body=measure(x.bodyText,w*.94f,h*.57f,wanted*1.25f);
+  x.body=measure(x.bodyText,w*.94f,h*(g==Game::Craps?.53f:.57f),wanted*1.25f);
   x.body.x=(w-x.body.w)*.5f;x.body.y=(h-x.body.h)*.42f;
   x.prev=measure(x.labels[1],w*.27f,h*.13f,wanted);
   x.next=measure(x.labels[2],w*.27f,h*.13f,wanted);
