@@ -31,6 +31,13 @@ for needle in (
  'updatePokerAutoStart();','publishTable();'):
  assert needle in s,needle
 assert s.count('const bool tableInput=!rulesCapture && Poker3D::RouletteInventoryInput::ownsTableInput(')==3
-assert s.count('drawRules();')==s.count('roomHud.draw(')
+# The offline-only Pinball renderer has its own HUD and early-return frame.
+pinball=s[s.index('// Local-only score machine.'):s.index('aimCardSeat(PP::viewEye,PP::viewTarget)')]
+assert 'eligible=!rulesCapture' in pinball and '!netMode && !titleLaunch' in pinball
+assert 'doorTravel.busy() || pinballSavedCamera.has_value()' in s
+assert 'permitted=!pinballOwnsModal' in s
+pin_draw='roomHud.draw(viewport.width,viewport.height,true)'
+assert s.count(pin_draw)==1
+assert s.count('drawRules();')==s.count('roomHud.draw(')-s.count(pin_draw)
 assert 'menuBlocks |= rulesCapture' not in s and 'menuBlocks|=rulesCapture' not in s
 print('Table Rules main source entry points verified: all local/online confirmed seat modes, gates before actions, draw hooks, unmodified slot modal and timer/host calls.')
