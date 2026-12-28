@@ -23,9 +23,9 @@ public:
   const auto v=view();auto t=CrapsSoloHud::active(state(),amount(),notice_,selected_,rulePage_);
   t.status="BUBBLE CRAPS | "+std::string(phaseLabel(v.phase))+"\n"+
     (v.point?"POINT "+std::to_string(v.point):"POINT OFF")+"  |  "+(v.seconds?std::to_string(v.seconds)+"s":"WAITING")+
-    "\n"+(v.settledDice?"Dice "+std::to_string(v.settledDice->first)+" + "+std::to_string(v.settledDice->second)+" = "+std::to_string(v.settledDice->total()):"No settled result")+
+    "\n"+(v.settledDice?"Dice "+std::to_string(v.settledDice->first)+" + "+std::to_string(v.settledDice->second)+" = "+std::to_string(v.settledDice->total()) :(notice_.empty()?"No settled result":notice_))+
     "\n"+(v.phase==Phase::Result?"LINE: "+std::string(eventLabel(v.line)):"Shooter "+(v.shooter?std::to_string(*v.shooter+1):std::string("NONE")))+
-    "\nLIVE "+std::to_string(state().total())+"  RETURN "+std::to_string(state().report().returned)+" NET "+std::to_string(state().report().net);
+    "\nLIVE "+std::to_string(state().total())+"  LAST RETURN "+std::to_string(state().report().returned)+" NET "+std::to_string(state().report().net);
   if(rulePage_)t.controls="LEFT / RIGHT Page   R Back\nMachine timer continues while reading\nE / ESC Leave";
   else if(v.phase==Phase::Waiting||v.phase==Phase::Betting)
     t.controls="LEFT / RIGHT Bet   UP / DOWN Size\nB Add bet   X Take down   BACKSPACE Undo\nR Rules   E Leave";

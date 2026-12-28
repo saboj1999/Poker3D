@@ -4,11 +4,12 @@
 #include "WalkController.h"
 #include <cassert>
 #include <iostream>
+#include <fstream>
 using namespace Poker3D;
 struct Wallet {int chips=1000; struct P{int tickets(){return 17;}} p;
  int localStack()const{return chips;} bool handActive()const{return false;} P& soloPrizes(){return p;}
  bool applyRouletteBalance(int n,int t){assert(t==17);chips=n;return true;}};
-int main(){
+int main(int argc,char** argv){
  namespace BV=BubbleSoloVisual;namespace BP=BubblePreview;namespace BS=BubbleSolo;
  assert(BP::available());assert(BP::origin==glm::vec3(37.5f,0,9));
  Caldera::Engine::Engine e;BV::Visual visual;unsigned boxes=0;
@@ -37,9 +38,11 @@ int main(){
  s.phase=BS::Phase::Waiting;s.settledDice={};visual.update(s);assert(!liveDice());
  Wallet wallet;BS::Station<Wallet> station(wallet);unsigned draws=0;auto draw=[&]{++draws;return BS::Dice{3,3};};
  auto step=[&](BS::Tick t,CrapsSolo::Keys k={}){station.update(k,t,true,0,true,draw);};
- step(0,{.enter=true});step(1);step(2,{.pass=true});assert(wallet.chips==995);step(3);step(4,{.rules=true});assert(station.rulePage()==1);
- step(15002);assert(station.view().phase==BS::Phase::Shooter&&station.rulePage()==1);
- step(20002);step(20902);assert(draws==1&&station.state().point()==6&&wallet.chips==995);
+ std::ofstream out;if(argc>1)out.open(argv[1]);
+ auto record=[&](const char* label){if(out)for(auto line:BV::publicLines(station.view()))out<<label<<"\t"<<line<<"\n";};
+ step(0,{.enter=true});record("waiting");step(1);step(2,{.pass=true});record("betting");assert(wallet.chips==995);step(3);step(4,{.rules=true});assert(station.rulePage()==1);
+ step(15002);record("shooter");assert(station.view().phase==BS::Phase::Shooter&&station.rulePage()==1);
+ step(20002);record("rolling");step(20902);record("result");assert(draws==1&&station.state().point()==6&&wallet.chips==995);
  assert(station.text().status.find("BUBBLE CRAPS")!=std::string::npos);
  std::cout<<"Bubble source render fixture PASS: five bodies, 8 public display surfaces, 96 prepared glyph meshes, 4 authored Help/Roll picks, 6 die orientations, state-driven role and result visibility, rules view doesn't pause timer. Native SDK pending.\n";
 }
