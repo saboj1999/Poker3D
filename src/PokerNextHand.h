@@ -25,6 +25,11 @@ struct Status {
     bool localEligible{},open{},voted{};
     bool operator==(const Status&) const = default;
 };
+// During acknowledged/queued leave, a stale status may arrive before the
+// seat release snapshot. Do not advertise a ready action that is blocked.
+inline std::optional<Status> forPresentation(std::optional<Status> state,bool leaveQueued){
+    return leaveQueued?std::nullopt:state;
+}
 inline bool valid(Request v) {return v.table<tableLimit && v.hand && v.epoch;}
 inline bool valid(Status v) {
     return v.table<tableLimit && v.recipient<Net::capacity && v.eligible<=Net::capacity &&

@@ -39,6 +39,7 @@ int main(){
     assert(!room.updateAutoStart(done+3s,43));
     auto a=room.nextHandStatus(0,0),b=room.nextHandStatus(1,0),c=room.nextHandStatus(2,0);
     assert(a.open&&b.open&&c.open&&a.epoch==b.epoch&&a.epoch==c.epoch);
+    assert(NextHand::forPresentation(a,false)==a&&!NextHand::forPresentation(a,true));
     const auto completed=TableSeatWire::encodeSnapshot(0,room.snapshot(0,0));
     const auto wallet0=room.cashierState(0)->chips,wallet1=room.cashierState(1)->chips;
     assert(!room.nextHandStatus(3,0).localEligible);

@@ -8146,7 +8146,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     }
                     const bool tableSeated=focus && seated && occupiedTable==table;
                     const bool controls=tableSeated && !pendingSeat && !menuBlocks;
-                    view->setNextHandStatus(onlineNextHand[table]);
+                    view->setNextHandStatus(Poker3D::NextHand::forPresentation(onlineNextHand[table],pokerLeaveQueued));
                     if(controls && nextHandPressed && !pokerLeaveQueued && !inventory.active() &&
                        onlineNextHand[table] && onlineSnapshots[table]) {
                         const auto& vote=*onlineNextHand[table];
