@@ -1,7 +1,7 @@
 {
   "base_commit": "4e17f6c7c74d928870dae84a3767db9e1962689e",
   "marker": "POKER3D_EAST_RESERVE_PORTAL_V001",
-  "protocol": "0x3A",
+  "protocol": "0x3B",
   "required_assets": {
     "assets/models/white-house-interior/white-house-upper-east-caldera.glb": {
       "sha256": "6c722277b9bc8f5b30c5501d407a856588f2ea453581fb7ba220effd8f945dea",
@@ -58,6 +58,7 @@
     "deck_after_cells": 365604,
     "new_support_cells": 0,
     "removed_support_cells": 0,
-    "scope": "Physical original closed portal reopened only; no Reserve prize or staff authorization, matched host/client required."
+    "scope": "Physical original closed portal reopened only; no Reserve prize or staff authorization, matched host/client required.",
+    "release_base": "83b62bd2e462f14748fe68f1c2607f82091798ef"
   }
 }
