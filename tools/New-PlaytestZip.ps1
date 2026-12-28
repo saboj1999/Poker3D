@@ -416,7 +416,7 @@ if ($IncludeBubbleSoloV007) {
         if ($item.LinkType -or $item.Length -ne $row.bytes -or (Get-FileHash -LiteralPath $item.FullName).Hash.ToLowerInvariant() -cne $row.sha256) { throw "Bubble solo asset mismatch: $($row.path)" }
     }
     $playtestRuntimeNames += @($bubbleRows.path)
-    $required += @($bubbleRows.path) + @('Start-Bubble-Craps-Solo.cmd')
+    $required += @($bubbleRows.path)
 }
 $assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
 $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach-Object {
@@ -496,7 +496,6 @@ function Copy-RuntimeFile([string] $Source, [string] $Relative) {
 }
 try {
     Copy-RuntimeFile (Join-Path $release 'Poker3D.exe') 'Poker3D.exe'
-    if ($IncludeBubbleSoloV007) { Copy-RuntimeFile (Join-Path $PSScriptRoot 'Start-Bubble-Craps-Solo.cmd') 'Start-Bubble-Craps-Solo.cmd' }
     if ($IncludePinballV003) { Copy-RuntimeFile (Join-Path $PSScriptRoot 'Start-Pinball-Solo.cmd') 'Start-Pinball-Solo.cmd' }
     if ($PrivateJukeboxWav) {
         Copy-RuntimeFile $track.FullName 'jukebox\crackmas-tree.wav'
@@ -562,9 +561,9 @@ validation_layers = false
     if ($IncludeBubbleSoloV007) {
         @(
             '',
-            'OPTIONAL OFFLINE BUBBLE CRAPS',
-            'Close the game before launching Start-Bubble-Craps-Solo.cmd.',
-            'This is solo play with fictional chips, not a Steam room.',
+            'MULTIPLAYER BUBBLE CRAPS',
+            'Join any open station in the Steam room. Dice and timer are shared.',
+            'Your bets and returns are private. Walking away does not cancel them.',
             'Find the machine in the east casino rooms. Face a station and press E.',
             'Roll with Enter when prompted, R shows rules, E or Esc leaves.'
         ) | Add-Content -LiteralPath (Join-Path $unpacked 'START_HERE.txt') -Encoding ASCII
