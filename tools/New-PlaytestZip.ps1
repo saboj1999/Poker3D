@@ -777,7 +777,7 @@ validation_layers = false
             }
         }
 
-        foreach ($asset in ($queueAssets + $queueBase)) {
+        foreach ($asset in ($queueAssets + $queueBase + $recoveryAssets)) {
             $name = 'Poker3D/' + $asset.path
             $match = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })
             if ($match.Count -ne 1 -or $match[0].FullName.Replace('\','/') -cne $name -or $match[0].Length -ne $asset.bytes) { throw "Queue ZIP missing/misnamed/duplicate: $name" }

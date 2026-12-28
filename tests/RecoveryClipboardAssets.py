@@ -28,5 +28,5 @@ with tempfile.TemporaryDirectory() as td:
  try:changed.symlink_to(target)
  except OSError:pass
  else:refuse(lambda:mod.provision(root,p.overlay,True))
-s=(R/'tools/New-PlaytestZip.ps1').read_text();assert 'RecoveryClipboardV001Runtime.json' in s and '$recoveryAssets.Count -ne 2' in s and '$recoveryManifest.marker' in s
+s=(R/'tools/New-PlaytestZip.ps1').read_text();assert 'RecoveryClipboardV001Runtime.json' in s and '$recoveryAssets.Count -ne 2' in s and '$recoveryManifest.marker' in s and 'foreach ($asset in ($queueAssets + $queueBase + $recoveryAssets))' in s
 print('Exact two assets + two #48 baseline pins; GLB URI closure, 62 tris, ZIP CRC/SHA, dry run/apply/idempotent, unknown/hash/link refusal and package source PASS')
