@@ -79,7 +79,7 @@ class Host {
     std::array<Peer,CG::roomCapacity> rows_{};
     CG::Key baccaratKey_,blackjackKey_;
     std::array<CG::IntentGate,2> gates_;
-    Baccarat::HostRound bac_{Baccarat::Rules{.bettingMs=static_cast<int>(cardBettingMs)}};
+    Baccarat::HostRound bac_{}; // Baccarat uses its own 15s betting / 12s result; Blackjack unchanged.
     BJ blackjack_;
     Time blackjackDeadline_{};
     Serial blackjackTimerTurn_{};

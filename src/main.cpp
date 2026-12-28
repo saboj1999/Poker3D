@@ -115,6 +115,7 @@
 #include "PartyEffects.h"
 #include "PrizeModelRegistry.h"
 #include "HeldPropPresentation.h"
+#include "BaccaratPresentation.h"
 #ifdef POKER3D_SCREEN_SPRITES
 #include "BaccaratGame.h"
 #endif
@@ -6204,9 +6205,18 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(cardTableRoom && steamRoom) {
                     const auto index=static_cast<std::uint16_t>(t);
                     const auto project=[&](auto slot,const auto& title,Poker3D::CasinoTable::Game game) {
-                        if(const auto& state=cardTableRoom->view({game,index}))
+                        if(const auto& state=cardTableRoom->view({game,index})) {
+#ifdef POKER3D_SCREEN_SPRITES
+                            if(game==Poker3D::CasinoTable::Game::Baccarat&&state->phase==CW::Phase::Resolved&&
+                               CW::chairFor(*state,localSlot)&&baccaratOnlineVisuals[t]&&!baccaratOnlineVisuals[t]->cardsReady()) {
+                                const auto bet=state->ownStakes[0]+state->ownStakes[1]+state->ownStakes[2];
+                                if(bet)activeGames.live(slot,state->round,title+"Dealing cards");
+                                else activeGames.live(slot,0,{});
+                                return;
+                            }
+#endif
                             CardHud::casino(activeGames,slot,title,*state,localSlot,cardHudMemory[slot],activeHudNow);
-                        else activeGames.live(slot,0,{});
+                        } else activeGames.live(slot,0,{});
                     };
                     project(bac,bacTitle,Poker3D::CasinoTable::Game::Baccarat);
                     project(bj,bjTitle,Poker3D::CasinoTable::Game::Blackjack);
@@ -6219,7 +6229,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     const bool bet=table.stage()==Poker3D::Baccarat::Stage::Betting && table.wagered()>0;
                     if(bet && !soloBacBet[t]) ++soloBacId[t];
                     soloBacBet[t]=bet;
-                    if(table.wagered() && table.paid()) {
+                    if(table.wagered()&&table.paid()&&!baccaratSmoke&&baccaratSolo[t]->active()&&!baccaratSolo[t]->cardsReady()) {
+                        activeGames.live(bac,soloBacId[t],bacTitle+"Dealing cards");
+                    } else if(table.wagered() && table.paid()) {
                         using Choice=Poker3D::Baccarat::Choice;
                         const auto winner=table.result().winner;
                         const auto result=winner==Choice::Player?"Player wins":winner==Choice::Banker?"Banker wins":"Tie";
@@ -6799,7 +6811,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         gameplayKey(keys[i])==GLFW_PRESS;
                     edges[i]=down && !cardKeysWas[i]; cardKeysWas[i]=down;
                 }
-                constexpr std::array<unsigned,4> baccaratAmounts{{20,40,100,200}};
+                constexpr auto baccaratAmounts=Poker3D::BaccaratPresentation::amounts;
                 constexpr std::array<int,2> baccaratStakeKeys{{GLFW_KEY_LEFT,GLFW_KEY_RIGHT}};
                 std::array<bool,2> stakeEdges{};
                 for(unsigned j=0;j<stakeEdges.size();++j) {
@@ -7033,7 +7045,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
                             } else {
                                 const bool open=state->phase==CW::Phase::Waiting || state->phase==CW::Phase::Betting;
-                                if(state->baccarat[0].size || state->baccarat[1].size)
+                                bool baccaratVisibleResult=true;
+#ifdef POKER3D_SCREEN_SPRITES
+                                if(!open && own->first.table<baccaratOnlineVisuals.size() && baccaratOnlineVisuals[own->first.table])
+                                    baccaratVisibleResult=baccaratOnlineVisuals[own->first.table]->cardsReady();
+#endif
+                                if(baccaratVisibleResult&&(state->baccarat[0].size || state->baccarat[1].size))
                                     details="Player"+cards(state->baccarat[0])+" | Banker"+cards(state->baccarat[1]);
                                 if(open && cardGameInput && cardWasSeated) {
                                     if(stakeEdges[0] && baccaratStakeIndex>0) --baccaratStakeIndex;
@@ -7054,12 +7071,14 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                 const auto stakeTotal=state->ownStakes[0]+state->ownStakes[1]+state->ownStakes[2];
                                 const auto returned=state->ownReturns[0]+state->ownReturns[1]+state->ownReturns[2];
                                 std::vector<BacHud::PanelItem> result;
-                                if(!open && state->baccarat[0].size && state->baccarat[1].size) {
+                                if(!open&&!baccaratVisibleResult) result.push_back({"Dealing cards",{},BacHud::Tone::Emphasis,1.4f});
+                                else if(!open && state->baccarat[0].size && state->baccarat[1].size) {
                                     const auto player=total(state->baccarat[0]),banker=total(state->baccarat[1]);
                                     result.push_back({player==banker?"Tie":player>banker?"Player wins":"Banker wins",
                                         {},BacHud::Tone::Emphasis,1.4f});
                                     result.push_back({"Player "+std::to_string(player)+"  |  Banker "+std::to_string(banker),{}});
                                     if(stakeTotal) result.push_back({returned?"Returned "+std::to_string(returned):"No payout",{}});
+                                    result.push_back({"Next round in "+seconds,{},BacHud::Tone::Muted});
                                 } else {
                                     result.push_back({newCardStakeBlocked?"Earlier wager settling":state->phase==CW::Phase::Betting?"Closes in "+seconds:"Place a bet",
                                         {},BacHud::Tone::Emphasis,1.4f});
@@ -7073,7 +7092,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                     for(unsigned i=0;i<3;++i)
                                         controls.push_back({std::string(bacLabels[i])+" "+std::to_string(state->ownStakes[i]),
                                             std::to_string(i+7),BacHud::Tone::Normal});
-                                    controls.push_back({"Stake "+std::to_string(baccaratAmounts[baccaratStakeIndex]),
+                                    controls.push_back({"Stake "+std::to_string(baccaratAmounts[baccaratStakeIndex])+" (20-step)",
                                         "LEFT/RIGHT",BacHud::Tone::Emphasis});
                                     if(stakeTotal) controls.push_back({"Clear","0",BacHud::Tone::Muted});
                                 }
@@ -7208,10 +7227,25 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                 }
                             }
                         } else if(cardOnlineEngaged) {
-                            CardLook::overhead(camera,origin+glm::vec3(0.f,.8f,.10f),root,2.36f);
-                            const auto bounds=Poker3D::PlayView::corners(Poker3D::PlayView::cardBounds(origin,bjSeat));
-                            playFov=Poker3D::PlayView::fov(Poker3D::PlayView::basis(camera),bounds,
-                                Poker3D::PlayView::aspect(viewport.width,viewport.height),32.f,.80f,.60f);
+                            if(!bjSeat) {
+                                bool readResult=false;
+                                if(const auto& state=cardTableRoom->view(own->first);state&&state->phase==CW::Phase::Resolved) {
+#ifdef POKER3D_SCREEN_SPRITES
+                                    if(own->first.table<baccaratOnlineVisuals.size()&&baccaratOnlineVisuals[own->first.table])
+                                        readResult=baccaratOnlineVisuals[own->first.table]->cardsReady();
+#else
+                                    readResult=true;
+#endif
+                                }
+                                const auto ratio=Poker3D::PlayView::aspect(viewport.width,viewport.height);
+                                playFov=readResult?Poker3D::BaccaratPresentation::resultFocus(camera,origin,own->second,ratio):
+                                    Poker3D::BaccaratPresentation::focus(camera,origin,own->second,ratio);
+                            } else {
+                                CardLook::overhead(camera,origin+glm::vec3(0.f,.8f,.10f),root,2.36f);
+                                const auto bounds=Poker3D::PlayView::corners(Poker3D::PlayView::cardBounds(origin,true));
+                                playFov=Poker3D::PlayView::fov(Poker3D::PlayView::basis(camera),bounds,
+                                    Poker3D::PlayView::aspect(viewport.width,viewport.height),32.f,.80f,.60f);
+                            }
                         }
                     }
                     if(cardOnlineSmoke && seatAt && relaxFov!=ordinaryCardFov)
@@ -7595,11 +7629,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     float playFov=relaxFov;
                     if(baccaratMenu) {
                         const auto viewport=Poker3D::HudViewport(native);
-                        CardLook::overhead(camera,baccaratGame->viewAim(),baccaratGame->position(),2.36f);
-                        const auto origin=baccaratGame->viewAim()-glm::vec3(0,.795f,.10f);
-                        const auto bounds=Poker3D::PlayView::corners(Poker3D::PlayView::cardBounds(origin,false));
-                        playFov=Poker3D::PlayView::fov(Poker3D::PlayView::basis(camera),bounds,
-                            Poker3D::PlayView::aspect(viewport.width,viewport.height),32.f,.80f,.60f);
+                        playFov=baccaratGame->focus(camera,Poker3D::PlayView::aspect(viewport.width,viewport.height));
                     }
                     camera.fov=playFov; // Picking uses the exact rendered projection.
                     if(baccaratSmoke && relaxFov!=ordinaryCardFov)

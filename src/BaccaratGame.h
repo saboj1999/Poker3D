@@ -1,5 +1,6 @@
 #pragma once
 #include "BaccaratRules.h"
+#include "BaccaratPresentation.h"
 #include "CardTableLook.h"
 #include "BaccaratChipMotion.h"
 #include "CardMotionRenderer.h"
@@ -26,7 +27,7 @@ class BaccaratGame {
     bool smoke_;
     int seat_=-1;
     int displaySeat_=0,amountAt_=0;
-    static constexpr std::array<int,4> amounts_{20,40,100,200};
+    static constexpr auto amounts_=BaccaratPresentation::amounts;
     bool pointerDown_=false,heldPrev_=false,heldNext_=false,heldClear_=false;
     std::array<bool,3> heldChoice_{};
     std::optional<unsigned> pending_;
@@ -44,7 +45,7 @@ class BaccaratGame {
         const auto family=CardDecks::resolve(engine_,deck_,INVALID_ID);
         cardTex_=family.ids[CardDecks::Atlas];backTex_=family.ids[CardDecks::Back];
     }
-    CardMotionRenderer<6> cardMotion_;
+    CardMotionRenderer<6,CardMotion::BaccaratTiming> cardMotion_;
     std::uint64_t visualRevision_=0,visualRound_=1;
     void drawCards(){
         cardMotion_.draw(engine_,[&](CardMotion::Surface side,std::uint8_t code){
@@ -64,22 +65,21 @@ class BaccaratGame {
     int drawnSeat_=-1;
     Stage drawnStage_=Stage::Waiting;
     std::string feedback_;
-    static constexpr float feltY=.795f;
-    static constexpr std::array<std::array<glm::vec3,3>,4> bets_{{
-        {{{-.99987f,feltY,.13351f},{-.92701f,feltY,.22228f},{-.85415f,feltY,.31105f}}},
-        {{{-.54366f,feltY,.55514f},{-.43178f,feltY,.58110f},{-.31991f,feltY,.60706f}}},
-        {{{.31991f,feltY,.60706f},{.43178f,feltY,.58110f},{.54366f,feltY,.55514f}}},
-        {{{.85415f,feltY,.31105f},{.92701f,feltY,.22228f},{.99987f,feltY,.13351f}}},
-    }};
+    static constexpr float feltY=BaccaratPresentation::feltY;
+    static constexpr auto bets_=BaccaratPresentation::bets;
     static constexpr std::array<glm::vec3,4> facing_{{
         {-.74564f,0,.07341f},{-.35736f,0,.26038f},{.35736f,0,.26038f},{.74564f,0,.07341f}
     }};
-    static constexpr float hitRadius=.058f;
-    static constexpr std::array<Rect,3> betButtons_{{
-        {-366,347,236,48},{-118,347,236,48},{130,347,236,48}
-    }};
-    static constexpr Rect less_{-366,407,92,46},more_{-90,407,92,46},clear_{130,407,236,46};
-    static constexpr Rect amount_{-261,407,158,46}, exit_{14,407,104,46};
+    static constexpr std::array<Rect,3> betButtons_=[] {
+        std::array<Rect,3> a{};
+        for(unsigned i=0;i<3;++i){const auto r=BaccaratPresentation::betButtons[i];a[i]={r.x,r.y,r.w,r.h};}
+        return a;
+    }();
+    static constexpr Rect less_{BaccaratPresentation::less.x,BaccaratPresentation::less.y,BaccaratPresentation::less.w,BaccaratPresentation::less.h},
+        more_{BaccaratPresentation::more.x,BaccaratPresentation::more.y,BaccaratPresentation::more.w,BaccaratPresentation::more.h},
+        clear_{BaccaratPresentation::clear.x,BaccaratPresentation::clear.y,BaccaratPresentation::clear.w,BaccaratPresentation::clear.h},
+        amount_{BaccaratPresentation::amount.x,BaccaratPresentation::amount.y,BaccaratPresentation::amount.w,BaccaratPresentation::amount.h},
+        exit_{BaccaratPresentation::exit.x,BaccaratPresentation::exit.y,BaccaratPresentation::exit.w,BaccaratPresentation::exit.h};
 
     void resetPointer(GLFWwindow* w) {
         pending_.reset();pointerDown_=glfwGetMouseButton(w,GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS;
@@ -159,29 +159,27 @@ class BaccaratGame {
         std::array<CardMotion::Target,6> cards{};
         if(stage==Stage::Result) {
             const auto& result=table_.result();
-            const auto hand=[&](const Baccarat::Hand& h,float x,unsigned side) {
+            const auto hand=[&](const Baccarat::Hand& h,unsigned side) {
                 for(unsigned i=0;i<h.size;++i){
                     const auto c=h.cards[i];
                     const unsigned rank=c.rank==1 ? 14u : c.rank;
                     const unsigned order=i<2?2*i+side:4+unsigned(side && result.player.size==3);
+                    const auto place=BaccaratPresentation::card(side,h.size,i,unsigned(displaySeat_));
                     cards[3*side+i]={CardMotion::Surface::Face,static_cast<std::uint8_t>(1+c.suit*13+rank-2),
-                        cardMotion_.pose({x+(.072f*(float(i)-(float(h.size)-1.f)*.5f)),feltY+.00055f,.126f},
-                        std::atan2((seats[displaySeat_].x-x),(seats[displaySeat_].z-.126f))),order};
+                        cardMotion_.pose(place.center,place.yaw),order};
                 }
             };
-            hand(result.player,-.255f,0); hand(result.banker,.255f,1);
+            hand(result.player,0); hand(result.banker,1);
         }
         cardMotion_.observe({visualRound_,++visualRevision_},cards,{.63f,feltY+.001f,-.24f,0},
                             {-.63f,feltY+.001f,-.24f,0});
     }
 public:
     // v005 approved archive seatFloorOrigin; hand and wager centers use its remapped felt.
-    static constexpr std::array<glm::vec3,4> seats{{
-        {-1.5186f,0,.70787f},{-.58342f,0,1.23449f},{.58342f,0,1.23449f},{1.5186f,0,.70787f}
-    }};
+    static constexpr auto seats=BaccaratPresentation::seats;
     BaccaratGame(Caldera::Engine::Engine& e,NeutralHud& h,glm::vec3 origin,bool smoke=false,CardDecks::Deck deck=CardDecks::Deck::Legacy)
         :engine_(e),hud_(h),controls_(e,"baccarat.ui."),origin_(origin),
-         table_(Baccarat::Rules{.bettingMs=smoke?15000:5000}),
+         table_(Baccarat::Rules{}),
          shoe_(smoke?0xBACCAu:std::random_device{}()),smoke_(smoke),deck_(deck){cards_.fill(INVALID_ID);}
     // Only accepted, recipient-specific room projections reach this view.
     template<class State>
@@ -190,11 +188,11 @@ public:
         if(resolved) {
             for(unsigned side=0;side<2;++side) {
                 const auto& hand=state.baccarat[side];
-                const float x=side==0?-.255f:.255f;
                 for(unsigned i=0;i<std::min<unsigned>(3,hand.size);++i) {
                     const unsigned order=i<2?2*i+side:4+unsigned(side && state.baccarat[0].size==3);
+                    const auto place=BaccaratPresentation::card(side,hand.size,i); // preserve online's original fixed facing.
                     cards[3*side+i]={CardMotion::Surface::Face,hand.value[i],
-                        cardMotion_.pose({x+.072f*(float(i)-(float(hand.size)-1.f)*.5f),feltY+.00055f,.126f}),order};
+                        cardMotion_.pose(place.center,place.yaw),order};
                 }
             }
         }
@@ -229,7 +227,12 @@ public:
         const auto delta=facing_.at(seat)-seats.at(seat);
         return std::atan2(delta.x,delta.z);
     }
-    glm::vec3 viewEye() const {return origin_+glm::vec3(0,2.85f,.9f);}
+    bool cardsReady()const{return cardMotion_.settled();}
+    template<class Camera>float focus(Camera& c,float ratio)const{
+        const auto chair=unsigned(active()?seat_:displaySeat_);
+        if(table_.stage()==Stage::Result&&cardsReady())return BaccaratPresentation::resultFocus(c,origin_,chair,ratio);
+        return BaccaratPresentation::focus(c,origin_,chair,ratio);
+    }
     glm::vec3 viewAim() const {return origin_+glm::vec3(0,.795f,.10f);}
     int eligibleSeat(glm::vec3 eye,glm::vec3 look,glm::vec3 feet) const {
         int best=-1;float bestD=1.25f*1.25f+.0001f;
@@ -275,8 +278,11 @@ public:
         if(!vp.hasPointer()) {pending_.reset();return false;}
         double mx=0,my=0;glfwGetCursorPos(w,&mx,&my);
         const auto m=vp.toFramebuffer(mx,my);
-        const auto inside=[&](Rect rr){return InventoryControlsLayout::fit(vp,rr).contains(m);};
+        const auto bottom=[&](Rect r){r.y+=BaccaratPresentation::edgeShift(vp.width,vp.height);return r;};
+        const auto top=[&](Rect r){r.y-=BaccaratPresentation::edgeShift(vp.width,vp.height);return r;};
+        const auto inside=[&](Rect rr){return InventoryControlsLayout::fit(vp,bottom(rr)).contains(m);};
         const auto dst=[&]() -> std::optional<unsigned> {
+            if(!table_.open())return inside(exit_)?std::optional<unsigned>{6u}:std::nullopt;
             for(unsigned i=0;i<betButtons_.size();++i) if(inside(betButtons_[i])) return i;
             if(inside(less_)) return 3u;
             if(inside(more_)) return 4u;
@@ -288,9 +294,7 @@ public:
             const auto direction=cam.forward+cam.right*(x*spread*float(vp.width)/float(vp.height))+cam.up*(y*spread);
             if(direction.y>=-.001f) return {};
             const auto hit=cam.position+(feltY+origin_.y-cam.position.y)/direction.y*direction-origin_;
-            for(unsigned i=0;i<3;++i)
-                if(glm::distance(hit,bets_[displaySeat_][i])<=hitRadius) return i;
-            return {};
+            return BaccaratPresentation::pick(hit,unsigned(displaySeat_));
         };
         const auto hover=pointer?dst():std::nullopt;
         const bool down=pointer && glfwGetMouseButton(w,GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS;
@@ -310,8 +314,8 @@ public:
         bool keyNext=edge(GLFW_KEY_RIGHT,heldNext_);
         bool keyClear=edge(GLFW_KEY_BACKSPACE,heldClear_);
         if(clicked==6u) return true;
-        if(keyPrev || clicked==3u) amountAt_=std::max(0,amountAt_-1);
-        if(keyNext || clicked==4u) amountAt_=std::min(int(amounts_.size())-1,amountAt_+1);
+        if(table_.open()&&(keyPrev || clicked==3u)) amountAt_=std::max(0,amountAt_-1);
+        if(table_.open()&&(keyNext || clicked==4u)) amountAt_=std::min(int(amounts_.size())-1,amountAt_+1);
         const int beforeWager=table_.wagered();
         if(keyClear || clicked==5u)
             feedback_=table_.clear(now,wallet)?"Bets cleared":"No open bets to clear";
@@ -321,7 +325,7 @@ public:
                 const auto choice=static_cast<Choice>(i);
                 if(!mayWager) feedback_="Earlier wager settling";
                 else if(!table_.open()) feedback_="Bets closed";
-                else if(balance+beforeWager-table_.wagered()<amounts_[amountAt_]) feedback_="Not enough chips";
+                else if(balance+beforeWager-table_.wagered()<int(amounts_[amountAt_])) feedback_="Not enough chips";
                 else if(table_.bet(choice,amounts_[amountAt_],now,wallet))
                     feedback_=std::to_string(amounts_[amountAt_])+" chips on "+Baccarat::name(choice);
                 else feedback_="Bet unavailable";
@@ -329,27 +333,32 @@ public:
         }
         refreshVisuals();
         controls_.begin(vp);
-        badge({-366,-419,232,48},"Baccarat",true);
-        badge({-118,-419,236,48},"Chips "+std::to_string(balance+beforeWager-table_.wagered()));
-        badge({130,-419,236,48},!mayWager?"Earlier wager settling":table_.stage()==Stage::Betting?"Bets close in "+std::to_string(table_.seconds(now))+"s":
-             table_.stage()==Stage::Result?"Round result":"Place a bet");
-        if(table_.stage()==Stage::Result){
+        badge(top({-366,-419,232,48}),"Baccarat",true);
+        badge(top({-118,-419,236,48}),"Chips "+std::to_string(balance+beforeWager-table_.wagered()));
+        badge(top({130,-419,236,48}),!mayWager?"Earlier wager settling":table_.stage()==Stage::Betting?"Bets close in "+std::to_string(table_.seconds(now))+"s":
+             table_.stage()==Stage::Result?(cardsReady()?(table_.paid()?"Result | "+std::to_string(table_.resultSeconds(now))+"s":"Result pending"):"Dealing cards"):"Place a bet");
+        if(table_.stage()==Stage::Result&&!cardsReady()){
+            badge(top({-366,-355,732,50}),"Dealing cards | Watch the felt",true);
+        } else if(table_.stage()==Stage::Result){
             const auto& d=table_.result();
-            badge({-366,-355,732,50},std::string(Baccarat::name(d.winner))+(d.winner==Choice::Tie?"":" wins")+
+            badge(top({-366,-355,732,50}),std::string(Baccarat::name(d.winner))+(d.winner==Choice::Tie?"":" wins")+
                 " | Player "+std::to_string(d.player.total())+" | Banker "+std::to_string(d.banker.total())+
                 " | "+(table_.paid()?"Returned "+std::to_string(table_.returned()):"Payout pending"),true);
         } else {
-            badge({-366,-355,732,45},table_.wagered()?"Total bet "+std::to_string(table_.wagered()):
-                "Player 1:1  |  Tie 8:1  |  Banker pays 0.95:1");
-            if(!feedback_.empty()) badge({-366,-300,360,45},feedback_);
+            badge(top({-366,-355,732,45}),table_.wagered()?"Total bet "+std::to_string(table_.wagered()):
+                "Player 1:1 | Tie 8:1 | Banker 0.95:1 | 20-chip steps");
+            if(!feedback_.empty()) badge(top({-366,-300,360,45}),feedback_);
         }
         for(unsigned i=0;i<3;++i){
-            const std::string label=std::to_string(i+1)+" "+Baccarat::name(static_cast<Choice>(i))+"  "+std::to_string(table_.stakes()[i]);
-            badge(betButtons_[i],label,hover==i || (table_.stage()==Stage::Result && Baccarat::idx(table_.result().winner)==i));
+            const std::string label=(table_.open()?std::to_string(i+1)+" ":std::string{})+Baccarat::name(static_cast<Choice>(i))+"  "+std::to_string(table_.stakes()[i]);
+            badge(bottom(betButtons_[i]),label,hover==i || (table_.stage()==Stage::Result && cardsReady() && Baccarat::idx(table_.result().winner)==i));
         }
-        badge({10,-300,356,45},std::string(focused?"B Seat view":"B Focus")+(pointer?" | M Hide cursor":" | M Cursor"),false);
-        badge(less_,"Left -",hover==3u); badge(amount_,"Stake "+std::to_string(amounts_[amountAt_]),true);
-        badge(more_,"Right +",hover==4u);badge(clear_,"Backspace clear",hover==5u);badge(exit_,"Stand",hover==6u);
+        badge(top({10,-300,356,45}),std::string(focused?"B Seat view":"B Focus")+(pointer?" | M Hide cursor":" | M Cursor"),false);
+        if(table_.open()) {
+            badge(bottom(less_),"Left -20",hover==3u); badge(bottom(amount_),"Stake "+std::to_string(amounts_[amountAt_]),true);
+            badge(bottom(more_),"Right +20",hover==4u);badge(bottom(clear_),"Backspace clear",hover==5u);
+        }
+        badge(bottom(exit_),"Stand",hover==6u);
         controls_.end();
         return false;
     }

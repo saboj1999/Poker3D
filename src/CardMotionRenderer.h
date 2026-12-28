@@ -5,7 +5,7 @@
 #include <optional>
 
 namespace Poker3D {
-template<std::size_t N>
+template<std::size_t N,class Timing=CardMotion::DefaultTiming>
 class CardMotionRenderer {
     using Object=Caldera::Engine::CalderaObject;
     struct Rendered {
@@ -15,7 +15,7 @@ class CardMotionRenderer {
         void clear(){if(object) object->destroy();object.reset();surface={};face=0;}
     };
     std::array<Rendered,N> active_,outgoing_;
-    CardMotion::Track<N> track_;
+    CardMotion::Track<N,Timing> track_;
     template<class Mesh,class World>
     static void draw(Caldera::Engine::Engine& e,Rendered& r,const CardMotion::Sample& s,
                      const Mesh& mesh,const World& world) {
@@ -40,6 +40,7 @@ public:
         track_.observe(stamp,targets,shoe,discard);
     }
     void tick(float dt){track_.tick(dt);}
+    bool settled()const{return track_.settled();}
     template<class Mesh,class World>
     void draw(Caldera::Engine::Engine& e,const Mesh& mesh,const World& world) {
         for(std::size_t i=0;i<N;++i){

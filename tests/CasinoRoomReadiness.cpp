@@ -46,8 +46,8 @@ int main(){
     const auto bj=[&]{return cards;};
     constexpr CW::Key b0{CW::Game::Baccarat,0},b1{CW::Game::Baccarat,1},k1{CW::Game::Blackjack,1};
     send(first,1,b0,A::Claim,0);
-    assert(copy(first,1,b0).ms==5000 && copy(second,1,b1).phase==Phase::Waiting);
-    t+=5000;first.update(t,bac,bj);
+    assert(copy(first,1,b0).ms==Baccarat::Rules{}.bettingMs && copy(second,1,b1).phase==Phase::Waiting);
+    t+=Baccarat::Rules{}.bettingMs;first.update(t,bac,bj);
     assert(copy(first,1,b0).phase==Phase::Waiting); // No empty card deal.
     const auto base=balance(1);
     t+=100;
@@ -59,7 +59,7 @@ int main(){
     assert(copy(first,2,b0).ownStakes[0]==0 && copy(second,1,b1).ownStakes[0]==0);
     send(first,1,b0,A::Leave);
     send(first,2,b0,A::Claim,0); // Old chair replaced; escrow stays with original recipient.
-    t+=5000;first.update(t,bac,bj);
+    t+=Baccarat::Rules{}.bettingMs;first.update(t,bac,bj);
     assert(balance(1)==base-20 && balance(2)==Phase2::initialStack);
     assert(copy(first,1,b0).ownReturns[0]==40 && copy(first,2,b0).ownReturns[0]==0);
     first.update(t+1,bac,bj);assert(balance(1)==base-20);
@@ -111,5 +111,5 @@ int main(){
     send(first,0,k0,A::Bet,0,10);
     assert(first.occupancy(0) && copy(first,0,k0).ownStakes[0]==10 && balance(0)==prior+165);
     std::cout<<"Seat vs spend PASS: authoritative Baccarat and Blackjack claim during roulette escrow; no second debit/replay; real 00 payout; fresh Blackjack bet unlocks in same chair.\n";
-    std::cout<<"Casino card room receipt PASS: two tables, exact 5s, three wagers, wrong/replayed intent, private ledger, chair replacement, masked dealer and 30s away settlement.\n";
+    std::cout<<"Casino card room receipt PASS: two tables, Baccarat 15s and Blackjack 5s, three wagers, wrong/replayed intent, private ledger, chair replacement, masked dealer and 30s away settlement.\n";
 }
