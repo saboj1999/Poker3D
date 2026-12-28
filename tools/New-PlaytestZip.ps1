@@ -16,7 +16,8 @@ param(
     [switch] $RouletteSelector,
     [switch] $BplusGeometry,
     [switch] $MapV004,
-    [switch] $ReserveCashierV008
+    [switch] $ReserveCashierV008,
+    [switch] $IncludeBubbleSoloV007
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -292,6 +293,23 @@ foreach ($row in $reserveRows) {
 $required += @($reserveRows | ForEach-Object { $_.path.Replace('/','\') })
 $playtestRuntimeNames += @($reserveRows.path)
 
+if ($IncludeBubbleSoloV007) {
+    $manifest = Join-Path $PSScriptRoot 'BubbleSoloV007Manifest.json'
+    if ((Get-FileHash -LiteralPath $manifest).Hash.ToLowerInvariant() -cne 'fac2881845fa6c61eb8f7a908b7cd204703c0ab76142c4c022b1eb2859206acf') {
+        throw 'Bubble solo manifest digest mismatch.'
+    }
+    $binary = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe')))
+    if (!$binary.Contains('--bubble-craps-solo') -or !$binary.Contains('wh-bubble-v007-live-glyphs.png')) { throw 'Bubble solo feature binary required.' }
+    $bubbleRows = @((Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json).required_files)
+    if ($bubbleRows.Count -ne 29 -or @($bubbleRows.path | Sort-Object -Unique).Count -ne 29) { throw 'Invalid Bubble solo catalogue.' }
+    foreach ($row in $bubbleRows) {
+        if ($row.path -cnotmatch '^assets/(models/bubble-communal-v005/wh-bubble-[a-z0-9-]+\.glb|textures/wh-bubble-[a-z0-9-]+\.png)$') { throw "Unexpected Bubble asset: $($row.path)" }
+        $item = Get-Item -LiteralPath (Join-Path $release $row.path)
+        if ($item.LinkType -or $item.Length -ne $row.bytes -or (Get-FileHash -LiteralPath $item.FullName).Hash.ToLowerInvariant() -cne $row.sha256) { throw "Bubble solo asset mismatch: $($row.path)" }
+    }
+    $playtestRuntimeNames += @($bubbleRows.path)
+    $required += @($bubbleRows.path) + @('Start-Bubble-Craps-Solo.cmd')
+}
 $assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
 $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach-Object {
     $relative = 'assets/' + $_.FullName.Substring($assetRoot.Length+1).Replace('\','/')
@@ -370,6 +388,7 @@ function Copy-RuntimeFile([string] $Source, [string] $Relative) {
 }
 try {
     Copy-RuntimeFile (Join-Path $release 'Poker3D.exe') 'Poker3D.exe'
+    if ($IncludeBubbleSoloV007) { Copy-RuntimeFile (Join-Path $PSScriptRoot 'Start-Bubble-Craps-Solo.cmd') 'Start-Bubble-Craps-Solo.cmd' }
     if ($PrivateJukeboxWav) {
         Copy-RuntimeFile $track.FullName 'jukebox\crackmas-tree.wav'
         Copy-RuntimeFile (Join-Path $PSScriptRoot 'Start-PrivatePlaytest.cmd') 'Start-PrivatePlaytest.cmd'
@@ -416,6 +435,16 @@ validation_layers = false
     } else {
         'Local packaging verification only, NOT a multiplayer build. Extract the whole folder, then double-click Poker3D.exe.' |
             Set-Content -LiteralPath (Join-Path $unpacked 'START_HERE.txt') -Encoding ASCII
+    }
+    if ($IncludeBubbleSoloV007) {
+        @(
+            '',
+            'OPTIONAL OFFLINE BUBBLE CRAPS',
+            'Close the game before launching Start-Bubble-Craps-Solo.cmd.',
+            'This is solo play with fictional chips, not a Steam room.',
+            'Find the machine in the east casino rooms. Face a station and press E.',
+            'Roll with Enter when prompted, R shows rules, E or Esc leaves.'
+        ) | Add-Content -LiteralPath (Join-Path $unpacked 'START_HERE.txt') -Encoding ASCII
     }
 
     $share = $VcpkgShare
@@ -624,6 +653,19 @@ validation_layers = false
                 finally { $sha.Dispose() }
             } finally { $stream.Dispose() }
             if ($hash -cne $row.sha256) { throw "Reserve cashier ZIP entry hash mismatch: $($row.path)" }
+        }
+        if ($IncludeBubbleSoloV007) {
+            foreach ($row in $bubbleRows) {
+                $name = 'Poker3D/'+$row.path
+                $matches = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })
+                if ($matches.Count -ne 1 -or $matches[0].FullName.Replace('\','/') -cne $name -or $matches[0].Length -ne $row.bytes) { throw "Bubble solo ZIP missing or duplicate: $name" }
+                $stream = $matches[0].Open()
+                try {
+                    $sha = [Security.Cryptography.SHA256]::Create()
+                    try { $hash = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','').ToLowerInvariant() } finally { $sha.Dispose() }
+                } finally { $stream.Dispose() }
+                if ($hash -cne $row.sha256) { throw "Bubble solo ZIP hash mismatch: $name" }
+            }
         }
         $prohibited = @($entries | Where-Object {
             $_ -match '\.(pdb|lib|h|hpp|blend\d*|sculta|log|err|cpp|vcxproj)$' -or
