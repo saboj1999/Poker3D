@@ -2691,7 +2691,7 @@
   },
   {
     "level": 2,
-    "question": "If 0=zero, 1=one, 2=two: which of these has 3 letters?",
+    "question": "Which listed word has exactly three letters?",
     "choices": [
       "one",
       "zero",

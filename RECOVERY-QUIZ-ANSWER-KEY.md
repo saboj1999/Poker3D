@@ -107,7 +107,7 @@ Private design review only; not surfaced in play.
 104. [Hard / math] An 18m hall has a light every 3m, including both ends. Count? — **7**. 18//3+1 = 7
 105. [Hard / deduction] Given A<B, B<C, and C<D, which of the four is greatest? — **D**. Transitivity: D > C > B > A.
 106. [Hard / deduction] Only doors 2 and 4 are allowed. Which listed door is allowed? — **4**. Among displayed choices only 4 is unlocked.
-107. [Hard / deduction] If 0=zero, 1=one, 2=two: which of these has 3 letters? — **one**. One has exactly three letters; all offered alternatives have other lengths.
+107. [Hard / deduction] Which listed word has exactly three letters? — **one**. One has exactly three letters; all offered alternatives have other lengths.
 108. [Hard / project trivia rare] v004 lower shell only: how many mesh triangles? — **7,253**. Exact BplusRuntimeAssets.json SHA5e49294210871d95e2100b1dd3c9cd9c8b981798280cee58ae4b4b5d4bf2d5f1, sum indexed primitive indices / 3 = 7253.
 109. [Hard / ordering] A-D: A last; B immediately before D; C first. Order? — **C B D A**. Only C B D A satisfies all printed order conditions.
 110. [Hard / ordering] A-D: A last; D immediately before B; C not first. Order? — **D B C A**. Only D B C A satisfies all printed order conditions.

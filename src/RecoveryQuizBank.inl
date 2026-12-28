@@ -104,7 +104,7 @@
  Question{"An 18m hall has a light every 3m, including both ends. Count?",{"7","8","6","9","5","10"},0,2,false,false},
  Question{"Given A<B, B<C, and C<D, which of the four is greatest?",{"D","A","B","C","A and D","All equal"},0,2,false,false},
  Question{"Only doors 2 and 4 are allowed. Which listed door is allowed?",{"4","1","3","5","6","7"},0,2,false,false},
- Question{"If 0=zero, 1=one, 2=two: which of these has 3 letters?",{"one","zero","three","four","five","seven"},0,2,false,false},
+ Question{"Which listed word has exactly three letters?",{"one","zero","three","four","five","seven"},0,2,false,false},
  Question{"v004 lower shell only: how many mesh triangles?",{"7,253","7,250","7,251","7,252","7,254","7,256"},0,2,false,true},
  Question{"A-D: A last; B immediately before D; C first. Order?",{"C B D A","A B D C","B C D A","C A D B","C B A D","C D B A"},0,2,false,false},
  Question{"A-D: A last; D immediately before B; C not first. Order?",{"D B C A","A B C D","B D C A","C B D A","D A C B","D B A C"},0,2,false,false},
