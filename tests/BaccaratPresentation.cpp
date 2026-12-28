@@ -10,32 +10,39 @@ struct Camera {glm::vec3 position{},forward{},right{},up{};float yaw{},pitch{};}
 int main(){
  static_assert(B::Rules{}.bettingMs==15000&&B::Rules{}.resultMs==12000&&B::Rules{}.chipStep==20);
  for(unsigned i=0;i<P::amounts.size();++i){const auto v=P::amounts[i];assert(v==20*(i+1));assert(B::credit({0,0,int(v)},B::Choice::Banker)==39*(i+1));}
- unsigned frames=0,picks=0;float worstGain=100.f,worstResult=100.f;
+ unsigned frames=0,picks=0;float minFill=100.f;
  for(unsigned seat=0;seat<4;++seat)for(float ratio:{2.38889f,16.f/9,4.f/3,1.f,.75f,.5625f,.5f}){
   Camera old,newCam;const auto o=glm::vec3(0);
   CardTableLook::overhead(old,{0,.8f,.10f},P::seats[seat],2.36f);
   const auto oldB=V::basis(old);const auto oldP=V::corners(V::cardBounds(o,false));
   const float oldFov=V::fov(oldB,oldP,ratio,32.f,.80f,.60f);
   const float lens=P::focus(newCam,o,seat,ratio);const auto basis=V::basis(newCam);
-  for(auto p:P::focusPoints(o,seat)){auto q=V::project(basis,p,lens,ratio);assert(std::abs(q.x)<=.881f&&std::abs(q.y)<=.681f);++frames;}
-  for(unsigned i=0;i<3;++i)for(float d:{-.025f,0.f,.025f}){
-    auto pt=P::bets[seat][i]+glm::vec3(d,0,d);
+  float xmax=0,ymax=0;
+  for(auto p:P::focusPoints(o,seat)){auto q=V::project(basis,p,lens,ratio);assert(std::abs(q.x)<=.961f&&std::abs(q.y)<=.881f);xmax=std::max(xmax,std::abs(q.x));ymax=std::max(ymax,std::abs(q.y));++frames;}
+  const float fill=std::max(xmax/.96f,ymax/.88f);minFill=std::min(minFill,fill);assert(fill>.98f);
+  for(unsigned chair=0;chair<4;++chair)for(unsigned i=0;i<3;++i)for(float d:{-.025f,0.f,.025f}){
+    auto pt=P::bets[chair][i]+glm::vec3(d,0,d);
     auto ndc=V::project(basis,pt,lens,ratio);auto ray=V::ray(basis,ndc,lens,ratio);
-    auto hit=basis.eye+ray*((pt.y-basis.eye.y)/ray.y);assert(P::pick(hit,seat)==i);assert(!P::coversControl(ndc,int(ratio*1080),1080));++picks;
+    auto hit=basis.eye+ray*((pt.y-basis.eye.y)/ray.y);assert(P::pick(hit,chair)==i);assert(!P::coversControl(ndc,int(ratio*1080),1080));++picks;
   }
-  const auto span=[&](V::Basis b,float f){return glm::length(V::project(b,{-.29f,.795f,.126f},f,ratio)-V::project(b,{-.22f,.795f,.126f},f,ratio));};
-  const float gain=span(basis,lens)/span(oldB,oldFov);worstGain=std::min(worstGain,gain);assert(gain>1.f);
   Camera closed;const float closedLens=P::resultFocus(closed,o,seat,ratio);const auto closedB=V::basis(closed);
-  for(auto pt:P::resultPoints(o)){auto n=V::project(closedB,pt,closedLens,ratio);assert(std::abs(n.x)<=.881f&&std::abs(n.y)<=.611f);++frames;}
-  // Every actual card corner in the source close framing; local right
-  // pitch exceeds the physical card width even when a seat rotates the row.
+  assert(closedLens==lens&&glm::length(closed.position-newCam.position)<.00001f&&glm::length(closed.up-newCam.up)<.00001f);
+  assert(glm::length(newCam.right-glm::vec3(1,0,0))<.00001f&&glm::length(newCam.up-glm::vec3(0,0,-1))<.00001f);
+  for(auto pt:P::resultPoints(o)){auto n=V::project(closedB,pt,closedLens,ratio);assert(std::abs(n.x)<=.961f&&std::abs(n.y)<=.881f);++frames;}
+  // Every exact card corner within the printed box, below its label,
+  // for solo viewer and network (no viewer); 9mm between adjacent cards.
   for(unsigned side=0;side<2;++side)for(unsigned count:{2u,3u})for(unsigned i=0;i<count;++i){
-   auto c=P::card(side,count,i,seat);auto right=glm::vec3(std::cos(c.yaw),0,-std::sin(c.yaw));auto along=glm::vec3(std::sin(c.yaw),0,std::cos(c.yaw));
+   auto c=P::card(side,count,i,seat),host=P::card(side,count,i);
+   assert(c.yaw==0.f&&host.yaw==0.f&&glm::length(c.center-host.center)<.00001f);
+   const auto right=glm::vec3(1,0,0),along=glm::vec3(0,0,1);
    if(i){auto prev=P::card(side,count,i-1,seat);assert(std::abs(glm::dot(c.center-prev.center,right)-.072f)<.00001f);}
-   for(float dx:{-.0315f,.0315f})for(float dz:{-.044f,.044f}){auto pt=c.center+right*dx+along*dz;auto n=V::project(closedB,pt,closedLens,ratio);assert(std::abs(n.x)<=.881f&&std::abs(n.y)<=.611f);++frames;}
+   const float lo=side?.0916f:-.4197f,hi=side?.4211f:-.0902f;
+   for(float dx:{-.0315f,.0315f})for(float dz:{-.044f,.044f}){
+    auto pt=c.center+right*dx+along*dz;assert(pt.x>lo+.006f&&pt.x<hi-.006f&&pt.z>.065f+.006f&&pt.z<.1971f-.006f);
+    auto n=V::project(closedB,pt,closedLens,ratio);assert(std::abs(n.x)<=.961f&&std::abs(n.y)<=.881f&&!P::coversControl(n,int(ratio*1080),1080));++frames;
+   }
   }
-  const float resultGain=span(closedB,closedLens)/span(oldB,oldFov);worstResult=std::min(worstResult,resultGain);assert(resultGain>1.75f);
-  if(ratio>1.7f&&ratio<1.9f)std::cout<<"seat "<<seat<<"16:9 bet gain "<<gain<<" / result gain "<<resultGain<<" FOV "<<oldFov<<"->"<<lens<<"->"<<closedLens<<"\n";
+  if(ratio>1.7f&&ratio<1.9f)std::cout<<"seat "<<seat<<" 16:9 tabletop fill "<<xmax<<"x"<<ymax<<" FOV "<<lens<<" stable result\n";
  }
  // Live authorized result: no card leaps face-up on first frame, exact
  // sequential order, every card visibly settles, and original default unaffected.
@@ -66,5 +73,5 @@ int main(){
  assert(!solo.bet(B::Choice::Player,20,15001,wallet)&&!host.bet(0,{1,1},B::Choice::Player,20,15001,hw));
  solo.advance(26999,wallet,draw);host.advance(26999,hw,hostDraw);assert(solo.stage()==B::Stage::Result&&host.stage()==B::Stage::Result);
  solo.advance(27000,wallet,draw);host.advance(27000,hw,hostDraw);assert(solo.stage()==B::Stage::Waiting&&host.stage()==B::Stage::Waiting&&cash==1038&&hostCash==1038);
- std::cout<<frames<<" focus bounds, "<<picks<<" actual physical bet picks, min card gain "<<worstGain<<", min result gain "<<worstResult<<"; 4/5/6 exact sequential deals, 15s/12s solo+host receipt parity PASS\n";
+ std::cout<<frames<<" focus bounds, "<<picks<<" actual physical bet picks, min full-table fit utilization "<<minFill<<"; 4/5/6 exact sequential deals, 15s/12s solo+host receipt parity PASS\n";
 }

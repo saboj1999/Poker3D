@@ -190,7 +190,7 @@ public:
                 const auto& hand=state.baccarat[side];
                 for(unsigned i=0;i<std::min<unsigned>(3,hand.size);++i) {
                     const unsigned order=i<2?2*i+side:4+unsigned(side && state.baccarat[0].size==3);
-                    const auto place=BaccaratPresentation::card(side,hand.size,i); // preserve online's original fixed facing.
+                    const auto place=BaccaratPresentation::card(side,hand.size,i); // shared upright printed-zone facing.
                     cards[3*side+i]={CardMotion::Surface::Face,hand.value[i],
                         cardMotion_.pose(place.center,place.yaw),order};
                 }
