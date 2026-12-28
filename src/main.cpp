@@ -29,6 +29,7 @@
 #include "PinballCalderaPort.h"
 #if defined(POKER3D_STEAM_PLAYTEST) && defined(POKER3D_SCREEN_HUD)
 #include "PinballNativeOnline.h"
+#include "PinballOnlineSmoke.h"
 #endif
 #endif
 #include "BarShelfDisplay.h"
@@ -299,7 +300,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
     const bool casinoTravel=cardOnlineSmoke || casinoTravelSmoke || mode=="--casino-entrance" || titleLaunch || netMode;
     const bool pinballSlowSmoke=mode=="--pinball-native-slow-smoke-test";
-    const bool pinballNativeSmoke=pinballSlowSmoke||mode=="--pinball-native-smoke-test";
+    const bool pinballSteamSmoke=steamEnabled && mode=="--pinball-online-native-smoke-test";
+    const bool pinballNativeSmoke=pinballSteamSmoke||pinballSlowSmoke||mode=="--pinball-native-smoke-test";
     const bool slotNativeSmoke=mode=="--slot-native-smoke-test";
     const bool crapsSoloSmoke=mode=="--craps-solo-smoke-test";
     const bool bubbleNativeSmoke=mode=="--bubble-craps-native-smoke-test";
@@ -2688,6 +2690,29 @@ int runRoom(int argc, char** argv,unsigned resets) {
         std::unique_ptr<Poker3D::PinballCaldera::Port> pinballPhysics;
         if(pinballPreview && !pinballOnlineRequested)pinballPhysics=std::make_unique<Poker3D::PinballCaldera::Port>(*engine,propProxyMesh,pinballNativeSmoke);
         const auto syncPinballPhysics=[&](double elapsed=0.){Poker3D::PinballNativeEvents::sync(pinballPhysics.get(),pinballGame,elapsed);};
+#ifdef POKER3D_STEAM_PLAYTEST
+        if(pinballSteamSmoke) {
+            if(!pinballPhysics || !pinballVisual)throw std::runtime_error("Online Pinball smoke missing exact native assets.");
+            camera.position=Poker3D::PinballPlacement::viewEye;
+            const auto facing=glm::normalize(Poker3D::PinballPlacement::viewTarget-camera.position);
+            camera.yaw=glm::degrees(std::atan2(facing.z,facing.x));
+            camera.pitch=glm::degrees(std::asin(facing.y));camera.updateVectors();
+            Poker3D::PinballOnlineSmoke::run(*pinballPhysics,
+                [&](const auto& v,const auto& received){
+                    pinballVisual->update(v,1./60.,true);
+                    const Poker3D::HudViewport viewport(native);
+                    roomHud.set("pinball.fixture","P1 SCORE "+std::to_string(received.scores[0])+
+                        " | P"+std::to_string(received.active+1)+" UP",Caldera::Engine::HudAnchor::TopLeft,24.f,24.f);
+                    roomHud.draw(viewport.width,viewport.height,true);
+                    const auto before=engine->getLastValidDrawnFrameForCurrentSurface();
+                    engine->drawWithViewFieldOfView(Poker3D::PinballPlacement::fitFov(viewport.width,viewport.height));
+                    const auto after=engine->getLastValidDrawnFrameForCurrentSurface();
+                    if(!after || (before && after->serial<=before->serial))
+                        throw std::runtime_error("Online Pinball smoke did not draw a fresh native frame.");
+                },[&]{glfwPollEvents();engine->update(false);});
+            pinballPhysics.reset();engine->destroy();window.destroy();return 0;
+        }
+#endif
         if(pinballNativeSmoke) {
             namespace PB=Poker3D::PinballCaldera;
             using PM=Poker3D::PinballMidnight::Phase;
@@ -5413,7 +5438,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     (replica ? replica->state : PBR::Snapshot{});
                 auto visual=isHost ? pinballAuthority.nativeView() :
                     (replica ? PBW::toNative(*replica) : Poker3D::PinballMidnight::View{});
+                const auto liveBallScore=visual.score;
+                if(state.phase==PBR::Phase::Playing && state.active<PBR::seats)
+                    visual.score=std::min(Poker3D::PinballMidnight::scoreCap,visual.score+state.scores[state.active]);
                 if(state.phase==PBR::Phase::Complete) {
+                    visual.score=std::min(Poker3D::PinballMidnight::scoreCap,*std::max_element(state.scores.begin(),state.scores.end()));
                     visual.phase=Poker3D::PinballMidnight::Phase::GameOver;
                     visual.ballPoseValid=false;
                 }
@@ -5487,7 +5516,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         } else {
                             pinballOnlineArmed=false;pinballInputToken.reset();pinballLastControls.reset();
                         }
-                        const unsigned score=localSlot<PBR::seats ? state.scores[localSlot]+(ownTurn?visual.score:0) : 0;
+                        const unsigned score=localSlot<PBR::seats ? state.scores[localSlot]+(ownTurn?liveBallScore:0) : 0;
                         roomHud.set("pinball.score","SCORE "+std::to_string(score),Mount::TopLeft,24.f,24.f,Tone::Emphasis);
                         roomHud.set("pinball.progress",admitted
                             ?"BALL "+std::to_string(std::clamp(state.ballNumber(),1u,3u))+"/3"
