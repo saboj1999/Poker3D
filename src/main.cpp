@@ -294,7 +294,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
     const bool pinballNativeSmoke=pinballSlowSmoke||mode=="--pinball-native-smoke-test";
     const bool slotNativeSmoke=mode=="--slot-native-smoke-test";
     const bool crapsSoloSmoke=mode=="--craps-solo-smoke-test";
-    const bool bubbleMode=mode=="--bubble-craps-solo";
+    const bool bubbleNativeSmoke=mode=="--bubble-craps-native-smoke-test";
+    const bool bubbleMode=bubbleNativeSmoke||mode=="--bubble-craps-solo";
     const bool sealedShelfSmoke=mode=="--sealed-backbar-hidden-test";
     const bool wallDecorSmoke=mode=="--wall-decor-smoke-test";
     const bool rev03Photo=wallDecorSmoke || mode=="--rev03-layout-smoke-test";
@@ -438,7 +439,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         auto engine = std::make_unique<Caldera::Engine::Engine>();
         const std::string title=tableLab ? "Poker3D | Offline Table Lab: "+std::string(labGame) : casinoInterior ? "Poker3D | White House Grand Palace" : titleLaunch ? "Poker3D" : netMode ? "Poker3D | Steam 480 | Player "+std::to_string(localSlot+1) :
                                         assetPreview ? "Poker3D | Cards and chips close-up" : "Poker3D | Momentum jump: Space, E sit, V camera";
-        if(pinballNativeSmoke || crapsSoloSmoke || slotNativeSmoke || sealedShelfSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || crapsPhoto || rev03Photo || titleUiSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || cardOnlineSmoke || blackjackNative || baccaratSmoke || cashierSmoke || stationMenuSmoke || partyFxSmoke || prizeOverflowSmoke || rightHandSmoke || holdemSmoke || catSmoke || crouchSmoke || casinoTravelSmoke || rouletteSmoke) {
+        if(bubbleNativeSmoke || pinballNativeSmoke || crapsSoloSmoke || slotNativeSmoke || sealedShelfSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || crapsPhoto || rev03Photo || titleUiSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || cardOnlineSmoke || blackjackNative || baccaratSmoke || cashierSmoke || stationMenuSmoke || partyFxSmoke || prizeOverflowSmoke || rightHandSmoke || holdemSmoke || catSmoke || crouchSmoke || casinoTravelSmoke || rouletteSmoke) {
             if(glfwInit()!=GLFW_TRUE) throw std::runtime_error("Could not initialize hidden smoke window");
             glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);
         }
@@ -448,7 +449,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         engine->setCamera(&camera);
         engine->setPhysicsDebugDraw(false); // F1 opts in after entering the room.
         const auto native = window.getWindow();
-        if ((pinballNativeSmoke || crapsSoloSmoke || slotNativeSmoke || sealedShelfSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || crapsPhoto || rev03Photo || titleUiSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || cardOnlineSmoke || blackjackNative || baccaratSmoke || cashierSmoke || stationMenuSmoke || partyFxSmoke || prizeOverflowSmoke || rightHandSmoke || holdemSmoke || catSmoke || crouchSmoke || casinoTravelSmoke || rouletteSmoke) && glfwGetWindowAttrib(native,GLFW_VISIBLE))
+        if ((bubbleNativeSmoke || pinballNativeSmoke || crapsSoloSmoke || slotNativeSmoke || sealedShelfSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || crapsPhoto || rev03Photo || titleUiSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || cardOnlineSmoke || blackjackNative || baccaratSmoke || cashierSmoke || stationMenuSmoke || partyFxSmoke || prizeOverflowSmoke || rightHandSmoke || holdemSmoke || catSmoke || crouchSmoke || casinoTravelSmoke || rouletteSmoke) && glfwGetWindowAttrib(native,GLFW_VISIBLE))
             throw std::runtime_error("Smoke window must be invisible");
         Poker3D::HoldZoomInput zoomInput(native);
         Poker3D::CapturedLook capturedLook(native);
@@ -460,7 +461,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if (glfwGetInputMode(native, GLFW_CURSOR) != mode)
                 throw std::runtime_error("Could not change game cursor mode");
         };
-        setGameplayCursor(!titleLaunch);
+        setGameplayCursor(!titleLaunch&&!bubbleNativeSmoke);
 
 
         // Build architecture with real static floor/wall boxes. Render panels are local to
@@ -1468,6 +1469,45 @@ int runRoom(int argc, char** argv,unsigned resets) {
             bubbleSolo=std::make_unique<Poker3D::BubbleSolo::Station<Poker3D::HoldemPlay>>(*holdem);
 #endif
         if(bubbleMode&&!bubbleSolo)throw std::runtime_error("Isolated Bubble solo preview unavailable");
+#ifdef POKER3D_SCREEN_HUD
+        if(bubbleNativeSmoke) {
+            namespace BP=Poker3D::BubblePreview;
+            namespace BS=Poker3D::BubbleSolo;
+            const auto feet=BP::origin+BP::approach[0];
+            if(!BP::near(true,0,feet))throw std::runtime_error("Bubble preview approach missing");
+            camera.position=feet+glm::vec3(0,1.464f,0);
+            const auto viewDir=glm::normalize(BP::origin+glm::vec3(0,.90f,0)-camera.position);
+            camera.yaw=glm::degrees(std::atan2(viewDir.z,viewDir.x));
+            camera.pitch=glm::degrees(std::asin(viewDir.y));camera.updateVectors();
+            const int original=holdem->localStack(),tickets=holdem->soloPrizes().tickets();
+            unsigned rolled=0,draws=0;
+            const auto step=[&](BS::Tick time,Poker3D::CrapsSolo::Keys keys={},bool departed=false){
+                bubbleSolo->update(keys,time,!departed,departed?std::nullopt:std::optional<unsigned>{0},true,[&]{
+                    ++rolled;return Poker3D::CrapsRound::Dice{3,3};
+                });
+                bubbleVisual->update(bubbleSolo->view());
+                Poker3D::CrapsSoloHud::draw(roomHud,bubbleSolo->active(),false,bubbleSolo->busy(),bubbleSolo->text());
+                const Poker3D::HudViewport vp(native);
+                glfwPollEvents();engine->update(false);roomHud.draw(vp.width,vp.height,true);engine->draw();
+                if(!engine->getLastValidDrawnFrameForCurrentSurface())throw std::runtime_error("Bubble native frame not drawn");
+                ++draws;
+            };
+            step(0,{.enter=true});step(1);step(2,{.pass=true});
+            const int wager=original-holdem->localStack();
+            if(wager<=0||bubbleSolo->view().phase!=BS::Phase::Betting)throw std::runtime_error("Bubble wager failed");
+            step(15002);
+            if(bubbleSolo->view().shooter!=0u)throw std::runtime_error("Bubble shooter not selected");
+            step(15003,{.roll=true});
+            if(rolled||bubbleSolo->view().settledDice)throw std::runtime_error("Bubble revealed before settlement");
+            step(15903);step(18403);step(33403);step(33404,{.roll=true});step(33405,{.leave=true},true);
+            step(34304,{},true);
+            if(rolled!=2||bubbleSolo->active()||bubbleSolo->state().point()!=0||
+               !bubbleSolo->view().settledDice||holdem->localStack()!=original+wager||
+               holdem->soloPrizes().tickets()!=tickets)throw std::runtime_error("Bubble away settlement mismatch");
+            std::cout<<"Bubble native PASS: authored station and world displays; exact wager, timed roll, away payout, unchanged tickets; "<<draws<<" Vulkan draws.\n";
+            return 0;
+        }
+#endif
 
 #ifdef POKER3D_SCREEN_HUD
         if((crapsSoloSmoke || (crapsFlag && std::string_view(crapsFlag)=="1" && mode=="--casino-interior")) &&
