@@ -38,6 +38,8 @@ inline bool assetsPresent(){
     return true;
 }
 class Visual {
+    glm::vec3 origin_=PinballPlacement::origin;
+    glm::mat4 at(glm::vec3 local) const{return glm::translate(glm::mat4(1),origin_+local);}
     std::array<std::optional<Object>,parts.size()> objects_{};
     std::array<std::optional<Object>,9> digits_{};
     std::optional<Object> ballGuide_;
@@ -96,11 +98,12 @@ class Visual {
         }
     }
 public:
-    template<class AddCollider> void load(Engine& e,AddCollider addCollider){
+    template<class AddCollider> void load(Engine& e,AddCollider addCollider,glm::vec3 origin=PinballPlacement::origin){
         if(!assetsPresent())throw std::runtime_error("Exact Pinball v003 runtime or compatibility bake missing; reinstall matching private overlay.");
+        origin_=origin;
         for(unsigned i=0;i<parts.size();++i){
             auto id=e.loadModel(bakedPath(parts[i].path).generic_string());if(id==INVALID_ID)throw std::runtime_error(std::string("Pinball component missing: ")+parts[i].path);
-            auto o=e.addModel(id,PinballPlacement::origin+parts[i].pivot);
+            auto o=e.addModel(id,origin_+parts[i].pivot);
             if(!o.hasModel())throw std::runtime_error("Pinball component instantiate failed");
             o.setModelMatrix((std::string_view(parts[i].name).ends_with("-hit")||std::string_view(parts[i].name).ends_with("-contact"))?hidden():at(parts[i].pivot));objects_[i].emplace(std::move(o));
         }
@@ -123,7 +126,7 @@ public:
         if(guide==INVALID_ID)throw std::runtime_error("Pinball ball contrast cue failed");
         auto cue=e.addObject(guide,digitTexture_);cue.setModelMatrix(hidden());ballGuide_.emplace(std::move(cue));
         const auto mid=(PinballPlacement::low+PinballPlacement::high)*.5f,half=(PinballPlacement::high-PinballPlacement::low)*.5f;
-        addCollider(PinballPlacement::origin+mid,half);
+        addCollider(origin_+mid,half);
         update(Core::View{},0.);
     }
     void update(const Core::View& v,double elapsed,bool focusedPlay=false){
