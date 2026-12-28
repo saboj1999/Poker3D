@@ -45,6 +45,7 @@
 #include "ActiveGameCards.h"
 #endif
 #include "TableWaypoints.h"
+#include "CasinoDecisionPlaques.h"
 #include "WorldGameLabelPolicy.h"
 #include "ActiveCardGamesHud.h"
 #include "RouletteRefined.h"
@@ -502,6 +503,16 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 auto collider=engine->addObject(propProxyMesh);
                 collider.setPosition(center);
                 addStaticBox(collider,center,tablePreview.bodyHalf);
+            }
+            if(Poker3D::CasinoDecisionPlaques::filesPresent()) {
+                for(const auto& mount:Poker3D::CasinoDecisionPlaques::mounts) {
+                    const auto id=engine->loadModel(mount.model);
+                    if(id==INVALID_ID)throw std::runtime_error("Could not load decision plaque.");
+                    auto visual=engine->addModel(id,mount.shellPosition+CasinoLayout::shellOrigin);
+                    if(!visual.hasModel())throw std::runtime_error("Could not mount decision plaque.");
+                    visual.setRotation({0.f,mount.yaw,0.f});
+                }
+                std::cout<<"DecisionPlaquesV001 three mounted.\n";
             }
             std::vector<std::pair<std::string_view,uint32_t>> barModels;
             for(const auto& part:Poker3D::CasinoBars::visuals) {
