@@ -18,14 +18,15 @@ inline constexpr bool lobbyIntent(const R::Intent& i) {
 }
 class Authority {
 public:
+    explicit Authority(unsigned cabinet=0):cabinet_(cabinet){}
     const R::Snapshot& state()const{return host_.snapshot();}
     const C::View& nativeView()const{return native_.view();}
     unsigned queue()const{return waiting_;}
     bool joinAllowed(unsigned seat)const {
-        return seat<R::seats && !R::maskContains(waiting_,seat) && state().phase!=R::Phase::Playing;
+        return R::validCabinet(cabinet_) && seat<R::seats && !R::maskContains(waiting_,seat) && state().phase!=R::Phase::Playing;
     }
     bool intent(unsigned slot,const R::Intent& i,bool joinPermitted,std::uint64_t ms) {
-        if(slot>=R::seats || !W::valid(i)) return false;
+        if(!R::validCabinet(cabinet_)||slot>=R::seats || !W::valid(i)) return false;
         if(lobbyIntent(i)){
             if(i.sequence<=lobbySequence_[slot]) return false;
             lobbySequence_[slot]=i.sequence;
@@ -54,7 +55,7 @@ public:
                 removeWaiter(i);host_.leave(i);
             }
         }
-        if(waiting_ && ms>=startAt_ && port && host_.start(waiting_,state().session+1)) {
+        if(waiting_ && ms>=startAt_ && port && host_.start(waiting_,R::nextCabinetSession(cabinet_,state().session))) {
             waiting_=0;
         }
         auto token=host_.token();
@@ -96,6 +97,7 @@ public:
     }
 private:
     void removeWaiter(unsigned i){waiting_&=static_cast<std::uint8_t>(~(1u<<i));}
+    unsigned cabinet_{};
     R::Host host_;
     N::Session native_;
     std::optional<R::Token> nativeTurn_;

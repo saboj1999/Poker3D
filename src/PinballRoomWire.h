@@ -147,4 +147,77 @@ public:
 private:
     std::optional<Frame> current_;
 };
+
+inline constexpr unsigned cabinetCount=R::cabinetCount;
+inline constexpr unsigned taggedIntentBytes=intentBytes+1,taggedFrameBytes=frameBytes+1;
+struct TaggedIntent {unsigned cabinet{};R::Intent intent;};
+struct TaggedFrame {unsigned cabinet{};Frame frame;};
+inline bool valid(const TaggedIntent& x){
+    return R::validCabinet(x.cabinet)&&valid(x.intent)&&
+        (!x.intent.token.session||R::sessionCabinet(x.intent.token.session)==x.cabinet);
+}
+inline bool valid(const TaggedFrame& x){
+    return R::validCabinet(x.cabinet)&&valid(x.frame)&&R::sessionCabinet(x.frame.state.session)==x.cabinet;
+}
+inline bool intentFamily(std::string_view bytes){return N::type(bytes,intentType);}
+inline bool frameFamily(std::string_view bytes){return N::type(bytes,stateType);}
+inline std::string encodeTaggedIntent(const TaggedIntent& x){
+    if(!valid(x))return {};
+    auto out=encodeIntent(x.intent);
+    out.insert(out.begin()+5,static_cast<char>(x.cabinet));return out;
+}
+inline std::string encodeTaggedFrame(const TaggedFrame& x){
+    if(!valid(x))return {};
+    auto out=encodeFrame(x.frame);
+    out.insert(out.begin()+5,static_cast<char>(x.cabinet));return out;
+}
+inline std::optional<TaggedIntent> decodeTaggedIntent(std::string_view bytes){
+    if(bytes.size()!=taggedIntentBytes||!N::type(bytes,intentType))return {};
+    const auto cabinet=static_cast<unsigned char>(bytes.front());
+    if(!R::validCabinet(cabinet))return {};
+    auto inner=N::begin(intentType);inner.append(bytes.substr(1));
+    if(auto intent=decodeIntent(inner)){
+        TaggedIntent x{cabinet,*intent};if(valid(x))return x;
+    }
+    return {};
+}
+inline std::optional<TaggedFrame> decodeTaggedFrame(std::string_view bytes){
+    if(bytes.size()!=taggedFrameBytes||!N::type(bytes,stateType))return {};
+    const auto cabinet=static_cast<unsigned char>(bytes.front());
+    if(!R::validCabinet(cabinet))return {};
+    auto inner=N::begin(stateType);inner.append(bytes.substr(1));
+    if(auto frame=decodeFrame(inner)){
+        TaggedFrame x{cabinet,*frame};if(valid(x))return x;
+    }
+    return {};
+}
+// Public-only cabinet frames may share the same broadcast; no private
+// balance, ticket or control appears here. Each cabinet owns its own replay fence.
+class CabinetGuest {
+    std::array<Guest,cabinetCount> cabinets_{};
+public:
+    bool receive(const TaggedFrame& x){
+        return valid(x)&&cabinets_[x.cabinet].receive(x.frame);
+    }
+    std::optional<Frame> frame(unsigned cabinet)const{
+        return R::validCabinet(cabinet)?cabinets_[cabinet].frame():std::nullopt;
+    }
+    void reset(){for(auto& guest:cabinets_)guest.reset();}
+};
+// Room integration supplies the single authenticated member's current
+// cabinet (pending lobby or playing), never a value from a wire token.
+// One sequence space per connected peer fences replay across cabinet changes.
+class IntentGate {
+    std::array<std::uint32_t,N::capacity> last_{};
+public:
+    bool admit(unsigned actor,const TaggedIntent& x,std::optional<unsigned> current){
+        if(actor>=last_.size()||!valid(x)||x.intent.sequence<=last_[actor])return false;
+        if(x.intent.token.session&&x.intent.token.slot!=actor)return false;
+        last_[actor]=x.intent.sequence;
+        if(x.intent.action==R::Action::Join)
+            return !current||*current==x.cabinet;
+        return current&&*current==x.cabinet;
+    }
+    void reset(unsigned actor){if(actor<last_.size())last_[actor]=0;}
+};
 }

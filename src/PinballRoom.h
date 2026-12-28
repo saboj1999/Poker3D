@@ -6,6 +6,17 @@
 #include <optional>
 
 namespace Poker3D::PinballRoom {
+inline constexpr unsigned cabinetCount=4;
+inline constexpr bool validCabinet(unsigned cabinet){return cabinet<cabinetCount;}
+inline constexpr unsigned sessionCabinet(std::uint64_t session){
+    return session?static_cast<unsigned>((session-1)%cabinetCount):cabinetCount;
+}
+inline constexpr std::uint64_t nextCabinetSession(unsigned cabinet,std::uint64_t previous){
+    if(!validCabinet(cabinet))return 0;
+    if(!previous)return cabinet+1u;
+    if(sessionCabinet(previous)!=cabinet||previous>UINT64_MAX-cabinetCount)return 0;
+    return previous+cabinetCount;
+}
 namespace C=Poker3D::PinballMidnight;
 inline constexpr unsigned seats=4, noSeat=seats, balls=3, maxTurn=seats*balls;
 inline constexpr unsigned seatMask=(1u<<seats)-1;
