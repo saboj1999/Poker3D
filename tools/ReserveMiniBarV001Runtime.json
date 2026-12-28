@@ -1,0 +1,128 @@
+{
+  "release_base": "83b62bd2e462f14748fe68f1c2607f82091798ef",
+  "marker": "POKER3D_WEST_RESERVE_RETURN_BAR_V001",
+  "overlay_sha256": "5fd8ad7725155b6a053b1c0a7e763bf0ade4ece5f1ed662c3c1c87679b8c5392",
+  "required_assets": [
+    {
+      "path": "assets/models/white-house-interior/white-house-upper-west-caldera.glb",
+      "bytes": 141656,
+      "sha256": "458c824871b34f969ed6a46608763e16112c2155db4796ba48fd017762b0d406",
+      "old_sha256": "605e1e6d6de63bb232c219c1b367e8eb8457dbef20f68f617ea8954318ea3bb9",
+      "old_bytes": 77764
+    },
+    {
+      "path": "assets/models/high-roller-bar/high-roller-bar-service-station-caldera.glb",
+      "bytes": 187988,
+      "sha256": "7bf658cdc017e847252cbb8dcec76f5c7cdae8dfd53fb4cd93468788853140cf"
+    }
+  ],
+  "required_baseline": [
+    {
+      "path": "assets/models/high-roller-bar/high-roller-bar-closed-static-caldera.glb",
+      "bytes": 581860,
+      "sha256": "281d27740ed7ecbbffb245c929a1a057d3f9510f961d3b9a99c6a83f22823d42"
+    },
+    {
+      "path": "assets/models/white-house-interior/white-house-balcony-deck-caldera.glb",
+      "bytes": 9684,
+      "sha256": "608eb181b3e14131a37330c5e5f7714a90a3d5011abb67a9cc1b8a73e6c5295b"
+    },
+    {
+      "path": "assets/models/white-house-interior/white-house-secondary-stair-caldera.glb",
+      "bytes": 47168,
+      "sha256": "3721a1fedda2d6e65a60fdcb9615f06ff26ba9b20423d1989e69160b583b9621"
+    },
+    {
+      "path": "assets/textures/wh-high-roller-v007-black-rubber-prep-mat.png",
+      "bytes": 82,
+      "sha256": "410e3d3daad81f5039059ce398b6cec098a0651e8fac7deb430cef75cf5ac8ce"
+    },
+    {
+      "path": "assets/textures/wh-high-roller-v007-chevron-walnut-veneer.png",
+      "bytes": 1077594,
+      "sha256": "eee3d9f24b5b4ff4ee7d68dfc3628e0c5b86d6b32f09386386644ac99f104026"
+    },
+    {
+      "path": "assets/textures/wh-high-roller-v007-dark-recessed-trim.png",
+      "bytes": 82,
+      "sha256": "92d7302f12365aec675151e97c8134dc5e94702f0717ee15d556d8c144f755a8"
+    },
+    {
+      "path": "assets/textures/wh-high-roller-v007-emerald-stone.png",
+      "bytes": 886155,
+      "sha256": "d61ed86b8984ff925cfec407274a3bae6ecf05a33573297fa87f2532c30b6528"
+    },
+    {
+      "path": "assets/textures/wh-high-roller-v007-grand-brushed-stainless-steel.png",
+      "bytes": 83,
+      "sha256": "b3a67624a939bb8047b86bb409426e6b31674a4cda6712cb55a2920d95c36661"
+    },
+    {
+      "path": "assets/textures/wh-high-roller-v007-perforated-brushed-stainless.png",
+      "bytes": 17685,
+      "sha256": "dbfcf529918e12ae714bc3d56f0ce4a272567b0f54d50b1d043bd7c0eb48903d"
+    },
+    {
+      "path": "assets/textures/wh-high-roller-v007-recessed-shadow.png",
+      "bytes": 82,
+      "sha256": "e8cdf9d3c39293c013c4cb80e984aa83e318b7d4bfbb8dac1efda9292b07891b"
+    },
+    {
+      "path": "assets/textures/wh-high-roller-v007-warm-satin-brass.png",
+      "bytes": 82,
+      "sha256": "d514494356da4c9a1de66d2d78263b733fadd5f316b06d4fba5b331a036b78e0"
+    },
+    {
+      "path": "assets/textures/wh-high-roller-v007-warm-walnut.png",
+      "bytes": 252944,
+      "sha256": "c162aae038f19e169e792e2637228371230e3b0ab3b691dd56e70c1b07610378"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-antique-brass-inlay.png",
+      "bytes": 82,
+      "sha256": "91272c1065215457d2c4c9c75777b352f152b24289bab5e71d6833b39a2fe27d"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-bordeaux-ivory-marble.png",
+      "bytes": 168325,
+      "sha256": "7da5952e535402595f9aa39f93bff911cf9abae1c7f9883c0cb2994eb3b61118"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-bordeaux-woven-carpet.png",
+      "bytes": 176116,
+      "sha256": "7bc9843d314c8b548c36fd7c56aa9a3ec0b2404303a5e02aa6cb73fa2c54e0ef"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-ivory-gold-flat-ceiling.png",
+      "bytes": 3677,
+      "sha256": "dc273949a6d963ded5f2108980ca74ae8bc50e1b27bea51151c9983a4167293e"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-walnut-art-deco-wainscot.png",
+      "bytes": 132141,
+      "sha256": "0df9a6bfedb80eb1ba8db30a2ffbb173c0dc6bced77cf9d4e03288190040d728"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-warm-brass-architectural-trim.png",
+      "bytes": 83,
+      "sha256": "225857ff7d6a8fcf2d0f5e53e5d99ff519d26607ebbd072712b90b56d9730fc4"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-warm-ivory-deco-wall.png",
+      "bytes": 17542,
+      "sha256": "a9249522f82b4cd2b7fa512b24192f54aef8993f7fc89f387f71f761b9d90341"
+    }
+  ],
+  "main_bar_shell": [
+    -34.0,
+    5.44,
+    -8.65
+  ],
+  "companion_shell": [
+    -36.01,
+    5.44,
+    -8.31
+  ],
+  "yaw": 3.141592654,
+  "scope": "Physical West wall returns, exact existing mini bar moved out of rear stair through-route, original approved companion visual, no new IDs/transactions/extra support grids; exact current prereq."
+}

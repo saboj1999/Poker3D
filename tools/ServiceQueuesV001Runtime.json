@@ -5,13 +5,13 @@
   "required_baseline": [
     {
       "path": "assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb",
-      "bytes": 839600,
-      "sha256": "5e49294210871d95e2100b1dd3c9cd9c8b981798280cee58ae4b4b5d4bf2d5f1"
+      "bytes": 905476,
+      "sha256": "a90e3060cd66d32cb4bca0aaa7871a60b73d6b07169e24ed6dc4a573a322e22c"
     },
     {
       "path": "assets/models/white-house-interior/white-house-upper-west-caldera.glb",
-      "bytes": 77764,
-      "sha256": "605e1e6d6de63bb232c219c1b367e8eb8457dbef20f68f617ea8954318ea3bb9"
+      "bytes": 141656,
+      "sha256": "458c824871b34f969ed6a46608763e16112c2155db4796ba48fd017762b0d406"
     },
     {
       "path": "assets/models/reserve-cashier-upstairs-v008/WH-reserve-cashier-upstairs-combined-v008-caldera.glb",

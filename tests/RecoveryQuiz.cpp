@@ -1,6 +1,7 @@
 #include "RecoveryQuiz.h"
 #include <cassert>
 #include <iostream>
+#include <string>
 #include <set>
 using namespace Poker3D::RecoveryQuiz;
 unsigned correct(const View&v){for(const auto&q:bank)if(q.text==v.prompt.text)for(unsigned k=0;k<4;++k)if(v.prompt.choices[k]==q.choices[q.correct])return k;assert(false);return 0;}

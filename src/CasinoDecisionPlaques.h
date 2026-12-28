@@ -37,7 +37,7 @@ inline bool filesPresent(const std::filesystem::path& root = ".") {
     if(std::filesystem::is_symlink(shell)||!std::filesystem::is_regular_file(shell))
         throw std::runtime_error("Decision plaque shell missing.");
     const auto bytes=std::filesystem::file_size(shell);
-    if(bytes!=496316 && bytes!=839600)
+    if(bytes!=496316 && bytes!=839600 && bytes!=905476)
         throw std::runtime_error("Decision plaque shell has unknown layout size.");
     return true; // Installer and package perform exact SHA256 verification.
 }

@@ -9,8 +9,8 @@
     },
     {
       "path": "assets/models/white-house-interior/white-house-upper-west-caldera.glb",
-      "bytes": 77764,
-      "sha256": "605e1e6d6de63bb232c219c1b367e8eb8457dbef20f68f617ea8954318ea3bb9"
+      "bytes": 141656,
+      "sha256": "458c824871b34f969ed6a46608763e16112c2155db4796ba48fd017762b0d406"
     }
   ],
   "required_shared_frame_textures": [

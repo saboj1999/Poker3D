@@ -469,6 +469,7 @@ $playtestRuntimeNames += @(
     'assets/models/centerpiece-bar/grand-bar-staff-door-caldera.glb'
     'assets/models/centerpiece-bar/grand-bar-workstation-caldera.glb'
     'assets/models/high-roller-bar/high-roller-bar-closed-static-caldera.glb'
+    'assets/models/high-roller-bar/high-roller-bar-service-station-caldera.glb'
     'assets/models/pendant/pendant.glb'
     'assets/models/pint-glass/pint-shaker-wh.glb'
     'assets/models/poker-redesign/high_limit-poker-table-caldera.glb'

@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <glm/vec3.hpp>
+#include <string_view>
 namespace Poker3D::CasinoArchitecturalDecor {
 struct Asset {const char* path;std::uintmax_t bytes;};
 struct Mount {const char* label;unsigned model;glm::vec3 shellPosition;float yaw;float width,height,depth;glm::vec3 normal;float floor;unsigned triangles;};
@@ -17,8 +18,8 @@ inline constexpr std::array<const char*,3> models{{
 }};
 inline constexpr std::array<Asset,3> requiredShells{{
     {"assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb",839600},
-    {"assets/models/white-house-interior/white-house-upper-west-caldera.glb",77764},
-    {"assets/models/white-house-interior/white-house-upper-east-caldera.glb",61408},
+    {"assets/models/white-house-interior/white-house-upper-west-caldera.glb",141656},
+    {"assets/models/white-house-interior/white-house-upper-east-caldera.glb",136816},
 }};
 inline constexpr std::array<Asset,10> requiredAssets{{
     {"assets/models/decor-v002/WH-decor-v002-gallery-fluted-fan-caldera.glb",23404},
@@ -64,7 +65,11 @@ inline bool filesPresent() {
     };
     // Guard known geometry revisions and incomplete overlay. SHA256 validation
     // of exact shell/asset bytes is performed by Install-ArchitecturalDecorV002.
-    for(const auto& a:requiredShells)if(!valid(a))return false;
+    for(const auto& a:requiredShells)if(!valid(a)) {
+        std::error_code ec;
+        if(std::string_view(a.path)!="assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb" ||
+           !std::filesystem::is_regular_file(a.path,ec) || std::filesystem::file_size(a.path,ec)!=905476 || ec) return false;
+    }
     for(const auto& a:requiredAssets)if(!valid(a))return false;
     return true;
 }
