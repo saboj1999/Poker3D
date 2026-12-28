@@ -1,5 +1,6 @@
 #pragma once
 #include "NeutralHud.h"
+#include "PokerNextHand.h"
 
 namespace Poker3D {
 #ifdef POKER3D_SCREEN_HUD
@@ -8,6 +9,17 @@ inline void clearPokerTableHud(NeutralHud& hud,std::string_view keyPrefix) {
         hud.remove(std::string(keyPrefix)+suffix);
 }
 using PokerHudItem=NeutralHud::PanelItem;
+inline std::vector<PokerHudItem> nextHandControls(const NextHand::Status& state,unsigned countdown) {
+    if(!state.localEligible)return {};
+    using T=NeutralHud::Tone;
+    std::vector<PokerHudItem> out;
+    if(!state.open)out.push_back({countdown?"Review results":"Waiting to deal",{},T::Muted});
+    else if(state.voted)out.push_back({"You are ready",{},T::Emphasis});
+    else out.push_back({"Ready for next hand","N",T::Emphasis});
+    out.push_back({std::to_string(state.ready)+"/"+std::to_string(state.eligible)+" ready",{},T::Normal});
+    if(countdown)out.push_back({"Next hand in "+std::to_string(countdown)+"s",{},T::Muted});
+    return out;
+}
 // Display data comes from the currently occupied table. Membership remains
 // independent so leaving your seat can still show the existing urgent notice.
 inline void setPokerTableStatus(NeutralHud& hud,std::string_view prefix,bool seated,bool complete,
