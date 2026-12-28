@@ -32,6 +32,9 @@ class BaccaratGame {
     std::array<bool,3> heldChoice_{};
     std::optional<unsigned> pending_;
     Baccarat::ChipMotion chipMotion_;
+    struct DeferredChips { CardMotion::Stamp stamp; unsigned seat; Baccarat::ChipMotion::Totals stakes,returns; };
+    std::optional<DeferredChips> deferredChips_;
+    CardMotion::Stamp onlineProjectionStamp_{};
     std::array<std::array<std::optional<Obj>,2>,Baccarat::ChipMotion::slots> chipObjects_;
     int onlineChipSeat_=-1;
     std::uint64_t onlineChipRound_{},onlineResultRound_{};
@@ -140,6 +143,26 @@ class BaccaratGame {
             stakes,returns,spots,pocket,{0.f,feltY+.025f,-.29f,.65f},
             unsigned(table_.rules().chipStep),tableProps::chipT);
     }
+    void flushDeferredChips() {
+        if(!deferredChips_ || !cardsReady()) return;
+        const auto result=*deferredChips_;
+        deferredChips_.reset();
+        observeChips(result.stamp,true,result.seat,result.stakes,result.returns);
+    }
+    void projectChips(CardMotion::Stamp stamp,bool settled,unsigned seat,
+                      const Baccarat::ChipMotion::Totals& stakes,const Baccarat::ChipMotion::Totals& returns) {
+        if(deferredChips_ && stamp.round!=deferredChips_->stamp.round) {
+            // A missed presentation (e.g. loading a later round) must never replay
+            // an old payout on the new felt. Authority already settled it once.
+            deferredChips_.reset();chipMotion_.clear();
+        }
+        if(settled && !cardsReady()) {
+            deferredChips_=DeferredChips{stamp,seat,stakes,returns};
+            return;
+        }
+        deferredChips_.reset();
+        observeChips(stamp,settled,seat,stakes,returns);
+    }
     void refreshVisuals() {
         const auto stage=table_.stage();
         const auto stakes=table_.stakes();
@@ -155,7 +178,6 @@ class BaccaratGame {
                 back[i]=unsigned(Baccarat::credit(individual,table_.result().winner,table_.rules()));
             }
         }
-        observeChips({visualRound_,visualRevision_+1},stage==Stage::Result,displaySeat_,st,back);
         std::array<CardMotion::Target,6> cards{};
         if(stage==Stage::Result) {
             const auto& result=table_.result();
@@ -173,6 +195,7 @@ class BaccaratGame {
         }
         cardMotion_.observe({visualRound_,++visualRevision_},cards,{.63f,feltY+.001f,-.24f,0},
                             {-.63f,feltY+.001f,-.24f,0});
+        projectChips({visualRound_,visualRevision_},stage==Stage::Result,displaySeat_,st,back);
     }
 public:
     // v005 approved archive seatFloorOrigin; hand and wager centers use its remapped felt.
@@ -184,6 +207,10 @@ public:
     // Only accepted, recipient-specific room projections reach this view.
     template<class State>
     void observeOnlineCards(const State& state,bool resolved,int chair) {
+        if(!state.round || !state.revision || (onlineProjectionStamp_.round &&
+           (state.round<onlineProjectionStamp_.round || (state.round==onlineProjectionStamp_.round &&
+            state.revision<=onlineProjectionStamp_.revision)))) return;
+        onlineProjectionStamp_={state.round,state.revision};
         std::array<CardMotion::Target,6> cards{};
         if(resolved) {
             for(unsigned side=0;side<2;++side) {
@@ -212,13 +239,13 @@ public:
             st[i]=state.ownStakes[wireFromNative[i]];
             back[i]=state.ownReturns[wireFromNative[i]];
         }
-        if(onlineChipSeat_>=0) observeChips({state.round,state.revision},resolved,unsigned(onlineChipSeat_),st,back);
+        if(onlineChipSeat_>=0) projectChips({state.round,state.revision},resolved,unsigned(onlineChipSeat_),st,back);
     }
     void clearCards(){
-        cardMotion_.clear();chipMotion_.clear();
+        cardMotion_.clear();chipMotion_.clear();deferredChips_.reset();onlineProjectionStamp_={};
         onlineChipSeat_=-1;onlineChipRound_=onlineResultRound_=0;drawChips();
     }
-    void tickCards(float dt){cardMotion_.tick(dt);chipMotion_.tick(dt);drawCards();drawChips();}
+    void tickCards(float dt){cardMotion_.tick(dt);flushDeferredChips();chipMotion_.tick(dt);drawCards();drawChips();}
     void shutdown() {clearCards();}
     const Baccarat::Table& table() const {return table_;}
     bool active() const {return seat_>=0;}
@@ -229,6 +256,8 @@ public:
         return std::atan2(delta.x,delta.z);
     }
     bool cardsReady()const{return cardMotion_.settled();}
+    bool resultPresentationPending()const{return table_.stage()==Stage::Result&&table_.wagered()>0&&!cardsReady();}
+    Baccarat::ChipMotion::Sample chipSample(unsigned index)const{return chipMotion_.sample(index);}
     bool onlineResultReady(std::uint64_t round)const{return round&&onlineResultRound_==round&&cardsReady();}
     template<class Camera>float focus(Camera& c,float ratio)const{
         const auto chair=unsigned(active()?seat_:displaySeat_);
@@ -336,7 +365,7 @@ public:
         refreshVisuals();
         controls_.begin(vp);
         badge(top({-366,-419,232,48}),"Baccarat",true);
-        badge(top({-118,-419,236,48}),"Chips "+std::to_string(balance+beforeWager-table_.wagered()));
+        badge(top({-118,-419,236,48}),resultPresentationPending()?"Chips settling":"Chips "+std::to_string(balance+beforeWager-table_.wagered()));
         badge(top({130,-419,236,48}),!mayWager?"Earlier wager settling":table_.stage()==Stage::Betting?"Bets close in "+std::to_string(table_.seconds(now))+"s":
              table_.stage()==Stage::Result?(cardsReady()?(table_.paid()?"Result | "+std::to_string(table_.resultSeconds(now))+"s":"Result pending"):"Dealing cards"):"Place a bet");
         if(table_.stage()==Stage::Result&&!cardsReady()){

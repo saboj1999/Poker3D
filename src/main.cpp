@@ -6896,6 +6896,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     float heading=hostYaw;
                     std::string title=localCardPending?"Joining table...":"";
                     std::string details,betStatus;
+                    bool baccaratRevealing=false,baccaratWalletPending=false;
 #ifdef POKER3D_SCREEN_HUD
                     std::optional<Poker3D::NeutralHud::Panel> cardStatusPanel,cardControlsPanel;
                     using BacHud=Poker3D::NeutralHud;
@@ -7050,6 +7051,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                 if(!open && own->first.table<baccaratOnlineVisuals.size() && baccaratOnlineVisuals[own->first.table])
                                     baccaratVisibleResult=baccaratOnlineVisuals[own->first.table]->onlineResultReady(state->round);
 #endif
+                                baccaratRevealing=!open&&!baccaratVisibleResult;
+                                baccaratWalletPending=baccaratRevealing&&std::any_of(state->ownStakes.begin(),state->ownStakes.end(),[](auto n){return n!=0;});
                                 if(baccaratVisibleResult&&(state->baccarat[0].size || state->baccarat[1].size))
                                     details="Player"+cards(state->baccarat[0])+" | Banker"+cards(state->baccarat[1]);
                                 if(open && cardGameInput && cardWasSeated) {
@@ -7106,7 +7109,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                 betStatus+="Pending "+std::to_string(pendingCardBet->amount);
                                 if(!bj) betStatus+=" "+std::string(bacLabels[pendingCardBet->choice]);
                             }
-                            if(state->phase==CW::Phase::Resolved) {
+                            if(baccaratRevealing) title="Baccarat | Dealing cards";
+                            else if(state->phase==CW::Phase::Resolved) {
                                 unsigned returned=0;
                                 for(auto chips:state->ownReturns) returned+=chips;
                                 title+=" | Returned "+std::to_string(returned);
@@ -7189,7 +7193,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     // Read only the authoritative host ledger or private wallet packet.
                     const auto cardCash=steamRoom->isHost()?hostTable.cashierState(0):onlineWallet;
                     walletHud.refreshBalances(cardCash?std::optional{cardCash->money}:std::nullopt,
-                        cardCash?std::optional{cardCash->chips}:std::nullopt,onlineItems.syncedTickets(),true);
+                        cardCash&&!baccaratWalletPending?std::optional{cardCash->chips}:std::nullopt,onlineItems.syncedTickets(),true);
                     if(cardGuestSmoke && own && cardFixtureStep<cardFixtureCount) {
                         auto& checks=cardWalletChecks[cardFixtureStep];
                         if(betStatus.find("Pending")!=std::string::npos) checks|=1u;
@@ -7645,7 +7649,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     }
                     const bool clickedStand=!stand&&panelInput&&
                         baccaratGame->panel(native,camera,baccaratNow,holdem->localStack(),baccaratWallet,selected,baccaratPointer,baccaratMenu,!cardStakeBlocked && !localBlackjackEscrow);
-                    walletHud.refresh(0,holdem->localStack(),
+                    walletHud.refresh(0,!stand&&!clickedStand&&baccaratGame->resultPresentationPending()?std::nullopt:std::optional{holdem->localStack()},
                         static_cast<unsigned>(holdem->soloPrizes().tickets()),true);
                     if(stand || clickedStand) {
                         baccaratGame->leave(native);

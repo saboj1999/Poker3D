@@ -48,10 +48,66 @@ int main(){
   struct State{std::uint64_t round=1,revision=1;std::array<Row,2> baccarat{};std::array<unsigned,3> ownStakes{},ownReturns{};};
   Caldera::Engine::Engine e;NeutralHud hud(e);BaccaratGame v(e,hud,{},true);
   State s;v.observeOnlineCards(s,false,1);assert(v.cardsReady()&&!v.onlineResultReady(1));
-  s.revision++;s.baccarat={Row{3,{1,2,3}},Row{3,{4,5,6}}};v.observeOnlineCards(s,true,1);assert(!v.onlineResultReady(1));
-  for(unsigned i=0;i<80;++i)v.tickCards(.05f);
+  s.revision++; s.ownStakes[1]=40; v.observeOnlineCards(s,false,1);
+  for(unsigned i=0;i<15;++i)v.tickCards(.05f);
+  constexpr unsigned bankerSlot=2*Baccarat::ChipMotion::stackCapacity;
+  const auto held=v.chipSample(bankerSlot);
+  assert(held.visible);
+  s.revision++;s.baccarat={Row{3,{1,2,3}},Row{3,{4,5,6}}};s.ownReturns[1]=78;
+  v.observeOnlineCards(s,true,1);assert(!v.onlineResultReady(1));
+  const auto settled=s;
+  for(unsigned i=0;i<72;++i){
+    if(i==12) v.observeOnlineCards(s,true,-1); // repeated while standing
+    if(i==24){++s.revision;v.observeOnlineCards(s,true,1);}
+    if(i==48){auto stale=settled;--stale.revision;v.observeOnlineCards(stale,false,1);}
+    v.tickCards(.05f);
+    assert(!v.onlineResultReady(1));
+    assert(v.chipSample(bankerSlot).visible&&v.chipSample(bankerSlot).pose==held.pose);
+  }
+  for(unsigned i=0;i<8;++i)v.tickCards(.05f);
   assert(v.onlineResultReady(1)&&!v.onlineResultReady(2));
+  for(unsigned i=0;i<32;++i)v.tickCards(.05f);
+  assert(!v.chipSample(bankerSlot).visible);
+  ++s.revision;v.observeOnlineCards(s,true,1);v.tickCards(.05f);
+  assert(!v.chipSample(bankerSlot).visible); // no duplicate return
+  s.round++;s.revision++;s.ownReturns={};s.baccarat={};
+  v.observeOnlineCards(s,false,2);for(unsigned i=0;i<15;++i)v.tickCards(.05f);
+  assert(v.chipSample(bankerSlot).visible&&!v.onlineResultReady(2));
+  s.revision++;s.baccarat={Row{3,{1,2,3}},Row{3,{4,5,6}}};
+  v.observeOnlineCards(s,true,2);v.tickCards(.05f);
+  assert(v.chipSample(bankerSlot).visible);
+  // A skipped animation cannot leak a prior payout into a later round.
+  s.round++;s.revision++;s.ownStakes={};s.baccarat={};v.observeOnlineCards(s,false,2);
+  assert(!v.chipSample(bankerSlot).visible&&!v.onlineResultReady(3));
   v.clearCards();assert(!v.onlineResultReady(1));
+ }
+ {
+  // Real solo authority settles immediately, while exactly one visible payout
+  // remains on the felt until the card animation completes.
+  Caldera::Engine::Engine e;NeutralHud hud(e);BaccaratGame game(e,hud,{},true);
+  GLFWwindow window;Camera cam;int cash=1000,credits=0;
+  auto wallet=[&](std::int64_t delta){cash+=int(delta);if(delta>0)++credits;return true;};
+  game.enter(0,&window,0);cam.fov=game.focus(cam,float(w)/h);
+  Baccarat::Shoe shoe(0xBACCAu);const auto winner=shoe.next().winner;
+  const auto choice=Baccarat::idx(winner);
+  assert(!game.panel(&window,cam,0,cash,wallet,choice,true,true,true));
+  assert(cash==980);for(unsigned i=0;i<15;++i)game.tickCards(.05f);
+  const auto slot=choice*Baccarat::ChipMotion::stackCapacity;
+  const auto held=game.chipSample(slot);assert(held.visible);
+  game.advance(15000,wallet);assert(game.table().paid()&&credits==1&&cash==980+game.table().returned());
+  assert(game.resultPresentationPending());
+  for(unsigned i=0;i<45;++i){
+    if(i==10)game.leave(&window);
+    if(i==20)game.enter(1,&window,16000);
+    game.advance(15000+i*50,wallet);game.tickCards(.05f);
+    assert(game.resultPresentationPending()&&game.chipSample(slot).visible&&game.chipSample(slot).pose==held.pose);
+  }
+  for(unsigned i=0;i<40;++i)game.tickCards(.05f);
+  assert(!game.resultPresentationPending());
+  for(unsigned i=0;i<32;++i)game.tickCards(.05f);
+  assert(!game.chipSample(slot).visible&&credits==1);
+  game.advance(27000,wallet);assert(game.table().open()&&credits==1);
+
  }
  std::cout<<rendered<<" actual source panel draws, "<<picked<<" physical click wager picks through real adapter and HiDPI, focus and held release fixtures PASS\n";
 }
