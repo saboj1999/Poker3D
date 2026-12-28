@@ -1,0 +1,1143 @@
+{
+  "release_base": "733013d39fa750480310aa905cde38c3a1d7bc15",
+  "marker": "POKER3D_SERVICE_QUEUES_V001",
+  "overlay_sha256": "3b1b67db32f29c71b84c846382714a2b709a3e8ec87a558be42143616b239311",
+  "required_baseline": [
+    {
+      "path": "assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb",
+      "bytes": 839600,
+      "sha256": "5e49294210871d95e2100b1dd3c9cd9c8b981798280cee58ae4b4b5d4bf2d5f1"
+    },
+    {
+      "path": "assets/models/white-house-interior/white-house-upper-west-caldera.glb",
+      "bytes": 77764,
+      "sha256": "605e1e6d6de63bb232c219c1b367e8eb8457dbef20f68f617ea8954318ea3bb9"
+    },
+    {
+      "path": "assets/models/reserve-cashier-upstairs-v008/WH-reserve-cashier-upstairs-combined-v008-caldera.glb",
+      "bytes": 1940288,
+      "sha256": "11e786c399536c096003616b79e94061d84360c8c3e8d4077b70f65c93212725"
+    },
+    {
+      "path": "assets/models/reserve-cashier-upstairs-v008/reserve-staff-door-caldera.glb",
+      "bytes": 44132,
+      "sha256": "201add90ce1ee58a39842334fdde6943b386626510604eac95e16dd179854680"
+    },
+    {
+      "path": "assets/models/cashier-cage-v006/cashier-counter-caldera.glb",
+      "bytes": 2376944,
+      "sha256": "a9d06803c1a9f6ae84817c116c937e9fabd78d4007919f7a7cd0f2bc41094793"
+    }
+  ],
+  "required_assets": [
+    {
+      "path": "assets/models/regular-prize-exchange/WH-Regular-Prize-Exchange-v004-combined-caldera.glb",
+      "bytes": 1219896,
+      "sha256": "d3780bcedfb3307c469993e439241b25dc51a5f9568eed6339aace2f4d3e3207"
+    },
+    {
+      "path": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "bytes": 44636,
+      "sha256": "092276fdc4d7fd77980c6127aa2e32d962eb7df033e4a960ee418e9cb89c67e3"
+    },
+    {
+      "path": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "bytes": 59400,
+      "sha256": "dc4c6aa7c762e88e8cec425ba5f0e812d7b5fdb77b242534813bb57b0fed373f"
+    },
+    {
+      "path": "assets/models/service-queue/wh-main-cashier-fitted-return-caldera.glb",
+      "bytes": 15792,
+      "sha256": "965afeb74e315706bdfe52e01032f324146050c8f6e9539c78c5e94fb2f814cd"
+    },
+    {
+      "path": "assets/models/service-queue/wh-queue-rug-main-caldera.glb",
+      "bytes": 1464,
+      "sha256": "65128a71cbef0385176acff7353e640da202a3f5facf96516a7ba5322cac79a9"
+    },
+    {
+      "path": "assets/models/service-queue/wh-queue-rug-prize-caldera.glb",
+      "bytes": 1468,
+      "sha256": "82594912d7e5be7d54d929584c601e350c4e57890448047680b9b93b1924374d"
+    },
+    {
+      "path": "assets/models/service-queue/wh-queue-rug-reserve-caldera.glb",
+      "bytes": 1476,
+      "sha256": "f61780c01f07f6765841cb84937c959ae18af64a80dfc81f2f665617021947f4"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-0032cc70b79b1a36a9d7.png",
+      "bytes": 78,
+      "sha256": "a57a835b933d28229737c9c252657c8fad6fc479b7462e4d68ee978d714e5d87"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-0207a51601b748afa9ac.png",
+      "bytes": 8186,
+      "sha256": "44482bdf449e51fffe7c33e8fda00627156a6d1ef23f00585468db11b7f16a8d"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-0234697ed5e249c67fca.png",
+      "bytes": 19812,
+      "sha256": "92b234f135cc0c7267615b2d4539f65b8db681232752dca956161ee4f1dc9782"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-0967c6739e795d5fa1ae.png",
+      "bytes": 77,
+      "sha256": "7ccf5ec23f461b8d84444362d38bc5d771b16e99eb110642a3431d07393fb3fa"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-0c8cd53219632d1b47ee.png",
+      "bytes": 78,
+      "sha256": "84425efe300b182ac6d245d802f2f20ff7b59ccfc4401ce281616c32580e516c"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-153aed35a333e240bdf7.png",
+      "bytes": 78,
+      "sha256": "81d4e384084d50770c71bfac876462f5f1852f17bcc29cb87e65e073888df86f"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-16732ba69abbcc1aa361.png",
+      "bytes": 78,
+      "sha256": "0e355e467c35224ec99fa256fb5b8d737ad07ab2bf2e7b55742e8c64aff60557"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-192a9e7bb68a46f7e21b.png",
+      "bytes": 84418,
+      "sha256": "9644553d1327d420352d8c3bb93c0a8f00e6670c7653211b4ac406964431ef50"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-1e2b735c7b2cbc5d0da5.png",
+      "bytes": 426460,
+      "sha256": "dc733cad82383d12750b317b5c1f61d3647ce2bdb06be445ec5859e14817ca50"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-1e36609ae36709a491be.png",
+      "bytes": 77,
+      "sha256": "8daafd9a9dca91079cfa18f3ec91e618a6aa2555923c64fe824158a8a07c99ac"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-20cfb13647d1d6cb0398.png",
+      "bytes": 83846,
+      "sha256": "1f25c3a794f759a2a3855af7703c4f9723682aad4b2b985277f6b19e1e3f40e2"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-24bdc90f55ea818aa7a0.png",
+      "bytes": 505692,
+      "sha256": "018f86b01af509e8ad199d03271cd59426cc0f993047d234c4eb7e3735265034"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-2898e8b210e9420d2fd8.png",
+      "bytes": 78,
+      "sha256": "b1d26183849f82f1136fde930b3f874f236acc015b7b9d9518a790b99d0397f9"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-2a6736e6a8e4700bec20.png",
+      "bytes": 22774,
+      "sha256": "495a33880e6c4a2b23494143bea1387ef5fd9d167efe2ebba10f41324e67bade"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-2ad94e034740be2c9059.png",
+      "bytes": 18312,
+      "sha256": "2734632e0d84ee74e24a7eb2b8c3c8c90d97910fbd9060c7b151cde05e8e821f"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-310d2d4b80c28bf6219f.png",
+      "bytes": 82961,
+      "sha256": "6fdc71f5cf4ac1493622c2cf498ae849924b4d1343bf32f6d681e5fdbda2610f"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-348a24cc3035a7fbeb27.png",
+      "bytes": 500658,
+      "sha256": "2dc20f2fbc8009b949af1ffc05daebd05cd517d4319ef165b15537d3fb9d1408"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-34a13606a897c3a3365c.png",
+      "bytes": 27432,
+      "sha256": "ea7dea8908a28cc3d43467277fa66c345ffee9cfd7eafbab593df706fc532b19"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-3721d8566427fb4db74a.png",
+      "bytes": 78,
+      "sha256": "5f127d8f865a92caabbc20acfa8caf819f93e379368fb690adc7b67f7f831af3"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-453a526a4dd40e13d303.png",
+      "bytes": 78,
+      "sha256": "0e41db6a6a5973e255d3d5860fb38ad753db0201dfaa98fd9e08d02aceecea8b"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-45ed1ce8f042b9648587.png",
+      "bytes": 54267,
+      "sha256": "6a3efc60d8ce7f88dca4015dd148278e94cdd266da4179581795439116fd682e"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-5825d62d0d48b3a9e8ef.png",
+      "bytes": 78,
+      "sha256": "44d321dccc17d9bebfd15bbbee5eb30b1a27a5a1057dfd083767b2af332f02a4"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-5a8dd7aa2ddb7fa26755.png",
+      "bytes": 78,
+      "sha256": "97973977b06f976561017a468de471b91d115d70b6ea229cdf5b91952642f7ac"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-5bf0251581cbc70fd8cc.png",
+      "bytes": 78,
+      "sha256": "f5aba608cc3da3ea54dbb4f0cb1127fed9f7367bbfd6278abede0a4ca549ff56"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-63a53fd4c2e8f665fcd6.png",
+      "bytes": 170666,
+      "sha256": "74ff0ad2013c8b059fca137aaea899f46a74465c918b74784b0e238a3109b2f5"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-68c160849d66a1f4f12e.png",
+      "bytes": 78,
+      "sha256": "e7c9fc18f9639abbbff2b85415d33d3249f8ac1f7901ee003042e6cfaccfd028"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-6baaa19096cf18e170cb.png",
+      "bytes": 78,
+      "sha256": "018ba696c31e8fd07a312215ce0d5c159f03b0d88d572e1233b5fb9f468973cd"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-7bc2651c3f553de3a792.png",
+      "bytes": 23847,
+      "sha256": "20f8d84a7fa9b2c0605f5cb289a19fac100c55fc32e367d2c4443861d6dcab43"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-7c4d77329390a4b7827d.png",
+      "bytes": 78,
+      "sha256": "66e7d0f0a8f3baff9c5c4a8a528c4638dc3fc25fc81106b7cc563d1c6f199b12"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-7e92b70ae3bdd94cab2a.png",
+      "bytes": 4860,
+      "sha256": "b2ea231f6c519a5dafde8c4ff12c7539d186674a35df61190325ee48ed449f8e"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-7eda917297fd670695db.png",
+      "bytes": 78,
+      "sha256": "abbdc2b827e6923901e8a15cbfd7154d92fae258ee9db29ea75a812b32662372"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-8550d72ff584d094d43d.png",
+      "bytes": 77,
+      "sha256": "c32daf511a240d2548abd1a98b33d79fa362f4d2215172bd2ff6715a44364179"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-8693326f687163f9e81f.png",
+      "bytes": 81509,
+      "sha256": "eb5fbb4b0c39a8d86b346f685202d90ce7f38ce6ac5b79ac796766176c6734dd"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-9214a183aac74e8e5b73.png",
+      "bytes": 78,
+      "sha256": "f2a16e2c8ff34a36245ed17d38de234d96388d4f8badde4109e3ffcd37d93964"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-93bdc08042963053aa74.png",
+      "bytes": 490727,
+      "sha256": "7f9e50fcacfc23a71939bac9032d85519a4159ab0da56d415bd3a0e45775d2e5"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-9630c03d01a8bce7d085.png",
+      "bytes": 84842,
+      "sha256": "841c8d8763fa33fed2c007091242f5a7be3ab327db066e3cc6ebca1a462aa492"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-9e44b46fd35b29181d70.png",
+      "bytes": 78,
+      "sha256": "512103606d89a0724680a2520830f66c50aafae941234a02688364c7ada89940"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-a52908078f34919cadd0.png",
+      "bytes": 9490,
+      "sha256": "89d5c92e7d894e8d885cae343cff4352ceeaca449976fd33f3a238e2a98c9ca4"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-a5c0b92c994da72c2618.png",
+      "bytes": 78,
+      "sha256": "331c61157c3d8b4890bb808ac16189d90501e9eac0902bd2adab904d647eab5e"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-a9e50c023653c2870513.png",
+      "bytes": 78,
+      "sha256": "45351859645e1661066219a142d5a7ebedb05148a9812a0a2d339a4105ec0d68"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-a9ff0be4c575b5c04bfe.png",
+      "bytes": 78,
+      "sha256": "4337435f74d9ecac1f38a54e47698a92ddab04edc181b451a21286df385b088a"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-ab0733a3c84f51a40da2.png",
+      "bytes": 30972,
+      "sha256": "173d353cde073b6c52112b73a5b9020570c3e0b350cd3928b868cf3ca5d82fd4"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-b0c51f518cf8a7f4a2d2.png",
+      "bytes": 45718,
+      "sha256": "f468a2a632aa62832cc8465015cdc9dc03d227a243da577317e841a96b82e795"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-b18d17370bd458d1a58b.png",
+      "bytes": 222845,
+      "sha256": "f35c8ff8abb71383ebaa342fc09ac863335774c3dfa4579900c54720ec2bb6f2"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-b1dda3dda65de7676b41.png",
+      "bytes": 2327,
+      "sha256": "311d34c6473df69cc976cc4523197925fb861ae14f2224ff04e3cc5f4c23f9c3"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-b5b2ae67d30c08d26120.png",
+      "bytes": 78,
+      "sha256": "fa62a226ca44c9146d1d68a18b49ad875d6439c2726ea29ac282e47bd0f59f83"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-b68ab3d3d99df02af677.png",
+      "bytes": 78,
+      "sha256": "0818aae697c179784e56b1d1781cffbdd812fb0e8cc97c7ae34aa1ecbcaf0417"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-b704d8d177b6dc476f1a.png",
+      "bytes": 21886,
+      "sha256": "5c7494a197edf4c3528585236664f5c07be2cc310dee581de3eeae27e1b09806"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-b880fa22a235c3bf8eea.png",
+      "bytes": 78,
+      "sha256": "529da72b79a35e1e547460fc957e6fa5868c217ae6998ee709895bb1371e971b"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-bad15a95e6a270093e88.png",
+      "bytes": 5662,
+      "sha256": "6adf08b56931895bc169c6e9f48ad13365858d112a06bf75056e15d74e53caa8"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-c0c7ef3ec329b999e412.png",
+      "bytes": 49304,
+      "sha256": "00808335bc6f9a4441795a07cfa6aab64f0cf063268a508d172559c968fc3734"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-c33f5e00e8f558bcffb6.png",
+      "bytes": 9406,
+      "sha256": "bdb89edb4cfd51407005c9e9d027ec0600573d6bb8e63d2f66e0b2c87dcae9e6"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-c3bf512c1615459dd8a9.png",
+      "bytes": 9634,
+      "sha256": "d3ac2aca9d15e5f3557a850de96967dc713670c48d00bd2b402f294280b97d08"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-c837edbcc3b73f56fd9c.png",
+      "bytes": 78,
+      "sha256": "eb54e9f9fc2d6f89d0b7f46fbc2f694e9720e473f3f518ade0a4848456501059"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-cb5803e35fb854d009d6.png",
+      "bytes": 8029,
+      "sha256": "d92840eb87c950c2641fd5574d15a39b25bc46814afb80ddb50c8a7a0670cb40"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-cf53a7f4fcdc67f0e024.png",
+      "bytes": 26648,
+      "sha256": "06d4808f0779b12d9287f47833ead0c96b8c878012b1a779cfbf2ee8bcac2fdb"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-d11c6e218a80adb80779.png",
+      "bytes": 12333,
+      "sha256": "26f5e117d226a2a58d0e6a120ca5a42648bd216a7ac39362bba7ac920e8701bb"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-d49b6e715c08af48ae18.png",
+      "bytes": 62030,
+      "sha256": "516675bca65ec9510c10d50fe2e1c82b38cc41b251f2bee8b579a144e18ed464"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-da1ff2495386b419b7c2.png",
+      "bytes": 6931,
+      "sha256": "f86ec1a5b60f30dd0291dbeceff0e8ce54f6c0085768295f2a8fd31d8616d459"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-de8d9200d11132fa16c1.png",
+      "bytes": 78,
+      "sha256": "7fae4cc5076af45d2fb6c905899aa29f2de3648659f135ffe2c895502729d76a"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-e597e72bf3ee9e54029e.png",
+      "bytes": 78,
+      "sha256": "48518dd8208f2d0b11615cb9bbe51cd4bb2ec3e45847630e7ce8f68614513a7f"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-efd79d09d907270b79d8.png",
+      "bytes": 78,
+      "sha256": "fab884419778d6b32fa1db552e0878fb40303fa01aae2bfd85a6f4fd2892632c"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-f2e76dad416b3e9ab24e.png",
+      "bytes": 20843,
+      "sha256": "da4328cae3ce3ab1ad166891dcf06ae10dc45ed92c63bc1978166afcc40f9bc6"
+    },
+    {
+      "path": "assets/textures/regular-prize-exchange-v004-fecdcb69b313dbf9ea33.png",
+      "bytes": 26568,
+      "sha256": "6097511cf35f5a6eca7510651737dcd867a4ea6f66d79915bd39c5f2cae516d8"
+    },
+    {
+      "path": "assets/textures/wh-fitted-return-brass-swatch.png",
+      "bytes": 78,
+      "sha256": "94c17530483febb1bd02edaa0a78aea8685d38c18477041799603f9256d82765"
+    },
+    {
+      "path": "assets/textures/wh-fitted-return-dark-swatch.png",
+      "bytes": 78,
+      "sha256": "30f562c340843941ee5778d33f1a71eb7cb5b38112a953de9a729cb893e2cd91"
+    },
+    {
+      "path": "assets/textures/wh-queue-rug-main-spec.png",
+      "bytes": 604417,
+      "sha256": "7388260a95e8128b0f7aee1305867738755dbc1184eb2bbc8fffc3dfa57b8db3"
+    },
+    {
+      "path": "assets/textures/wh-queue-rug-prize-spec.png",
+      "bytes": 437475,
+      "sha256": "6794c058329140ee201cc83ab9adfc177ccc65928b00d7685767beee5a0b7eff"
+    },
+    {
+      "path": "assets/textures/wh-queue-rug-reserve-spec.png",
+      "bytes": 15098,
+      "sha256": "5d6b60c073b6d62a98eb62ddb3af51af17d355145040a8816d1fedec2b0ba44a"
+    },
+    {
+      "path": "assets/textures/wh-service-queue-wh-burgundy-rope-span-caldera-0.png",
+      "bytes": 78,
+      "sha256": "154cf84dec9b276992d0b73479169850814a5f043f2d01423b4ed76b03faa58a"
+    },
+    {
+      "path": "assets/textures/wh-service-queue-wh-burgundy-rope-span-caldera-1.png",
+      "bytes": 78,
+      "sha256": "f2d37d44c73939c3443cef32cfe9d84f742a1ea3db9725fff56887ba45c2fb04"
+    },
+    {
+      "path": "assets/textures/wh-service-queue-wh-gold-stanchion-caldera-0.png",
+      "bytes": 78,
+      "sha256": "82ec8938c3dcd8535e346cbd652737dfbd3e7a2ad45690f0c7d246ab1126810e"
+    },
+    {
+      "path": "assets/textures/wh-service-queue-wh-gold-stanchion-caldera-1.png",
+      "bytes": 78,
+      "sha256": "7670970856d776ba763c3d420cbcd182655461bc7c5a29c5067b186893e008dc"
+    },
+    {
+      "path": "assets/textures/wh-service-queue-wh-gold-stanchion-caldera-2.png",
+      "bytes": 78,
+      "sha256": "190135d64339ed626e135a5f8ffb310e47192883f4461aec13b2a05b32b743ab"
+    },
+    {
+      "path": "assets/textures/wh-v006-61f3ec400b7687b71183.png",
+      "bytes": 222844,
+      "sha256": "66bed30179004c44cd610de0d43b10d1164b275687987b6c57f6d29eaa7b1c9a"
+    }
+  ],
+  "review_metadata": [
+    {
+      "path": "manifest.json",
+      "sha256": "2b9b7c47e5893b6a1d8510deb656efe6f6508a4828646d643b1a4b2422a2761e",
+      "bytes": 40234
+    },
+    {
+      "path": "README.md",
+      "sha256": "ea0a7a9c08108e3155940cf29d21c75f852658fbb943f4adedfc9f1c2d227364",
+      "bytes": 869
+    },
+    {
+      "path": "module-report.json",
+      "sha256": "160b6a5095d603e7640f40c81e9e4cc53bce7bd7ae6b3db2b52ded66eb7ae727",
+      "bytes": 4704
+    },
+    {
+      "path": "fitted-return-box-receipts.json",
+      "sha256": "2b32419f9109564ac555048886def078421d2f07b5fa89a0cefe6893f69c1307",
+      "bytes": 3438
+    },
+    {
+      "path": "khronos-validation.json",
+      "sha256": "fe586995f73230b82fe58947452a302ca92b30b484aa3925a1987fc07feb0aa2",
+      "bytes": 22245
+    }
+  ],
+  "placements": [
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        19.368944002897624,
+        0.0,
+        -0.06542167288948575
+      ],
+      "yaw_rad": 0.0,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        18.68904389924754,
+        0.0,
+        1.158398513680667
+      ],
+      "yaw_rad": 0.0,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        18.009143795597456,
+        0.0,
+        2.3822187002508195
+      ],
+      "yaw_rad": 0.0,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        17.32924369194737,
+        0.0,
+        3.606038886820973
+      ],
+      "yaw_rad": 0.0,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        18.145123816327473,
+        0.0,
+        -0.7453217765395707
+      ],
+      "yaw_rad": 0.0,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        17.46522371267739,
+        0.0,
+        0.47849841003058213
+      ],
+      "yaw_rad": 0.0,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        16.785323609027305,
+        0.0,
+        1.7023185966007346
+      ],
+      "yaw_rad": 0.0,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        16.105423505377217,
+        0.0,
+        2.926138783170888
+      ],
+      "yaw_rad": 0.0,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        16.92130362975732,
+        0.0,
+        -1.4252218801896555
+      ],
+      "yaw_rad": 0.0,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        16.241403526107234,
+        0.0,
+        -0.20140169361950278
+      ],
+      "yaw_rad": 0.0,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        15.561503422457148,
+        0.0,
+        1.0224184929506497
+      ],
+      "yaw_rad": 0.0,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        14.881603318807064,
+        0.0,
+        2.246238679520803
+      ],
+      "yaw_rad": 0.0,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        15.697483443187167,
+        0.0,
+        -2.1051219838397404
+      ],
+      "yaw_rad": 0.0,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        15.017583339537083,
+        0.0,
+        -0.8813017972695877
+      ],
+      "yaw_rad": 0.0,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        14.337683235886997,
+        0.0,
+        0.3425183893005648
+      ],
+      "yaw_rad": 0.0,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        13.657783132236913,
+        0.0,
+        1.5663385758707182
+      ],
+      "yaw_rad": 0.0,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        18.3490938474225,
+        0.0,
+        1.7703086069657432
+      ],
+      "yaw_rad": -2.0778948311872334,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        17.66919374377241,
+        0.0,
+        2.9941287935358964
+      ],
+      "yaw_rad": -2.0778948311872334,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        17.80517376450243,
+        0.0,
+        -0.1334116832544943
+      ],
+      "yaw_rad": -2.0778948311872334,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        17.125273660852347,
+        0.0,
+        1.0904085033156583
+      ],
+      "yaw_rad": -2.0778948311872334,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        15.901453474282192,
+        0.0,
+        0.41050839966557384
+      ],
+      "yaw_rad": -2.0778948311872334,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        15.221553370632106,
+        0.0,
+        1.634328586235727
+      ],
+      "yaw_rad": -2.0778948311872334,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        15.357533391362125,
+        0.0,
+        -1.493211890554664
+      ],
+      "yaw_rad": -2.0778948311872334,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        14.677633287712041,
+        0.0,
+        -0.2693917039845115
+      ],
+      "yaw_rad": -2.0778948311872334,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        13.997733184061955,
+        0.0,
+        0.9544284825856417
+      ],
+      "yaw_rad": -2.0778948311872334,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        18.75703390961255,
+        0.0,
+        -0.4053717247145282
+      ],
+      "yaw_rad": 2.6344941491974563,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        17.533213723042397,
+        0.0,
+        -1.085271828364613
+      ],
+      "yaw_rad": 2.6344941491974563,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        16.309393536472243,
+        0.0,
+        -1.765171932014698
+      ],
+      "yaw_rad": 2.6344941491974563,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        16.717333598662293,
+        0.0,
+        3.2660888349959305
+      ],
+      "yaw_rad": 2.6344941491974563,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        15.493513412092144,
+        0.0,
+        2.5861887313458456
+      ],
+      "yaw_rad": 2.6344941491974563,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-queue-rug-main-caldera.glb",
+      "world_xyz": [
+        16.51336356756727,
+        0.0,
+        0.7504584514906161
+      ],
+      "yaw_rad": -2.0778948311872334,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-main-cashier-fitted-return-caldera.glb",
+      "world_xyz": [
+        21.2241,
+        0.0,
+        1.5372
+      ],
+      "yaw_rad": -2.0778948311872334,
+      "zone": "main cashier"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        -12.961796685817694,
+        0.0,
+        0.3618684891333518
+      ],
+      "yaw_rad": 0.0,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        -12.28189658216761,
+        0.0,
+        1.5856886757035045
+      ],
+      "yaw_rad": 0.0,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        -11.601996478517524,
+        0.0,
+        2.809508862273657
+      ],
+      "yaw_rad": 0.0,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        -11.73797649924754,
+        0.0,
+        -0.3180316145167329
+      ],
+      "yaw_rad": 0.0,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        -11.058076395597457,
+        0.0,
+        0.9057885720534199
+      ],
+      "yaw_rad": 0.0,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        -10.378176291947371,
+        0.0,
+        2.1296087586235726
+      ],
+      "yaw_rad": 0.0,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        -10.514156312677388,
+        0.0,
+        -0.9979317181668176
+      ],
+      "yaw_rad": 0.0,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        -9.834256209027304,
+        0.0,
+        0.2258884684033352
+      ],
+      "yaw_rad": 0.0,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        -9.154356105377218,
+        0.0,
+        1.4497086549734879
+      ],
+      "yaw_rad": 0.0,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        -9.290336126107235,
+        0.0,
+        -1.6778318218169028
+      ],
+      "yaw_rad": 0.0,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        -8.61043602245715,
+        0.0,
+        -0.45401163524675014
+      ],
+      "yaw_rad": 0.0,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        -7.930535918807066,
+        0.0,
+        0.7698085513234025
+      ],
+      "yaw_rad": 0.0,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        -11.941946530342568,
+        0.0,
+        2.197598768988581
+      ],
+      "yaw_rad": -1.0636978224025597,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        -11.398026447422499,
+        0.0,
+        0.2938784787683435
+      ],
+      "yaw_rad": -1.0636978224025597,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        -9.494306157202262,
+        0.0,
+        0.8377985616884116
+      ],
+      "yaw_rad": -1.0636978224025597,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        -8.950386074282193,
+        0.0,
+        -1.0659217285318265
+      ],
+      "yaw_rad": -1.0636978224025597,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        -8.270485970632109,
+        0.0,
+        0.15789845803832625
+      ],
+      "yaw_rad": -1.0636978224025597,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        -12.349886592532616,
+        0.0,
+        0.021918437308309446
+      ],
+      "yaw_rad": 0.507098504392337,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        -11.126066405962465,
+        0.0,
+        -0.657981666341775
+      ],
+      "yaw_rad": 0.507098504392337,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        -9.90224621939231,
+        0.0,
+        -1.3378817699918604
+      ],
+      "yaw_rad": 0.507098504392337,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        -10.990086385232447,
+        0.0,
+        2.469558810448615
+      ],
+      "yaw_rad": 0.507098504392337,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        -9.766266198662295,
+        0.0,
+        1.7896587067985303
+      ],
+      "yaw_rad": 0.507098504392337,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-queue-rug-prize-caldera.glb",
+      "world_xyz": [
+        -10.446166302312381,
+        0.0,
+        0.5658385202283777
+      ],
+      "yaw_rad": 2.0778948311872334,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/regular-prize-exchange/WH-Regular-Prize-Exchange-v004-combined-caldera.glb",
+      "world_xyz": [
+        -14.2730326,
+        0.0,
+        2.1198959
+      ],
+      "yaw_rad": 2.0778948311872334,
+      "zone": "regular prize"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        -41.73,
+        5.44,
+        -14.65
+      ],
+      "yaw_rad": 0.0,
+      "zone": "west Reserve visual only"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        -40.33,
+        5.44,
+        -14.65
+      ],
+      "yaw_rad": 0.0,
+      "zone": "west Reserve visual only"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        -38.93,
+        5.44,
+        -14.65
+      ],
+      "yaw_rad": 0.0,
+      "zone": "west Reserve visual only"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        -41.03,
+        5.44,
+        -14.65
+      ],
+      "yaw_rad": 0.0,
+      "zone": "west Reserve visual only"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        -39.63,
+        5.44,
+        -14.65
+      ],
+      "yaw_rad": 0.0,
+      "zone": "west Reserve visual only"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        -41.73,
+        5.44,
+        -13.35
+      ],
+      "yaw_rad": 0.0,
+      "zone": "west Reserve visual only"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        -40.33,
+        5.44,
+        -13.35
+      ],
+      "yaw_rad": 0.0,
+      "zone": "west Reserve visual only"
+    },
+    {
+      "module": "assets/models/service-queue/wh-gold-stanchion-caldera.glb",
+      "world_xyz": [
+        -38.93,
+        5.44,
+        -13.35
+      ],
+      "yaw_rad": 0.0,
+      "zone": "west Reserve visual only"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        -41.03,
+        5.44,
+        -13.35
+      ],
+      "yaw_rad": 0.0,
+      "zone": "west Reserve visual only"
+    },
+    {
+      "module": "assets/models/service-queue/wh-burgundy-rope-span-caldera.glb",
+      "world_xyz": [
+        -39.63,
+        5.44,
+        -13.35
+      ],
+      "yaw_rad": 0.0,
+      "zone": "west Reserve visual only"
+    },
+    {
+      "module": "assets/models/service-queue/wh-queue-rug-reserve-caldera.glb",
+      "world_xyz": [
+        -40.33,
+        5.44,
+        -14.0
+      ],
+      "yaw_rad": 1.5707963267948966,
+      "zone": "west Reserve visual only"
+    }
+  ]
+}
