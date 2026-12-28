@@ -3,6 +3,7 @@
 #include "CatWire.h"
 #include "GuestPoseStream.h"
 #include "CasinoTableWire.h"
+#include "BubbleRoomWire.h"
 #include "SlotWire.h"
 #include "ChessWire.h"
 #include "LobbyPolicy.h"
@@ -123,6 +124,17 @@ public:
     void setSlotHandlers(SlotPlayerPayload guest,SlotHostPayload host){slotPlayerPayload=std::move(guest);slotHostPayload=std::move(host);}
     bool sendSlotIntent(const Poker3D::Slots::Intent& i){return sendTableIntent(Poker3D::Slots::Wire::encode(i));}
     bool sendSlotState(unsigned slot,const Poker3D::Slots::State& state){return hosting&&state.recipient==slot&&sendTableState(slot,Poker3D::Slots::Wire::encode(state));}
+    using BubblePlayerPayload=std::function<void(unsigned,const BubbleRoom::Intent&)>;
+    using BubbleHostPayload=std::function<void(const BubbleRoom::OwnState&)>;
+    void setBubbleHandlers(BubblePlayerPayload guest,BubbleHostPayload host) {
+        bubblePlayerPayload=std::move(guest); bubbleHostPayload=std::move(host);
+    }
+    bool sendBubbleIntent(const BubbleRoom::Intent& message) {
+        return sendTableIntent(BubbleRoomWire::encodeIntent(message));
+    }
+    bool sendBubbleState(unsigned slot,const BubbleRoom::OwnState& message) {
+        return hosting && message.recipient==slot && sendTableState(slot,BubbleRoomWire::encodeState(message));
+    }
     using ChessPlayerPayload=std::function<void(unsigned,const chess::wire::Intent&)>;
     using ChessHostPayload=std::function<void(const chess::RoomState&)>;
     using ChessHistoryPayload=std::function<void(const chess::wire::HistoryChunk&)>;
@@ -589,6 +601,8 @@ private:
     ChessHistoryPayload chessHistoryPayload;
     CasinoPlayerPayload casinoPlayerPayload;
     CasinoHostPayload casinoHostPayload;
+    BubblePlayerPayload bubblePlayerPayload;
+    BubbleHostPayload bubbleHostPayload;
     SlotPlayerPayload slotPlayerPayload;
     SlotHostPayload slotHostPayload;
     static constexpr std::size_t MaxTablePacket=CasinoTableWire::transportLimit;
@@ -773,6 +787,9 @@ private:
                                 if(const auto x=chess::wire::decodeIntent(payload);x && chessPlayerPayload)chessPlayerPayload(i,*x);
                             } else if(Poker3D::Slots::Wire::routeGuest(payload,i,[&](unsigned slot,const Poker3D::Slots::Intent& x){if(slotPlayerPayload)slotPlayerPayload(slot,x);})) {
                                 // Consume the exact slot family, even if malformed or wrong direction.
+                            } else if((BubbleRoomWire::intentFamily(payload) || BubbleRoomWire::stateFamily(payload))) {
+                                if(auto msg=BubbleRoomWire::decodeIntent(payload);msg && bubblePlayerPayload)
+                                    bubblePlayerPayload(i,*msg);
                             } else if(!CasinoTableWire::routeGuest(payload,i,[&](unsigned slot,const CasinoTableWire::Intent& x) {
                                 if(casinoPlayerPayload) casinoPlayerPayload(slot,x);
                             }) && playerPayload) playerPayload(i,payload);
@@ -798,6 +815,9 @@ private:
                                 else if(const auto history=chess::wire::decodeHistory(payload);history && chessHistoryPayload)chessHistoryPayload(*history);
                             } else if(Poker3D::Slots::Wire::routeHost(payload,localSlot,[&](const Poker3D::Slots::State& x){if(slotHostPayload)slotHostPayload(x);})) {
                                 // Consume the exact slot family; only authenticated upstream host enters here.
+                            } else if((BubbleRoomWire::intentFamily(payload) || BubbleRoomWire::stateFamily(payload))) {
+                                if(auto msg=BubbleRoomWire::decodeStateFor(payload,localSlot);msg && bubbleHostPayload)
+                                    bubbleHostPayload(*msg);
                             } else if(!CasinoTableWire::routeHost(payload,localSlot,[&](const CasinoTableWire::State& x) {
                                 if(casinoHostPayload) casinoHostPayload(x);
                             }) && hostPayload) hostPayload(payload);
