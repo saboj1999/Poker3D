@@ -1,5 +1,6 @@
 #pragma once
 #include "Holdem.h"
+#include "LocalWallet.h"
 #include <climits>
 
 namespace Poker3D {
@@ -43,8 +44,36 @@ public:
     int dealerTotal() const {return phase_==Phase::Result?dealer_.score().value:0;}
     int net() const {return net_;}
     static constexpr int minBet=2, maxBet=100;
+    // Preserve whole chip payouts by checking the highest currently legal
+    // return before spending. Do not use the hidden shoe to decide admission.
+    static constexpr int maxInitialStake(int wallet) {
+        if(wallet<0 || wallet>sharedChipLimit)return 0;
+        return std::min({maxBet,(wallet/2)*2,((sharedChipLimit-wallet)/3)*2});
+    }
+    static constexpr bool canFundInitial(int wallet,int stake) {
+        return stake>=minBet && !(stake&1) && stake<=maxInitialStake(wallet);
+    }
+    static int maxGross(const Hand& h) {
+        if(h.score().value>21)return 0;
+        return h.natural()?h.stake*5/2:h.stake*2;
+    }
+    // Current committed hands include stood and busted hands. Only an
+    // actually possible win contributes, including a prior split hand.
+    static bool canFundExtra(int wallet,const std::array<Hand,2>& hands,
+                             unsigned count,unsigned active,Move move) {
+        if(wallet<0 || wallet>sharedChipLimit || count>hands.size() || active>=count)return false;
+        const auto& h=hands[active];
+        if(h.size!=2 || h.score().value>=21 || h.stake<=0 || wallet<h.stake)return false;
+        if(move==Move::Split && (count!=1 || h.cards[0].rank!=h.cards[1].rank))return false;
+        if(move!=Move::Double && move!=Move::Split)return false;
+        // Double: one hand can return 4x its original stake. Split: two
+        // non-natural hands can each return 2x the original stake.
+        std::int64_t maximum=std::int64_t(h.stake)*4;
+        for(unsigned i=0;i<count;++i)if(i!=active)maximum+=maxGross(hands[i]);
+        return std::int64_t(wallet)-h.stake+maximum<=sharedChipLimit;
+    }
     bool start(int stake,int& wallet,const Deck& deck) {
-        if(phase_==Phase::Playing || stake<minBet || stake>maxBet || (stake%2)!=0 || stake>wallet || wallet>INT_MAX-4*maxBet)
+        if(phase_==Phase::Playing || !canFundInitial(wallet,stake))
             return false;
         // Deterministic fixtures can inject a valid single deck; reject duplicate, undealt, or invalid cards.
         std::array<bool,52> seen{};
@@ -70,9 +99,7 @@ public:
         switch(m) {
         case Move::Stand: return true;
         case Move::Hit: return h.score().value<21;
-        case Move::Double: return h.size==2 && h.stake<=wallet && wallet<=INT_MAX-4*maxBet;
-        case Move::Split: return handCount_==1 && h.size==2 && h.cards[0].rank==h.cards[1].rank &&
-                                h.stake<=wallet && wallet<=INT_MAX-4*maxBet;
+        case Move::Double: case Move::Split: return canFundExtra(wallet,player_,handCount_,active_,m);
         }
         return false;
     }
