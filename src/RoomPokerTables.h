@@ -96,6 +96,14 @@ public:
         return validPeer(peer) && valid(table) && activeTable(peer)==table &&
                physical_[peer] && physical_[peer]->table==table && tables_[table].submit(peer,action);
     }
+    bool submitReady(int peer,NextHand::Request request) {
+        const auto table=request.table;
+        return validPeer(peer) && valid(table) && !activeTable(peer) &&
+               physical_[peer] && physical_[peer]->table==table && tables_[table].submitReady(peer,request);
+    }
+    NextHand::Status nextHandStatus(int peer,unsigned table) const {
+        return valid(table) ? tables_[table].nextHandStatus(peer,table) : NextHand::Status{};
+    }
     const Holdem& completedGame() const {return tables_[0].completedGame();}
     std::optional<bool> prizeWin(int peer,unsigned table=0) const {return valid(table)?tables_[table].prizeWin(peer):std::nullopt;}
     std::optional<CashierWire::State> cashierState(int peer) const {return tables_[0].cashierState(peer);}

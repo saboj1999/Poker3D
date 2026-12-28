@@ -87,6 +87,7 @@ private:
     std::array<glm::vec3,4> anchors_{};
     NeutralHud& hud_;
     std::optional<Snapshot> snapshot_;
+    std::optional<NextHand::Status> nextHand_;
     std::optional<OnlineVisual::Table> drawn_;
     int raiseTo_=0;
     std::array<bool,6> keys_{};
@@ -139,6 +140,9 @@ private:
             }
         }
         const bool views=tableSeated_ && controlsEnabled_;
+        if(views && complete && nextHand_ && nextHand_->hand==s.handId &&
+           nextHand_->recipient==static_cast<unsigned>(s.recipient))
+            actions=nextHandControls(*nextHand_,s.countdownSeconds);
         setPokerTableControls(hud_,"online",std::move(actions),views&&hasOwnCards(),views&&hasBoardCards(),views,s.countdownSeconds?(std::string(complete?"Next hand in ":"Poker starts in ")+std::to_string(s.countdownSeconds)+"s"):complete?"Hand complete":turn);
 #endif
     }
@@ -283,6 +287,10 @@ public:
         return {};
     }
 
+    void setNextHandStatus(std::optional<NextHand::Status> state) {
+        if(nextHand_==state)return;
+        nextHand_=state;refreshHud();
+    }
     bool isLocalTurn() const { return snapshot_ && OnlineVisual::acting(*snapshot_); }
     bool showTurnNotice() const { return presentationFocused_ && turnNotice_.visible(); }
     std::optional<int> localStack() const {

@@ -2642,6 +2642,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 std::chrono::steady_clock::now().time_since_epoch()).count());
         };
         std::array<std::optional<Poker3D::Phase2::Snapshot>,2> onlineSnapshots;
+        std::array<std::optional<Poker3D::NextHand::Status>,2> onlineNextHand;
+        std::array<std::array<std::optional<Poker3D::NextHand::Status>,Poker3D::Net::capacity>,2> sentNextHand{};
+        Poker3D::NextHand::KeyEdge nextHandKey;
         auto& onlineSnapshot=onlineSnapshots[0]; // The cat still belongs to table 1.
         const auto localPokerHand=[&]() -> std::optional<unsigned> {
             if(!steamRoom || localSlot>=Poker3D::Net::capacity) return {};
@@ -2774,6 +2777,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             for(unsigned table=0;table<tableCount;++table) {
                 auto& local=onlineSnapshots[table];
                 local=hostTable.snapshot(0,table);
+                onlineNextHand[table]=hostTable.nextHandStatus(0,table);
                 if(local->street==Poker3D::Street::Complete && rewardedHand[table]!=local->handId) {
                     rewardedHand[table]=local->handId;
                     const auto rewardId=++roomReward;
@@ -2785,16 +2789,22 @@ int runRoom(int argc, char** argv,unsigned resets) {
             for(unsigned i=1;i<Poker3D::Net::capacity;++i) {
                 if(!steamRoom->peerReady(i)) {
                     for(auto& sent:sentRevisions) sent[i].reset();
+                    for(auto& sent:sentNextHand) sent[i].reset();
                     sentWallet[i].reset(); continue;
                 }
                 if(const auto balance=hostTable.cashierState(static_cast<int>(i));balance && sentWallet[i]!=balance &&
                    steamRoom->sendTableState(i,Poker3D::CashierWire::encodeState(*balance))) sentWallet[i]=balance;
                 for(unsigned table=0;table<tableCount;++table) {
                     const auto state=hostTable.snapshot(static_cast<int>(i),table);
-                    if(sentRevisions[table][i]==state.revision && sentCountdown[table][i]==state.countdownSeconds) continue;
-                    if(steamRoom->sendTableState(i,Poker3D::TableSeatWire::encodeSnapshot(table,state))) {
-                        sentRevisions[table][i]=state.revision; sentCountdown[table][i]=state.countdownSeconds;
+                    if(sentRevisions[table][i]!=state.revision || sentCountdown[table][i]!=state.countdownSeconds) {
+                        if(steamRoom->sendTableState(i,Poker3D::TableSeatWire::encodeSnapshot(table,state))) {
+                            sentRevisions[table][i]=state.revision; sentCountdown[table][i]=state.countdownSeconds;
+                        }
                     }
+                    const auto vote=hostTable.nextHandStatus(static_cast<int>(i),table);
+                    if(sentNextHand[table][i]!=vote &&
+                       steamRoom->sendTableState(i,Poker3D::NextHand::encode(vote)))
+                        sentNextHand[table][i]=vote;
                 }
             }
         };
@@ -2935,7 +2945,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             slotRoom.reset(); chessRoom.reset(); cardTableRoom.reset(); steamRoom.reset(); lobby.leave();
             remoteFootsteps.reset();
             for(auto& view:onlineViews) if(view) view->clear();
-            onlineView=nullptr; onlineSnapshots={}; renderedRevision={}; sentRevisions={}; sentCountdown={};
+            onlineView=nullptr; onlineSnapshots={}; onlineNextHand={}; sentNextHand={}; renderedRevision={}; sentRevisions={}; sentCountdown={};
             focusedTable=occupiedTable=0; rewardedHand={}; roomReward=0; onlineWallet.reset(); sentWallet={};
             hostTable.reset();
             onlineItems.begin(false);
@@ -3094,10 +3104,18 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 onlineItems.departed(peer);
                 sentJukeboxRevisions.at(peer)={};
                 for(auto& sent:sentRevisions) sent.at(peer).reset();
+                for(auto& sent:sentNextHand) sent.at(peer).reset();
                 sentWallet.at(peer).reset();
             });
             room.setTableHandlers(
                 [&](unsigned peer,std::string_view packet) {
+                    if(const auto vote=Poker3D::NextHand::decodeRequest(packet)) {
+                        if(steamRoom && peer<Poker3D::Net::capacity && !onlineItems.down(peer)) {
+                            syncOnlineSeats();
+                            hostTable.submitReady(static_cast<int>(peer),*vote);
+                        }
+                        return;
+                    }
                     // Jukebox state is host-to-guest only; no peer can start a cabinet.
                     auto jukeboxPacket=packet;
                     if(Poker3D::Net::type(jukeboxPacket,Poker3D::JukeboxRoom::stateMsg)) return;
@@ -3136,6 +3154,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     hostTable.submit(static_cast<int>(peer),action,table);
                 },
                 [&](std::string_view packet) {
+                    if(const auto vote=Poker3D::NextHand::decodeStatus(packet)) {
+                        if(steamRoom && vote->table<tableCount && vote->recipient==steamRoom->slot())
+                            onlineNextHand[vote->table]=*vote;
+                        return;
+                    }
                     if(steamRoom) if(const auto snapshot=RW::decodeState(packet)) {
                         auto& station=rouletteNet[snapshot->table];
                         if(station.replica.accept(*snapshot,steamRoom->slot())) station.received=std::chrono::steady_clock::now();
@@ -3558,6 +3581,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
             lastFrame = now;
             capturedLook.syncMode();
             window.poll();
+#ifdef POKER3D_STEAM_PLAYTEST
+            const bool nextHandPressed=nextHandKey.poll(glfwGetKey(native,GLFW_KEY_N)==GLFW_PRESS,
+                glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE);
+#endif
             const bool escape=cardGuestSmoke ? frames%24==16 : glfwGetKey(native,GLFW_KEY_ESCAPE)==GLFW_PRESS;
             const bool escapeEdge=escape && !wasEsc;
             wasEsc=escape;
@@ -8119,6 +8146,19 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     }
                     const bool tableSeated=focus && seated && occupiedTable==table;
                     const bool controls=tableSeated && !pendingSeat && !menuBlocks;
+                    view->setNextHandStatus(onlineNextHand[table]);
+                    if(controls && nextHandPressed && !pokerLeaveQueued && !inventory.active() &&
+                       onlineNextHand[table] && onlineSnapshots[table]) {
+                        const auto& vote=*onlineNextHand[table];
+                        const auto& state=*onlineSnapshots[table];
+                        if(vote.open && !vote.voted && vote.localEligible && vote.hand==state.handId &&
+                           state.street==Poker3D::Street::Complete && vote.recipient==localSlot) {
+                            const Poker3D::NextHand::Request request{table,vote.hand,vote.epoch};
+                            if(steamRoom->isHost()) {
+                                if(hostTable.submitReady(0,request)) publishTable();
+                            } else steamRoom->sendTableIntent(Poker3D::NextHand::encode(request));
+                        }
+                    }
                     if(const auto action=view->tick(glm::clamp(dt,0.f,.05f),pressed,controls,tableSeated,inside)) {
                         if(steamRoom->isHost()) {
                             if(hostTable.submit(0,*action,table)) publishTable();

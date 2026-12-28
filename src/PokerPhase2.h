@@ -3,6 +3,7 @@
 #include "CashierWire.h"
 #include "PokerWire.h"
 #include "PokerAudioEvent.h"
+#include "PokerNextHand.h"
 #include <array>
 #include <chrono>
 #include <cstdint>
@@ -116,6 +117,7 @@ public:
         }
         if(physicalStools_!=nextStools) {physicalStools_=nextStools; changed=true;}
         if(!active() && stools_!=nextStools) { stools_=nextStools; changed=true; }
+        refreshVoteRoster();
         if(changed) bump();
         if(!canStart(0) && !fullRoomCountdown_) return cancelCountdown() || changed;
         return changed;
@@ -124,6 +126,8 @@ public:
         if(!validPeer(peer)) return false;
         std::array<bool,capacity> departures{}; departures[peer]=true;
         if(!disconnect(departures)) return false;
+        physicalStools_[peer]=-1;
+        refreshVoteRoster();
         bump();
         if(!canStart(0) && !fullRoomCountdown_) cancelCountdown();
         return true;
@@ -145,7 +149,12 @@ public:
         }
         // Keep the short deadline even if someone leaves. At zero, deal only
         // if there are still enough eligible players in their seats.
-        if(now>=*deadline_) {
+        refreshVoteRoster();
+        if(game_.street==Street::Complete && !completionObserved_) completionObserved_=now;
+        voteOpen_=completionObserved_ && now>=*completionObserved_+NextHand::resultDwell &&
+                  canStart(0) && voteCount()>=2 && voteEpoch_!=(std::numeric_limits<std::uint32_t>::max)();
+        const bool unanimous=voteOpen_ && readyCount()==voteCount();
+        if(now>=*deadline_ || unanimous) {
             const bool dealt=seed ? start(0,*seed) : start(0);
             if(!dealt) cancelCountdown();
             return dealt;
@@ -167,6 +176,7 @@ public:
         }
         if(!game_.startHand(seed)) return false;
         deadline_.reset(); fullRoomCountdown_=false; countdownSeconds_=0;
+        completionObserved_.reset(); invalidateVote(); voteRoster_.fill(-1);
         ++handId_;
         sound_=TableSound::None; soundRevision_=0;
         const int dealer=game_.dealer;
@@ -181,6 +191,24 @@ public:
         sb_=playerCount==2 ? dealer : next(dealer);
         bb_=next(sb_);
         recordBalances(); bump(); return true;
+    }
+    // Vote changes readiness only; the normal host clock performs the deal
+    // after queued leaves and wallet reservations have been resolved.
+    bool submitReady(int peer,NextHand::Request request) {
+        refreshVoteRoster();
+        if(!NextHand::valid(request) || !validPeer(peer) || !voteOpen_ ||
+           game_.street!=Street::Complete || !canStart(0) || request.hand!=handId_ ||
+           request.epoch!=voteEpoch_ || voteRoster_[peer]<0 || ready_[peer]) return false;
+        ready_[peer]=true;
+        return true;
+    }
+    NextHand::Status nextHandStatus(int peer,unsigned table) const {
+        NextHand::Status s; s.table=table;s.recipient=static_cast<unsigned>(peer);
+        if(game_.street!=Street::Complete || !validPeer(peer))return s;
+        s.hand=handId_;s.epoch=voteEpoch_;
+        if(!canStart(0) || voteRoster_[peer]<0 || voteCount()<2)return s;
+        s.localEligible=true;s.eligible=voteCount();s.ready=readyCount();
+        s.open=voteOpen_;s.voted=ready_[peer];return s;
     }
     // The dealt stool stays reserved even while its participant is walking.
     bool permitsSeatClaim(int peer,int stool) const {
@@ -300,6 +328,23 @@ private:
     unsigned countdownSeconds_{};
     std::optional<Clock::time_point> deadline_;
     bool fullRoomCountdown_{};
+    std::optional<Clock::time_point> completionObserved_;
+    std::array<int,capacity> voteRoster_{-1,-1,-1,-1};
+    std::array<bool,capacity> ready_{};
+    std::uint32_t voteEpoch_=1;
+    bool voteOpen_{};
+    unsigned voteCount() const {return unsigned(std::count_if(voteRoster_.begin(),voteRoster_.end(),validPeer));}
+    unsigned readyCount() const {return unsigned(std::count(ready_.begin(),ready_.end(),true));}
+    void invalidateVote(){
+        ready_.fill(false);voteOpen_=false;
+        if(voteEpoch_!=(std::numeric_limits<std::uint32_t>::max)())++voteEpoch_;
+    }
+    void refreshVoteRoster(){
+        std::array<int,capacity> next;next.fill(-1);
+        if(game_.street==Street::Complete && canStart(0))
+            for(int p=0;p<capacity;++p)if(eligible(p) && physicalStools_[p]==stools_[p])next[p]=stools_[p];
+        if(next!=voteRoster_){voteRoster_=next;invalidateVote();}
+    }
     Holdem game_;
     RoomBankroll owned_;
     RoomBankroll* shared_{};
@@ -319,6 +364,7 @@ private:
         return true;
     }
     bool cancelCountdown() {
+        if(voteOpen_ || readyCount()) invalidateVote();
         deadline_.reset();
         fullRoomCountdown_=false;
         return setCountdown(0);
