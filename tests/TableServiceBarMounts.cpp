@@ -6,7 +6,7 @@
 #include <iostream>
 using namespace Poker3D;
 int main(){
- const auto& p=TableService::visuals;
+ constexpr const auto& p=TableService::visuals;
  static_assert(p.size()==4);
  constexpr glm::vec3 expected[]{{-1.25f,1.2035f,-37.35f},{-1.33f,1.224f,-37.35f},{-.75f,1.2035f,-37.35f}};
  for(unsigned i=0;i<3;++i){
