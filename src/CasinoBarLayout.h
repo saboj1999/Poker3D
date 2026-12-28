@@ -35,12 +35,13 @@ struct Box {glm::vec3 center,half;}; // AABBs in shell-local coordinates (yaw al
 inline constexpr std::array<Box,11> bodies{{
     {{0,.6015f,-37.695f},{4.594f,.6015f,.939f}},
     {{1.f,1.964f,-40.8505f},{4.57f,1.964f,.3705f}},
-    // Each fitted v004 end return has separate strip, crown, and blind cap.
+    // Each fitted v007 end return has separate strip, lowered crown, and blind cap.
+    // Crown tops align to y=1.1094; exact XZ and all other bodies unchanged.
     {{-4.635f,.5415f,-38.3125f},{.04f,.5415f,.3625f}},
-    {{-4.635f,1.143f,-38.055f},{.04f,.06f,.105f}},
+    {{-4.635f,1.0962f,-38.055f},{.04f,.0132f,.105f}},
     {{-4.5185f,.5415f,-38.657f},{.0765f,.5415f,.018f}},
     {{4.635f,.5415f,-38.3125f},{.04f,.5415f,.3625f}},
-    {{4.635f,1.143f,-38.055f},{.04f,.06f,.105f}},
+    {{4.635f,1.0962f,-38.055f},{.04f,.0132f,.105f}},
     {{4.5185f,.5415f,-38.657f},{.0765f,.5415f,.018f}},
     {{1.f,2.17f,-41.39f},{4.77f,2.17f,.12f}}, // sealed niche rear
     {{-3.71f,2.17f,-40.995f},{.06f,2.17f,.515f}}, // west return (stockroom doorway outside)
