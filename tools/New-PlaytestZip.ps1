@@ -105,6 +105,27 @@ if ($prizeVisuals.Count -ne 95 -or @($prizeVisuals | Sort-Object -Unique).Count 
     throw 'Invalid Prize v006 asset allowlist'
 }
 $required += @($prizeVisuals | ForEach-Object { $_.Replace('/','\') })
+
+# Prize detail is texture-only, but both old art and an incomplete overlay must
+# fail the exact current release packaging check before any shipping copy.
+$prizeDetailManifest = Join-Path $PSScriptRoot 'PrizeDetailV007RuntimeAssets.json'
+if ((Get-FileHash -LiteralPath $prizeDetailManifest -Algorithm SHA256).Hash.ToLowerInvariant() -cne '47cfc5565a938b96066e71cdbfb4eea76482db1d18a37f7be7e22cb2013b14a3') {
+    throw 'Prize detail manifest differs from approved texture catalogue.'
+}
+$prizeDetail = @(Get-Content -LiteralPath $prizeDetailManifest -Raw | ConvertFrom-Json)
+$prizeDetailPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+if ($prizeDetail.Count -ne 19) { throw 'Prize detail requires all nineteen approved textures.' }
+foreach ($asset in $prizeDetail) {
+    if ($asset.path -cnotmatch '^assets/textures/[a-z0-9_.-]+\.png$' -or $prizeVisuals -cnotcontains $asset.path -or !$prizeDetailPaths.Add($asset.path)) {
+        throw 'Unexpected Prize detail path.'
+    }
+    $file = Get-Item -LiteralPath (Join-Path $release $asset.path)
+    if ($file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+        $file.Length -ne $asset.bytes -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne $asset.sha256) {
+        throw "Prize detail runtime differs: $($asset.path). Apply exact PrizeDetailV007 overlay before packaging."
+    }
+}
+
 foreach ($item in $required) {
     if (!(Test-Path -LiteralPath (Join-Path $release $item) -PathType Leaf)) {
         throw "Required runtime file missing: $item"
@@ -523,6 +544,19 @@ validation_layers = false
             try { $archivedMarker = $reader.ReadToEnd() }
             finally { $reader.Dispose() }
             if ($archivedMarker.Replace("`r`n","`n") -cne ($slotDigest+"`nslot-v007-gameplay-protocol=0x3A`n")) { throw 'Slot ZIP marker mismatch.' }
+        }
+
+        foreach ($asset in $prizeDetail) {
+            $name = 'Poker3D/' + $asset.path
+            $matches = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })
+            if ($matches.Count -ne 1 -or $matches[0].FullName.Replace('\','/') -cne $name -or $matches[0].Length -ne $asset.bytes) {
+                throw "Prize detail ZIP entry missing, misnamed or duplicate: $name"
+            }
+            $stream = $matches[0].Open()
+            $hasher = [Security.Cryptography.SHA256]::Create()
+            try { $digest=([BitConverter]::ToString($hasher.ComputeHash($stream))).Replace('-','').ToLowerInvariant() }
+            finally { $stream.Dispose(); $hasher.Dispose() }
+            if ($digest -cne $asset.sha256) { throw "Prize detail ZIP entry checksum mismatch: $name" }
         }
 
         if ($IncludeCardDecksV004) {
