@@ -46,11 +46,22 @@ int main() try {
             require(glm::length(o-a)>2.0f,"neighbor cabinet overlaps reserved approach pad",o);
         }
     }
-    // Continuous public approach aisle joining the existing west Grand Hall space.
-    for(int x=-216;x<=-90;++x)for(int z=-28;z<=-22;++z)clear({float(x)*.05f,0,float(z)*.05f});
     w.pinballPreview=true;
     require(w.usable(P::onlineOrigins[1]),"solo must retain no second body",P::onlineOrigins[1]);
     w.pinballOnline=true;
     require(!w.usable(P::onlineOrigins[1]),"online must add second body",P::onlineOrigins[1]);
+    // Continuous public aisle (30 cm wide) around the prize queue joining all
+    // cabinet fronts. Check live four-cabinet collision, not empty-room paths.
+    const std::array<glm::vec3,5> aisle{{
+        P::standAt(P::onlineOrigins[2]),P::standAt(P::onlineOrigins[1]),
+        {-7.35f,0.f,-1.73f},P::standAt(P::onlineOrigins[0]),P::standAt(P::onlineOrigins[3])
+    }};
+    for(unsigned i=1;i<aisle.size();++i) {
+        const auto a=aisle[i-1], delta=aisle[i]-a;
+        const auto tangent=glm::normalize(glm::vec3{-delta.z,0,delta.x});
+        const int n=static_cast<int>(std::ceil(glm::length(delta)/.05f));
+        for(int k=0;k<=n;++k)for(int side=-3;side<=3;++side)
+            clear(a+delta*(float(k)/float(n))+tangent*(float(side)*.05f));
+    }
     std::cout<<"Four cabinet pads, ground support, public aisle and indexed interaction PASS: "<<samples<<" samples\n";
 } catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}

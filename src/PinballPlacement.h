@@ -10,7 +10,8 @@ namespace Poker3D::PinballPlacement {
 inline constexpr glm::vec3 origin{-6.60f,0.f,-3.00f};
 inline constexpr glm::vec3 low{-.425f,0.f,-.735f},high{.425f,1.70f,.79f};
 inline constexpr std::array<glm::vec3,4> onlineOrigins{{
-    origin, {-8.70f,0.f,-3.f}, {-10.80f,0.f,-3.f}, {-4.50f,0.f,-3.f}
+    // The west pair sits 1.5 m back from the solo row to clear the prize queue.
+    origin, {-8.70f,0.f,-4.50f}, {-10.80f,0.f,-4.50f}, {-4.50f,0.f,-3.f}
 }};
 inline constexpr glm::vec3 standAt(glm::vec3 o){return o+glm::vec3(0,0,1.27f);}
 inline constexpr auto stand=standAt(origin);
