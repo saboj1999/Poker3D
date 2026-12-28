@@ -31,6 +31,11 @@ inline float resultBottom(int width,int height) {
     return float(height)-(actionInset+rowHeight+gap)*scale(width,height);
 }
 }
+namespace BlackjackStripLayout {
+inline float scale(int width,int height) {
+    return std::min({std::max(HudViewport::scale(width,height),.8f),width/900.f,height/232.f});
+}
+}
 #ifdef POKER3D_SCREEN_HUD
 using Caldera::Engine::HudAnchor;
 
@@ -125,6 +130,8 @@ public:
         std::vector<PanelItem> items;
         float minimumWidth=0.f;
         bool separated=false;
+        bool stacked=false; // opt-in vertical status rows; existing panels unchanged
+        bool roomy=false; // explicit Blackjack-only text spacing
         bool operator==(const Panel&) const = default;
     };
     void setPanel(std::string key,Panel p) {
@@ -144,7 +151,7 @@ public:
         if(!text.empty())text+='\n';
         for(const auto& item:p.items){
             if(!item.key.empty())text+=item.key+" ";
-            text+=item.label+"  ";
+            text+=item.label; text+=p.stacked?"\n":"  ";
         }
         const auto anchor=p.anchor==PanelAnchor::TopLeft?HudAnchor::TopLeft:
             p.anchor==PanelAnchor::BottomRight?HudAnchor::BottomRight:HudAnchor::Center;
@@ -384,25 +391,34 @@ private:
     }
     void drawPanel(Line& line,const Panel& p,int width,int height) {
         using Tile=DecoHudArt::Tile;
-        constexpr float pad=18.f,gap=22.f,capGap=8.f,capH=30.f;
+        const float pad=p.roomy?23.f:18.f,gap=p.roomy?26.f:22.f,capGap=p.roomy?11.f:8.f;
+        const float capH=p.roomy?34.f:30.f;
         const bool header=!p.header.empty();
-        const auto labelWidth=[](std::string_view s,float scale){return HudStyleLayout::textWidth(s,true)*scale;};
-        const auto keyWidth=[&](const PanelItem& i){return i.key.empty()?0.f:std::max(28.f,labelWidth(i.key,.94f)+10.f);};
+        const auto letterAdvance=[&](unsigned char c){return DecoHudArt::advance(c)+(p.roomy?(c==' '?2.5f:1.5f):0.f);};
+        const auto labelWidth=[&](std::string_view text,float scale){
+            float w=0.f;for(unsigned char c:text)w+=letterAdvance(c);
+            return w*scale;
+        };
+        const auto keyWidth=[&](const PanelItem& i){return i.key.empty()?0.f:std::max(28.f,labelWidth(i.key,.94f)+(p.roomy?16.f:10.f));};
         const auto itemWidth=[&](const PanelItem& i){
             const float kw=keyWidth(i);return kw+(kw>0?capGap:0.f)+labelWidth(i.label,i.scale);
         };
         float combined=0.f;
         for(const auto& i:p.items)combined+=itemWidth(i);
         combined+=gap*static_cast<float>(p.items.size()-1);
-        const float w=std::max({p.minimumWidth,2.f*pad+combined,2.f*pad+labelWidth(p.header,.92f)});
-        const float h=header?96.f:(p.anchor==PanelAnchor::TopCenter?49.f:56.f);
+        const bool stacked=p.stacked && header;
+        float contentWidth=combined;
+        if(stacked){contentWidth=0.f;for(const auto& i:p.items)contentWidth=std::max(contentWidth,itemWidth(i));}
+        const float w=std::max({p.minimumWidth,2.f*pad+contentWidth,2.f*pad+labelWidth(p.header,.92f)});
+        const float h=stacked?(p.roomy?94.f+34.f*static_cast<float>(p.items.size()-1):80.f+30.f*static_cast<float>(p.items.size()-1)):header?96.f:(p.anchor==PanelAnchor::TopCenter?49.f:56.f);
         const bool pokerRow=p.anchor==PanelAnchor::PokerActionRow || p.anchor==PanelAnchor::PokerUtilityRow;
         // Only poker's short, separate rows may use the spare width of a wide
         // or 720p viewport to keep text at 12 physical px when it fits.
         // Both rows share the same vertical slot scale even if one unusually
         // long label needs an extra horizontal fit.
-        const float rowScale=pokerRow?PokerStripLayout::scale(width,height):HudViewport::scale(width,height);
-        const float s=std::min({rowScale,width/(w+56.f),height/(h+56.f)});
+        const float rowScale=pokerRow?(p.roomy?BlackjackStripLayout::scale(width,height):PokerStripLayout::scale(width,height)):HudViewport::scale(width,height);
+        const float s=stacked?std::min({std::max(rowScale,p.roomy?.8f:.75f),float(width)*.57f/(w+28.f),float(height)*(p.roomy?.50f:.45f)/(h+50.f)}):
+            std::min({rowScale,width/(w+56.f),height/(h+56.f)});
         if(s<=0.f)return;
         float x=(float(width)-w*s)*.5f,y=50.f*s;
         if(p.anchor==PanelAnchor::TopLeft)x=28.f*s;
@@ -426,16 +442,17 @@ private:
                     textured(line,decoGlyphs_,x+xx*s,y+(yy+(DecoHudArt::opticalY-8.f)*fontScale)*s,
                              DecoHudArt::inkWidth(c)*s*fontScale,16.f*s*fontScale,uv.u,uv.v,uv.u1,uv.v1);
                 }
-                xx+=DecoHudArt::advance(c)*fontScale;
+                xx+=letterAdvance(c)*fontScale;
             }
         };
         panelTile(Tile::Panel,0,0,w,h);
-        if(header)glyphs(p.header,pad,21.f,.92f,Tone::Muted);
-        const float centerY=header?57.f:h*.5f;
+        if(header)glyphs(p.header,pad,p.roomy?26.f:21.f,.92f,Tone::Muted);
         float tx=p.separated?pad:(w-combined)*.5f;
         for(std::size_t n=0;n<p.items.size();++n){
             const auto& i=p.items[n];
-            if(p.separated && n==p.items.size()-1 && n>0)tx=w-pad-itemWidth(i);
+            const float centerY=stacked?(p.roomy?64.f+34.f*float(n):57.f+30.f*float(n)):header?57.f:h*.5f;
+            if(stacked)tx=pad;
+            else if(p.separated && n==p.items.size()-1 && n>0)tx=w-pad-itemWidth(i);
             const float kw=keyWidth(i);
             if(kw>0.f){
                 if(pokerRow) {
@@ -456,7 +473,7 @@ private:
                     shape(0.f,1418.f,863.f); // warm gold border
                     shape(1.5f,1418.f,924.f); // dark walnut face
                 } else panelTile(Tile::BtnNormal,tx,centerY-capH*.5f,kw,capH);
-                const float labelInk=labelWidth(i.key,.94f)-(pokerRow?2.f*.94f:0.f);
+                const float labelInk=labelWidth(i.key,.94f)-(pokerRow?(p.roomy?3.5f:2.f)*.94f:0.f);
                 glyphs(i.key,tx+(kw-labelInk)*.5f,centerY,.94f,Tone::Emphasis);
                 tx+=kw+capGap;
             }

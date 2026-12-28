@@ -45,23 +45,25 @@ public:
 #ifdef POKER3D_SCREEN_HUD
         namespace Hud=BlackjackHud;
         using Tone=NeutralHud::Tone;
-        if(!seated) {h.remove("blackjack.status");h.remove("blackjack.controls");return;}
+        if(!seated) {h.remove("blackjack.status");h.remove("blackjack.controls");h.remove("blackjack.utilities");return;}
         const bool playing=round.phase()==Round::Phase::Playing;
         const bool result=round.phase()==Round::Phase::Result;
-        std::vector<NeutralHud::PanelItem> status,controls;
+        const bool noStake=mayWager&&!playing&&!result&&!clock.pending()&&Round::maxInitialStake(chips)<Round::minBet;
+        std::vector<NeutralHud::PanelItem> status,controls,utilities;
         std::int64_t stake=0,returned=0;
         for(int i=0;i<round.handCount();++i){stake+=round.hand(i).stake;returned+=round.hand(i).returned;}
-        status.push_back(Hud::line(result?Hud::settlement(stake,returned):playing?
+        status.push_back(Hud::line(result?Hud::settlement(stake,returned,round.handCount()>1):playing?
             (round.handCount()>1?"Your turn | Hand "+std::to_string(round.active()+1):"Your turn"):clock.pending()?"Bet "+std::to_string(clock.pending())+
             " accepted | Deal in "+std::to_string(clock.seconds(now))+"s":
+            noStake?(chips>=Round::minBet?"Chip balance limit":"Not enough chips"):
             clock.open()?"Bets close in "+std::to_string(clock.seconds(now))+"s":"Set your stake",
             {},Tone::Emphasis,1.25f));
         if(!mayWager) status.push_back(Hud::line("Earlier wager settling",{},Tone::Muted));
         if(round.dealerCardCount()) {
-            const auto up=Hud::cardLabel(round.dealerCard(0));
-            const std::string dealer=result?"Dealer "+std::to_string(round.dealerTotal())+
-                (round.dealerTotal()>21?" | Bust":""):"Dealer "+up+" + ?";
+            const std::string dealer=result?Hud::dealerResult(round.dealerTotal(),round.dealerCardCount()):
+                Hud::dealerUp(round.dealerCard(0));
             status.push_back(Hud::line(dealer));
+            if(!result)status.push_back(Hud::line("Hole card hidden",{},Tone::Muted));
         }
         for(int i=0;i<round.handCount();++i) {
             const auto& hand=round.hand(i);
@@ -89,9 +91,10 @@ public:
                     controls.push_back(Hud::line("Change stake","Up/Dn",Tone::Muted));
             } else if(mayWager) controls.push_back(Hud::line(chips>=Round::minBet?"Chip balance limit":"Not enough chips"));
         }
-        Hud::seatControls(controls,engaged);
+        Hud::seatControls(utilities,engaged,round.handCount()>0,round.dealerCardCount()>0);
         h.setPanel("blackjack.status",Hud::status(std::move(status)));
         h.setPanel("blackjack.controls",Hud::controls(std::move(controls)));
+        h.setPanel("blackjack.utilities",Hud::utilities(std::move(utilities)));
 #else
         (void)chips;(void)engaged;(void)now;(void)mayWager;
 #endif

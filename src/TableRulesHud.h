@@ -43,6 +43,15 @@ struct Layout{
    x.open.y=float(h)-PokerStripLayout::utilityInset*row-x.open.h;
   }
 
+  if(g==Game::Blackjack){
+   // Larger compact Blackjack controls need a separate left row, rather
+   // than competing for the same horizontal slot as gameplay actions.
+   x.labels[0]="F7 Rules | Hold Alt";
+   const auto row=BlackjackStripLayout::scale(w,h);
+   x.open=measure(x.labels[0],w*.24f,PokerStripLayout::rowHeight*row,row);
+   x.open.x=12.f*row;
+   x.open.y=float(h)-(PokerStripLayout::actionInset+PokerStripLayout::rowHeight+12.f)*row-x.open.h;
+  }
   x.body=measure(x.bodyText,w*.94f,h*(g==Game::Craps?.53f:.57f),wanted*1.25f);
   x.body.x=(w-x.body.w)*.5f;x.body.y=(h-x.body.h)*.42f;
   x.prev=measure(x.labels[1],w*.27f,h*.13f,wanted);
