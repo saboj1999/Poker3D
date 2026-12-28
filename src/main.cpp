@@ -850,7 +850,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             auto doorVisual=engine->addModel(doorModel,Reserve::doorOrigin);
             if(!doorVisual.hasModel()) throw std::runtime_error("Reserve cashier visual door failed to instantiate");
             doorVisual.setRotation({0.f,Reserve::doorYaw,0.f});
-            std::cout<<Reserve::runtimeMarker<<" visual only, unchanged cashier guard\n";
+            std::cout<<Reserve::runtimeMarker<<" public front exchange ready, unchanged staff guard\n";
         }
         bool recoveryClipboardReady=false;
         if(casinoInterior && !tableLab) {
