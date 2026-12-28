@@ -52,7 +52,9 @@ inline Pose interpolate(Pose a,Pose b,float t,float lift=0.f) {
     return {a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u+lift*4.f*t*(1.f-t),a.z+(b.z-a.z)*u,
             a.yaw+std::remainder(b.yaw-a.yaw,2.f*pi)*u};
 }
-template<std::size_t N>
+struct DefaultTiming {static constexpr float deal=dealSeconds,stagger=dealStagger,maxDelay=maxDealDelay;};
+struct BaccaratTiming {static constexpr float deal=.66f,stagger=.62f,maxDelay=3.10f;};
+template<std::size_t N,class Timing=DefaultTiming>
 class Track {
     enum class Phase : std::uint8_t {None, Rest, Deal, Flip, Move, Collect};
     struct Motion {
@@ -96,8 +98,8 @@ class Track {
         collecting_[i]={Phase::Collect,{Surface::Back,0,to,0},prior.pose,0,collectSeconds,prior.roll,false};
     }
     static Motion deal(Target t,Pose shoe) {
-        const auto delay=std::min(maxDealDelay,dealStagger*float(std::min(t.order,16u)));
-        return {Phase::Deal,t,validPose(shoe)?shoe:t.pose,-delay,dealSeconds,0,false};
+        const auto delay=std::min(Timing::maxDelay,Timing::stagger*float(std::min(t.order,16u)));
+        return {Phase::Deal,t,validPose(shoe)?shoe:t.pose,-delay,Timing::deal,0,false};
     }
 public:
     void clear(){*this={};}
@@ -158,6 +160,7 @@ public:
         dt=std::min(dt,.25f);
         for(std::size_t i=0;i<N;++i){tickMotion(active_[i],dt);tickMotion(collecting_[i],dt);}
     }
+    bool settled() const {return std::all_of(active_.begin(),active_.end(),[](const auto& m){return m.phase==Phase::None||m.phase==Phase::Rest;});}
     SlotSamples sample(std::size_t i) const {return i<N?SlotSamples{pose(active_[i]),pose(collecting_[i])}:SlotSamples{};}
 };
 }

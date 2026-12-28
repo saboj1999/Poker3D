@@ -73,7 +73,7 @@ struct Rules {
     int chipStep=20;
     int roundLimit=100000;
     int bettingMs=15000;
-    int resultMs=5000;
+    int resultMs=12000;
 };
 using Stakes=std::array<int,3>;
 // Returned amount INCLUDES returned stake. Banker profit floors to whole chips;
@@ -106,6 +106,9 @@ public:
     int wagered() const {return stakes_[0]+stakes_[1]+stakes_[2];}
     int seconds(std::int64_t now) const {
         return phase_==Stage::Betting ? int((std::max<std::int64_t>(0,deadline_-now)+999)/1000) : 0;
+    }
+    int resultSeconds(std::int64_t now)const {
+        return phase_==Stage::Result&&posted_?int((std::max<std::int64_t>(0,deadline_-now)+999)/1000):0;
     }
     const Deal& result() const {return last_;}
     std::int64_t returned() const {return postedCredit_;}

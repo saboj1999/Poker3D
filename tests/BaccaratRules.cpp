@@ -43,9 +43,9 @@ int main() {
     assert(deals==1&&!table.paid()&&balance==80);
     creditAllowed=true;table.advance(30003,wallet,next);table.advance(30004,wallet,next);
     assert(deals==1&&table.paid()&&balance==119);
-    table.advance(35003,wallet,next);assert(table.stage()==Stage::Waiting);
-    assert(table.bet(Choice::Tie,20,35004,wallet));
-    table.advance(50004,wallet,next); assert(deals==2&&balance==99&&table.paid());
+    table.advance(30003+Rules{}.resultMs,wallet,next);assert(table.stage()==Stage::Waiting);
+    assert(table.bet(Choice::Tie,20,30004+Rules{}.resultMs,wallet));
+    table.advance(45004+Rules{}.resultMs,wallet,next); assert(deals==2&&balance==99&&table.paid());
     Shoe shoe(917);for(int i=0;i<400;++i){
         auto r=shoe.next();assert(r.player.size>=2&&r.player.size<=3&&r.banker.size>=2&&r.banker.size<=3);
     }
