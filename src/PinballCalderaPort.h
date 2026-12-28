@@ -97,7 +97,7 @@ class Port final : public E::PhysicsPort {
     std::array<bool,E::partSlots> edge_{};
     std::array<double,2> angles_{C::restAngles};
     std::array<double,2> precedingAngles_{C::restAngles};
-    std::array<bool,2> kicked_{};
+    std::array<bool,2> sampledHeld_{},kicked_{};
     std::optional<Sample> last_;
     std::optional<glm::vec3> lastWorld_;
     glm::vec3 velocity_{},previousVelocity_{},savedVelocity_{};
@@ -252,6 +252,7 @@ public:
             stamp_=commands.stamp;poseSeq_=contactSeq_=0;
         }
         if(!commands.active){
+            sampledHeld_={};
             if(ball_.object&&!frozen_){
                 savedVelocity_=velocity_;
                 ball_.object->setStatic(true);frozen_=true;
@@ -261,9 +262,10 @@ public:
         // The readback below was solved against the preceding actuator command.
         const auto sampleAngles=angles_;
         const auto previousAngles=std::exchange(precedingAngles_,angles_);
+        const auto wasHeld=std::exchange(sampledHeld_,commands.paddleHeld);
         for(unsigned i=0;i<2;++i){
             const auto delta=commands.paddleAngles[i]-angles_[i];
-            if(!commands.paddleHeld[i])kicked_[i]=false;
+            if(!wasHeld[i])kicked_[i]=false;
             if(std::abs(delta)>.0001){angles_[i]=commands.paddleAngles[i];setPaddle(i,angles_[i]);}
         }
         if(commands.phase==C::Phase::AwaitingLaunch){launch(commands,sink);return;}
@@ -311,7 +313,7 @@ public:
                 <distance(motion,scaled(shape.nose))-L::paddleTipRadius;
             observe(sink,commands,before,now,E::Part::Flipper,i,atShaft?shape.shaft:shape.nose,
                     atShaft?L::paddleShaftRadius:L::paddleTipRadius,true,0.f);
-            if(commands.paddleHeld[i]&&!kicked_[i]&&
+            if(wasHeld[i]&&!kicked_[i]&&
                std::min(before.height,now.height)<float(C::radius+.018)) {
                 if(const auto n=L::sweptUpstroke(i,previousAngles[i],sampleAngles[i],before.xy,now.xy)){
                     const auto dir=glm::normalize(tangent(*n)*.35f+rear*.85f);
