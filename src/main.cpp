@@ -7903,18 +7903,35 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         acceptsSeatActions(inputReady,true,rouletteMenu,rouletteBlend,changingMode));
                     const bool rouletteOwnsInput=!rulesCapture && Poker3D::RouletteInventoryInput::ownsTableInput(
                         inventoryWasOpen,inventory.active(),rouletteInventory.consumeGameplay);
-                    if(onlineRoulette && focused && !menuBlocks && rouletteOwnsInput && eEdge && !rouletteJustSat) {
+                    // Click only the exact strip that was visible on the previous
+                    // frame, and only while the table genuinely owns pointer input.
+                    // Always consume the strip before 3D felt/denomination picking.
+                    using RHControl=Poker3D::RouletteHud::Control;
+                    Poker3D::RouletteHud::ControlHit hudAction{};
+                    if(!rouletteSmoke && mouseEdge && rouletteMenu && inputReady && rouletteOwnsInput &&
+                       !changingMode && hudViewport.hasPointer()) {
+                        double mx=0,my=0;glfwGetCursorPos(native,&mx,&my);
+                        const auto px=hudViewport.toFramebuffer(mx,my);
+                        auto pointerRound=rouletteRound.snapshot(roundClock).roundId;
+#ifdef POKER3D_STEAM_PLAYTEST
+                        if(onlineRoulette)pointerRound=localRoulette.round;
+#endif
+                        hudAction=rouletteHud.pickControl(hudViewport,px.x,px.y,t,pointerRound);
+                    }
+                    const bool leaveControl=eEdge || hudAction.action==RHControl::Leave;
+                    const bool relaxControl=bEdge || hudAction.action==RHControl::Relax;
+                    if(onlineRoulette && focused && !menuBlocks && rouletteOwnsInput && leaveControl && !rouletteJustSat) {
 #ifdef POKER3D_STEAM_PLAYTEST
                         sendRoulette(t,RW::Action::Stand);
                         rouletteMenu=false;setGameplayCursor(true);
 #endif
-                    } else if(rouletteMenu && (!focused || (rouletteOwnsInput && (escapeEdge || bEdge)))) {
+                    } else if(rouletteMenu && (!focused || (rouletteOwnsInput && (escapeEdge || relaxControl)))) {
                         rouletteMenu=false;setGameplayCursor(true);
                     } else if(!rouletteMenu && rouletteOwnsInput && focused && !menuBlocks && bEdge) {
                         rouletteMenu=true;setGameplayCursor(false);
                         if(!onlineRoulette && actualRound && rouletteRound.snapshot(roundClock).phase==Round::Phase::Idle)
                             rouletteRound.open(roundClock);
-                    } else if(!onlineRoulette && rouletteOwnsInput && !menuBlocks && focused && eEdge &&
+                    } else if(!onlineRoulette && rouletteOwnsInput && !menuBlocks && focused && leaveControl &&
                               !rouletteJustSat) {
                         if(rouletteSecondSmoke && frames==133 && !rouletteMenu)
                             throw std::runtime_error("Roulette stand smoke did not start from the betting camera");
@@ -7943,7 +7960,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         const float seatHeading=Poker3D::RouletteSeatPose::heading(static_cast<unsigned>(rouletteSeat));
                         const auto rouletteGaze=Poker3D::SeatedGaze::fromView(
                             rouletteBaseCamera.yaw,rouletteBaseCamera.pitch,seatHeading);
-                        if(!onlineRoulette && actualRound && rouletteMenu && inputReady && rouletteOwnsInput && !changingMode && restartRound) {
+                        if(!onlineRoulette && actualRound && rouletteMenu && inputReady && rouletteOwnsInput && !changingMode &&
+                           (restartRound || (hudAction.action==RHControl::Next &&
+                              rouletteRound.snapshot(roundClock).phase==Round::Phase::Result))) {
                             rouletteRound.resetResult();
                             if(rouletteRound.snapshot(roundClock).phase==Round::Phase::Idle)
                                 rouletteRound.open(roundClock);
@@ -8140,16 +8159,27 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                 selector.band.contains(pointerPx.x,pointerPx.y);
                             const auto balanceNow=spendable();
                             const bool openNow=phaseOpen(),pendingNow=awaiting();
+                            // Also fence the current strip on resize or phase change;
+                            // the previous visual must never become a bet beneath it.
+                            const auto currentStrip=Poker3D::RouletteHud::controlDisplay(hudWidth,hudHeight,
+                                rouletteMenu,wheelView,inventory.active(),view.phase==Round::Phase::Result,
+                                onlineRoulette,openNow,pendingNow,Selector::affordable(0,balanceNow));
+                            const bool overStrip=!rouletteSmoke && refinedChooser &&
+                                (hudAction.consumed || Poker3D::RouletteHud::controlHit(currentStrip,pointerPx.x,pointerPx.y).consumed);
                             if(openNow && !pendingNow) {
-                                if(plusEdge) rouletteBets.pick=Selector::cycleAffordable(rouletteBets.pick,1,balanceNow);
-                                if(minusEdge) rouletteBets.pick=Selector::cycleAffordable(rouletteBets.pick,-1,balanceNow);
-                                if(mouseEdge && overChooser && refinedChooser) if(auto chosen=selector.pick(pointerPx.x,pointerPx.y))
+                                const bool up=plusEdge || hudAction.action==RHControl::SizeUp;
+                                const bool down=minusEdge || hudAction.action==RHControl::SizeDown;
+                                if(up!=down) rouletteBets.pick=Selector::cycleAffordable(rouletteBets.pick,up?1:-1,balanceNow);
+                                if(hudAction.action==RHControl::MaxChip)
+                                    rouletteBets.pick=Selector::maximumAffordable(rouletteBets.pick,balanceNow);
+                                if(mouseEdge && overChooser && !overStrip && refinedChooser) if(auto chosen=selector.pick(pointerPx.x,pointerPx.y))
                                     if(Selector::affordable(*chosen,balanceNow)) rouletteBets.pick=*chosen;
                             }
-                            const int index=overChooser?-1:pickFelt(pointer,logical,framebuffer);
-                            const bool canPlace=mouseEdge && !undoEdge && !overChooser && openNow && !pendingNow && !otherCardEscrow &&
+                            const int index=(overChooser||overStrip)?-1:pickFelt(pointer,logical,framebuffer);
+                            const bool undoRequested=undoEdge || hudAction.action==RHControl::Undo;
+                            const bool canPlace=mouseEdge && !undoRequested && !overChooser && !overStrip && openNow && !pendingNow && !otherCardEscrow &&
                                 Selector::affordable(rouletteBets.pick,balanceNow);
-                            const bool canUndo=undoEdge && openNow && !pendingNow;
+                            const bool canUndo=undoRequested && openNow && !pendingNow;
 #ifdef POKER3D_STEAM_PLAYTEST
                             if(onlineRoulette) {
                                 if(canUndo) sendRoulette(t,RW::Action::Undo);
@@ -8289,6 +8319,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
                         refined.betsOpen=phaseOpen();refined.pending=awaiting();refined.spendable=spendable();
                         refined.lastResult=lastResult;refined.lastPocket=lastPocket;refined.viewer=viewPeer;
+                        refined.controlRound=view.roundId;refined.controlTable=t;
                         const bool refinedRoulette=!rulesOpen && rouletteHud.draw(hudViewport,refined);
                         if(rulesOpen)rouletteHud.clear();
                         if(refinedRoulette) Poker3D::RouletteHud::clear(roomHud);
