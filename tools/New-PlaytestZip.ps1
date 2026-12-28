@@ -15,6 +15,7 @@ param(
     [switch] $IncludeChipLooksV003High,
     [switch] $RouletteSelector,
     [switch] $BplusGeometry,
+    [switch] $Poker2WallRepairV001,
     [switch] $MapV004,
     [switch] $ReserveCashierV008,
     [switch] $IncludeArchitecturalDecorV002,
@@ -152,6 +153,41 @@ $bplus = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'BplusRuntimeAssets.j
 $exeBytes = [IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe'))
 $hasBplus = [Text.Encoding]::ASCII.GetString($exeBytes).Contains($bplus.marker)
 if (!$hasBplus -or !$BplusGeometry) { throw 'B+ cabinet stock requires the matching binary and -BplusGeometry flag.' }
+# Optional exact visual overlay is layered after either reviewed B+ archive.
+# Never alter the upstream 325-file archive/manifest or accept a loose hash.
+function Use-Poker2ReviewedShellPin($Rows) {
+    if (!$Poker2WallRepairV001) { return }
+    foreach ($row in $Rows) {
+        if ($row.path -ceq $poker2Repair.path) {
+            if ($row.sha256 -cne $poker2Repair.prior.sha256 -or $row.bytes -ne $poker2Repair.prior.bytes) {
+                throw 'Poker2 repair dependency disagrees with exact prior lower shell.'
+            }
+            $row.sha256 = $poker2Repair.candidate.sha256
+            $row.bytes = $poker2Repair.candidate.bytes
+        }
+    }
+}
+if ($Poker2WallRepairV001) {
+    $repairManifestPath = Join-Path $PSScriptRoot 'Poker2WallRepairV001Manifest.json'
+    if ((Get-FileHash -LiteralPath $repairManifestPath -Algorithm SHA256).Hash.ToLowerInvariant() -cne '5ae0c3c1609324127a0e31ecb7fa83fb06c8474553a10ddd37b9937e7aa466f2') { throw 'Poker2 repair exact manifest differs.' }
+    $poker2Repair = Get-Content -LiteralPath $repairManifestPath -Raw | ConvertFrom-Json
+    if ($poker2Repair.path -cne 'assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb' -or
+        $poker2Repair.prior.sha256 -cne '5e49294210871d95e2100b1dd3c9cd9c8b981798280cee58ae4b4b5d4bf2d5f1' -or
+        $poker2Repair.candidate.sha256 -cne 'a90e3060cd66d32cb4bca0aaa7871a60b73d6b07169e24ed6dc4a573a322e22c' -or
+        $poker2Repair.prior.bytes -ne 839600 -or $poker2Repair.candidate.bytes -ne 905476 -or @($poker2Repair.dependencies).Count -ne 9 -or
+        !$BplusGeometry -or !([Text.Encoding]::ASCII.GetString($exeBytes).Contains($poker2Repair.marker))) {
+        throw 'Poker2 wall repair requires exact reviewed layer and matching compatible build.'
+    }
+    $pin = $bplus.required_assets.PSObject.Properties[$poker2Repair.path]
+    if (!$pin -or $pin.Value -cne $poker2Repair.prior.sha256) { throw 'Unexpected B+ lower-shell baseline.' }
+    foreach ($dep in $poker2Repair.dependencies) {
+        $oldPin = $bplus.required_assets.PSObject.Properties[$dep.path]
+        if (!$oldPin -or $oldPin.Value -cne $dep.sha256) { throw 'Poker2 repair texture pin differs from B+.' }
+    }
+    $wall = Get-Item -LiteralPath (Join-Path $release $poker2Repair.path)
+    if ($wall.PSIsContainer -or ($wall.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $wall.Length -ne $poker2Repair.candidate.bytes) { throw 'Poker2 repair shell is missing or differs.' }
+    $pin.Value = $poker2Repair.candidate.sha256
+}
 if ($BplusGeometry) {
     foreach ($asset in $bplus.required_assets.PSObject.Properties) {
         $bplusPath = Join-Path $release $asset.Name
@@ -194,6 +230,10 @@ if ($IncludeDecisionPlaquesV001) {
     $plaqueShell = $plaqueManifest.required_shell
     if ($plaques.Count -ne 6 -or $plaqueShell.path -cne 'assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb' -or @($plaqueShell.accepted).Count -ne 2) { throw 'Unexpected decision plaque manifest.' }
     $plaquePaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    if ($Poker2WallRepairV001) {
+        if (@($plaqueShell.accepted | Where-Object { $_.bytes -eq $poker2Repair.prior.bytes -and $_.sha256 -ceq $poker2Repair.prior.sha256 }).Count -ne 1) { throw 'Decision plaque prior shell pin mismatch.' }
+        $plaqueShell.accepted = @($plaqueShell.accepted) + @($poker2Repair.candidate)
+    }
     foreach ($asset in $plaques) {
         if ($asset.path -cnotmatch '^assets/(models/decision-wayfinding/wh-decision-plaque-(west|east|south)-v001-caldera\.glb|textures/wh-decision-plaque-(west|east|south)-v001\.png)$' -or !$plaquePaths.Add($asset.path)) { throw 'Unknown decision plaque path.' }
         $file = Get-Item -LiteralPath (Join-Path $release $asset.path)
@@ -201,7 +241,7 @@ if ($IncludeDecisionPlaquesV001) {
     }
     $plaqueShellFile = Get-Item -LiteralPath (Join-Path $release $plaqueShell.path)
     $plaqueShellDigest = (Get-FileHash -LiteralPath $plaqueShellFile.FullName).Hash.ToLowerInvariant()
-    if ($plaqueShellFile.LinkType -or @($plaqueShell.accepted | Where-Object { $_.bytes -eq $plaqueShellFile.Length -and $_.sha256 -ceq $plaqueShellDigest }).Count -ne 1) { throw 'Decision plaque lower shell differs from both audited layouts.' }
+    if ($plaqueShellFile.LinkType -or @($plaqueShell.accepted | Where-Object { $_.bytes -eq $plaqueShellFile.Length -and $_.sha256 -ceq $plaqueShellDigest }).Count -ne 1) { throw 'Decision plaque lower shell differs from audited layouts.' }
     if (!([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe'))).Contains('DecisionPlaquesV001 three mounted.'))) { throw 'Build matching plaque source before packaging.' }
     $playtestRuntimeNames += @($plaques | ForEach-Object { $_.path })
     $required += @($plaques | ForEach-Object { $_.path.Replace('/','\') })
@@ -323,6 +363,7 @@ if ($IncludeArchitecturalDecorV002) {
     $decorManifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'ArchitecturalDecorV002Manifest.json') -Raw | ConvertFrom-Json
     $decor = @($decorManifest.required_assets)
     $decorShells = @($decorManifest.required_shells)
+    Use-Poker2ReviewedShellPin $decorShells
     if ($decor.Count -ne 10 -or $decorShells.Count -ne 3) { throw 'Unexpected architectural decor manifest.' }
     $decorPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($asset in $decor) {
@@ -348,6 +389,7 @@ if ($IncludeCampaignAdsV007) {
     $adManifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'CampaignAdsV007Manifest.json') -Raw | ConvertFrom-Json
     $adAssets = @($adManifest.required_assets)
     $adShells = @($adManifest.required_shells)
+    Use-Poker2ReviewedShellPin $adShells
     $adShared = @($adManifest.required_shared_frame_textures)
     if ($adAssets.Count -ne 15 -or $adShells.Count -ne 2 -or $adShared.Count -ne 6) { throw 'Unexpected campaign ads v007 manifest.' }
     $adPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)

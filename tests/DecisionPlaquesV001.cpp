@@ -10,9 +10,9 @@ int main(int argc,char** argv){
  assert(!D::filesPresent(root));file(D::assets[0].path,D::assets[0].bytes);
  bool failed=false;try {D::filesPresent(root);}catch(const std::runtime_error&) {failed=true;}assert(failed);
  for(auto& a:D::assets) file(a.path,a.bytes);
- for(auto n:{496316u,839600u}) {file("assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb",n);assert(D::filesPresent(root));}
+ for(auto n:{496316u,839600u,905476u}) {file("assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb",n);assert(D::filesPresent(root));}
  file("assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb",3);
  failed=false;try{D::filesPresent(root);}catch(const std::runtime_error&){failed=true;}assert(failed);
  for(auto& mount:D::mounts) {assert(mount.shellPosition.y>1.87f&&mount.shellPosition.y<1.89f);}
- std::cout<<"Decision plaque optional runtime/partial rejection and both audited shell lengths PASS\n";
+ std::cout<<"Decision plaque optional runtime/partial rejection and all three audited shell lengths PASS\n";
 }

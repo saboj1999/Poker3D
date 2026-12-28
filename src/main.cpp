@@ -524,7 +524,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(model==INVALID_ID || !engine->addModel(model,CasinoLayout::shellOrigin).hasModel())
                     throw std::runtime_error(std::string("Could not load v031 module: ")+asset);
             }
-            std::cout<<"Casino interior: 28 modules with B+ lower shell, v032 upper wall repair and physical portal seam. POKER3D_UPPER_WALL_V032_AND_PHYSICAL_PORTAL_SEAM_V001_PROTOCOL_0X3A POKER3D_WEST_RESERVE_RETURN_BAR_V001 POKER3D_EAST_RESERVE_PORTAL_V001\n";
+            std::cout<<"Casino interior: 28 modules with B+ lower shell, v032 upper wall repair and physical portal seam. POKER3D_UPPER_WALL_V032_AND_PHYSICAL_PORTAL_SEAM_V001_PROTOCOL_0X3A POKER3D_WEST_RESERVE_RETURN_BAR_V001 POKER3D_EAST_RESERVE_PORTAL_V001 POKER3D_POKER2_WALL_REPAIR_V001_COMPATIBLE\n";
             unsigned mountedWallDecor=0;
             for(const auto& mount:Poker3D::CasinoWallDecor::mounts) {
                 std::error_code ec;
