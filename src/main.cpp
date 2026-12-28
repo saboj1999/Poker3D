@@ -342,10 +342,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
     const auto stationBlocksCamera=[&](glm::vec3 eye,float radius){
         if(tableLab) return false;
         for(unsigned i=0;i<stationProps.size();++i)
-            if(i%3!=Stations::Jukebox && (!casinoInterior || i%3!=Stations::Cashier) &&
+            if(i%3!=Stations::Jukebox && !casinoInterior &&
                stationProps[i].blocksCamera(eye,radius)) return true;
-        if(casinoInterior && Poker3D::GroundCashier::blocksCamera(eye,radius)) return true;
-        if(casinoInterior && Poker3D::ReserveCashier::blocksCamera(eye,radius)) return true;
+        if(casinoInterior && Poker3D::ServiceQueues::blocksCamera(eye,radius)) return true;
         for(const auto& station:jukeboxStations)
             if(JukeStations::blocksCamera(station,eye,radius)) return true;
         return Craps::blocksCamera(crapsPreview,eye,radius) || Poker3D::PinballPlacement::blocksCamera(pinballPreview,eye,radius) || Poker3D::BubblePreview::blocksCamera(bubblePreview,eye,radius);
@@ -844,15 +843,52 @@ int runRoom(int argc, char** argv,unsigned resets) {
             auto visual=engine->addModel(model,Cage::origin);
             if(!visual.hasModel()) throw std::runtime_error("Main cashier cage failed to instantiate");
             visual.setRotation({0.f,Cage::yaw,0.f});
-            for(const auto& b:Cage::bodies) {
-                auto collider=engine->addObject(propProxyMesh);
-                collider.setPosition(b.center);
-                addStaticBox(collider,b.center,b.half);
+            namespace Service=Poker3D::ServiceQueues;
+            // Known SDK object orientation sets the associated body orientation.
+            // Real oriented rigid collisions still require matched native testing;
+            // player/host and reach checks are exact analytic source geometry.
+            const auto orientedStatic=[&](glm::vec3 center,glm::vec3 half,float yaw) {
+                auto collider=engine->addObject(propProxyMesh);collider.setPosition(center);
+                const auto id=engine->addBody(center);
+                if(id==INVALID_ID)throw std::runtime_error("Service fixture body allocation failed");
+                collider.setPhysicsBody(id);collider.setStatic(true);collider.setColliderHalfExtents(half);
+                collider.setRotation({0.f,yaw,0.f});
+                // Do not add a world AABB pretending to represent a diagonal
+                // security wall. Service reach uses the exact frame instead.
+            };
+            for(const auto& b:Cage::bodies)orientedStatic(Cage::worldCenter(b),b.half,Cage::yaw);
+            const auto addService=[&](const char* path,glm::vec3 at,float yaw) {
+                const auto model=engine->loadModel(path);
+                if(model==INVALID_ID)throw std::runtime_error(std::string("Service fixture missing: ")+path);
+                auto object=engine->addModel(model,at);
+                if(!object.hasModel())throw std::runtime_error(std::string("Service fixture render failed: ")+path);
+                object.setRotation({0.f,yaw,0.f});
+            };
+            addService(Service::mainReturn,Cage::origin,Cage::yaw);
+            addService(Service::prizeModel,Service::prize.origin,Service::prize.yaw);
+            orientedStatic(Service::prize.at((Service::prizeFront+Service::prizeRear)*.5f,1.26f,0),
+                {Service::prizeHalfWidth,1.26f,(Service::prizeFront-Service::prizeRear)*.5f},Service::prize.yaw);
+            // Two reusable model resources. Each post and original span is
+            // instanced once at the integer-mm deduplicated authored anchor.
+            const auto post=engine->loadModel(Service::postModel),rope=engine->loadModel(Service::ropeModel);
+            if(post==INVALID_ID||rope==INVALID_ID)throw std::runtime_error("Service queue original art missing");
+            for(const auto& q:Service::queues) {
+                for(unsigned i=0;i<q.postCount;++i) {
+                    auto instance=engine->addModel(post,q.toWorld(q.posts[i]));
+                    if(!instance.hasModel())throw std::runtime_error("Service queue post instance failed");
+                }
+                for(unsigned i=0;i<q.railCount;++i) {
+                    auto instance=engine->addModel(rope,q.midpoint(q.rails[i]));
+                    if(!instance.hasModel())throw std::runtime_error("Service queue span instance failed");
+                    instance.setRotation({0.f,q.ropeYaw(q.rails[i]),0.f});
+                }
+                addService(q.rug,q.frame.at(q.rugA,0,q.rugB),q.frame.yaw);
             }
+            std::cout<<"POKER3D_SERVICE_QUEUES_V001: secure main + regular prize, west Reserve visual queue; no staff auth/east prize\n";
         }
         std::array<std::uint32_t,3> stationModels{INVALID_ID,INVALID_ID,INVALID_ID};
         if(!tableLab) for(unsigned i=0;i<stationProps.size();++i) {
-            if(i%3==Stations::Jukebox || (casinoInterior && i%3==Stations::Cashier)) continue;
+            if(i%3==Stations::Jukebox || casinoInterior) continue;
             const auto& prop=stationProps[i];
             auto& model=stationModels[i%3];
             if(model==INVALID_ID) model=engine->loadModel(prop.model);
@@ -1724,7 +1760,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const auto initialSku=inventory.inventory().catalog()[static_cast<unsigned>(Poker3D::PrizeCatalog::sales[0])].sku;
             const auto pointCamera=[&](Stations::Kind kind,unsigned side) {
                 const auto& p=Stations::prop(true,kind,side);
-                const auto offset=Stations::approach(true,kind,side,1.6f)-p.floorOrigin;
+                const auto offset=Stations::approach(true,kind,side,kind==Stations::Prize?1.48f:1.8f)-p.floorOrigin;
                 camera.position=p.floorOrigin+offset;
                 const auto d=glm::normalize(p.center()-camera.position);
                 camera.yaw=glm::degrees(std::atan2(d.z,d.x));camera.pitch=glm::degrees(std::asin(d.y));
@@ -2034,6 +2070,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
         worldItems.setModelLookup(prizeModel);
         worldItems.setPickupBoxes(itemVisibilityBoxes);
+        worldItems.setSecureServiceFixtures(casinoInterior&&!tableLab);
         if(prizePackSmoke) {
             unsigned cleanPrizeModels=0;
             for(const auto& authored:Poker3D::PrizeModels::entries)
@@ -2109,7 +2146,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 const auto pad=Stations::prizeDropPad(booth);
                 if(!pad || !CasinoLayout::permitsFeet(pad->mouth))
                     throw std::runtime_error("Prize ejection pad is blocked.");
-                camera.position=Stations::approach(true,Stations::Prize,side,1.7f);
+                camera.position=Stations::approach(true,Stations::Prize,side,1.48f);
                 const auto direction=glm::normalize(pad->mouth-camera.position);
                 camera.yaw=glm::degrees(std::atan2(direction.z,direction.x));
                 camera.pitch=glm::degrees(std::asin(direction.y));
@@ -7771,7 +7808,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     }
 #ifdef POKER3D_STEAM_PLAYTEST
                     if(onlineInventory) {
-                        if(const auto hit=onlineItems.aim(camera.position,camera.forward,hand,currentItemScene(),itemVisibilityBoxes);
+                        if(const auto hit=onlineItems.aim(camera.position,camera.forward,hand,currentItemScene(),itemVisibilityBoxes,casinoInterior&&!tableLab);
                            hit && Poker3D::PrizeCatalog::isCushion(hit->kind)) {
                             onlineItems.visitWorld([&](const auto& at) {
                                 if(at.item!=*hit) return;
@@ -8290,10 +8327,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 cashier.acceptReceipt(onlineWallet->receipt.sequence,onlineWallet->receipt.result);
             }
 #endif
-            const bool cashierEligible=!blackjackWalletReserved && !crapsBusy && !crapsCapture && !tableLab && !rouletteWalletBusy && (cashierSmoke || (inside && !doorOwnsE && (soloInventory || onlineCashier) && !seated && !menuBlocks &&
+            const bool cashierEligibleBase=!blackjackWalletReserved && !crapsBusy && !crapsCapture && !tableLab && !rouletteWalletBusy && (cashierSmoke || (inside && !doorOwnsE && (soloInventory || onlineCashier) && !seated && !menuBlocks &&
                                        !prizeBooth.active() && !jukebox.active() && !inventory.active()));
             const auto cashierEye=glm::vec3(walk.eye.x,1.4f,walk.eye.z);
             const bool stationFloor=std::abs(walk.eye.y-1.464f)<.40f;
+            const bool cashierEligible=cashierEligibleBase&&(!cashier.active()||
+                (stationFloor&&Stations::reachable(casinoInterior,Stations::Cashier,cashierEye)));
             const bool cashierPhysicalAim=cashierEligible && stationFloor &&
                 Stations::aim(casinoInterior,Stations::Cashier,viewOrigin,camera.forward,cashierEye).has_value();
             if(cashierSmoke && frames==0 && (!cashierPhysicalAim || !holdem || holdem->handActive()))
@@ -8353,7 +8392,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(cashierAimed && !cashierHeld)
                 roomHud.set("room.cashier","E: Cashier",Caldera::Engine::HudAnchor::BottomLeft,24.f,-105.f);
             else roomHud.remove("room.cashier");
-            const bool prizeEligible=!crapsCapture && !tableLab && inside && !doorOwnsE && (soloInventory || onlineInventory) && !seated && !menuBlocks && !cashierHeld && !jukebox.active() && !inventory.active();
+            const bool prizeEligible=!crapsCapture && !tableLab && inside && !doorOwnsE && (soloInventory || onlineInventory) && !seated && !menuBlocks && !cashierHeld && !jukebox.active() && !inventory.active() &&
+                (!prizeBooth.active()||(stationFloor&&Stations::reachable(casinoInterior,Stations::Prize,cashierEye)));
             const bool prizeAimed=prizeEligible && stationFloor && !cashierAimed &&
                 Stations::aim(casinoInterior,Stations::Prize,viewOrigin,camera.forward,cashierEye).has_value();
             const bool prizeHeld=
@@ -8427,7 +8467,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(!rulesCapture && !doorOwnsE && !menuBlocks && glfwGetWindowAttrib(native,GLFW_FOCUSED)) {
                     const glm::vec3 hands=walk.eye+glm::vec3(0.f,-.22f,0.f);
                     if(throwEdge) throwItem(seated);
-                    if(const auto hit=onlineItems.aim(camera.position,camera.forward,hands,currentItemScene(),itemVisibilityBoxes)) {
+                    if(const auto hit=onlineItems.aim(camera.position,camera.forward,hands,currentItemScene(),itemVisibilityBoxes,casinoInterior&&!tableLab)) {
                         pickupPrompt=true;
                         if(interactEdge) { pickupEConsumed=true; onlineItems.pickup(*hit); }
                         roomHud.set("inventory.pickup",std::string(onlineItems.catchCue(*hit)?"E: Catch ":"E: Pick up ")+

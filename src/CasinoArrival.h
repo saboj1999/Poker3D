@@ -2,6 +2,7 @@
 #include "CasinoDoorTravel.h"
 #include "CasinoInteriorStairs.h"
 #include "PokerWire.h"
+#include "ServiceQueues.h"
 
 namespace Poker3D::CasinoArrival {
 namespace Door=CasinoDoorTravel;
@@ -48,7 +49,7 @@ inline bool admitPose(unsigned slot,Net::Pose prior,Net::Pose incoming,
         // Require an already-authorized exact seated root; a pose cannot claim a chair.
         if(!insideGround && prior.active && prior.scene==Net::PoseScene::Interior &&
            authorizedSeat && exactGroundSeat(incoming,*authorizedSeat)) insideGround=0.f;
-        if(!insideGround) return false;
+        if(!insideGround || ServiceQueues::blocksAtFloor(next,*insideGround)) return false;
     }
     if(!prior.active)
         return incoming.scene==Net::PoseScene::Exterior && closeEnough(next,spawnFeet(slot),2.25f);
@@ -59,6 +60,11 @@ inline bool admitPose(unsigned slot,Net::Pose prior,Net::Pose incoming,
         // have been released by the stand command; allow exit to valid ground.
         if(!from && exactGroundSeat(prior,{last.x,0.f,last.z})) from=0.f;
         if(!from) return false;
+        // The exact same measured closed service fixtures and rope segments
+        // govern local and host movement. A pose cannot tunnel beyond a rail;
+        // existing seat authorization never bypasses a service guard.
+        if(std::abs(*from-*insideGround)<.08f &&
+           ServiceQueues::blocksAtFloor(last,next,*insideGround)) return false;
         if(*from==0.f && *insideGround==0.f) return true;
         return CasinoInteriorStairs::followsRaisedRoute(last,*from,next,*insideGround);
     }
