@@ -508,13 +508,14 @@ validation_layers = false
     if ($IncludePinballV003) {
         @(
             '',
-            'OPTIONAL SOLO PINBALL',
+            'OPTIONAL SOLO PINBALL AND CRAPS',
             'Close this game before launching Start-Pinball-Solo.cmd.',
             'This opens a separate OFFLINE casino session, not a Steam room.',
             'In the Grand Hall, face Midnight Express and press E to play.',
             'Hold/release Space to launch; Left/Right Shift flip; E or Esc leaves.',
             'R restarts after three balls. Free play, score only, no wagers or rewards.',
-            'Pinball is not available or synchronized inside a multiplayer room.'
+            'Traditional Craps is also playable in the East South room in this solo session.',
+            'Pinball and playable Craps are not available in multiplayer rooms.'
         ) | Add-Content -LiteralPath (Join-Path $unpacked 'START_HERE.txt') -Encoding ASCII
     }
 
