@@ -1,0 +1,4143 @@
+[
+  {
+    "level": 0,
+    "question": "Twelve tickets are shared equally by 3 guests. Each gets?",
+    "choices": [
+      "4",
+      "5",
+      "3",
+      "6",
+      "2",
+      "7"
+    ],
+    "correct": 0,
+    "explanation": "12//3 = 4",
+    "expression": "12//3",
+    "mercy": false,
+    "rare": false,
+    "category": "math",
+    "old_index": 5
+  },
+  {
+    "level": 0,
+    "question": "A square rug has side length 3m. Perimeter in metres?",
+    "choices": [
+      "12",
+      "13",
+      "11",
+      "14",
+      "10",
+      "15"
+    ],
+    "correct": 0,
+    "explanation": "3*4 = 12",
+    "expression": "3*4",
+    "mercy": false,
+    "rare": false,
+    "category": "math",
+    "old_index": 17
+  },
+  {
+    "level": 0,
+    "question": "A number increases from 7 to 10. Increase?",
+    "choices": [
+      "3",
+      "4",
+      "2",
+      "5",
+      "1",
+      "6"
+    ],
+    "correct": 0,
+    "explanation": "10-7 = 3",
+    "expression": "10-7",
+    "mercy": false,
+    "rare": false,
+    "category": "math",
+    "old_index": 29
+  },
+  {
+    "level": 0,
+    "question": "Only doors A and C are open. Of A/B/C, which is closed?",
+    "choices": [
+      "B",
+      "A",
+      "C",
+      "All three",
+      "None",
+      "A and C"
+    ],
+    "correct": 0,
+    "explanation": "B is the only member not named open.",
+    "mercy": true,
+    "rare": false,
+    "category": "deduction",
+    "old_index": 33
+  },
+  {
+    "level": 0,
+    "question": "A is left of B. Of the two, which is farther left?",
+    "choices": [
+      "A",
+      "B",
+      "Both",
+      "Neither",
+      "Equal",
+      "Cannot tell"
+    ],
+    "correct": 0,
+    "explanation": "Given left-of relation directly identifies A.",
+    "mercy": true,
+    "rare": false,
+    "category": "deduction",
+    "old_index": 34
+  },
+  {
+    "level": 0,
+    "question": "Every gold token goes in box 2. A token is gold. Box?",
+    "choices": [
+      "2",
+      "1",
+      "3",
+      "4",
+      "5",
+      "6"
+    ],
+    "correct": 0,
+    "explanation": "Rule assigns gold to box 2.",
+    "mercy": true,
+    "rare": false,
+    "category": "deduction",
+    "old_index": 35
+  },
+  {
+    "level": 0,
+    "question": "Which sound is normally associated with a duck?",
+    "choices": [
+      "Quack",
+      "Meow",
+      "Bark",
+      "Moo",
+      "Neigh",
+      "Roar"
+    ],
+    "correct": 0,
+    "explanation": "A duck quacks.",
+    "mercy": false,
+    "rare": false,
+    "category": "rule/fact",
+    "old_index": 36
+  },
+  {
+    "level": 0,
+    "question": "Gunther is a cat. Which noise matches a cat?",
+    "choices": [
+      "Meow",
+      "Quack",
+      "Bark",
+      "Moo",
+      "Neigh",
+      "Honk"
+    ],
+    "correct": 0,
+    "explanation": "Cat meows.",
+    "mercy": false,
+    "rare": false,
+    "category": "rule/fact",
+    "old_index": 37
+  },
+  {
+    "level": 0,
+    "question": "A red sign and blue sign remain. Remove blue. Which left?",
+    "choices": [
+      "Red",
+      "Blue",
+      "Green",
+      "White",
+      "Black",
+      "Yellow"
+    ],
+    "correct": 0,
+    "explanation": "Only red remains.",
+    "mercy": true,
+    "rare": false,
+    "category": "deduction",
+    "old_index": 38
+  },
+  {
+    "level": 0,
+    "question": "A pawn is a piece in which game?",
+    "choices": [
+      "Chess",
+      "Pinball",
+      "Roulette",
+      "Poker",
+      "Baccarat",
+      "Blackjack"
+    ],
+    "correct": 0,
+    "explanation": "Pawn belongs to chess.",
+    "mercy": false,
+    "rare": false,
+    "category": "rule/fact",
+    "old_index": 41
+  },
+  {
+    "level": 0,
+    "question": "Cards show one heart. Which ordinary suit is it?",
+    "choices": [
+      "Hearts",
+      "Diamonds",
+      "Spades",
+      "Clubs",
+      "Stars",
+      "Moons"
+    ],
+    "correct": 0,
+    "explanation": "Heart symbol identifies hearts.",
+    "mercy": false,
+    "rare": false,
+    "category": "rule/fact",
+    "old_index": 42
+  },
+  {
+    "level": 0,
+    "question": "In chess, White begins. Who moves first?",
+    "choices": [
+      "White",
+      "Black",
+      "Both",
+      "Neither",
+      "Random",
+      "Green"
+    ],
+    "correct": 0,
+    "explanation": "The premise specifies White.",
+    "mercy": false,
+    "rare": false,
+    "category": "rule/fact",
+    "old_index": 43
+  },
+  {
+    "level": 0,
+    "question": "A standard die has 6 faces. What shape best describes it?",
+    "choices": [
+      "Cube",
+      "Sphere",
+      "Cone",
+      "Cylinder",
+      "Pyramid",
+      "Torus"
+    ],
+    "correct": 0,
+    "explanation": "Ordinary six-faced die is a cube.",
+    "mercy": false,
+    "rare": false,
+    "category": "rule/fact",
+    "old_index": 44
+  },
+  {
+    "level": 0,
+    "question": "Which object is used to measure elapsed time?",
+    "choices": [
+      "Clock",
+      "Rug",
+      "Chair",
+      "Deck",
+      "Glass",
+      "Door"
+    ],
+    "correct": 0,
+    "explanation": "Clock measures time.",
+    "mercy": false,
+    "rare": false,
+    "category": "rule/fact",
+    "old_index": 45
+  },
+  {
+    "level": 0,
+    "question": "A green light means GO. Which word matches green?",
+    "choices": [
+      "GO",
+      "STOP",
+      "WAIT",
+      "LATER",
+      "LEFT",
+      "RIGHT"
+    ],
+    "correct": 0,
+    "explanation": "Premise: green means GO.",
+    "mercy": true,
+    "rare": false,
+    "category": "deduction",
+    "old_index": 46
+  },
+  {
+    "level": 0,
+    "question": "If every B is round, and this is B, what is its shape?",
+    "choices": [
+      "Round",
+      "Square",
+      "Triangle",
+      "Flat line",
+      "Diamond",
+      "Hexagon"
+    ],
+    "correct": 0,
+    "explanation": "Given rule says every B is round.",
+    "mercy": true,
+    "rare": false,
+    "category": "deduction",
+    "old_index": 47
+  },
+  {
+    "level": 0,
+    "question": "If all cats are mammals and Gunther is a cat, Gunther is...",
+    "choices": [
+      "A mammal",
+      "A reptile",
+      "A fish",
+      "An insect",
+      "A plant",
+      "A bird"
+    ],
+    "correct": 0,
+    "explanation": "Deduction by category membership.",
+    "mercy": true,
+    "rare": false,
+    "category": "deduction",
+    "old_index": 48
+  },
+  {
+    "level": 0,
+    "question": "The prize shelf is empty. How many objects does it hold?",
+    "choices": [
+      "Zero",
+      "One",
+      "Two",
+      "Three",
+      "Four",
+      "Five"
+    ],
+    "correct": 0,
+    "explanation": "EMPTY means none.",
+    "mercy": true,
+    "rare": false,
+    "category": "deduction",
+    "old_index": 49
+  },
+  {
+    "level": 0,
+    "question": "A card says 7. Which number is printed?",
+    "choices": [
+      "7",
+      "4",
+      "5",
+      "6",
+      "8",
+      "9"
+    ],
+    "correct": 0,
+    "explanation": "Exactly 7, deliberately simple.",
+    "mercy": true,
+    "rare": false,
+    "category": "deduction",
+    "old_index": 50
+  },
+  {
+    "level": 0,
+    "question": "Ducks R,G,B line up: R before B; B before G. Front to back?",
+    "choices": [
+      "R B G",
+      "B R G",
+      "G B R",
+      "R G B",
+      "B G R",
+      "G R B"
+    ],
+    "correct": 0,
+    "explanation": "Only R B G satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": true,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "R",
+        "G",
+        "B"
+      ],
+      "conditions": [
+        [
+          "before",
+          "R",
+          "B"
+        ],
+        [
+          "before",
+          "B",
+          "G"
+        ]
+      ]
+    }
+  },
+  {
+    "level": 0,
+    "question": "Chairs A,B,C: C comes first and A before B. Order?",
+    "choices": [
+      "C A B",
+      "A C B",
+      "B A C",
+      "C B A",
+      "A B C",
+      "B C A"
+    ],
+    "correct": 0,
+    "explanation": "Only C A B satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": true,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "A",
+        "B",
+        "C"
+      ],
+      "conditions": [
+        [
+          "at",
+          "C",
+          1
+        ],
+        [
+          "before",
+          "A",
+          "B"
+        ]
+      ]
+    }
+  },
+  {
+    "level": 0,
+    "question": "Keys X,Y,Z: Y precedes X; X precedes Z. Order?",
+    "choices": [
+      "Y X Z",
+      "X Y Z",
+      "Y Z X",
+      "Z X Y",
+      "X Z Y",
+      "Z Y X"
+    ],
+    "correct": 0,
+    "explanation": "Only Y X Z satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": true,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "X",
+        "Y",
+        "Z"
+      ],
+      "conditions": [
+        [
+          "before",
+          "Y",
+          "X"
+        ],
+        [
+          "before",
+          "X",
+          "Z"
+        ]
+      ]
+    }
+  },
+  {
+    "level": 0,
+    "question": "Hats T,U,V: V last; U before T. Order?",
+    "choices": [
+      "U T V",
+      "T U V",
+      "U V T",
+      "V T U",
+      "T V U",
+      "V U T"
+    ],
+    "correct": 0,
+    "explanation": "Only U T V satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": true,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "T",
+        "U",
+        "V"
+      ],
+      "conditions": [
+        [
+          "at",
+          "V",
+          3
+        ],
+        [
+          "before",
+          "U",
+          "T"
+        ]
+      ]
+    }
+  },
+  {
+    "level": 0,
+    "question": "Cups P,Q,R: P first; R before Q. Order?",
+    "choices": [
+      "P R Q",
+      "P Q R",
+      "Q R P",
+      "R P Q",
+      "Q P R",
+      "R Q P"
+    ],
+    "correct": 0,
+    "explanation": "Only P R Q satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": true,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "P",
+        "Q",
+        "R"
+      ],
+      "conditions": [
+        [
+          "at",
+          "P",
+          1
+        ],
+        [
+          "before",
+          "R",
+          "Q"
+        ]
+      ]
+    }
+  },
+  {
+    "level": 0,
+    "question": "Frames A,B,C: A is immediately after C; B last. Order?",
+    "choices": [
+      "C A B",
+      "A C B",
+      "B A C",
+      "C B A",
+      "A B C",
+      "B C A"
+    ],
+    "correct": 0,
+    "explanation": "Only C A B satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": true,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "A",
+        "B",
+        "C"
+      ],
+      "conditions": [
+        [
+          "adj",
+          "C",
+          "A"
+        ],
+        [
+          "at",
+          "B",
+          3
+        ]
+      ]
+    }
+  },
+  {
+    "level": 0,
+    "question": "Gunther sorts M,N,O: M last; N before O. Order?",
+    "choices": [
+      "N O M",
+      "M O N",
+      "N M O",
+      "O N M",
+      "M N O",
+      "O M N"
+    ],
+    "correct": 0,
+    "explanation": "Only N O M satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": true,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "M",
+        "N",
+        "O"
+      ],
+      "conditions": [
+        [
+          "at",
+          "M",
+          3
+        ],
+        [
+          "before",
+          "N",
+          "O"
+        ]
+      ]
+    }
+  },
+  {
+    "level": 0,
+    "question": "Lights J,K,L: K first; L before J. Order?",
+    "choices": [
+      "K L J",
+      "J L K",
+      "K J L",
+      "L K J",
+      "J K L",
+      "L J K"
+    ],
+    "correct": 0,
+    "explanation": "Only K L J satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": true,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "J",
+        "K",
+        "L"
+      ],
+      "conditions": [
+        [
+          "at",
+          "K",
+          1
+        ],
+        [
+          "before",
+          "L",
+          "J"
+        ]
+      ]
+    }
+  },
+  {
+    "level": 0,
+    "question": "Gunther sees CAT in a mirror. Reverse the letter order.",
+    "choices": [
+      "TAC",
+      "ATC",
+      "CAT",
+      "TCA",
+      "ACT",
+      "CTA"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: CAT -> TAC.",
+    "category": "pattern",
+    "mercy": true,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "CAT",
+      "ops": [
+        [
+          "reverse",
+          null
+        ]
+      ]
+    }
+  },
+  {
+    "level": 0,
+    "question": "Reverse the letters of BAR.",
+    "choices": [
+      "RAB",
+      "ARB",
+      "BAR",
+      "RBA",
+      "ABR",
+      "BRA"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: BAR -> RAB.",
+    "category": "pattern",
+    "mercy": true,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "BAR",
+      "ops": [
+        [
+          "reverse",
+          null
+        ]
+      ]
+    }
+  },
+  {
+    "level": 0,
+    "question": "Swap the first and last letters of VIP.",
+    "choices": [
+      "PIV",
+      "IPV",
+      "PVI",
+      "VIP",
+      "IVP",
+      "VPI"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: VIP -> PIV.",
+    "category": "pattern",
+    "mercy": true,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "VIP",
+      "ops": [
+        [
+          "swap",
+          [
+            0,
+            2
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "level": 0,
+    "question": "Move the first letter of TOY to the end.",
+    "choices": [
+      "OYT",
+      "OTY",
+      "TYO",
+      "YOT",
+      "TOY",
+      "YTO"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: TOY -> OYT.",
+    "category": "pattern",
+    "mercy": true,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "TOY",
+      "ops": [
+        [
+          "left",
+          1
+        ]
+      ]
+    }
+  },
+  {
+    "level": 0,
+    "question": "Move the last letter of RED to the front.",
+    "choices": [
+      "DRE",
+      "DER",
+      "ERD",
+      "RDE",
+      "EDR",
+      "RED"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: RED -> DRE.",
+    "category": "pattern",
+    "mercy": true,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "RED",
+      "ops": [
+        [
+          "right",
+          1
+        ]
+      ]
+    }
+  },
+  {
+    "level": 0,
+    "question": "Drop the first letter of CHAIR, then read what remains.",
+    "choices": [
+      "HAIR",
+      "AHIR",
+      "HARI",
+      "HIAR",
+      "HRIA",
+      "IAHR"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: CHAIR -> HAIR.",
+    "category": "pattern",
+    "mercy": true,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "CHAIR",
+      "ops": [
+        [
+          "drop",
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "level": 0,
+    "question": "Which word starts B and ends R?",
+    "choices": [
+      "BAR",
+      "BANK",
+      "BELL",
+      "DOOR",
+      "CASH",
+      "CARD"
+    ],
+    "correct": 0,
+    "explanation": "BAR is the only choice satisfying every printed letter rule.",
+    "category": "word/letter",
+    "mercy": true,
+    "rare": false,
+    "solver": {
+      "kind": "word",
+      "rules": [
+        [
+          "start",
+          "B",
+          0
+        ],
+        [
+          "end",
+          "R",
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "level": 0,
+    "question": "Which word has exactly one O and ends in K?",
+    "choices": [
+      "LOCK",
+      "BOOK",
+      "LOOK",
+      "LOOP",
+      "ROOK",
+      "COOK"
+    ],
+    "correct": 0,
+    "explanation": "LOCK is the only choice satisfying every printed letter rule.",
+    "category": "word/letter",
+    "mercy": true,
+    "rare": false,
+    "solver": {
+      "kind": "word",
+      "rules": [
+        [
+          "count",
+          "O",
+          1
+        ],
+        [
+          "end",
+          "K",
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "level": 0,
+    "question": "Which word begins C and contains A?",
+    "choices": [
+      "CARD",
+      "COLD",
+      "CLUB",
+      "COIN",
+      "BELL",
+      "ROOK"
+    ],
+    "correct": 0,
+    "explanation": "CARD is the only choice satisfying every printed letter rule.",
+    "category": "word/letter",
+    "mercy": true,
+    "rare": false,
+    "solver": {
+      "kind": "word",
+      "rules": [
+        [
+          "start",
+          "C",
+          0
+        ],
+        [
+          "has",
+          "A",
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "level": 0,
+    "question": "Which word ends with two identical letters?",
+    "choices": [
+      "BELL",
+      "BAR",
+      "COIN",
+      "CARD",
+      "GAME",
+      "ROOK"
+    ],
+    "correct": 0,
+    "explanation": "BELL is the only choice satisfying every printed letter rule.",
+    "category": "word/letter",
+    "mercy": true,
+    "rare": false,
+    "solver": {
+      "kind": "word",
+      "rules": [
+        [
+          "end",
+          "LL",
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "level": 0,
+    "question": "Which word has no letter A and begins D?",
+    "choices": [
+      "DOOR",
+      "DEAL",
+      "DART",
+      "DATA",
+      "CARD",
+      "BAR"
+    ],
+    "correct": 0,
+    "explanation": "DOOR is the only choice satisfying every printed letter rule.",
+    "category": "word/letter",
+    "mercy": true,
+    "rare": false,
+    "solver": {
+      "kind": "word",
+      "rules": [
+        [
+          "not",
+          "A",
+          0
+        ],
+        [
+          "start",
+          "D",
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "level": 0,
+    "question": "Which word has exactly two L letters?",
+    "choices": [
+      "BELL",
+      "LAMP",
+      "GOLD",
+      "CLUB",
+      "LIFT",
+      "TABLE"
+    ],
+    "correct": 0,
+    "explanation": "BELL is the only choice satisfying every printed letter rule.",
+    "category": "word/letter",
+    "mercy": true,
+    "rare": false,
+    "solver": {
+      "kind": "word",
+      "rules": [
+        [
+          "count",
+          "L",
+          2
+        ]
+      ]
+    }
+  },
+  {
+    "level": 0,
+    "question": "A sign says CLOSED. Which action respects it?",
+    "choices": [
+      "Wait outside",
+      "Enter",
+      "Break lock",
+      "Ignore sign",
+      "Climb counter",
+      "Open gate"
+    ],
+    "correct": 0,
+    "explanation": "CLOSED means do not enter.",
+    "category": "situational",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 0,
+    "question": "Only green tokens fit a green tray. Which token fits?",
+    "choices": [
+      "Green",
+      "Blue",
+      "Red",
+      "Gold",
+      "White",
+      "Black"
+    ],
+    "correct": 0,
+    "explanation": "Given rule selects Green.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 0,
+    "question": "A blue key opens B; a red key opens R. To open R, pick?",
+    "choices": [
+      "Red key",
+      "Blue key",
+      "Gold key",
+      "White key",
+      "Black key",
+      "No key"
+    ],
+    "correct": 0,
+    "explanation": "Red key is explicitly mapped to R.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 0,
+    "question": "The final guest leaves the queue. Who remains in it?",
+    "choices": [
+      "Nobody",
+      "First guest",
+      "Dealer",
+      "Gunther",
+      "Two guests",
+      "Security"
+    ],
+    "correct": 0,
+    "explanation": "No queue occupants remain.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 0,
+    "question": "The bar is left of the lift. Which given place is left of lift?",
+    "choices": [
+      "Bar",
+      "Door",
+      "Cashier",
+      "Chessboard",
+      "Pinball",
+      "Slot"
+    ],
+    "correct": 0,
+    "explanation": "Reversed relation identifies bar.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 0,
+    "question": "The light is OFF. Its power state is...?",
+    "choices": [
+      "Off",
+      "On",
+      "Blinking",
+      "Red",
+      "Green",
+      "Unknown"
+    ],
+    "correct": 0,
+    "explanation": "The premise specifies off.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 0,
+    "question": "A customer needs the cashier, not the bar. Which sign?",
+    "choices": [
+      "CASHIER",
+      "BAR",
+      "EXIT",
+      "CHESS",
+      "PINBALL",
+      "POKER"
+    ],
+    "correct": 0,
+    "explanation": "The required destination is CASHIER.",
+    "category": "situational",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 0,
+    "question": "A shelf is only for cups. Which object belongs there?",
+    "choices": [
+      "Cup",
+      "Key",
+      "Chair",
+      "Card",
+      "Dice",
+      "Rug"
+    ],
+    "correct": 0,
+    "explanation": "Only Cup meets the given rule.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 0,
+    "question": "Game Help is read-only. Does opening it place a wager?",
+    "choices": [
+      "No",
+      "Yes",
+      "Double wager",
+      "Clear stake",
+      "Buy chips",
+      "Sell chips"
+    ],
+    "correct": 0,
+    "explanation": "Read-only does not commit a transaction.",
+    "category": "rule inference",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 0,
+    "question": "An item is marked fragile. Which instruction matches?",
+    "choices": [
+      "Handle gently",
+      "Throw hard",
+      "Step on it",
+      "Drop it",
+      "Sit on it",
+      "Bend it"
+    ],
+    "correct": 0,
+    "explanation": "Fragile implies handle gently.",
+    "category": "situational",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 0,
+    "question": "Gunther hides a toy IN a box, not on top. Where is it?",
+    "choices": [
+      "Inside",
+      "Above",
+      "Below",
+      "Behind",
+      "Beside",
+      "Far away"
+    ],
+    "correct": 0,
+    "explanation": "IN explicitly identifies inside.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 1,
+    "question": "A 60-ticket bundle: 1/3 is used. Tickets left?",
+    "choices": [
+      "40",
+      "41",
+      "39",
+      "42",
+      "38",
+      "43"
+    ],
+    "correct": 0,
+    "explanation": "60-60//3 = 40",
+    "expression": "60-60//3",
+    "mercy": false,
+    "rare": false,
+    "category": "math",
+    "old_index": 54
+  },
+  {
+    "level": 1,
+    "question": "The timer reads 2 min 25 sec. Total seconds?",
+    "choices": [
+      "145",
+      "146",
+      "144",
+      "147",
+      "143",
+      "148"
+    ],
+    "correct": 0,
+    "explanation": "2*60+25 = 145",
+    "expression": "2*60+25",
+    "mercy": false,
+    "rare": false,
+    "category": "math",
+    "old_index": 63
+  },
+  {
+    "level": 1,
+    "question": "A door code is 9 + (3 x 8). What is the code?",
+    "choices": [
+      "33",
+      "34",
+      "32",
+      "35",
+      "31",
+      "36"
+    ],
+    "correct": 0,
+    "explanation": "9+3*8 = 33",
+    "expression": "9+3*8",
+    "mercy": false,
+    "rare": false,
+    "category": "math",
+    "old_index": 72
+  },
+  {
+    "level": 1,
+    "question": "In Hold'em the flop has 3 cards. Next single board card?",
+    "choices": [
+      "Turn",
+      "River",
+      "Dealer",
+      "Blind",
+      "Fold",
+      "Check"
+    ],
+    "correct": 0,
+    "explanation": "Flop precedes the turn, then river.",
+    "mercy": false,
+    "rare": false,
+    "category": "rule/fact",
+    "old_index": 86
+  },
+  {
+    "level": 1,
+    "question": "Which chess piece moves in an L shape?",
+    "choices": [
+      "Knight",
+      "Bishop",
+      "Rook",
+      "Pawn",
+      "King",
+      "Queen"
+    ],
+    "correct": 0,
+    "explanation": "Knight moves in an L.",
+    "mercy": false,
+    "rare": false,
+    "category": "rule/fact",
+    "old_index": 87
+  },
+  {
+    "level": 1,
+    "question": "A clockwise order is A, B, C, D. After C comes...?",
+    "choices": [
+      "D",
+      "A",
+      "B",
+      "C",
+      "E",
+      "F"
+    ],
+    "correct": 0,
+    "explanation": "The given cycle directly identifies D.",
+    "mercy": false,
+    "rare": false,
+    "category": "deduction",
+    "old_index": 90
+  },
+  {
+    "level": 1,
+    "question": "A is taller than B; B taller than C. Tallest of the three?",
+    "choices": [
+      "A",
+      "B",
+      "C",
+      "A and B",
+      "B and C",
+      "All equal"
+    ],
+    "correct": 0,
+    "explanation": "Transitive taller-than relation.",
+    "mercy": false,
+    "rare": false,
+    "category": "deduction",
+    "old_index": 91
+  },
+  {
+    "level": 1,
+    "question": "A bag has only red and blue tiles. A tile is not red. Color?",
+    "choices": [
+      "Blue",
+      "Red",
+      "Green",
+      "Yellow",
+      "Purple",
+      "White"
+    ],
+    "correct": 0,
+    "explanation": "Only blue remains in the exhaustive options.",
+    "mercy": false,
+    "rare": false,
+    "category": "deduction",
+    "old_index": 92
+  },
+  {
+    "level": 1,
+    "question": "Rank order ascending: 9, 10, Jack, Queen. After Jack?",
+    "choices": [
+      "Queen",
+      "9",
+      "10",
+      "Jack",
+      "King",
+      "Ace"
+    ],
+    "correct": 0,
+    "explanation": "The supplied order specifies Queen.",
+    "mercy": false,
+    "rare": false,
+    "category": "rule/fact",
+    "old_index": 95
+  },
+  {
+    "level": 1,
+    "question": "Only a rook can pair with a king for castling. Other piece?",
+    "choices": [
+      "Rook",
+      "Pawn",
+      "Queen",
+      "Bishop",
+      "Knight",
+      "Checker"
+    ],
+    "correct": 0,
+    "explanation": "The premise identifies rook.",
+    "mercy": false,
+    "rare": false,
+    "category": "rule/fact",
+    "old_index": 96
+  },
+  {
+    "level": 1,
+    "question": "A single game die is one. What is the usual plural?",
+    "choices": [
+      "Dice",
+      "Dies",
+      "Dices",
+      "Dii",
+      "Die's",
+      "Diceses"
+    ],
+    "correct": 0,
+    "explanation": "Standard English plural for game die is dice.",
+    "mercy": false,
+    "rare": false,
+    "category": "rule/fact",
+    "old_index": 99
+  },
+  {
+    "level": 1,
+    "question": "Doors A-D: C first; B after D; D after A. Earliest to last?",
+    "choices": [
+      "C A D B",
+      "A C D B",
+      "B A D C",
+      "C A B D",
+      "C B D A",
+      "C D A B"
+    ],
+    "correct": 0,
+    "explanation": "Only C A D B satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "conditions": [
+        [
+          "at",
+          "C",
+          1
+        ],
+        [
+          "before",
+          "D",
+          "B"
+        ],
+        [
+          "before",
+          "A",
+          "D"
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Trays WXYZ: X immediately before Z; W first; Y last. Order?",
+    "choices": [
+      "W X Z Y",
+      "W X Y Z",
+      "W Y Z X",
+      "W Z X Y",
+      "X W Z Y",
+      "Y X Z W"
+    ],
+    "correct": 0,
+    "explanation": "Only W X Z Y satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "W",
+        "X",
+        "Y",
+        "Z"
+      ],
+      "conditions": [
+        [
+          "adj",
+          "X",
+          "Z"
+        ],
+        [
+          "at",
+          "W",
+          1
+        ],
+        [
+          "at",
+          "Y",
+          4
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Keys ABCD: B last; D before C; C before A. Order?",
+    "choices": [
+      "D C A B",
+      "A C D B",
+      "B C A D",
+      "C D A B",
+      "D A C B",
+      "D B A C"
+    ],
+    "correct": 0,
+    "explanation": "Only D C A B satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "conditions": [
+        [
+          "at",
+          "B",
+          4
+        ],
+        [
+          "before",
+          "D",
+          "C"
+        ],
+        [
+          "before",
+          "C",
+          "A"
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Ducks RGBT: T first; R immediately after T; B before G. Order?",
+    "choices": [
+      "T R B G",
+      "B R T G",
+      "G R B T",
+      "R T B G",
+      "T B R G",
+      "T G B R"
+    ],
+    "correct": 0,
+    "explanation": "Only T R B G satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "R",
+        "G",
+        "B",
+        "T"
+      ],
+      "conditions": [
+        [
+          "at",
+          "T",
+          1
+        ],
+        [
+          "adj",
+          "T",
+          "R"
+        ],
+        [
+          "before",
+          "B",
+          "G"
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Lamps JKLM: L last; K before M; J immediately after K. Order?",
+    "choices": [
+      "K J M L",
+      "J K M L",
+      "K J L M",
+      "K L M J",
+      "K M J L",
+      "L J M K"
+    ],
+    "correct": 0,
+    "explanation": "Only K J M L satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "J",
+        "K",
+        "L",
+        "M"
+      ],
+      "conditions": [
+        [
+          "at",
+          "L",
+          4
+        ],
+        [
+          "before",
+          "K",
+          "M"
+        ],
+        [
+          "adj",
+          "K",
+          "J"
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Posters ABCD: D first; A immediately before C; B last. Order?",
+    "choices": [
+      "D A C B",
+      "A D C B",
+      "B A C D",
+      "C A D B",
+      "D A B C",
+      "D B C A"
+    ],
+    "correct": 0,
+    "explanation": "Only D A C B satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "conditions": [
+        [
+          "at",
+          "D",
+          1
+        ],
+        [
+          "adj",
+          "A",
+          "C"
+        ],
+        [
+          "at",
+          "B",
+          4
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Boxes PQRS: R before Q; Q before P; S last. Order?",
+    "choices": [
+      "R Q P S",
+      "P Q R S",
+      "Q R P S",
+      "R P Q S",
+      "R Q S P",
+      "R S P Q"
+    ],
+    "correct": 0,
+    "explanation": "Only R Q P S satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "P",
+        "Q",
+        "R",
+        "S"
+      ],
+      "conditions": [
+        [
+          "before",
+          "R",
+          "Q"
+        ],
+        [
+          "before",
+          "Q",
+          "P"
+        ],
+        [
+          "at",
+          "S",
+          4
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Cups WXYZ: Y second; X immediately before Y; Z before W. Order?",
+    "choices": [
+      "X Y Z W",
+      "W Y Z X",
+      "X W Z Y",
+      "X Y W Z",
+      "X Z Y W",
+      "Y X Z W"
+    ],
+    "correct": 0,
+    "explanation": "Only X Y Z W satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "W",
+        "X",
+        "Y",
+        "Z"
+      ],
+      "conditions": [
+        [
+          "at",
+          "Y",
+          2
+        ],
+        [
+          "adj",
+          "X",
+          "Y"
+        ],
+        [
+          "before",
+          "Z",
+          "W"
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Hall signs ABCD: C last; B first; A before D. Order?",
+    "choices": [
+      "B A D C",
+      "A B D C",
+      "B A C D",
+      "B C D A",
+      "B D A C",
+      "C A D B"
+    ],
+    "correct": 0,
+    "explanation": "Only B A D C satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "conditions": [
+        [
+          "at",
+          "C",
+          4
+        ],
+        [
+          "at",
+          "B",
+          1
+        ],
+        [
+          "before",
+          "A",
+          "D"
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Hats MNOP: O before P; P before M; N first. Order?",
+    "choices": [
+      "N O P M",
+      "M O P N",
+      "N M P O",
+      "N O M P",
+      "N P O M",
+      "O N P M"
+    ],
+    "correct": 0,
+    "explanation": "Only N O P M satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "M",
+        "N",
+        "O",
+        "P"
+      ],
+      "conditions": [
+        [
+          "before",
+          "O",
+          "P"
+        ],
+        [
+          "before",
+          "P",
+          "M"
+        ],
+        [
+          "at",
+          "N",
+          1
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Reverse BELL, then move its first letter to the end.",
+    "choices": [
+      "LEBL",
+      "BELL",
+      "ELBL",
+      "LBEL",
+      "LELB",
+      "LLBE"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: BELL -> LEBL.",
+    "category": "pattern",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "BELL",
+      "ops": [
+        [
+          "reverse",
+          null
+        ],
+        [
+          "left",
+          1
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Move first two letters of CARD to the end in order.",
+    "choices": [
+      "RDCA",
+      "ADCR",
+      "CDRA",
+      "DRCA",
+      "RACD",
+      "RCDA"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: CARD -> RDCA.",
+    "category": "pattern",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "CARD",
+      "ops": [
+        [
+          "left",
+          2
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Swap first and last letters of GOLD, then reverse.",
+    "choices": [
+      "GLOD",
+      "DLOG",
+      "GDOL",
+      "GLDO",
+      "GOLD",
+      "LGOD"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: GOLD -> GLOD.",
+    "category": "pattern",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "GOLD",
+      "ops": [
+        [
+          "swap",
+          [
+            0,
+            3
+          ]
+        ],
+        [
+          "reverse",
+          null
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Remove the second letter of CHAIR, then reverse.",
+    "choices": [
+      "RIAC",
+      "AIRC",
+      "CIAR",
+      "IRAC",
+      "RAIC",
+      "RCAI"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: CHAIR -> RIAC.",
+    "category": "pattern",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "CHAIR",
+      "ops": [
+        [
+          "drop",
+          1
+        ],
+        [
+          "reverse",
+          null
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Rotate WHIP one letter right, then swap its first two.",
+    "choices": [
+      "WPHI",
+      "HPWI",
+      "IPHW",
+      "PWHI",
+      "WHPI",
+      "WIHP"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: WHIP -> WPHI.",
+    "category": "pattern",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "WHIP",
+      "ops": [
+        [
+          "right",
+          1
+        ],
+        [
+          "swap",
+          [
+            0,
+            1
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Take TRAY. Swap positions 2 and 4, then read normally.",
+    "choices": [
+      "TYAR",
+      "AYTR",
+      "RYAT",
+      "TAYR",
+      "TRAY",
+      "TYRA"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: TRAY -> TYAR.",
+    "category": "pattern",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "TRAY",
+      "ops": [
+        [
+          "swap",
+          [
+            1,
+            3
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Reverse DOCK, then append A.",
+    "choices": [
+      "KCODA",
+      "ACODK",
+      "CKODA",
+      "DCOKA",
+      "KAODC",
+      "KCADO"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: DOCK -> KCODA.",
+    "category": "pattern",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "DOCK",
+      "ops": [
+        [
+          "reverse",
+          null
+        ],
+        [
+          "append",
+          "A"
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Move last two letters of PRIZE to the front in order.",
+    "choices": [
+      "ZEPRI",
+      "EZPRI",
+      "IEPRZ",
+      "PEZRI",
+      "REPZI",
+      "ZEIRP"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: PRIZE -> ZEPRI.",
+    "category": "pattern",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "PRIZE",
+      "ops": [
+        [
+          "right",
+          2
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Pick a 4-letter word with A second and R last.",
+    "choices": [
+      "PAIR",
+      "BAR",
+      "CARD",
+      "BARN",
+      "CART",
+      "CASH"
+    ],
+    "correct": 0,
+    "explanation": "PAIR is the only choice satisfying every printed letter rule.",
+    "category": "word/letter",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "word",
+      "rules": [
+        [
+          "len",
+          "",
+          4
+        ],
+        [
+          "at",
+          "A",
+          1
+        ],
+        [
+          "end",
+          "R",
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Which word contains two O letters and ends R?",
+    "choices": [
+      "DOOR",
+      "ROOK",
+      "BOOK",
+      "COOK",
+      "FOOD",
+      "LOOP"
+    ],
+    "correct": 0,
+    "explanation": "DOOR is the only choice satisfying every printed letter rule.",
+    "category": "word/letter",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "word",
+      "rules": [
+        [
+          "count",
+          "O",
+          2
+        ],
+        [
+          "end",
+          "R",
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Choose a word with exactly two T letters and no O.",
+    "choices": [
+      "TICKET",
+      "TABLE",
+      "TOOT",
+      "TIMER",
+      "TALLY",
+      "TOWER"
+    ],
+    "correct": 0,
+    "explanation": "TICKET is the only choice satisfying every printed letter rule.",
+    "category": "word/letter",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "word",
+      "rules": [
+        [
+          "count",
+          "T",
+          2
+        ],
+        [
+          "not",
+          "O",
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Which 5-letter word begins P, contains I and ends E?",
+    "choices": [
+      "PRIZE",
+      "PILE",
+      "PIN",
+      "PLOT",
+      "PLANE",
+      "POKER"
+    ],
+    "correct": 0,
+    "explanation": "PRIZE is the only choice satisfying every printed letter rule.",
+    "category": "word/letter",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "word",
+      "rules": [
+        [
+          "start",
+          "P",
+          0
+        ],
+        [
+          "has",
+          "I",
+          0
+        ],
+        [
+          "end",
+          "E",
+          0
+        ],
+        [
+          "len",
+          "",
+          5
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Which 4-letter word contains C and H but no A?",
+    "choices": [
+      "CHIP",
+      "CHAIR",
+      "CARD",
+      "CHECK",
+      "CASH",
+      "CHART"
+    ],
+    "correct": 0,
+    "explanation": "CHIP is the only choice satisfying every printed letter rule.",
+    "category": "word/letter",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "word",
+      "rules": [
+        [
+          "has",
+          "C",
+          0
+        ],
+        [
+          "has",
+          "H",
+          0
+        ],
+        [
+          "not",
+          "A",
+          0
+        ],
+        [
+          "len",
+          "",
+          4
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Which five-letter word starts R, has A twice and ends R?",
+    "choices": [
+      "RADAR",
+      "CHAIR",
+      "RIVER",
+      "FLOOR",
+      "CIGAR",
+      "ALTAR"
+    ],
+    "correct": 0,
+    "explanation": "RADAR is the only choice satisfying every printed letter rule.",
+    "category": "word/letter",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "word",
+      "rules": [
+        [
+          "len",
+          "",
+          5
+        ],
+        [
+          "count",
+          "A",
+          2
+        ],
+        [
+          "end",
+          "R",
+          0
+        ],
+        [
+          "start",
+          "R",
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Which word contains no vowels A,E,I,O,U?",
+    "choices": [
+      "MYTH",
+      "CARD",
+      "BELL",
+      "LIFT",
+      "ROOK",
+      "DUCK"
+    ],
+    "correct": 0,
+    "explanation": "MYTH is the only choice satisfying every printed letter rule.",
+    "category": "word/letter",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "word",
+      "rules": [
+        [
+          "not",
+          "A",
+          0
+        ],
+        [
+          "not",
+          "E",
+          0
+        ],
+        [
+          "not",
+          "I",
+          0
+        ],
+        [
+          "not",
+          "O",
+          0
+        ],
+        [
+          "not",
+          "U",
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Choose a word with two C letters but no H.",
+    "choices": [
+      "CIRCUS",
+      "CHECK",
+      "CHAIR",
+      "CASH",
+      "CHIP",
+      "COIN"
+    ],
+    "correct": 0,
+    "explanation": "CIRCUS is the only choice satisfying every printed letter rule.",
+    "category": "word/letter",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "word",
+      "rules": [
+        [
+          "count",
+          "C",
+          2
+        ],
+        [
+          "not",
+          "H",
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "level": 1,
+    "question": "Dealer shows 18. Rule: only totals above 21 bust. Which total busts?",
+    "choices": [
+      "22",
+      "18",
+      "19",
+      "20",
+      "21",
+      "17"
+    ],
+    "correct": 0,
+    "explanation": "22 is the only shown total above 21.",
+    "category": "rule inference",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 1,
+    "question": "Rules: a push returns the stake. Your hand pushes. What happens?",
+    "choices": [
+      "Stake returned",
+      "Stake lost",
+      "Double stake",
+      "New bet",
+      "No settlement",
+      "Cashier closes"
+    ],
+    "correct": 0,
+    "explanation": "A push returns the stake.",
+    "category": "rule inference",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 1,
+    "question": "Poker: tied best hands split the pot. Equal best hands?",
+    "choices": [
+      "Split pot",
+      "Dealer wins",
+      "First wins",
+      "Last wins",
+      "Cashier wins",
+      "Fold all"
+    ],
+    "correct": 0,
+    "explanation": "Equal best hand triggers split per premise.",
+    "category": "rule inference",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 1,
+    "question": "A door requires RED and OPEN. It is RED but CLOSED. Admit?",
+    "choices": [
+      "Do not admit",
+      "Admit",
+      "Change color",
+      "Ignore rule",
+      "Open any door",
+      "Take a card"
+    ],
+    "correct": 0,
+    "explanation": "Both required conditions are not met.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 1,
+    "question": "All A tickets are valid; this ticket is NOT A. Can validity be inferred?",
+    "choices": [
+      "Cannot tell",
+      "Definitely valid",
+      "Definitely invalid",
+      "Always expired",
+      "Always golden",
+      "Always free"
+    ],
+    "correct": 0,
+    "explanation": "Only A validity was specified; other status unknown.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 1,
+    "question": "Only the cashier holds a key. Who currently holds the key?",
+    "choices": [
+      "Cashier",
+      "Bar",
+      "Gunther",
+      "Dealer",
+      "Guest",
+      "Nobody"
+    ],
+    "correct": 0,
+    "explanation": "Only cashier has the key.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 1,
+    "question": "A is before B; B is before C. Is C before A?",
+    "choices": [
+      "No",
+      "Yes",
+      "Both",
+      "Equal",
+      "Random",
+      "Cannot tell"
+    ],
+    "correct": 0,
+    "explanation": "Transitivity implies A before C, not C before A.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 1,
+    "question": "A scanner accepts only valid AND unexpired tickets. Valid but expired?",
+    "choices": [
+      "Reject",
+      "Accept",
+      "Duplicate",
+      "Redeem twice",
+      "Ignore time",
+      "Replace wallet"
+    ],
+    "correct": 0,
+    "explanation": "One required condition fails.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 1,
+    "question": "A key fits doors A and B, not C. Which door will not open?",
+    "choices": [
+      "C",
+      "A",
+      "B",
+      "A and B",
+      "All three",
+      "None"
+    ],
+    "correct": 0,
+    "explanation": "C is explicitly excluded.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 1,
+    "question": "The card is hidden until reveal. Which display protects privacy?",
+    "choices": [
+      "Card back",
+      "Rank and suit",
+      "Full card",
+      "Dealer notes",
+      "Player balance",
+      "Public answer"
+    ],
+    "correct": 0,
+    "explanation": "Card back hides rank and suit.",
+    "category": "rule inference",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 1,
+    "question": "A queue is first-in first-out. Amy enters before Bo. Who served first?",
+    "choices": [
+      "Amy",
+      "Bo",
+      "Both",
+      "Nobody",
+      "Gunther",
+      "Dealer"
+    ],
+    "correct": 0,
+    "explanation": "FIFO selects earlier arrival.",
+    "category": "situational",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 1,
+    "question": "A game clock keeps running while help is open. Does help stop time?",
+    "choices": [
+      "No",
+      "Yes",
+      "Reset",
+      "Double speed",
+      "Reverse",
+      "Random"
+    ],
+    "correct": 0,
+    "explanation": "Premise explicitly says it continues.",
+    "category": "rule inference",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 1,
+    "question": "If all Gold tickets are valid, and ticket X is Gold, X is...",
+    "choices": [
+      "Valid",
+      "Invalid",
+      "Expired",
+      "Missing",
+      "Unknown",
+      "Borrowed"
+    ],
+    "correct": 0,
+    "explanation": "Direct deduction from universal statement.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 2,
+    "question": "Two identical whole numbers total 86. Their product?",
+    "choices": [
+      "1849",
+      "1850",
+      "1848",
+      "1851",
+      "1847",
+      "1852"
+    ],
+    "correct": 0,
+    "explanation": "(86//2)**2 = 1849",
+    "expression": "(86//2)**2",
+    "mercy": false,
+    "rare": false,
+    "category": "math",
+    "old_index": 107
+  },
+  {
+    "level": 2,
+    "question": "A floor has 144 tiles. 3/8 are red. How many are not red?",
+    "choices": [
+      "90",
+      "91",
+      "89",
+      "92",
+      "88",
+      "93"
+    ],
+    "correct": 0,
+    "explanation": "144-144*3//8 = 90",
+    "expression": "144-144*3//8",
+    "mercy": false,
+    "rare": false,
+    "category": "math",
+    "old_index": 115
+  },
+  {
+    "level": 2,
+    "question": "A triangle has internal angles 35 and 70 degrees. Third angle?",
+    "choices": [
+      "75",
+      "76",
+      "74",
+      "77",
+      "73",
+      "78"
+    ],
+    "correct": 0,
+    "explanation": "180-35-70 = 75",
+    "expression": "180-35-70",
+    "mercy": false,
+    "rare": false,
+    "category": "math",
+    "old_index": 128
+  },
+  {
+    "level": 2,
+    "question": "An 18m hall has a light every 3m, including both ends. Count?",
+    "choices": [
+      "7",
+      "8",
+      "6",
+      "9",
+      "5",
+      "10"
+    ],
+    "correct": 0,
+    "explanation": "18//3+1 = 7",
+    "expression": "18//3+1",
+    "mercy": false,
+    "rare": false,
+    "category": "math",
+    "old_index": 132
+  },
+  {
+    "level": 2,
+    "question": "Given A<B, B<C, and C<D, which of the four is greatest?",
+    "choices": [
+      "D",
+      "A",
+      "B",
+      "C",
+      "A and D",
+      "All equal"
+    ],
+    "correct": 0,
+    "explanation": "Transitivity: D > C > B > A.",
+    "mercy": false,
+    "rare": false,
+    "category": "deduction",
+    "old_index": 146
+  },
+  {
+    "level": 2,
+    "question": "Only doors 2 and 4 are allowed. Which listed door is allowed?",
+    "choices": [
+      "4",
+      "1",
+      "3",
+      "5",
+      "6",
+      "7"
+    ],
+    "correct": 0,
+    "explanation": "Among displayed choices only 4 is unlocked.",
+    "mercy": false,
+    "rare": false,
+    "category": "deduction",
+    "old_index": 147
+  },
+  {
+    "level": 2,
+    "question": "Which listed word has exactly three letters?",
+    "choices": [
+      "one",
+      "zero",
+      "three",
+      "four",
+      "five",
+      "seven"
+    ],
+    "correct": 0,
+    "explanation": "One has exactly three letters; all offered alternatives have other lengths.",
+    "mercy": false,
+    "rare": false,
+    "category": "deduction",
+    "old_index": 148
+  },
+  {
+    "level": 2,
+    "question": "v004 lower shell only: how many mesh triangles?",
+    "choices": [
+      "7,253",
+      "7,250",
+      "7,251",
+      "7,252",
+      "7,254",
+      "7,256"
+    ],
+    "correct": 0,
+    "explanation": "Exact BplusRuntimeAssets.json SHA5e49294210871d95e2100b1dd3c9cd9c8b981798280cee58ae4b4b5d4bf2d5f1, sum indexed primitive indices / 3 = 7253.",
+    "mercy": false,
+    "rare": true,
+    "category": "project trivia",
+    "old_index": 150
+  },
+  {
+    "level": 2,
+    "question": "A-D: A last; B immediately before D; C first. Order?",
+    "choices": [
+      "C B D A",
+      "A B D C",
+      "B C D A",
+      "C A D B",
+      "C B A D",
+      "C D B A"
+    ],
+    "correct": 0,
+    "explanation": "Only C B D A satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "conditions": [
+        [
+          "at",
+          "A",
+          4
+        ],
+        [
+          "adj",
+          "B",
+          "D"
+        ],
+        [
+          "at",
+          "C",
+          1
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "A-D: A last; D immediately before B; C not first. Order?",
+    "choices": [
+      "D B C A",
+      "A B C D",
+      "B D C A",
+      "C B D A",
+      "D A C B",
+      "D B A C"
+    ],
+    "correct": 0,
+    "explanation": "Only D B C A satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "conditions": [
+        [
+          "at",
+          "A",
+          4
+        ],
+        [
+          "adj",
+          "D",
+          "B"
+        ],
+        [
+          "notat",
+          "C",
+          1
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "A-D: D second; B before D; C immediately before A. Order?",
+    "choices": [
+      "B D C A",
+      "A D C B",
+      "B A C D",
+      "B C D A",
+      "B D A C",
+      "C D B A"
+    ],
+    "correct": 0,
+    "explanation": "Only B D C A satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "conditions": [
+        [
+          "at",
+          "D",
+          2
+        ],
+        [
+          "before",
+          "B",
+          "D"
+        ],
+        [
+          "adj",
+          "C",
+          "A"
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "A-D: A after C; C immediately after D; B first. Order?",
+    "choices": [
+      "B D C A",
+      "A D C B",
+      "B A C D",
+      "B C D A",
+      "B D A C",
+      "C D B A"
+    ],
+    "correct": 0,
+    "explanation": "Only B D C A satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "conditions": [
+        [
+          "before",
+          "C",
+          "A"
+        ],
+        [
+          "adj",
+          "D",
+          "C"
+        ],
+        [
+          "at",
+          "B",
+          1
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "A-D: C third; B immediately before A; D not first. Order?",
+    "choices": [
+      "B A C D",
+      "A B C D",
+      "B A D C",
+      "B C A D",
+      "B D C A",
+      "C A B D"
+    ],
+    "correct": 0,
+    "explanation": "Only B A C D satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "conditions": [
+        [
+          "at",
+          "C",
+          3
+        ],
+        [
+          "adj",
+          "B",
+          "A"
+        ],
+        [
+          "notat",
+          "D",
+          1
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "A-D: A before B; D immediately after B; C first. Order?",
+    "choices": [
+      "C A B D",
+      "A C B D",
+      "B A C D",
+      "C A D B",
+      "C B A D",
+      "C D B A"
+    ],
+    "correct": 0,
+    "explanation": "Only C A B D satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "A",
+        "B",
+        "C",
+        "D"
+      ],
+      "conditions": [
+        [
+          "before",
+          "A",
+          "B"
+        ],
+        [
+          "adj",
+          "B",
+          "D"
+        ],
+        [
+          "at",
+          "C",
+          1
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "A-E: B first; D last; A immediately after E; C immediately before E. Order?",
+    "choices": [
+      "B C E A D",
+      "A C E B D",
+      "B A E C D",
+      "B C A E D",
+      "B C D A E",
+      "B C E D A"
+    ],
+    "correct": 0,
+    "explanation": "Only B C E A D satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "conditions": [
+        [
+          "at",
+          "B",
+          1
+        ],
+        [
+          "at",
+          "D",
+          5
+        ],
+        [
+          "adj",
+          "E",
+          "A"
+        ],
+        [
+          "adj",
+          "C",
+          "E"
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "A-E: C last; A third; E first; B immediately after A. Order?",
+    "choices": [
+      "E D A B C",
+      "A D E B C",
+      "B D A E C",
+      "C D A B E",
+      "D E A B C",
+      "E A D B C"
+    ],
+    "correct": 0,
+    "explanation": "Only E D A B C satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "conditions": [
+        [
+          "at",
+          "C",
+          5
+        ],
+        [
+          "at",
+          "A",
+          3
+        ],
+        [
+          "at",
+          "E",
+          1
+        ],
+        [
+          "adj",
+          "A",
+          "B"
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "A-E: E third; C immediately before E; A first; B before D. Order?",
+    "choices": [
+      "A C E B D",
+      "A B E C D",
+      "A C B E D",
+      "A C D B E",
+      "A C E D B",
+      "A D E B C"
+    ],
+    "correct": 0,
+    "explanation": "Only A C E B D satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "conditions": [
+        [
+          "at",
+          "E",
+          3
+        ],
+        [
+          "adj",
+          "C",
+          "E"
+        ],
+        [
+          "at",
+          "A",
+          1
+        ],
+        [
+          "before",
+          "B",
+          "D"
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "A-E: D first; A immediately before C; B last; E before A. Order?",
+    "choices": [
+      "D E A C B",
+      "A E D C B",
+      "B E A C D",
+      "C E A D B",
+      "D A E C B",
+      "D B A C E"
+    ],
+    "correct": 0,
+    "explanation": "Only D E A C B satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "conditions": [
+        [
+          "at",
+          "D",
+          1
+        ],
+        [
+          "adj",
+          "A",
+          "C"
+        ],
+        [
+          "at",
+          "B",
+          5
+        ],
+        [
+          "before",
+          "E",
+          "A"
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "A-E: B last; A immediately after D; C first; E before D. Order?",
+    "choices": [
+      "C E D A B",
+      "A E D C B",
+      "B E D A C",
+      "C A D E B",
+      "C B D A E",
+      "C D E A B"
+    ],
+    "correct": 0,
+    "explanation": "Only C E D A B satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "conditions": [
+        [
+          "at",
+          "B",
+          5
+        ],
+        [
+          "adj",
+          "D",
+          "A"
+        ],
+        [
+          "at",
+          "C",
+          1
+        ],
+        [
+          "before",
+          "E",
+          "D"
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "A-E: A last; C immediately after E; B first; D before E. Order?",
+    "choices": [
+      "B D E C A",
+      "A D E C B",
+      "B A E C D",
+      "B C E D A",
+      "B D A C E",
+      "B D C E A"
+    ],
+    "correct": 0,
+    "explanation": "Only B D E C A satisfies all printed order conditions.",
+    "category": "ordering",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "order",
+      "items": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E"
+      ],
+      "conditions": [
+        [
+          "at",
+          "A",
+          5
+        ],
+        [
+          "adj",
+          "E",
+          "C"
+        ],
+        [
+          "at",
+          "B",
+          1
+        ],
+        [
+          "before",
+          "D",
+          "E"
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "From PRIZE, move first 2 letters to end, then reverse.",
+    "choices": [
+      "RPEZI",
+      "EPRZI",
+      "IPEZR",
+      "PREZI",
+      "REPZI",
+      "RIEZP"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: PRIZE -> RPEZI.",
+    "category": "pattern",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "PRIZE",
+      "ops": [
+        [
+          "left",
+          2
+        ],
+        [
+          "reverse",
+          null
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "Reverse CASHIER, then remove its second letter.",
+    "choices": [
+      "RIHSAC",
+      "AIHSRC",
+      "CIHSAR",
+      "HIRSAC",
+      "IRHSAC",
+      "RAHSIC"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: CASHIER -> RIHSAC.",
+    "category": "pattern",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "CASHIER",
+      "ops": [
+        [
+          "reverse",
+          null
+        ],
+        [
+          "drop",
+          1
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "Swap positions 1 and 4 of JACK, then move last to front.",
+    "choices": [
+      "JKAC",
+      "AKJC",
+      "CKAJ",
+      "JAKC",
+      "JCAK",
+      "JKCA"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: JACK -> JKAC.",
+    "category": "pattern",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "JACK",
+      "ops": [
+        [
+          "swap",
+          [
+            0,
+            3
+          ]
+        ],
+        [
+          "right",
+          1
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "Drop the middle A of CHAIR, then reverse the result.",
+    "choices": [
+      "RIHC",
+      "CIHR",
+      "HIRC",
+      "IRHC",
+      "RCHI",
+      "RHIC"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: CHAIR -> RIHC.",
+    "category": "pattern",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "CHAIR",
+      "ops": [
+        [
+          "drop",
+          2
+        ],
+        [
+          "reverse",
+          null
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "Start with TABLE. Rotate right 2; swap first and last.",
+    "choices": [
+      "BETAL",
+      "AETBL",
+      "BATEL",
+      "BEATL",
+      "BELAT",
+      "BETLA"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: TABLE -> BETAL.",
+    "category": "pattern",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "TABLE",
+      "ops": [
+        [
+          "right",
+          2
+        ],
+        [
+          "swap",
+          [
+            0,
+            4
+          ]
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "Start with ROPE. Reverse, move first to end, append X.",
+    "choices": [
+      "POREX",
+      "EORPX",
+      "OPREX",
+      "PEROX",
+      "POERX",
+      "PORXE"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: ROPE -> POREX.",
+    "category": "pattern",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "ROPE",
+      "ops": [
+        [
+          "reverse",
+          null
+        ],
+        [
+          "left",
+          1
+        ],
+        [
+          "append",
+          "X"
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "Start with DEALER. Remove second and then first current letters.",
+    "choices": [
+      "ALER",
+      "AELR",
+      "ALRE",
+      "AREL",
+      "ELAR",
+      "LAER"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: DEALER -> ALER.",
+    "category": "pattern",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "DEALER",
+      "ops": [
+        [
+          "drop",
+          1
+        ],
+        [
+          "drop",
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "Start with GUNTHER. Move last 2 to front, reverse.",
+    "choices": [
+      "HTNUGRE",
+      "ETNUGRH",
+      "GTNUHRE",
+      "HENUGRT",
+      "HGNUTRE",
+      "HNTUGRE"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: GUNTHER -> HTNUGRE.",
+    "category": "pattern",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "GUNTHER",
+      "ops": [
+        [
+          "right",
+          2
+        ],
+        [
+          "reverse",
+          null
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "Start with CHIPS. Swap 2nd and 5th, then reverse.",
+    "choices": [
+      "HPISC",
+      "CPISH",
+      "HCISP",
+      "HIPSC",
+      "HPCSI",
+      "HPICS"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: CHIPS -> HPISC.",
+    "category": "pattern",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "CHIPS",
+      "ops": [
+        [
+          "swap",
+          [
+            1,
+            4
+          ]
+        ],
+        [
+          "reverse",
+          null
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "Start with VAULT. Reverse; move last 2 to front.",
+    "choices": [
+      "AVTLU",
+      "ALTVU",
+      "ATVLU",
+      "AUTLV",
+      "AVLTU",
+      "AVTUL"
+    ],
+    "correct": 0,
+    "explanation": "Apply the printed operations in order: VAULT -> AVTLU.",
+    "category": "pattern",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "transform",
+      "base": "VAULT",
+      "ops": [
+        [
+          "reverse",
+          null
+        ],
+        [
+          "right",
+          2
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "Which 5-letter word starts L, has exactly two E letters and ends R?",
+    "choices": [
+      "LEVER",
+      "LEVEL",
+      "DEFER",
+      "DETER",
+      "REFER",
+      "REELS"
+    ],
+    "correct": 0,
+    "explanation": "LEVER is the only choice satisfying every printed letter rule.",
+    "category": "word/letter",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "word",
+      "rules": [
+        [
+          "len",
+          "",
+          5
+        ],
+        [
+          "count",
+          "E",
+          2
+        ],
+        [
+          "end",
+          "R",
+          0
+        ],
+        [
+          "start",
+          "L",
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "Which 6-letter word starts P, has two L letters and ends W?",
+    "choices": [
+      "PILLOW",
+      "FOLLOW",
+      "FELLOW",
+      "YELLOW",
+      "WILLOW",
+      "BILLOW"
+    ],
+    "correct": 0,
+    "explanation": "PILLOW is the only choice satisfying every printed letter rule.",
+    "category": "word/letter",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "word",
+      "rules": [
+        [
+          "len",
+          "",
+          6
+        ],
+        [
+          "count",
+          "L",
+          2
+        ],
+        [
+          "end",
+          "W",
+          0
+        ],
+        [
+          "start",
+          "P",
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "Pick a word that has A at both position 2 and 4, begins R.",
+    "choices": [
+      "RADAR",
+      "RADIO",
+      "RALLY",
+      "RAZOR",
+      "ALTAR",
+      "RIVER"
+    ],
+    "correct": 0,
+    "explanation": "RADAR is the only choice satisfying every printed letter rule.",
+    "category": "word/letter",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "word",
+      "rules": [
+        [
+          "at",
+          "A",
+          1
+        ],
+        [
+          "at",
+          "A",
+          3
+        ],
+        [
+          "start",
+          "R",
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "Which 5-letter word starts M, contains two R letters and no E?",
+    "choices": [
+      "MARRY",
+      "FERRY",
+      "BERRY",
+      "MERRY",
+      "CARRY",
+      "BARRY"
+    ],
+    "correct": 0,
+    "explanation": "MARRY is the only choice satisfying every printed letter rule.",
+    "category": "word/letter",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "word",
+      "rules": [
+        [
+          "len",
+          "",
+          5
+        ],
+        [
+          "count",
+          "R",
+          2
+        ],
+        [
+          "not",
+          "E",
+          0
+        ],
+        [
+          "start",
+          "M",
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "Which word ends S, has exactly two C letters and one R?",
+    "choices": [
+      "CIRCUS",
+      "CRACK",
+      "CHECK",
+      "CROCK",
+      "CATCH",
+      "CROSS"
+    ],
+    "correct": 0,
+    "explanation": "CIRCUS is the only choice satisfying every printed letter rule.",
+    "category": "word/letter",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "word",
+      "rules": [
+        [
+          "count",
+          "C",
+          2
+        ],
+        [
+          "count",
+          "R",
+          1
+        ],
+        [
+          "end",
+          "S",
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "Which contains G but no A,E,I,O,U?",
+    "choices": [
+      "GLYPH",
+      "GOLD",
+      "GOAL",
+      "GATE",
+      "GIFT",
+      "GAME"
+    ],
+    "correct": 0,
+    "explanation": "GLYPH is the only choice satisfying every printed letter rule.",
+    "category": "word/letter",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "word",
+      "rules": [
+        [
+          "has",
+          "G",
+          0
+        ],
+        [
+          "not",
+          "A",
+          0
+        ],
+        [
+          "not",
+          "E",
+          0
+        ],
+        [
+          "not",
+          "I",
+          0
+        ],
+        [
+          "not",
+          "O",
+          0
+        ],
+        [
+          "not",
+          "U",
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "Pick the 5-letter word with R second, Z included, P first, E last.",
+    "choices": [
+      "PRIZE",
+      "PRICE",
+      "PRIDE",
+      "PROBE",
+      "PRONE",
+      "PRIME"
+    ],
+    "correct": 0,
+    "explanation": "PRIZE is the only choice satisfying every printed letter rule.",
+    "category": "word/letter",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "word",
+      "rules": [
+        [
+          "len",
+          "",
+          5
+        ],
+        [
+          "at",
+          "R",
+          1
+        ],
+        [
+          "end",
+          "E",
+          0
+        ],
+        [
+          "start",
+          "P",
+          0
+        ],
+        [
+          "has",
+          "Z",
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "Which word has three P letters, ends R and has no A?",
+    "choices": [
+      "PEPPER",
+      "PAPPER",
+      "PIPER",
+      "PAPER",
+      "PUPPY",
+      "PIPES"
+    ],
+    "correct": 0,
+    "explanation": "PEPPER is the only choice satisfying every printed letter rule.",
+    "category": "word/letter",
+    "mercy": false,
+    "rare": false,
+    "solver": {
+      "kind": "word",
+      "rules": [
+        [
+          "count",
+          "P",
+          3
+        ],
+        [
+          "end",
+          "R",
+          0
+        ],
+        [
+          "not",
+          "A",
+          0
+        ]
+      ]
+    }
+  },
+  {
+    "level": 2,
+    "question": "Same token: A says red; B says not red. What must be true?",
+    "choices": [
+      "One statement true",
+      "Both true",
+      "Both false",
+      "A always true",
+      "B always true",
+      "Neither testable"
+    ],
+    "correct": 0,
+    "explanation": "Opposite claims guarantee exactly one true without knowing red status.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 2,
+    "question": "All red tokens are valid. Token X is invalid. What follows?",
+    "choices": [
+      "X is not red",
+      "X is red",
+      "X is green",
+      "X is blue",
+      "X is missing",
+      "Nothing follows"
+    ],
+    "correct": 0,
+    "explanation": "Contrapositive of red implies valid: invalid implies not red.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 2,
+    "question": "Some chairs are red. Every red chair is reserved. What follows?",
+    "choices": [
+      "Some chairs reserved",
+      "All reserved",
+      "None reserved",
+      "All red",
+      "No red",
+      "All chairs empty"
+    ],
+    "correct": 0,
+    "explanation": "At least one red chair exists and is reserved.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 2,
+    "question": "If all doors are locked except A, and A is now locked, status?",
+    "choices": [
+      "All locked",
+      "Only A open",
+      "All open",
+      "B open",
+      "C open",
+      "Unknown"
+    ],
+    "correct": 0,
+    "explanation": "Closing sole unlocked door makes all locked.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 2,
+    "question": "A can open B only if C is open. C closed. Can A open B?",
+    "choices": [
+      "No",
+      "Yes",
+      "Always",
+      "Only at night",
+      "Only after quiz",
+      "Random"
+    ],
+    "correct": 0,
+    "explanation": "Necessary condition C is not satisfied.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 2,
+    "question": "No dealer takes seats. Kim is a dealer. Can Kim be seated?",
+    "choices": [
+      "No",
+      "Yes",
+      "Sometimes",
+      "Always",
+      "Unknown",
+      "Both"
+    ],
+    "correct": 0,
+    "explanation": "No dealer permitted, Kim is a dealer.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 2,
+    "question": "A is either Gold or Red, not both. A is not Gold. What is A?",
+    "choices": [
+      "Red",
+      "Gold",
+      "Both",
+      "Blue",
+      "Green",
+      "Unknown"
+    ],
+    "correct": 0,
+    "explanation": "Exactly one of two alternatives; Gold excluded.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 2,
+    "question": "A claims B is closed; B claims A is closed. A open, B closed. Who true?",
+    "choices": [
+      "A only",
+      "B only",
+      "Both",
+      "Neither",
+      "Unknown",
+      "Both false"
+    ],
+    "correct": 0,
+    "explanation": "A correctly says B closed; B falsely says A closed.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 2,
+    "question": "Gates open or closed. Every open gate lit; X unlit. X is...?",
+    "choices": [
+      "X is closed",
+      "X is open",
+      "X is broken",
+      "X is red",
+      "X is new",
+      "Unknown"
+    ],
+    "correct": 0,
+    "explanation": "Contrapositive: not lit implies not open; assume open/closed states.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 2,
+    "question": "To enter, a pass must be valid OR stamped. Valid, unstamped pass?",
+    "choices": [
+      "Admit",
+      "Reject",
+      "Always expired",
+      "Demand both",
+      "Return chips",
+      "Unknown"
+    ],
+    "correct": 0,
+    "explanation": "OR needs only one true condition.",
+    "category": "deduction",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 2,
+    "question": "A card is private until reveal. Another player asks its rank. Display?",
+    "choices": [
+      "Keep hidden",
+      "Send rank",
+      "Show suit",
+      "Show card",
+      "Broadcast hand",
+      "Reveal both"
+    ],
+    "correct": 0,
+    "explanation": "The privacy rule forbids revealing before reveal.",
+    "category": "rule inference",
+    "mercy": false,
+    "rare": false
+  },
+  {
+    "level": 2,
+    "question": "The wheel result is public; each guest stake is private. Public item?",
+    "choices": [
+      "Result",
+      "Guest stake",
+      "Guest balance",
+      "Own ticket count",
+      "Private hand",
+      "Player wallet"
+    ],
+    "correct": 0,
+    "explanation": "Only public wheel result is identified.",
+    "category": "rule inference",
+    "mercy": false,
+    "rare": false
+  }
+]

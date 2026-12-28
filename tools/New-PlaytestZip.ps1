@@ -388,6 +388,21 @@ if (!$InventoryOnly -and !([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBy
 $playtestRuntimeNames += @($queueAssets | ForEach-Object { $_.path })
 $required += @($queueAssets + $queueBase | ForEach-Object { $_.path.Replace('/','\') })
 
+# Physical BROKE? LOST? clipboard requires the same verified #48 cage and its exact two assets.
+$recoveryManifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'RecoveryClipboardV002Runtime.json') -Raw | ConvertFrom-Json
+$recoveryAssets = @($recoveryManifest.required_assets)
+$recoveryPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+if ($recoveryAssets.Count -ne 2) { throw 'Unexpected recovery clipboard manifest.' }
+foreach ($asset in $recoveryAssets) {
+    if ($asset.path -cnotmatch '^assets/(models|textures)/[a-zA-Z0-9_./-]+$' -or $asset.path -match '(^|/)\.{1,2}(/|$)' -or !$recoveryPaths.Add($asset.path)) { throw 'Unexpected recovery clipboard path.' }
+    $file = Get-Item -LiteralPath (Join-Path $release $asset.path)
+    if ($file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $file.Length -ne $asset.bytes -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne $asset.sha256) { throw "Recovery clipboard requires exact reviewed asset: $($asset.path)" }
+}
+if (!$InventoryOnly -and !([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe'))).Contains($recoveryManifest.marker))) { throw 'Build matching recovery clipboard source before packaging.' }
+$playtestRuntimeNames += @($recoveryAssets | ForEach-Object { $_.path })
+$required += @($recoveryAssets | ForEach-Object { $_.path.Replace('/','\') })
+
+
 if ($IncludePinballV003) {
     $pinballManifest = Join-Path $PSScriptRoot 'PinballMidnightV003Assets.json'
     $pinballDigest = 'cb8a4f51ea8a87b61f26004649a95d977df9bf279121b79b025e1464ac415f81'
@@ -762,14 +777,14 @@ validation_layers = false
             }
         }
 
-        foreach ($asset in ($queueAssets + $queueBase)) {
+        foreach ($asset in ($queueAssets + $queueBase + $recoveryAssets)) {
             $name = 'Poker3D/' + $asset.path
             $match = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })
-            if ($match.Count -ne 1 -or $match[0].FullName.Replace('\','/') -cne $name -or $match[0].Length -ne $asset.bytes) { throw "Queue ZIP missing/misnamed/duplicate: $name" }
+            if ($match.Count -ne 1 -or $match[0].FullName.Replace('\','/') -cne $name -or $match[0].Length -ne $asset.bytes) { throw "Service/recovery ZIP missing/misnamed/duplicate: $name" }
             $stream=$match[0].Open();$hasher=[Security.Cryptography.SHA256]::Create()
             try { $digest=([BitConverter]::ToString($hasher.ComputeHash($stream))).Replace('-','').ToLowerInvariant() }
             finally { $stream.Dispose(); $hasher.Dispose() }
-            if ($digest -cne $asset.sha256) { throw "Service queue ZIP checksum mismatch: $name" }
+            if ($digest -cne $asset.sha256) { throw "Service/recovery ZIP checksum mismatch: $name" }
         }
 
         foreach ($pin in $guntherPins) {

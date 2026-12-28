@@ -45,6 +45,12 @@ public:
     int cash(unsigned seat) const { return cash_.at(seat); }
     void resetSeat(unsigned seat) { cash_.at(seat)=startingMoney; last_.at(seat).reset(); }
     const CashierRules& cashierRules() const { return rules_; }
+    // Authority-only recovery cash credit, never a client amount or cashier exchange.
+    bool creditRecovery(unsigned seat,int amount) {
+        if(seat>=cash_.size()||amount<=0||amount>1000||cash_[seat]<0||
+           std::int64_t(cash_[seat])+amount>rules_.maxBalance)return false;
+        cash_[seat]+=amount;return true;
+    }
 
     // Sequences increase per seat for a room session and don't reset when closing the menu.
     // Call from the owner thread only. exchangeAllowed and committedChips are engine/game
