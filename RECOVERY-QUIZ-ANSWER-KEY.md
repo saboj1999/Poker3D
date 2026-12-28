@@ -1,154 +1,153 @@
-# Second Chance v004 developer QA key
+# Second Chance v005 developer QA key
+Private design review only; not surfaced in play.
 
-Private review only. Not part of the in-game view/packet. Host sends no correct index.
-
-001. [Easy mercy] Gunther finds 3 toys under a chair and 5 by the bar. Total? — **8**. 3+5 = 8
-002. [Easy mercy] Nine rubber ducks sit in a row. Two leave. Ducks left? — **7**. 9-2 = 7
-003. [Easy mercy] Four table stools each have 2 feet marked red. Marked feet? — **8**. 4*2 = 8
-004. [Easy mercy] A bell rings once each minute for 6 minutes. Rings? — **6**. 6 = 6
-005. [Easy mercy] Twelve tickets are shared equally by 3 guests. Each gets? — **4**. 12//3 = 4
-006. [Easy mercy] Two cats each have 4 paws. Total paws? — **8**. 2*4 = 8
-007. [Easy mercy] A stack of 10 cubes loses 3 cubes. How many remain? — **7**. 10-3 = 7
-008. [Easy mercy] One guest carries 5 cups, another 4. Total cups? — **9**. 5+4 = 9
-009. [Easy mercy] A lift moves from floor 1 up one floor. Which floor? — **2**. 1+1 = 2
-010. [Easy mercy] Six hats lie in 3 equal piles. Hats per pile? — **2**. 6//3 = 2
-011. [Easy mercy] A player holds 20 tickets and gives away 5. Left? — **15**. 20-5 = 15
-012. [Easy mercy] The clock shows 1 hour until closing. How many minutes? — **60**. 60 = 60
-013. [Easy] Seven lamps work and 3 are broken. How many lamps total? — **10**. 7+3 = 10
-014. [Easy] A 10-cell row has 4 empty cells. How many occupied? — **6**. 10-4 = 6
-015. [Easy] Two boxes each carry 3 medals. How many medals? — **6**. 2*3 = 6
-016. [Easy] Five pairs of shoes. How many individual shoes? — **10**. 5*2 = 10
-017. [Easy] A square rug has side length 3m. Perimeter in metres? — **12**. 3*4 = 12
-018. [Easy] A basket has 8 coins. Half are removed. Left? — **4**. 8//2 = 4
-019. [Easy] A waiter delivers 4 trays of 2 glasses. Total glasses? — **8**. 4*2 = 8
-020. [Easy] A shelf contains 3 rows of 3 books. Total? — **9**. 3*3 = 9
-021. [Easy] A janitor buys 4 spare keys and loses 1. Keys left? — **3**. 4-1 = 3
-022. [Easy] An empty room: 6 enter, 2 leave, 3 enter. Guests now? — **7**. 6-2+3 = 7
-023. [Easy] How many individual socks are in two pairs? — **4**. 2*2 = 4
-024. [Easy] A clock reads 2:00. One hour later, it reads what hour? — **3**. 2+1 = 3
-025. [Easy] Three empty tables each get 4 chairs. Chairs total? — **12**. 3*4 = 12
-026. [Easy] A 5m carpet roll loses 2m. Length remaining? — **3**. 5-2 = 3
-027. [Easy] Four people each draw one card from a deck. Cards drawn? — **4**. 4 = 4
-028. [Easy] A 50-chip pile is split into two equal piles. One pile? — **25**. 50//2 = 25
-029. [Easy] A number increases from 7 to 10. Increase? — **3**. 10-7 = 3
-030. [Easy] Gunther blinks twice per minute for 5 minutes. Blinks? — **10**. 2*5 = 10
-031. [Easy] A hallway has doors numbered 1 through 6. Door count? — **6**. 6 = 6
-032. [Easy] An elevator goes from floor 4 to floor 2. Floors down? — **2**. 4-2 = 2
-033. [Easy] Only doors A and C are open. Of A/B/C, which is closed? — **B**. B is the only member not named open.
-034. [Easy] A is left of B. Of the two, which is farther left? — **A**. Given left-of relation directly identifies A.
-035. [Easy] Every gold token goes in box 2. A token is gold. Box? — **2**. Rule assigns gold to box 2.
-036. [Easy] Which sound is normally associated with a duck? — **Quack**. A duck quacks.
-037. [Easy] Gunther is a cat. Which noise matches a cat? — **Meow**. Cat meows.
-038. [Easy] A red sign and blue sign remain. Remove blue. Which left? — **Red**. Only red remains.
-039. [Easy] What shape has exactly 3 straight sides? — **Triangle**. Triangle has three sides.
-040. [Easy] A square is rotated halfway around. Its side count? — **Four**. Rotation preserves four sides.
-041. [Easy] A pawn is a piece in which game? — **Chess**. Pawn belongs to chess.
-042. [Easy] Cards show one heart. Which ordinary suit is it? — **Hearts**. Heart symbol identifies hearts.
-043. [Easy] In chess, White begins. Who moves first? — **White**. The premise specifies White.
-044. [Easy] A standard die has 6 faces. What shape best describes it? — **Cube**. Ordinary six-faced die is a cube.
-045. [Easy] Which object is used to measure elapsed time? — **Clock**. Clock measures time.
-046. [Easy] A green light means GO. Which word matches green? — **GO**. Premise: green means GO.
-047. [Easy] If every B is round, and this is B, what is its shape? — **Round**. Given rule says every B is round.
-048. [Easy] If all cats are mammals and Gunther is a cat, Gunther is... — **A mammal**. Deduction by category membership.
-049. [Easy] The prize shelf is empty. How many objects does it hold? — **Zero**. EMPTY means none.
-050. [Easy] A card says 7. Which number is printed? — **7**. Exactly 7, deliberately simple.
-051. [Medium] A vault has 7 trays of 8 chips and 3 loose chips. Total? — **59**. 7*8+3 = 59
-052. [Medium] Two clocks run for 90 and 45 minutes. Difference? — **45**. 90-45 = 45
-053. [Medium] A shelf has 8 columns, 6 rows and 5 missing items. Items? — **43**. 8*6-5 = 43
-054. [Medium] A 60-ticket bundle: 1/3 is used. Tickets left? — **40**. 60-60//3 = 40
-055. [Medium] Three tables have 4 seats; two seats are empty. Occupied? — **10**. 3*4-2 = 10
-056. [Medium] A box has 48 objects. 6 guests share equally. Each gets? — **8**. 48//6 = 8
-057. [Medium] A painter buys 12 frames, returns 5, buys 9. Frames now? — **16**. 12-5+9 = 16
-058. [Medium] A 24m hallway is split into 4 equal sections. Each is? — **6**. 24//4 = 6
-059. [Medium] One machine does 7 tasks consecutively, 30s each. Total seconds? — **210**. 30*7 = 210
-060. [Medium] A 40-chip pile gains 25%, measured as whole chips. New total? — **50**. 40+40//4 = 50
-061. [Medium] The floor has 6 rows of 9 tiles. Remove the last 4 tiles. Left? — **50**. 6*9-4 = 50
-062. [Medium] A tray holds 7 cups. Fill 5 trays, then break 2. Cups left? — **33**. 7*5-2 = 33
-063. [Medium] The timer reads 2 min 25 sec. Total seconds? — **145**. 2*60+25 = 145
-064. [Medium] A 14m curtain loses a quarter of 12m. Length left? — **11**. 14-12//4 = 11
-065. [Medium] Four crates each have 9 bottles; 3 bottles are empty. Full bottles? — **33**. 4*9-3 = 33
-066. [Medium] Gunther leaves 4 paw prints per pass. He makes 9 passes. Prints? — **36**. 4*9 = 36
-067. [Medium] Two equal amounts sum to 86. Each amount? — **43**. 86//2 = 43
-068. [Medium] A carpet strip is 7m by 3m. Area in square metres? — **21**. 7*3 = 21
-069. [Medium] A 5 by 9 grid has 2 broken cells. Unbroken cells? — **43**. 5*9-2 = 43
-070. [Medium] At 12 tickets per hour for 7 hours, total tickets? — **84**. 12*7 = 84
-071. [Medium] Seven lamps each use two bulbs; 4 bulbs are spare. Total? — **18**. 7*2+4 = 18
-072. [Medium] A door code is 9 + (3 x 8). What is the code? — **33**. 9+3*8 = 33
-073. [Medium] A player has 48 chips, loses 11, gains 19. Final chips? — **56**. 48-11+19 = 56
-074. [Medium] Two 8x8 boards have how many individual playing cells? — **128**. 2*8*8 = 128
-075. [Medium] Twelve seats split into 3 equal rows. Seats per row? — **4**. 12//3 = 4
-076. [Medium] On a straight road, drive 35km out then 12km back. Distance from start? — **23**. 35-12 = 23
-077. [Medium] A 64-item crate loses 25% of its items. How many remain? — **48**. 64-64//4 = 48
-078. [Medium] A sequence adds 6 each time: 4, 10, 16. Next? — **22**. 16+6 = 22
-079. [Medium] A doubling sequence: 7, 14, 28. Next? — **56**. 28*2 = 56
-080. [Medium] A 3m by 8m rectangle: perimeter in metres? — **22**. 2*(3+8) = 22
-081. [Medium] A panel has 10 rows of 7 screws. 5 screws are missing. Left? — **65**. 10*7-5 = 65
-082. [Medium] A monitor shows 88 frames; 12 are removed and 7 added. Now? — **83**. 88-12+7 = 83
-083. [Medium] A count starts at 100, subtracts 23 twice. What remains? — **54**. 100-2*23 = 54
-084. [Medium] A lift rises 2 floors from floor 3, then drops 4. Floor? — **1**. 3+2-4 = 1
-085. [Medium] Four dice each have 6 faces. Count all faces. — **24**. 4*6 = 24
-086. [Medium] In Hold'em the flop has 3 cards. Next single board card? — **Turn**. Flop precedes the turn, then river.
-087. [Medium] Which chess piece moves in an L shape? — **Knight**. Knight moves in an L.
-088. [Medium] Which one is a prime number? — **29**. 29 has no positive factors other than 1 and 29.
-089. [Medium] Two six-sided dice: which total is impossible? — **13**. The legal sum range is 2 through 12.
-090. [Medium] A clockwise order is A, B, C, D. After C comes...? — **D**. The given cycle directly identifies D.
-091. [Medium] A is taller than B; B taller than C. Tallest of the three? — **A**. Transitive taller-than relation.
-092. [Medium] A bag has only red and blue tiles. A tile is not red. Color? — **Blue**. Only blue remains in the exhaustive options.
-093. [Medium] The rule is B receives twice A. A receives 7. B receives? — **14**. 2 × 7 = 14.
-094. [Medium] A chess board has 8 rows and 8 columns. Individual cells? — **64**. 8 × 8 = 64.
-095. [Medium] Rank order ascending: 9, 10, Jack, Queen. After Jack? — **Queen**. The supplied order specifies Queen.
-096. [Medium] Only a rook can pair with a king for castling. Other piece? — **Rook**. The premise identifies rook.
-097. [Medium] A six-sided polygon is called a... — **Hexagon**. Hexagon = exactly six sides.
-098. [Medium] The standard double-zero wheel has 1-36, 0, 00. Pockets? — **38**. 36 + 2 = 38.
-099. [Medium] A single game die is one. What is the usual plural? — **Dice**. Standard English plural for game die is dice.
-100. [Medium] In baccarat, add 7 and 8; only the last digit counts. Total? — **5**. 7 + 8 = 15, last digit is 5.
-101. [Hard] A 12x9 grid loses 3 full rows of 12. Cells remaining? — **72**. 12*9-3*12 = 72
-102. [Hard] A square has perimeter 36m. Its area in square metres? — **81**. (36//4)**2 = 81
-103. [Hard] A rack has 19 rows of 8 bottles. 7 break. Bottles left? — **145**. 19*8-7 = 145
-104. [Hard] Gunther steals 17 rubber ducks, returns 4, then finds 28. Total? — **41**. 17-4+28 = 41
-105. [Hard] A 160-ticket prize is discounted by 25%. Final tickets? — **120**. 160-160//4 = 120
-106. [Hard] Five equal crates hold 145 objects total. Objects per crate? — **29**. 145//5 = 29
-107. [Hard] Two identical whole numbers total 86. Their product? — **1849**. (86//2)**2 = 1849
-108. [Hard] Three 8x8 playing boards each lose one full row. Cells left? — **168**. 3*(8*8-8) = 168
-109. [Hard] A checkerboard loses 4 corner cells from 64. Cells left? — **60**. 64-4 = 60
-110. [Hard] A 40-chip pile loses 8 chips, then half the rest. Left? — **16**. (40-8)//2 = 16
-111. [Hard] 30m rope is cut into 6 equal pieces. Trim 2m off one. Its length? — **3**. 30//6-2 = 3
-112. [Hard] Five machines start together and run 6 min each. Time elapsed? — **6**. 6 = 6
-113. [Hard] A shelf starts with 14 trays of 7 items. Remove 3 trays. Items left? — **77**. (14-3)*7 = 77
-114. [Hard] A shipment has 35 frames in each of 7 crates. Total frames? — **245**. 35*7 = 245
-115. [Hard] A floor has 144 tiles. 3/8 are red. How many are not red? — **90**. 144-144*3//8 = 90
-116. [Hard] A worker moves 4m north, 3m east, 4m south. Net east metres? — **3**. 3 = 3
-117. [Hard] A 45-chip pile receives 6 piles of 8. Then 13 are removed. Total? — **80**. 45+6*8-13 = 80
-118. [Hard] A square area is 121m^2. Its perimeter in metres? — **44**. 11*4 = 44
-119. [Hard] There are 13 ranks and 4 suits. Remove all 4 aces. Cards left? — **48**. 13*4-4 = 48
-120. [Hard] A card set has 52 cards per deck. Two complete decks total? — **104**. 52*2 = 104
-121. [Hard] An alarm repeats every 15 seconds. Over 3 minutes how many intervals? — **12**. 3*60//15 = 12
-122. [Hard] A 7m by 9m rectangle: perimeter in metres? — **32**. 2*(7+9) = 32
-123. [Hard] A 7m by 9m rectangle: area in square metres? — **63**. 7*9 = 63
-124. [Hard] A box has 12 compartments with 11 items each, but 7 missing. Total? — **125**. 12*11-7 = 125
-125. [Hard] A baker makes 24 cakes, doubles that number, removes 19. Left? — **29**. 24*2-19 = 29
-126. [Hard] A lift rises 5 floors, descends 3, then rises 6. Net rise? — **8**. 5-3+6 = 8
-127. [Hard] A 180-minute show starts at 8:00. End hour? — **11**. 8+180//60 = 11
-128. [Hard] A triangle has internal angles 35 and 70 degrees. Third angle? — **75**. 180-35-70 = 75
-129. [Hard] A 36-item pile is split 2:1. Larger share? — **24**. 36*2//3 = 24
-130. [Hard] A number is multiplied by 4 to get 116. Original number? — **29**. 116//4 = 29
-131. [Hard] One shelf holds 13 items. Three more hold 17 each. Total? — **64**. 13+3*17 = 64
-132. [Hard] An 18m hall has a light every 3m, including both ends. Count? — **7**. 18//3+1 = 7
-133. [Hard] A board has 64 cells split into 4 equal groups. Three groups total? — **48**. 64//4*3 = 48
-134. [Hard] Four 15-minute tasks run one after another. Total minutes? — **60**. 4*15 = 60
-135. [Hard] A basket has 21 pairs of gloves. Individual gloves minus 7? — **35**. 21*2-7 = 35
-136. [Hard] A 9x7 display has 3 missing cells; replace 2. Filled cells now? — **62**. 9*7-3+2 = 62
-137. [Hard] Numbers add 5, then multiply by 2. Start 13. Result? — **36**. (13+5)*2 = 36
-138. [Hard] A 96-ticket prize costs 1/4 less. Exact new cost? — **72**. 96-96//4 = 72
-139. [Hard] A shipment has 41 frames in each of 5 crates. Total? — **205**. 41*5 = 205
-140. [Hard] One crate has 18 objects, two have 23 each, three have 12 each. Total? — **100**. 18+2*23+3*12 = 100
-141. [Hard] A 50-chip pile doubles and then gains 7. Total? — **107**. 50*2+7 = 107
-142. [Hard] At 3:00, the smaller angle between clock hands is... — **90 degrees**. Three hour intervals at 30 degrees = 90.
-143. [Hard] Choose the only perfect square. — **64**. 64 = 8 x 8; others are not squares.
-144. [Hard] Which listed integer is divisible by 7? — **91**. 91 = 7 x 13.
-145. [Hard] At 12:00, the smaller angle between clock hands is... — **0 degrees**. The hands overlap.
-146. [Hard] Given A<B, B<C, and C<D, which of the four is greatest? — **D**. Transitivity: D > C > B > A.
-147. [Hard] Only doors 2 and 4 are allowed. Which listed door is allowed? — **4**. Among displayed choices only 4 is unlocked.
-148. [Hard] If 0=zero, 1=one, 2=two: which of these has 3 letters? — **one**. One has exactly three letters; all offered alternatives have other lengths.
-149. [Hard] Every third chair has a red tag: 3, 6, 9... Which is tagged? — **15**. 15 is divisible by 3; no other option is.
-150. [Hard rare] v004 lower shell only: how many mesh triangles? — **7,253**. Exact BplusRuntimeAssets.json SHA5e49294210871d95e2100b1dd3c9cd9c8b981798280cee58ae4b4b5d4bf2d5f1, sum indexed primitive indices / 3 = 7253.
+001. [Easy / math] Twelve tickets are shared equally by 3 guests. Each gets? — **4**. 12//3 = 4
+002. [Easy / math] A square rug has side length 3m. Perimeter in metres? — **12**. 3*4 = 12
+003. [Easy / math] A number increases from 7 to 10. Increase? — **3**. 10-7 = 3
+004. [Easy / deduction mercy] Only doors A and C are open. Of A/B/C, which is closed? — **B**. B is the only member not named open.
+005. [Easy / deduction mercy] A is left of B. Of the two, which is farther left? — **A**. Given left-of relation directly identifies A.
+006. [Easy / deduction mercy] Every gold token goes in box 2. A token is gold. Box? — **2**. Rule assigns gold to box 2.
+007. [Easy / rule/fact] Which sound is normally associated with a duck? — **Quack**. A duck quacks.
+008. [Easy / rule/fact] Gunther is a cat. Which noise matches a cat? — **Meow**. Cat meows.
+009. [Easy / deduction mercy] A red sign and blue sign remain. Remove blue. Which left? — **Red**. Only red remains.
+010. [Easy / rule/fact] A pawn is a piece in which game? — **Chess**. Pawn belongs to chess.
+011. [Easy / rule/fact] Cards show one heart. Which ordinary suit is it? — **Hearts**. Heart symbol identifies hearts.
+012. [Easy / rule/fact] In chess, White begins. Who moves first? — **White**. The premise specifies White.
+013. [Easy / rule/fact] A standard die has 6 faces. What shape best describes it? — **Cube**. Ordinary six-faced die is a cube.
+014. [Easy / rule/fact] Which object is used to measure elapsed time? — **Clock**. Clock measures time.
+015. [Easy / deduction mercy] A green light means GO. Which word matches green? — **GO**. Premise: green means GO.
+016. [Easy / deduction mercy] If every B is round, and this is B, what is its shape? — **Round**. Given rule says every B is round.
+017. [Easy / deduction mercy] If all cats are mammals and Gunther is a cat, Gunther is... — **A mammal**. Deduction by category membership.
+018. [Easy / deduction mercy] The prize shelf is empty. How many objects does it hold? — **Zero**. EMPTY means none.
+019. [Easy / deduction mercy] A card says 7. Which number is printed? — **7**. Exactly 7, deliberately simple.
+020. [Easy / ordering mercy] Ducks R,G,B line up: R before B; B before G. Front to back? — **R B G**. Only R B G satisfies all printed order conditions.
+021. [Easy / ordering mercy] Chairs A,B,C: C comes first and A before B. Order? — **C A B**. Only C A B satisfies all printed order conditions.
+022. [Easy / ordering mercy] Keys X,Y,Z: Y precedes X; X precedes Z. Order? — **Y X Z**. Only Y X Z satisfies all printed order conditions.
+023. [Easy / ordering mercy] Hats T,U,V: V last; U before T. Order? — **U T V**. Only U T V satisfies all printed order conditions.
+024. [Easy / ordering mercy] Cups P,Q,R: P first; R before Q. Order? — **P R Q**. Only P R Q satisfies all printed order conditions.
+025. [Easy / ordering mercy] Frames A,B,C: A is immediately after C; B last. Order? — **C A B**. Only C A B satisfies all printed order conditions.
+026. [Easy / ordering mercy] Gunther sorts M,N,O: M last; N before O. Order? — **N O M**. Only N O M satisfies all printed order conditions.
+027. [Easy / ordering mercy] Lights J,K,L: K first; L before J. Order? — **K L J**. Only K L J satisfies all printed order conditions.
+028. [Easy / pattern mercy] Gunther sees CAT in a mirror. Reverse the letter order. — **TAC**. Apply the printed operations in order: CAT -> TAC.
+029. [Easy / pattern mercy] Reverse the letters of BAR. — **RAB**. Apply the printed operations in order: BAR -> RAB.
+030. [Easy / pattern mercy] Swap the first and last letters of VIP. — **PIV**. Apply the printed operations in order: VIP -> PIV.
+031. [Easy / pattern mercy] Move the first letter of TOY to the end. — **OYT**. Apply the printed operations in order: TOY -> OYT.
+032. [Easy / pattern mercy] Move the last letter of RED to the front. — **DRE**. Apply the printed operations in order: RED -> DRE.
+033. [Easy / pattern mercy] Drop the first letter of CHAIR, then read what remains. — **HAIR**. Apply the printed operations in order: CHAIR -> HAIR.
+034. [Easy / word/letter mercy] Which word starts B and ends R? — **BAR**. BAR is the only choice satisfying every printed letter rule.
+035. [Easy / word/letter mercy] Which word has exactly one O and ends in K? — **LOCK**. LOCK is the only choice satisfying every printed letter rule.
+036. [Easy / word/letter mercy] Which word begins C and contains A? — **CARD**. CARD is the only choice satisfying every printed letter rule.
+037. [Easy / word/letter mercy] Which word ends with two identical letters? — **BELL**. BELL is the only choice satisfying every printed letter rule.
+038. [Easy / word/letter mercy] Which word has no letter A and begins D? — **DOOR**. DOOR is the only choice satisfying every printed letter rule.
+039. [Easy / word/letter mercy] Which word has exactly two L letters? — **BELL**. BELL is the only choice satisfying every printed letter rule.
+040. [Easy / situational] A sign says CLOSED. Which action respects it? — **Wait outside**. CLOSED means do not enter.
+041. [Easy / deduction] Only green tokens fit a green tray. Which token fits? — **Green**. Given rule selects Green.
+042. [Easy / deduction] A blue key opens B; a red key opens R. To open R, pick? — **Red key**. Red key is explicitly mapped to R.
+043. [Easy / deduction] The final guest leaves the queue. Who remains in it? — **Nobody**. No queue occupants remain.
+044. [Easy / deduction] The bar is left of the lift. Which given place is left of lift? — **Bar**. Reversed relation identifies bar.
+045. [Easy / deduction] The light is OFF. Its power state is...? — **Off**. The premise specifies off.
+046. [Easy / situational] A customer needs the cashier, not the bar. Which sign? — **CASHIER**. The required destination is CASHIER.
+047. [Easy / deduction] A shelf is only for cups. Which object belongs there? — **Cup**. Only Cup meets the given rule.
+048. [Easy / rule inference] Game Help is read-only. Does opening it place a wager? — **No**. Read-only does not commit a transaction.
+049. [Easy / situational] An item is marked fragile. Which instruction matches? — **Handle gently**. Fragile implies handle gently.
+050. [Easy / deduction] Gunther hides a toy IN a box, not on top. Where is it? — **Inside**. IN explicitly identifies inside.
+051. [Medium / math] A 60-ticket bundle: 1/3 is used. Tickets left? — **40**. 60-60//3 = 40
+052. [Medium / math] The timer reads 2 min 25 sec. Total seconds? — **145**. 2*60+25 = 145
+053. [Medium / math] A door code is 9 + (3 x 8). What is the code? — **33**. 9+3*8 = 33
+054. [Medium / rule/fact] In Hold'em the flop has 3 cards. Next single board card? — **Turn**. Flop precedes the turn, then river.
+055. [Medium / rule/fact] Which chess piece moves in an L shape? — **Knight**. Knight moves in an L.
+056. [Medium / deduction] A clockwise order is A, B, C, D. After C comes...? — **D**. The given cycle directly identifies D.
+057. [Medium / deduction] A is taller than B; B taller than C. Tallest of the three? — **A**. Transitive taller-than relation.
+058. [Medium / deduction] A bag has only red and blue tiles. A tile is not red. Color? — **Blue**. Only blue remains in the exhaustive options.
+059. [Medium / rule/fact] Rank order ascending: 9, 10, Jack, Queen. After Jack? — **Queen**. The supplied order specifies Queen.
+060. [Medium / rule/fact] Only a rook can pair with a king for castling. Other piece? — **Rook**. The premise identifies rook.
+061. [Medium / rule/fact] A single game die is one. What is the usual plural? — **Dice**. Standard English plural for game die is dice.
+062. [Medium / ordering] Doors A-D: C first; B after D; D after A. Earliest to last? — **C A D B**. Only C A D B satisfies all printed order conditions.
+063. [Medium / ordering] Trays WXYZ: X immediately before Z; W first; Y last. Order? — **W X Z Y**. Only W X Z Y satisfies all printed order conditions.
+064. [Medium / ordering] Keys ABCD: B last; D before C; C before A. Order? — **D C A B**. Only D C A B satisfies all printed order conditions.
+065. [Medium / ordering] Ducks RGBT: T first; R immediately after T; B before G. Order? — **T R B G**. Only T R B G satisfies all printed order conditions.
+066. [Medium / ordering] Lamps JKLM: L last; K before M; J immediately after K. Order? — **K J M L**. Only K J M L satisfies all printed order conditions.
+067. [Medium / ordering] Posters ABCD: D first; A immediately before C; B last. Order? — **D A C B**. Only D A C B satisfies all printed order conditions.
+068. [Medium / ordering] Boxes PQRS: R before Q; Q before P; S last. Order? — **R Q P S**. Only R Q P S satisfies all printed order conditions.
+069. [Medium / ordering] Cups WXYZ: Y second; X immediately before Y; Z before W. Order? — **X Y Z W**. Only X Y Z W satisfies all printed order conditions.
+070. [Medium / ordering] Hall signs ABCD: C last; B first; A before D. Order? — **B A D C**. Only B A D C satisfies all printed order conditions.
+071. [Medium / ordering] Hats MNOP: O before P; P before M; N first. Order? — **N O P M**. Only N O P M satisfies all printed order conditions.
+072. [Medium / pattern] Reverse BELL, then move its first letter to the end. — **LEBL**. Apply the printed operations in order: BELL -> LEBL.
+073. [Medium / pattern] Move first two letters of CARD to the end in order. — **RDCA**. Apply the printed operations in order: CARD -> RDCA.
+074. [Medium / pattern] Swap first and last letters of GOLD, then reverse. — **GLOD**. Apply the printed operations in order: GOLD -> GLOD.
+075. [Medium / pattern] Remove the second letter of CHAIR, then reverse. — **RIAC**. Apply the printed operations in order: CHAIR -> RIAC.
+076. [Medium / pattern] Rotate WHIP one letter right, then swap its first two. — **WPHI**. Apply the printed operations in order: WHIP -> WPHI.
+077. [Medium / pattern] Take TRAY. Swap positions 2 and 4, then read normally. — **TYAR**. Apply the printed operations in order: TRAY -> TYAR.
+078. [Medium / pattern] Reverse DOCK, then append A. — **KCODA**. Apply the printed operations in order: DOCK -> KCODA.
+079. [Medium / pattern] Move last two letters of PRIZE to the front in order. — **ZEPRI**. Apply the printed operations in order: PRIZE -> ZEPRI.
+080. [Medium / word/letter] Pick a 4-letter word with A second and R last. — **PAIR**. PAIR is the only choice satisfying every printed letter rule.
+081. [Medium / word/letter] Which word contains two O letters and ends R? — **DOOR**. DOOR is the only choice satisfying every printed letter rule.
+082. [Medium / word/letter] Choose a word with exactly two T letters and no O. — **TICKET**. TICKET is the only choice satisfying every printed letter rule.
+083. [Medium / word/letter] Which 5-letter word begins P, contains I and ends E? — **PRIZE**. PRIZE is the only choice satisfying every printed letter rule.
+084. [Medium / word/letter] Which 4-letter word contains C and H but no A? — **CHIP**. CHIP is the only choice satisfying every printed letter rule.
+085. [Medium / word/letter] Which five-letter word starts R, has A twice and ends R? — **RADAR**. RADAR is the only choice satisfying every printed letter rule.
+086. [Medium / word/letter] Which word contains no vowels A,E,I,O,U? — **MYTH**. MYTH is the only choice satisfying every printed letter rule.
+087. [Medium / word/letter] Choose a word with two C letters but no H. — **CIRCUS**. CIRCUS is the only choice satisfying every printed letter rule.
+088. [Medium / rule inference] Dealer shows 18. Rule: only totals above 21 bust. Which total busts? — **22**. 22 is the only shown total above 21.
+089. [Medium / rule inference] Rules: a push returns the stake. Your hand pushes. What happens? — **Stake returned**. A push returns the stake.
+090. [Medium / rule inference] Poker: tied best hands split the pot. Equal best hands? — **Split pot**. Equal best hand triggers split per premise.
+091. [Medium / deduction] A door requires RED and OPEN. It is RED but CLOSED. Admit? — **Do not admit**. Both required conditions are not met.
+092. [Medium / deduction] All A tickets are valid; this ticket is NOT A. Can validity be inferred? — **Cannot tell**. Only A validity was specified; other status unknown.
+093. [Medium / deduction] Only the cashier holds a key. Who currently holds the key? — **Cashier**. Only cashier has the key.
+094. [Medium / deduction] A is before B; B is before C. Is C before A? — **No**. Transitivity implies A before C, not C before A.
+095. [Medium / deduction] A scanner accepts only valid AND unexpired tickets. Valid but expired? — **Reject**. One required condition fails.
+096. [Medium / deduction] A key fits doors A and B, not C. Which door will not open? — **C**. C is explicitly excluded.
+097. [Medium / rule inference] The card is hidden until reveal. Which display protects privacy? — **Card back**. Card back hides rank and suit.
+098. [Medium / situational] A queue is first-in first-out. Amy enters before Bo. Who served first? — **Amy**. FIFO selects earlier arrival.
+099. [Medium / rule inference] A game clock keeps running while help is open. Does help stop time? — **No**. Premise explicitly says it continues.
+100. [Medium / deduction] If all Gold tickets are valid, and ticket X is Gold, X is... — **Valid**. Direct deduction from universal statement.
+101. [Hard / math] Two identical whole numbers total 86. Their product? — **1849**. (86//2)**2 = 1849
+102. [Hard / math] A floor has 144 tiles. 3/8 are red. How many are not red? — **90**. 144-144*3//8 = 90
+103. [Hard / math] A triangle has internal angles 35 and 70 degrees. Third angle? — **75**. 180-35-70 = 75
+104. [Hard / math] An 18m hall has a light every 3m, including both ends. Count? — **7**. 18//3+1 = 7
+105. [Hard / deduction] Given A<B, B<C, and C<D, which of the four is greatest? — **D**. Transitivity: D > C > B > A.
+106. [Hard / deduction] Only doors 2 and 4 are allowed. Which listed door is allowed? — **4**. Among displayed choices only 4 is unlocked.
+107. [Hard / deduction] If 0=zero, 1=one, 2=two: which of these has 3 letters? — **one**. One has exactly three letters; all offered alternatives have other lengths.
+108. [Hard / project trivia rare] v004 lower shell only: how many mesh triangles? — **7,253**. Exact BplusRuntimeAssets.json SHA5e49294210871d95e2100b1dd3c9cd9c8b981798280cee58ae4b4b5d4bf2d5f1, sum indexed primitive indices / 3 = 7253.
+109. [Hard / ordering] A-D: A last; B immediately before D; C first. Order? — **C B D A**. Only C B D A satisfies all printed order conditions.
+110. [Hard / ordering] A-D: A last; D immediately before B; C not first. Order? — **D B C A**. Only D B C A satisfies all printed order conditions.
+111. [Hard / ordering] A-D: D second; B before D; C immediately before A. Order? — **B D C A**. Only B D C A satisfies all printed order conditions.
+112. [Hard / ordering] A-D: A after C; C immediately after D; B first. Order? — **B D C A**. Only B D C A satisfies all printed order conditions.
+113. [Hard / ordering] A-D: C third; B immediately before A; D not first. Order? — **B A C D**. Only B A C D satisfies all printed order conditions.
+114. [Hard / ordering] A-D: A before B; D immediately after B; C first. Order? — **C A B D**. Only C A B D satisfies all printed order conditions.
+115. [Hard / ordering] A-E: B first; D last; A immediately after E; C immediately before E. Order? — **B C E A D**. Only B C E A D satisfies all printed order conditions.
+116. [Hard / ordering] A-E: C last; A third; E first; B immediately after A. Order? — **E D A B C**. Only E D A B C satisfies all printed order conditions.
+117. [Hard / ordering] A-E: E third; C immediately before E; A first; B before D. Order? — **A C E B D**. Only A C E B D satisfies all printed order conditions.
+118. [Hard / ordering] A-E: D first; A immediately before C; B last; E before A. Order? — **D E A C B**. Only D E A C B satisfies all printed order conditions.
+119. [Hard / ordering] A-E: B last; A immediately after D; C first; E before D. Order? — **C E D A B**. Only C E D A B satisfies all printed order conditions.
+120. [Hard / ordering] A-E: A last; C immediately after E; B first; D before E. Order? — **B D E C A**. Only B D E C A satisfies all printed order conditions.
+121. [Hard / pattern] From PRIZE, move first 2 letters to end, then reverse. — **RPEZI**. Apply the printed operations in order: PRIZE -> RPEZI.
+122. [Hard / pattern] Reverse CASHIER, then remove its second letter. — **RIHSAC**. Apply the printed operations in order: CASHIER -> RIHSAC.
+123. [Hard / pattern] Swap positions 1 and 4 of JACK, then move last to front. — **JKAC**. Apply the printed operations in order: JACK -> JKAC.
+124. [Hard / pattern] Drop the middle A of CHAIR, then reverse the result. — **RIHC**. Apply the printed operations in order: CHAIR -> RIHC.
+125. [Hard / pattern] Start with TABLE. Rotate right 2; swap first and last. — **BETAL**. Apply the printed operations in order: TABLE -> BETAL.
+126. [Hard / pattern] Start with ROPE. Reverse, move first to end, append X. — **POREX**. Apply the printed operations in order: ROPE -> POREX.
+127. [Hard / pattern] Start with DEALER. Remove second and then first current letters. — **ALER**. Apply the printed operations in order: DEALER -> ALER.
+128. [Hard / pattern] Start with GUNTHER. Move last 2 to front, reverse. — **HTNUGRE**. Apply the printed operations in order: GUNTHER -> HTNUGRE.
+129. [Hard / pattern] Start with CHIPS. Swap 2nd and 5th, then reverse. — **HPISC**. Apply the printed operations in order: CHIPS -> HPISC.
+130. [Hard / pattern] Start with VAULT. Reverse; move last 2 to front. — **AVTLU**. Apply the printed operations in order: VAULT -> AVTLU.
+131. [Hard / word/letter] Which 5-letter word starts L, has exactly two E letters and ends R? — **LEVER**. LEVER is the only choice satisfying every printed letter rule.
+132. [Hard / word/letter] Which 6-letter word starts P, has two L letters and ends W? — **PILLOW**. PILLOW is the only choice satisfying every printed letter rule.
+133. [Hard / word/letter] Pick a word that has A at both position 2 and 4, begins R. — **RADAR**. RADAR is the only choice satisfying every printed letter rule.
+134. [Hard / word/letter] Which 5-letter word starts M, contains two R letters and no E? — **MARRY**. MARRY is the only choice satisfying every printed letter rule.
+135. [Hard / word/letter] Which word ends S, has exactly two C letters and one R? — **CIRCUS**. CIRCUS is the only choice satisfying every printed letter rule.
+136. [Hard / word/letter] Which contains G but no A,E,I,O,U? — **GLYPH**. GLYPH is the only choice satisfying every printed letter rule.
+137. [Hard / word/letter] Pick the 5-letter word with R second, Z included, P first, E last. — **PRIZE**. PRIZE is the only choice satisfying every printed letter rule.
+138. [Hard / word/letter] Which word has three P letters, ends R and has no A? — **PEPPER**. PEPPER is the only choice satisfying every printed letter rule.
+139. [Hard / deduction] Same token: A says red; B says not red. What must be true? — **One statement true**. Opposite claims guarantee exactly one true without knowing red status.
+140. [Hard / deduction] All red tokens are valid. Token X is invalid. What follows? — **X is not red**. Contrapositive of red implies valid: invalid implies not red.
+141. [Hard / deduction] Some chairs are red. Every red chair is reserved. What follows? — **Some chairs reserved**. At least one red chair exists and is reserved.
+142. [Hard / deduction] If all doors are locked except A, and A is now locked, status? — **All locked**. Closing sole unlocked door makes all locked.
+143. [Hard / deduction] A can open B only if C is open. C closed. Can A open B? — **No**. Necessary condition C is not satisfied.
+144. [Hard / deduction] No dealer takes seats. Kim is a dealer. Can Kim be seated? — **No**. No dealer permitted, Kim is a dealer.
+145. [Hard / deduction] A is either Gold or Red, not both. A is not Gold. What is A? — **Red**. Exactly one of two alternatives; Gold excluded.
+146. [Hard / deduction] A claims B is closed; B claims A is closed. A open, B closed. Who true? — **A only**. A correctly says B closed; B falsely says A closed.
+147. [Hard / deduction] Gates open or closed. Every open gate lit; X unlit. X is...? — **X is closed**. Contrapositive: not lit implies not open; assume open/closed states.
+148. [Hard / deduction] To enter, a pass must be valid OR stamped. Valid, unstamped pass? — **Admit**. OR needs only one true condition.
+149. [Hard / rule inference] A card is private until reveal. Another player asks its rank. Display? — **Keep hidden**. The privacy rule forbids revealing before reveal.
+150. [Hard / rule inference] The wheel result is public; each guest stake is private. Public item? — **Result**. Only public wheel result is identified.

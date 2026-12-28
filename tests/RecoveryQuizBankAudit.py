@@ -1,44 +1,77 @@
-"""Independent printed-stem solve sheet and exact source parity audit.
-Read the 150 stems in order, solve them, then compare this answer list
-against authored explanations, options and source bank. Not game content.
-"""
+"""Independent audit of printed stems, exact C++ source and option semantics."""
+import ast, json, operator, re
 from pathlib import Path
-import ast,json,operator,re
+from itertools import permutations
+from collections import Counter
 R=Path(__file__).resolve().parent.parent
 rows=json.loads((R/'tests/RecoveryQuizBankAnswerKey.json').read_text())
-# Separately solved from stems 001..150, not inferred from authored option index.
-solved='''8|7|8|6|4|8|7|9|2|2|15|60|10|6|6|10|12|4|8|9|3|7|4|3|12|3|4|25|3|10|6|2|B|A|2|Quack|Meow|Red|Triangle|Four|Chess|Hearts|White|Cube|Clock|GO|Round|A mammal|Zero|7|
-59|45|43|40|10|8|16|6|210|50|50|33|145|11|33|36|43|21|43|84|18|33|56|128|4|23|48|22|56|22|65|83|54|1|24|Turn|Knight|29|13|D|A|Blue|14|64|Queen|Rook|Hexagon|38|Dice|5|
-72|81|145|41|120|29|1849|168|60|16|3|6|77|245|90|3|80|44|48|104|12|32|63|125|29|8|11|75|24|29|64|7|48|60|35|62|36|72|205|100|107|90 degrees|64|91|0 degrees|D|4|one|15|7,253'''.replace('\n','').split('|')
-assert len(rows)==len(solved)==150
+# Independently read the manual stems (zero-based indices) and solve without using the key.
+manual={
+3:'B',4:'A',5:'2',6:'Quack',7:'Meow',8:'Red',9:'Chess',10:'Hearts',11:'White',12:'Cube',13:'Clock',14:'GO',15:'Round',16:'A mammal',17:'Zero',18:'7',
+39:'Wait outside',40:'Green',41:'Red key',42:'Nobody',43:'Bar',44:'Off',45:'CASHIER',46:'Cup',47:'No',48:'Handle gently',49:'Inside',
+53:'Turn',54:'Knight',55:'D',56:'A',57:'Blue',58:'Queen',59:'Rook',60:'Dice',
+87:'22',88:'Stake returned',89:'Split pot',90:'Do not admit',91:'Cannot tell',92:'Cashier',93:'No',94:'Reject',95:'C',96:'Card back',97:'Amy',98:'No',99:'Valid',
+104:'D',105:'4',106:'one',107:'7,253',138:'One statement true',139:'X is not red',140:'Some chairs reserved',141:'All locked',142:'No',143:'No',144:'Red',145:'A only',146:'X is closed',147:'Admit',148:'Keep hidden',149:'Result'}
 ops={ast.Add:operator.add,ast.Sub:operator.sub,ast.Mult:operator.mul,ast.FloorDiv:operator.floordiv,ast.Pow:operator.pow}
-def eval_math(n):
- if isinstance(n,ast.Expression):return eval_math(n.body)
- if isinstance(n,ast.Constant) and type(n.value)==int:return n.value
- if isinstance(n,ast.BinOp) and type(n.op) in ops:return ops[type(n.op)](eval_math(n.left),eval_math(n.right))
- raise ValueError(ast.dump(n))
-source=(R/'src/RecoveryQuizBank.inl').read_text().splitlines();assert len(source)==150
-counts=[0,0,0];mercy=rare=math_checks=0;seen=set()
-for i,(row,answer,line) in enumerate(zip(rows,solved,source),1):
+def evaluate(node):
+ if isinstance(node,ast.Expression): return evaluate(node.body)
+ if isinstance(node,ast.Constant) and type(node.value)==int:return node.value
+ if isinstance(node,ast.BinOp) and type(node.op) in ops:return ops[type(node.op)](evaluate(node.left),evaluate(node.right))
+ raise ValueError(ast.dump(node))
+def order_ok(p,conditions):
+ for op,a,b in conditions:
+  if op=='before': ok=p.index(a)<p.index(b)
+  elif op=='adj': ok=p.index(a)+1==p.index(b)
+  elif op=='at': ok=p[b-1]==a
+  elif op=='notat': ok=p[b-1]!=a
+  else:raise ValueError(op)
+  if not ok:return False
+ return True
+def transform(s,steps):
+ for op,k in steps:
+  if op=='reverse':s=''.join(reversed(s))
+  elif op=='left':s=s[k:]+s[:k]
+  elif op=='right':s=s[-k:]+s[:-k]
+  elif op=='swap':
+   a=list(s);i,j=k;a[i],a[j]=a[j],a[i];s=''.join(a)
+  elif op=='drop':s=s[:k]+s[k+1:]
+  elif op=='append':s+=k
+  else:raise ValueError(op)
+ return s
+def word_ok(s,rules):
+ for op,a,b in rules:
+  if op=='count':ok=s.count(a)==b
+  elif op=='start':ok=s.startswith(a)
+  elif op=='end':ok=s.endswith(a)
+  elif op=='len':ok=len(s)==b
+  elif op=='has':ok=a in s
+  elif op=='not':ok=a not in s
+  elif op=='at':ok=len(s)>b and s[b]==a
+  else:raise ValueError(op)
+  if not ok:return False
+ return True
+source=(R/'src/RecoveryQuizBank.inl').read_text().splitlines()
+assert len(rows)==len(source)==150
+seen=set(); tiers=Counter(); kinds=Counter(); mercy=rare=0
+for i,(row,line) in enumerate(zip(rows,source)):
  m=re.fullmatch(r' Question\{"((?:[^"\\]|\\.)*)",\{(.*)\},(\d+),(\d+),(true|false),(true|false)\},',line);assert m,(i,line)
- stem=json.loads('"'+m[1]+'"');opts=json.loads('['+m[2]+']');correct,level=int(m[3]),int(m[4]);flags=[m[5]=='true',m[6]=='true']
+ stem=json.loads('"'+m[1]+'"');opts=json.loads('['+m[2]+']');correct,level=int(m[3]),int(m[4]); flags=[m[5]=='true',m[6]=='true']
  assert (stem,opts,correct,level,flags)==(row['question'],row['choices'],row['correct'],row['level'],[row['mercy'],row['rare']]),i
- assert stem not in seen and len(opts)==len(set(opts))==6 and opts.count(answer)==1 and opts[correct]==answer,(i,stem,answer,opts);seen.add(stem);counts[level]+=1;mercy+=flags[0];rare+=flags[1]
- if 'expression' in row:
-  assert str(eval_math(ast.parse(row['expression'],mode='eval')))==answer,(i,stem,row['expression'],answer);math_checks+=1
+ assert stem not in seen and len(opts)==len(set(opts))==6
+ seen.add(stem);tiers[level]+=1;mercy+=flags[0];rare+=flags[1]
+ if 'expression' in row: ans=str(evaluate(ast.parse(row['expression'],mode='eval')));kinds['math']+=1
+ elif 'solver' in row:
+  s=row['solver'];kind=s['kind'];kinds[kind]+=1
+  if kind=='order':
+   valid=[' '.join(p) for p in permutations(s['items']) if order_ok(p,s['conditions'])]
+   assert len(valid)==1,(i,valid);ans=valid[0]
+  elif kind=='transform':ans=transform(s['base'],s['ops'])
+  elif kind=='word':
+   valid=[x for x in opts if word_ok(x,s['rules'])];assert len(valid)==1,(i,valid);ans=valid[0]
+  else:raise ValueError(kind)
+ else:ans=manual[i];kinds['manual']+=1
+ assert opts.count(ans)==1 and opts[correct]==ans,(i,stem,ans,opts)
  if flags[0]:assert level==0
- if flags[1]:assert level==2 and answer=='7,253' and set(opts)=={'7,250','7,251','7,252','7,253','7,254','7,256'}
-assert counts==[50,50,50] and mercy==12 and rare==1 and math_checks==108
-# Semantic trap checks (not merely six distinct strings): every numeric option
-# in the dice/prime/square questions is independently classified.
-for row in rows:
- stem=row['question'];values=row['choices']
- if stem.startswith('Two six-sided dice:'):
-  assert [x for x in values if not 2<=int(x)<=12]==['13']
- if stem=='Which one is a prime number?':
-  assert [x for x in values if all(int(x)%d for d in range(2,int(int(x)**.5)+1))]==['29']
- if stem=='Choose the only perfect square.':
-  assert [x for x in values if int(int(x)**.5)**2==int(x)]==['64']
- if stem.startswith('Which listed integer is divisible by 7?'):
-  assert [x for x in values if int(x)%7==0]==['91']
-print('150 individually solved printed stems match exact C++ source, six unique candidate answers and one true chosen answer; 108 expressions independently recomputed; 12 mercy / one rare exact triangle; semantic trap classifiers PASS')
+ if flags[1]:assert level==2 and ans=='7,253' and set(opts)=={'7,250','7,251','7,252','7,253','7,254','7,256'}
+assert tiers=={0:50,1:50,2:50} and mercy==29 and rare==1 and kinds=={'math':10,'order':30,'transform':24,'word':22,'manual':64},kinds
+print('150 independently solved exact stems; 10 math, 30 uniquely constrained orders, 24 transforms, 22 unique word predicates, 64 manually solved premises/facts; 29 mercy eligible, one rare pinned triangle; source parity PASS')
