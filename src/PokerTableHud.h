@@ -13,7 +13,7 @@ inline std::vector<PokerHudItem> nextHandControls(const NextHand::Status& state,
     if(!state.localEligible)return {};
     using T=NeutralHud::Tone;
     std::vector<PokerHudItem> out;
-    if(!state.open)out.push_back({"Review results",{},T::Muted});
+    if(!state.open)out.push_back({countdown?"Review results":"Waiting to deal",{},T::Muted});
     else if(state.voted)out.push_back({"You are ready",{},T::Emphasis});
     else out.push_back({"Ready for next hand","N",T::Emphasis});
     out.push_back({std::to_string(state.ready)+"/"+std::to_string(state.eligible)+" ready",{},T::Normal});

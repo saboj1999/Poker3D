@@ -183,6 +183,7 @@ public:
         payoutEdge_={};
         if(chips_) chips_->clear();
         snapshot_.reset();
+        nextHand_.reset();
         drawn_.reset();
         raiseTo_=0;
         keys_={};
