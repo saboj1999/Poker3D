@@ -1,7 +1,7 @@
 {
   "base_commit": "4e17f6c7c74d928870dae84a3767db9e1962689e",
-  "marker": "POKER3D_UPPER_WALL_V032_AND_PHYSICAL_PORTAL_SEAM_V001_PROTOCOL_0X3A",
-  "protocol": "0x3A",
+  "marker": "POKER3D_WEST_RESERVE_RETURN_BAR_V001",
+  "protocol": "0x3B",
   "required_assets": {
     "assets/models/white-house-interior/white-house-upper-east-caldera.glb": {
       "sha256": "24b7f1794eb4fc49fd1f34777e60e8e3dc28cb148bbc196bcff3291f140771d9",
@@ -9,7 +9,7 @@
       "prior_sha256": "4c4913a1db9be828f4a7fc2494b39c57713ed5fda03e6574e8610bea3ea6a857"
     },
     "assets/models/white-house-interior/white-house-upper-west-caldera.glb": {
-      "sha256": "a6fb540656432eba21ebc74d6fc69978d1475cbaf4ef0b26231541d5ead006d5",
+      "sha256": "458c824871b34f969ed6a46608763e16112c2155db4796ba48fd017762b0d406",
       "bytes": 141656,
       "prior_sha256": "605e1e6d6de63bb232c219c1b367e8eb8457dbef20f68f617ea8954318ea3bb9"
     }
@@ -46,7 +46,7 @@
       "bytes": 77764,
       "prior_sha256": "bf0f61ba809afa13235cb1a76663ba0e8f94841118e28f5b7746b72ecf7a9872"
     },
-    "exact_overlay_sha256": "3a403306df8100785270ad96fa92fb3b9798105eecd2533d950d7e84bc41faf4",
+    "exact_overlay_sha256": "5fd8ad7725155b6a053b1c0a7e763bf0ade4ece5f1ed662c3c1c87679b8c5392",
     "replacement_purpose": "physical rear stair wall returns only; East unchanged, no grid layer"
   }
 }
