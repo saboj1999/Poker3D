@@ -29,10 +29,12 @@ inline const glm::vec3 up=P::normal;
 inline const glm::vec3 across{1,0,0};
 inline const glm::vec3 rear=glm::normalize(glm::vec3(0,slope,-1));
 inline const float planeScale=std::hypot(1.f,slope),tilt=std::atan(slope);
-inline glm::vec3 world(C::Vec p,float h=0.f) {return PinballPlacement::origin+P::field(p)+up*h;}
+inline glm::vec3 world(C::Vec p,float h=0.f,glm::vec3 origin=PinballPlacement::origin) {
+    return origin+P::field(p)+up*h;
+}
 struct Sample {C::Vec xy{};float height{};};
-inline Sample sample(glm::vec3 position) {
-    const auto delta=position-world({});
+inline Sample sample(glm::vec3 position,glm::vec3 origin=PinballPlacement::origin) {
+    const auto delta=position-world({},0.f,origin);
     return {{delta.x,glm::dot(delta,rear)/planeScale},glm::dot(delta,up)};
 }
 inline C::Vec scaled(C::Vec p) {return {p.x,p.s*planeScale};}
@@ -88,6 +90,7 @@ struct Body {
 class Port final : public E::PhysicsPort {
     Engine& e_;
     unsigned proxy_;
+    const glm::vec3 origin_;
     struct Paddle {Body middle,nose,base,tip;};
     std::array<Paddle,2> paddles_{};
     std::vector<Body> fixtures_;
@@ -111,10 +114,12 @@ class Port final : public E::PhysicsPort {
         clearBall();recovery_=sink.recoverLostBall(stamp);
     }
 
-    static void boxPose(Body& b,C::Segment path,float midHeight,float height,float crossHalf,float end=0.f) {
+    glm::vec3 placed(C::Vec p,float h=0.f) const {return world(p,h,origin_);}
+    Sample readLocal(glm::vec3 position) const {return sample(position,origin_);}
+    void boxPose(Body& b,C::Segment path,float midHeight,float height,float crossHalf,float end=0.f) {
         const C::Vec d=scaled(path.b-path.a);
         const auto x=static_cast<float>(std::atan2(d.s,d.x));
-        b.object->setPosition(world((path.a+path.b)*.5,midHeight));
+        b.object->setPosition(placed((path.a+path.b)*.5,midHeight));
         b.object->setRotation({tilt,x,0});
         b.object->setColliderHalfExtents({float(C::norm(d)*.5)+end,height,crossHalf});
     }
@@ -132,8 +137,8 @@ class Port final : public E::PhysicsPort {
         const auto shape=L::paddle(i,angle);
         boxPose(b.middle,shape.shaft,float(C::radius),float(C::flipperRadius),float(L::paddleShaftRadius));
         boxPose(b.nose,shape.nose,float(C::radius),float(L::paddleTipRadius),float(L::paddleTipRadius));
-        b.base.object->setPosition(world(shape.shaft.a,float(C::radius)));
-        b.tip.object->setPosition(world(shape.nose.b,float(C::radius)));
+        b.base.object->setPosition(placed(shape.shaft.a,float(C::radius)));
+        b.tip.object->setPosition(placed(shape.nose.b,float(C::radius)));
     }
     void clearBall() {
         ball_.clear();last_.reset();lastWorld_.reset();velocity_={};previousVelocity_={};savedVelocity_={};edge_={};kicked_={};frozen_=false;dtSinceMotion_=0;
@@ -141,7 +146,7 @@ class Port final : public E::PhysicsPort {
     void launch(E::Commands commands,E::Session& sink) {
         if(ball_.id!=INVALID_ID||!commands.launch)return;
         const auto l=*commands.launch;
-        const auto at=world(C::launchPosition,float(C::radius)+.001f);
+        const auto at=placed(C::launchPosition,float(C::radius)+.001f);
         ball_.make(e_,proxy_,at,false);
         auto& b=*ball_.object;
         sphere(ball_,float(C::radius));b.setMass(ballMass);
@@ -152,7 +157,7 @@ class Port final : public E::PhysicsPort {
         velocity_=rear*L::launchSpeed(l.charge);
         b.setVelocity(velocity_);
         if(sink.acknowledgeLaunch(l.stamp,l.sequence)!=E::Receipt::Applied){clearBall();return;}
-        lastWorld_=at;last_=sample(at);dtSinceMotion_=0;
+        lastWorld_=at;last_=readLocal(at);dtSinceMotion_=0;
         sink.pose({commands.stamp,++poseSeq_,last_->xy,last_->height});
     }
     glm::vec3 tangent(C::Vec n) const {return across*float(n.x)+rear*float(n.s);}
@@ -195,10 +200,19 @@ class Port final : public E::PhysicsPort {
         }
     }
 public:
-    Port(Engine& engine,unsigned proxy,bool strict=false):e_(engine),proxy_(proxy),strict_(strict) {
+    Port(Engine& engine,unsigned proxy,bool strict=false)
+        :Port(engine,proxy,PinballPlacement::origin,strict) {}
+    Port(Engine& engine,unsigned proxy,bool strict,glm::vec3 origin)
+        :Port(engine,proxy,origin,strict) {}
+    // Independent instances may share an Engine, never a placement or body ID.
+    // Translation is intended; the authored playfield axis remains unchanged.
+    Port(Engine& engine,unsigned proxy,glm::vec3 origin,bool strict=false)
+        :e_(engine),proxy_(proxy),origin_(origin),strict_(strict) {
+        if(!std::isfinite(origin_.x)||!std::isfinite(origin_.y)||!std::isfinite(origin_.z))
+            throw std::invalid_argument("Pinball placement origin must be finite");
         fixtures_.reserve(22);
         // Board stops at the actual drain lip, not a gameplay timeout.
-        auto& floor=fixed(world({0,.6025},-.033f),.04f);
+        auto& floor=fixed(placed({0,.6025},-.033f),.04f);
         floor.object->setRotation({tilt,0,0});
         floor.object->setColliderHalfExtents({.350f,.033f,float(1.285*planeScale*.5)});
         for(unsigned i=0;i<C::rails.size();++i) {
@@ -215,30 +229,31 @@ public:
                 const auto outward=C::Vec{-v.s*sign/len,v.x*sign/(len*planeScale)};
                 const auto offset=outward*(halfDepth-face);
                 line.a=line.a+offset;line.b=line.b+offset;
-                auto& rail=fixed(world((line.a+line.b)*.5,.037f),L::railRestitution);
+                auto& rail=fixed(placed((line.a+line.b)*.5,.037f),L::railRestitution);
                 boxPose(rail,line,.037f,.085f,halfDepth,.028f);
             }else{
                 const bool lower=i>=6;
                 if(lower)line=L::lowerGuides[i-6];
-                auto& rail=fixed(world((line.a+line.b)*.5,.020f),lower?L::guideRestitution:L::railRestitution);
+                auto& rail=fixed(placed((line.a+line.b)*.5,.020f),lower?L::guideRestitution:L::railRestitution);
                 boxPose(rail,line,.020f,.031f,lower?L::guideHalf:face,lower?L::guideEnd:.013f);
             }
         }
-        for(const auto p:C::bumpers){auto& b=fixed(world(p,float(C::radius)),L::popRestitution);sphere(b,float(C::bumperRadius));}
-        for(const auto p:C::targets){auto& b=fixed(world(p,float(C::radius)),.53f);sphere(b,float(C::targetRadius));}
+        for(const auto p:C::bumpers){auto& b=fixed(placed(p,float(C::radius)),L::popRestitution);sphere(b,float(C::bumperRadius));}
+        for(const auto p:C::targets){auto& b=fixed(placed(p,float(C::radius)),.53f);sphere(b,float(C::targetRadius));}
         for(const auto line:C::slings){
-            auto& b=fixed(world((line.a+line.b)*.5,float(C::radius)),L::slingRestitution);
+            auto& b=fixed(placed((line.a+line.b)*.5,float(C::radius)),L::slingRestitution);
             boxPose(b,line,float(C::radius),.017f,.012f,.006f);
         }
         for(unsigned i=0;i<2;++i) {
             auto& b=paddles_[i];for(auto* part:{&b.middle,&b.nose,&b.base,&b.tip}){
-                part->make(e_,proxy_,world(C::pivots[i],float(C::radius)),true);
+                part->make(e_,proxy_,placed(C::pivots[i],float(C::radius)),true);
                 part->object->setRestitution(.55f);part->object->setFriction(.04f);
             }
             sphere(b.base,float(L::paddleShaftRadius));sphere(b.tip,float(L::paddleTipRadius));
             setPaddle(i,angles_[i]);
         }
     }
+    glm::vec3 placementOrigin() const {return origin_;}
     // Diagnostics intentionally expose samples, never a set-position/test injection path.
     std::optional<glm::vec3> currentBallPosition() const {
         return ball_.id==INVALID_ID?std::nullopt:e_.getBodyPosition(ball_.id);
@@ -279,7 +294,7 @@ public:
         if(!where||!std::isfinite(where->x)||!std::isfinite(where->y)||!std::isfinite(where->z)){
             lost(sink,commands.stamp,"Native pinball lost the Caldera ball body");return;
         }
-        const Sample now=sample(*where),before=last_.value_or(now);
+        const Sample now=readLocal(*where),before=last_.value_or(now);
         dtSinceMotion_+=std::clamp(elapsed,0.,.10);
         if(lastWorld_&&glm::distance(*lastWorld_,*where)>1e-5f){
             previousVelocity_=velocity_;
