@@ -30,6 +30,10 @@
 #include "CasinoReservePlan.h"
 #include "HighRollerVisuals.h"
 #include "CrapsPreview.h"
+#include "CrapsSoloStation.h"
+#include "CrapsStandLayout.h"
+#include "CrapsDiceVisual.h"
+#include "CrapsSoloHud.h"
 #include "RoulettePlacement.h"
 #include "RouletteSeatPose.h"
 #include "RouletteBettingPreview.h"
@@ -278,6 +282,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
     const bool casinoTravel=cardOnlineSmoke || casinoTravelSmoke || mode=="--casino-entrance" || titleLaunch || netMode;
     const bool slotNativeSmoke=mode=="--slot-native-smoke-test";
+    const bool crapsSoloSmoke=mode=="--craps-solo-smoke-test";
     const bool sealedShelfSmoke=mode=="--sealed-backbar-hidden-test";
     const bool wallDecorSmoke=mode=="--wall-decor-smoke-test";
     const bool rev03Photo=wallDecorSmoke || mode=="--rev03-layout-smoke-test";
@@ -285,7 +290,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
     const bool interiorPhoto=sealedShelfSmoke || crapsPhoto || rev03Photo || mode=="--casino-interior-photo";
     const bool chipLooksSmoke=mode=="--chip-looks-smoke-test";
     const bool holdemGrandHallSmoke=mode=="--holdem-grandhall-smoke-test" || chipLooksSmoke;
-    const bool casinoInterior=slotNativeSmoke || sharedLab || rouletteCushionSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || holdemGrandHallSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || stationMenuSmoke || blackjackNative || baccaratSmoke || barPrizeSmoke || prizeOverflowSmoke || cashierSmoke || rouletteSmoke || casinoTravel || mode=="--casino-interior" || interiorPhoto;
+    const bool casinoInterior=crapsSoloSmoke || slotNativeSmoke || sharedLab || rouletteCushionSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || holdemGrandHallSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || stationMenuSmoke || blackjackNative || baccaratSmoke || barPrizeSmoke || prizeOverflowSmoke || cashierSmoke || rouletteSmoke || casinoTravel || mode=="--casino-interior" || interiorPhoto;
     using CasinoLayout=Poker3D::CasinoGameplayLayout;
     namespace Stations=Poker3D::GrandStations;
     const auto stationProps=Stations::layout(casinoInterior);
@@ -318,7 +323,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
     const bool holdemSmoke = pokerLabSmoke || holdemGrandHallSmoke || twoTableSmoke || mode=="--holdem-smoke-test" || mode=="--holdem-cat-smoke-test";
     const bool holdemTogether = mode=="--holdem-together";
     const bool holdemMode = tableLab || holdemSmoke || holdemTogether || holdemCat || mode=="--holdem";
-    if(slotNativeSmoke) frameLimit=24; else if(sealedShelfSmoke || crapsPhoto) frameLimit=6; else if(avatarSpinSmoke) frameLimit=1; else if(waypointSmoke) frameLimit=9; else if(avatarFallSmoke) frameLimit=90; else if(deathHudSmoke) frameLimit=19; else if(prizeOverflowSmoke || rightHandSmoke) frameLimit=1; else if(rev03Photo) frameLimit=15; else if(titleUiSmoke || pauseUiSmoke) frameLimit=12; else if(chessWalkSmoke) frameLimit=180; else if(chessSmoke) frameLimit=24; else if(cardGuestSmoke) frameLimit=110; else if(cardOnlineSmoke) frameLimit=60; else if(blackjackNative) frameLimit=blackjackEscrowSmoke?8:26; else if(baccaratSmoke) frameLimit=34; else if(stationMenuSmoke || cashierSmoke) frameLimit=36; else if(partyFxSmoke) frameLimit=26; else if(rouletteSmoke) frameLimit=rouletteRoundSmoke?400:30; else if (casinoTravelSmoke) frameLimit=40; else if (holdemSmoke || catSmoke) frameLimit=240; else if (crouchSmoke) frameLimit=120; else if (jumpTest) frameLimit=150;
+    if(crapsSoloSmoke) frameLimit=47; else if(slotNativeSmoke) frameLimit=24; else if(sealedShelfSmoke || crapsPhoto) frameLimit=6; else if(avatarSpinSmoke) frameLimit=1; else if(waypointSmoke) frameLimit=9; else if(avatarFallSmoke) frameLimit=90; else if(deathHudSmoke) frameLimit=19; else if(prizeOverflowSmoke || rightHandSmoke) frameLimit=1; else if(rev03Photo) frameLimit=15; else if(titleUiSmoke || pauseUiSmoke) frameLimit=12; else if(chessWalkSmoke) frameLimit=180; else if(chessSmoke) frameLimit=24; else if(cardGuestSmoke) frameLimit=110; else if(cardOnlineSmoke) frameLimit=60; else if(blackjackNative) frameLimit=blackjackEscrowSmoke?8:26; else if(baccaratSmoke) frameLimit=34; else if(stationMenuSmoke || cashierSmoke) frameLimit=36; else if(partyFxSmoke) frameLimit=26; else if(rouletteSmoke) frameLimit=rouletteRoundSmoke?400:30; else if (casinoTravelSmoke) frameLimit=40; else if (holdemSmoke || catSmoke) frameLimit=240; else if (crouchSmoke) frameLimit=120; else if (jumpTest) frameLimit=150;
     else if (netMode || steamCheck || coldInvite || assetPreview || holdemMode || catPreview) { /* validated below */ }
     else if (argc != 1 && !explicitTwoTables && !offlineTitle) {
         if (argc != 3 || std::string_view(argv[1]) != "--frames") {
@@ -411,7 +416,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         auto engine = std::make_unique<Caldera::Engine::Engine>();
         const std::string title=tableLab ? "Poker3D | Offline Table Lab: "+std::string(labGame) : casinoInterior ? "Poker3D | White House Grand Palace" : titleLaunch ? "Poker3D" : netMode ? "Poker3D | Steam 480 | Player "+std::to_string(localSlot+1) :
                                         assetPreview ? "Poker3D | Cards and chips close-up" : "Poker3D | Momentum jump: Space, E sit, V camera";
-        if(slotNativeSmoke || sealedShelfSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || crapsPhoto || rev03Photo || titleUiSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || cardOnlineSmoke || blackjackNative || baccaratSmoke || cashierSmoke || stationMenuSmoke || partyFxSmoke || prizeOverflowSmoke || rightHandSmoke || holdemSmoke || catSmoke || crouchSmoke || casinoTravelSmoke || rouletteSmoke) {
+        if(crapsSoloSmoke || slotNativeSmoke || sealedShelfSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || crapsPhoto || rev03Photo || titleUiSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || cardOnlineSmoke || blackjackNative || baccaratSmoke || cashierSmoke || stationMenuSmoke || partyFxSmoke || prizeOverflowSmoke || rightHandSmoke || holdemSmoke || catSmoke || crouchSmoke || casinoTravelSmoke || rouletteSmoke) {
             if(glfwInit()!=GLFW_TRUE) throw std::runtime_error("Could not initialize hidden smoke window");
             glfwWindowHint(GLFW_VISIBLE,GLFW_FALSE);
         }
@@ -421,7 +426,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         engine->setCamera(&camera);
         engine->setPhysicsDebugDraw(false); // F1 opts in after entering the room.
         const auto native = window.getWindow();
-        if ((slotNativeSmoke || sealedShelfSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || crapsPhoto || rev03Photo || titleUiSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || cardOnlineSmoke || blackjackNative || baccaratSmoke || cashierSmoke || stationMenuSmoke || partyFxSmoke || prizeOverflowSmoke || rightHandSmoke || holdemSmoke || catSmoke || crouchSmoke || casinoTravelSmoke || rouletteSmoke) && glfwGetWindowAttrib(native,GLFW_VISIBLE))
+        if ((crapsSoloSmoke || slotNativeSmoke || sealedShelfSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || crapsPhoto || rev03Photo || titleUiSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || cardOnlineSmoke || blackjackNative || baccaratSmoke || cashierSmoke || stationMenuSmoke || partyFxSmoke || prizeOverflowSmoke || rightHandSmoke || holdemSmoke || catSmoke || crouchSmoke || casinoTravelSmoke || rouletteSmoke) && glfwGetWindowAttrib(native,GLFW_VISIBLE))
             throw std::runtime_error("Smoke window must be invisible");
         Poker3D::HoldZoomInput zoomInput(native);
         Poker3D::CapturedLook capturedLook(native);
@@ -606,7 +611,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         addStaticBox(body,box.center,box.half);
                     }
                     crapsPreview=true;
-                    std::cout<<"Regular Craps v003: East South scenery only (no playable station).\n";
+                    std::cout<<"Regular Craps v003: East South art and collision loaded.\n";
                 }
             }
             unsigned vipCount=0,vipBoxes=0;
@@ -1366,7 +1371,59 @@ int runRoom(int argc, char** argv,unsigned resets) {
         const auto clearTrackerArt=[]{};
 #endif
         std::optional<Poker3D::HoldemPlay> holdem;
-        if(holdemMode) holdem.emplace(*engine,window,roomHud,seats,holdemTogether,holdemSmoke,Poker3D::TableVisualAnchor{tableLayouts[0].origin,regularV007},mode=="--casino-interior"||cashierSmoke||sharedLab||slotNativeSmoke||rouletteSmoke||blackjackNative||baccaratSmoke);
+        if(holdemMode) holdem.emplace(*engine,window,roomHud,seats,holdemTogether,holdemSmoke,Poker3D::TableVisualAnchor{tableLayouts[0].origin,regularV007},mode=="--casino-interior"||crapsSoloSmoke||cashierSmoke||sharedLab||slotNativeSmoke||rouletteSmoke||blackjackNative||baccaratSmoke);
+        // Optional first playable physical table. Preview assets and genuine solo
+        // wallet are mandatory, so stock Rev10 and online rooms remain unchanged.
+        const auto* crapsFlag=std::getenv("POKER3D_ENABLE_CRAPS_SOLO");
+        std::unique_ptr<Poker3D::CrapsSolo::Station<Poker3D::HoldemPlay>> crapsSolo;
+#ifdef POKER3D_SCREEN_HUD
+        if((crapsSoloSmoke || (crapsFlag && std::string_view(crapsFlag)=="1" && mode=="--casino-interior")) &&
+           crapsPreview && holdem && !holdemTogether)
+            crapsSolo=std::make_unique<Poker3D::CrapsSolo::Station<Poker3D::HoldemPlay>>(*holdem);
+#endif
+        std::array<std::uint32_t,6> crapsDiceMeshes{};
+        std::array<std::optional<Caldera::Engine::CalderaObject>,2> crapsDiceObjects;
+        std::array<unsigned,2> crapsDiceValues{};
+        const auto clearCrapsDice=[&]{
+            for(auto& die:crapsDiceObjects)if(die){die->destroy();die.reset();}
+            crapsDiceValues={};
+        };
+        if(crapsSolo) {
+            namespace Die=Poker3D::CrapsDiceVisual;
+            const glm::vec3 ivory(.95f,.91f,.82f),ink(.13f,.06f,.045f);
+            for(unsigned value=1;value<=6;++value){
+                PreviewGeometry mesh;
+                const auto faces=Die::faces(value);
+                for(unsigned axis=0;axis<3;++axis)for(unsigned side=0;side<2;++side){
+                    glm::vec3 n(0),u(0),v(0);
+                    n[axis]=side?-1.f:1.f;u[(axis+1)%3]=1.f;v[(axis+2)%3]=1.f;
+                    if(glm::dot(glm::cross(u,v),n)>0.f)v=-v;
+                    mesh.quad(n*Die::half,u*Die::half,v*Die::half,n,{1,1},ivory);
+                    const auto dots=Die::face(faces[axis*2+side]);
+                    for(unsigned pip=0;pip<dots.count;++pip){
+                        const auto center=n*(Die::half+Die::pipLift)+
+                            Die::pipGap*(float(dots.pips[pip].x)*u+float(dots.pips[pip].z)*v);
+                        const auto offset=static_cast<std::uint32_t>(mesh.vertices.size());
+                        mesh.vertices.push_back({center,ink,n,{.5f,.5f}});
+                        constexpr unsigned segments=12;
+                        for(unsigned segment=0;segment<segments;++segment){
+                            const float angle=glm::two_pi<float>()*float(segment)/float(segments);
+                            mesh.vertices.push_back({center+Die::pipRadius*(u*std::cos(angle)+v*std::sin(angle)),
+                                ink,n,{.5f,.5f}});
+                        }
+                        for(unsigned segment=0;segment<segments;++segment)
+                            mesh.indices.insert(mesh.indices.end(),{offset,offset+1+segment,offset+1+(segment+1)%segments});
+                    }
+                }
+                crapsDiceMeshes[value-1]=engine->addMesh(mesh.vertices,mesh.indices);
+                if(crapsDiceMeshes[value-1]==INVALID_ID) {crapsSolo.reset();break;}
+            }
+        }
+        if(crapsSoloSmoke && !crapsSolo)throw std::runtime_error("Craps solo smoke requires full original assets and dice meshes");
+        if(crapsPreview)std::cout<<(crapsSolo?"Regular Craps: opted-in solo station ready.":"Regular Craps: scenery only (solo mode not enabled).")<<"\n";
+        const int crapsFixtureChips=crapsSoloSmoke?holdem->localStack():0;
+        const int crapsFixtureTickets=crapsSoloSmoke?holdem->soloPrizes().tickets():0;
+        bool crapsFixturePassed=false;
         if(chipLooksSmoke) {
             Poker3D::ChipLookTextures authored(*engine);
             std::array<std::uint32_t,4> faces{};
@@ -2856,7 +2913,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
             for(const char* k:{"chess.turn","chess.status","chess.help","chess.prompt","chess.export","chess.export-notice"}) roomHud.remove(k);
             roomHud.remove("inventory.pickup");
-            for(const char* k:{"slots.prompt","slots.title","slots.reels","slots.stake","slots.controls","slots.notice"}) roomHud.remove(k);
+            for(const char* k:{"slots.prompt","slots.title","slots.reels","slots.stake","slots.controls","slots.notice",
+                "craps.prompt","craps.status","craps.selection","craps.controls","craps.away"}) roomHud.remove(k);
             roomHud.remove("room.jukebox");
             drawTurnNotice(false,0);
             for (const char* k : {"wallet.cash","wallet.chips","holdem.pot","holdem.turn",
@@ -2888,7 +2946,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             resetSlotApp();
             localChess=chess::Room{}; chessOwn.reset(); chessPending=false; chessSelected=chessPromotionTarget=-1;
             remotePoses=nullptr; localSlot=0; showHostId=false; inRoom=false;
-            holdem.reset(); resetRoomPosition(0); avatars.hideAll(); clearRoomHud();
+            clearCrapsDice(); crapsSolo.reset(); holdem.reset(); resetRoomPosition(0); avatars.hideAll(); clearRoomHud();
             physicsDebug=false; engine->setPhysicsDebugDraw(false); drawPlayerColliders(false);
             showInteractionBounds=false; clearWires();
             sceneCollisionEnabled=false; clearSceneCollision();
@@ -3193,6 +3251,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
         std::array<SoloRouletteTable,Roulette::tableCount> rouletteSolo;
         std::mt19937 rouletteRandom(std::random_device{}());
+        Poker3D::CrapsSolo::RuleReplayFence crapsReplayFence;
+        std::optional<std::mt19937> crapsRandom;
+        if(crapsSolo)crapsRandom.emplace(std::random_device{}());
         const auto rouletteStartTime=std::chrono::steady_clock::now();
         if(rouletteSmoke) {
             walk.eye=Roulette::localToWorld(rouletteSeats[1],rouletteSecondSmoke?1u:0u)+glm::vec3(0,1.464f,.54f);
@@ -3501,10 +3562,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const bool escapeEdge=escape && !wasEsc;
             wasEsc=escape;
             bool menuBlocks=false;
+            bool crapsBusy=false,crapsCapture=false; // neutral without optional HUD activation
             bool boothWasOpen=
 #ifdef POKER3D_STEAM_PLAYTEST
                 (cardTableRoom && (cardWasSeated || localCardPending || cardSeatFor(localSlot))) ||
 #endif
+                (crapsSolo && crapsSolo->active()) ||
                 slotOwnSeat().has_value() || slotClaimPending.has_value() || slotLeavePending.has_value() ||
                 chessOwn.has_value() || chessPending || cashier.active() || prizeBooth.active() || jukebox.active() || inventory.active() || rouletteMenu || (rouletteSeat>=0 && rouletteBlend>.001f) || blackjackSolo[blackjackTable].ui.seated || soloBaccaratActive();
 #ifdef POKER3D_SCREEN_HUD
@@ -4591,11 +4654,99 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #ifdef POKER3D_STEAM_PLAYTEST
             if(steamRoom) ownPokerEscrow=localPokerHand().has_value();
 #endif
-            const bool cardStakeBlocked=rouletteWalletBusy || ownPokerEscrow;
+            // No parallel wallet exposure in this first activation. Standing or
+            // unresolved Craps holds the reciprocal fence, even after walking away.
+            const auto keyDown=[&](int key){
+                if(crapsSoloSmoke){
+                    return (key==GLFW_KEY_E && (frames==0 || frames==6 || frames==8 || frames==12 || frames==14 || frames==44)) ||
+                           (key==GLFW_KEY_P && frames==2) ||
+                           (key==GLFW_KEY_RIGHT && (frames==16 || frames==18 || frames==20 || frames==32 || frames==34)) ||
+                           (key==GLFW_KEY_LEFT && frames==26) ||
+                           (key==GLFW_KEY_B && (frames==22 || frames==28 || frames==36)) ||
+                           (key==GLFW_KEY_X && frames==42) ||
+                           (key==GLFW_KEY_ENTER && (frames==4 || frames==10 || frames==24 || frames==30 || frames==38 || frames==40));
+                }
+                return glfwGetKey(native,key)==GLFW_PRESS;
+            };
+            if(crapsSolo) {
+                if(crapsSoloSmoke && frames==0){
+                    walk.eye=Craps::origin+Craps::stands[0]+glm::vec3(0.f,1.464f,.12f);
+                    walk.velocity={};
+                    if(!walk.usable(walk.eye))throw std::runtime_error("Craps smoke stand not usable");
+                    aimCardSeat(walk.eye,Craps::origin+glm::vec3(0.f,Craps::felt,0.f));
+                }
+                const auto feet=walk.eye-glm::vec3(0.f,1.464f,0.f);
+                std::optional<unsigned> near;
+                for(unsigned i=0;i<Poker3D::CrapsStandLayout::standCount;++i)
+                    if(Poker3D::CrapsStandLayout::near(crapsPreview,i,feet)) {near=i;break;}
+                const auto aim=Craps::origin+glm::vec3(0.f,Craps::felt,0.f)-walk.eye;
+                const bool aimed=glm::length(aim)>.001f && glm::dot(camera.forward,glm::normalize(aim))>.35f;
+                const bool permitted=inside && !death.active() && !doorOwnsE && !doorLocksMovement &&
+                    !menuBlocks && !inventory.active() && !cashier.active() && !prizeBooth.active() &&
+                    !jukebox.active() && !seated && !pendingSeat && !rouletteWalletBusy && !ownPokerEscrow &&
+                    !otherCardEscrow && rouletteSeat<0 && !blackjackSolo[blackjackTable].ui.seated &&
+                    !soloBaccaratActive() && !chessOwn && !chessPending && !slotOwnSeat() &&
+                    !slotClaimPending && !slotLeavePending && jump.canSit() &&
+                    (crapsSoloSmoke || glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE);
+                const bool wasActive=crapsSolo->active();
+                crapsSolo->update({keyDown(GLFW_KEY_E),escape,keyDown(GLFW_KEY_UP),keyDown(GLFW_KEY_DOWN),
+                    keyDown(GLFW_KEY_P),keyDown(GLFW_KEY_O),keyDown(GLFW_KEY_BACKSPACE),keyDown(GLFW_KEY_ENTER),
+                    keyDown(GLFW_KEY_LEFT),keyDown(GLFW_KEY_RIGHT),keyDown(GLFW_KEY_B),keyDown(GLFW_KEY_X),keyDown(GLFW_KEY_R)},
+                    permitted,near,aimed,0,[&]{if(crapsSoloSmoke)return (frames==30 || frames==40)?Poker3D::CrapsRound::Dice{3,3}:Poker3D::CrapsRound::Dice{2,2};
+                        std::uniform_int_distribution<unsigned> d(1,6);
+                        return Poker3D::CrapsRound::Dice{static_cast<std::uint8_t>(d(*crapsRandom)),
+                                                       static_cast<std::uint8_t>(d(*crapsRandom))};});
+                crapsBusy=crapsSolo->busy();
+                crapsCapture=wasActive || crapsSolo->consumeEnter();
+                boothWasOpen|=crapsCapture;
+                if(crapsSoloSmoke){
+                    const auto& ownRound=crapsSolo->state();
+                    const auto expected=crapsFixtureChips+(frames>=42?60:frames>=40?35:frames>=38?25:frames>=36?-20:frames>=28?5:frames>=24?10:frames>=22?0:frames>=10?5:frames>=2?-5:0);
+                    if(holdem->localStack()!=expected || holdem->soloPrizes().tickets()!=crapsFixtureTickets ||
+                       (frames==0 && !crapsSolo->active()) ||
+                       (frames==4 && ownRound.point()!=4) ||
+                       (frames==6 && (crapsSolo->active() || !crapsBusy)) ||
+                       (frames==8 && !crapsSolo->active()) ||
+                       (frames==10 && (ownRound.point() || ownRound.lastResult().payouts[0].net!=5)) ||
+                       (frames==12 && (crapsSolo->active() || crapsBusy)) ||
+                       (frames==14 && !crapsSolo->active()) ||
+                       (frames==22 && ownRound.amount(Poker3D::CrapsSolo::Bet::Field)!=5) ||
+                       (frames==24 && ownRound.point()!=4) ||
+                       (frames==30 && ownRound.come(6)!=5) ||
+                       (frames==36 && ownRound.amount(Poker3D::CrapsSolo::Bet::Place4)!=25) ||
+                       (frames==38 && ownRound.point()!=0) ||
+                       (frames==40 && ownRound.come(6)!=0) ||
+                       (frames==42 && ownRound.hasWagers()) ||
+                       (frames==44 && (crapsSolo->active() || crapsBusy)))
+                        throw std::runtime_error("Craps smoke missed actual stand, escrow, leave/resume or settlement");
+                    if(frames==46){const auto draw=engine->getLastValidDrawnFrameForCurrentSurface();
+                        if(!draw || !draw->serial || crapsDiceValues!=std::array<unsigned,2>{3,3})
+                            throw std::runtime_error("Craps smoke did not present exact source dice");
+                        crapsFixturePassed=true;}
+                }
+                const auto& round=crapsSolo->state();
+                // Exact authoritative last dice, presented as nonphysical
+                // geometry on the felt. No separate visual random draw.
+                const auto shown=round.lastDice();
+                if(!inside || !shown.valid())clearCrapsDice();
+                else {
+                    const std::array<unsigned,2> values{shown.first,shown.second};
+                    for(unsigned i=0;i<2;++i)if(values[i]!=crapsDiceValues[i]){
+                        if(crapsDiceObjects[i])crapsDiceObjects[i]->destroy();
+                        crapsDiceObjects[i].emplace(engine->addObject(crapsDiceMeshes[values[i]-1]));
+                        crapsDiceObjects[i]->setPosition(Craps::origin+glm::vec3(i?.09f:-.09f,
+                            Craps::felt+Poker3D::CrapsDiceVisual::half+.001f,0.f));
+                        crapsDiceValues[i]=values[i];
+                    }
+                }
+                Poker3D::CrapsSoloHud::draw(roomHud,crapsSolo->active(),permitted&&near&&aimed,crapsBusy,
+                    Poker3D::CrapsSoloHud::active(round,crapsSolo->amount(),crapsSolo->notice(),crapsSolo->selected(),crapsSolo->rulePage()));
+            }
+            const bool cardStakeBlocked=rouletteWalletBusy || ownPokerEscrow || crapsBusy;
             const bool slotStakeBlocked=cardStakeBlocked || otherCardEscrow;
             roomHud.set("seat.escrow",seated && (rouletteWalletBusy || otherCardEscrow) && !ownPokerEscrow?
                 "Earlier wager settling":std::string{},Caldera::Engine::HudAnchor::Center,0.f,145.f);
-            const bool slotSoloAvailable=Slot::Cabinet::enabled && casinoInterior && soloInventory && holdem &&
+            const bool slotSoloAvailable=!crapsBusy && !crapsCapture && Slot::Cabinet::enabled && casinoInterior && soloInventory && holdem &&
                 rouletteSeat<0 && !blackjackSolo[blackjackTable].ui.seated && !soloBaccaratActive() &&
                 !chessOwn && !chessPending && !death.active();
             const auto localPermit=[&](unsigned p,unsigned id) {
@@ -5375,7 +5526,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 }
                 roomHud.set("chess.export",canExport?"F8: Save Chess PGN":"",Mount::TopRight,-18.f,251.f);
                 roomHud.set("chess.export-notice",now<chessExportNoticeUntil?chessExportNotice:"",Mount::TopRight,-18.f,293.f,Tone::Emphasis);
-                const auto chessAllowed=inside && snapshot && !doorOwnsE && !doorLocksMovement &&
+                const auto chessAllowed=!crapsBusy && !crapsCapture && inside && snapshot && !doorOwnsE && !doorLocksMovement &&
                     !menuBlocks && (chessSmoke || glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE);
                 std::optional<int> candidate;
                 if(chessAllowed && !boothWasOpen && !current && !seated && rouletteSeat<0 && jump.canSit()) {
@@ -6206,7 +6357,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                        (key==GLFW_KEY_D && (frames==4 || frames==20)) || (key==GLFW_KEY_P && frames==8) ||
                        (key==GLFW_KEY_S && (frames==10 || frames==12));
             });
-            const bool blackjackEligible=casinoInterior && inside && soloInventory && !menuBlocks &&
+            const bool blackjackEligible=!crapsBusy && !crapsCapture && casinoInterior && inside && soloInventory && !menuBlocks &&
                 !seated && !soloBaccaratActive() && rouletteSeat<0 && !doorOwnsE &&
                 (!frameLimit||blackjackNative) && !assetPreview && blackjackFocus;
             int blackjackNearest=-1;
@@ -6405,7 +6556,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #ifdef POKER3D_SCREEN_SPRITES
             if(baccaratSolo[baccaratTable] && holdem) {
                 const bool focused=baccaratSmoke||glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE;
-                const bool eligible=inside && focused && !menuBlocks && !doorOwnsE && !boothWasOpen && !seated &&
+                const bool eligible=!crapsBusy && !crapsCapture && inside && focused && !menuBlocks && !doorOwnsE && !boothWasOpen && !seated &&
                     rouletteSeat<0 && !blackjackSolo[blackjackTable].ui.seated && jump.canSit();
                 const bool fixtureEnter=baccaratSmoke&&(frames==2 || frames==10 || frames==21);
                 const unsigned fixtureTable=frames==10?1u:0u;
@@ -6678,7 +6829,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         }
                     }
 #endif
-                    const bool soloOtherGameBusy=soloBaccaratActive() || blackjackSolo[blackjackTable].ui.seated ||
+                    const bool soloOtherGameBusy=crapsBusy || crapsCapture || soloBaccaratActive() || blackjackSolo[blackjackTable].ui.seated ||
                         slotOwn || slotClaimPending || slotLeavePending;
                     const bool canSit=focused && !menuBlocks && !boothWasOpen && !seated && !soloOtherGameBusy && jump.canSit() && near && aimed && !cushionAimed;
                     std::string seatPrompt=canSit?"E: Sit at roulette "+std::to_string(t+1):"";
@@ -7184,7 +7335,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 cashier.acceptReceipt(onlineWallet->receipt.sequence,onlineWallet->receipt.result);
             }
 #endif
-            const bool cashierEligible=!tableLab && !rouletteWalletBusy && (cashierSmoke || (inside && !doorOwnsE && (soloInventory || onlineCashier) && !seated && !menuBlocks &&
+            const bool cashierEligible=!crapsBusy && !crapsCapture && !tableLab && !rouletteWalletBusy && (cashierSmoke || (inside && !doorOwnsE && (soloInventory || onlineCashier) && !seated && !menuBlocks &&
                                        !prizeBooth.active() && !jukebox.active() && !inventory.active()));
             const auto cashierEye=glm::vec3(walk.eye.x,1.4f,walk.eye.z);
             const bool stationFloor=std::abs(walk.eye.y-1.464f)<.40f;
@@ -7246,7 +7397,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(cashierAimed && !cashierHeld)
                 roomHud.set("room.cashier","E: Cashier",Caldera::Engine::HudAnchor::BottomLeft,24.f,-105.f);
             else roomHud.remove("room.cashier");
-            const bool prizeEligible=!tableLab && inside && !doorOwnsE && (soloInventory || onlineInventory) && !seated && !menuBlocks && !cashierHeld && !jukebox.active() && !inventory.active();
+            const bool prizeEligible=!crapsCapture && !tableLab && inside && !doorOwnsE && (soloInventory || onlineInventory) && !seated && !menuBlocks && !cashierHeld && !jukebox.active() && !inventory.active();
             const bool prizeAimed=prizeEligible && stationFloor && !cashierAimed &&
                 Stations::aim(casinoInterior,Stations::Prize,viewOrigin,camera.forward,cashierEye).has_value();
             const bool prizeHeld=
@@ -7262,7 +7413,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(prizeAimed && !prizeHeld)
                 roomHud.set("room.prize","E: Prize booth",Caldera::Engine::HudAnchor::BottomLeft,24.f,-105.f);
             else roomHud.remove("room.prize");
-            const bool jukeboxEligible=!tableLab && inside && !doorOwnsE && (soloInventory || onlineInventory) && !seated && jump.canSit() && !menuBlocks &&
+            const bool jukeboxEligible=!crapsCapture && !tableLab && inside && !doorOwnsE && (soloInventory || onlineInventory) && !seated && jump.canSit() && !menuBlocks &&
                 !cashierHeld && !prizeHeld && !inventory.active() &&
                 JukeStations::reachable(jukeboxStations,walk.eye);
             const auto jukeboxTarget=jukeboxEligible && !cashierAimed && !prizeAimed ?
@@ -7273,9 +7424,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 roomHud.set("room.jukebox","E: Jukebox / "+std::string(jukeboxStations[*jukeboxTarget].name),
                     Caldera::Engine::HudAnchor::BottomLeft,24.f,-105.f);
             else roomHud.remove("room.jukebox");
-            const bool interactEdge=cashierE&&!cashierEWas;
+            const bool interactEdge=!crapsCapture && cashierE&&!cashierEWas;
             cashierEWas=cashierE;
-            const bool inventoryAllowed=!menuBlocks && !cashierHeld && !prizeHeld && !jukeboxHeld;
+            const bool inventoryAllowed=!crapsCapture && !menuBlocks && !cashierHeld && !prizeHeld && !jukeboxHeld;
             const auto inventoryFrame=tickInventory(inventoryAllowed,true,{},inside && seated);
             menuBlocks |= cashierHeld || prizeHeld || jukeboxHeld || inventoryFrame.consumeGameplay;
             constexpr float baseFov=Caldera::Engine::Engine::defaultViewFieldOfView;
@@ -7292,7 +7443,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             bool pickupPrompt=false;
             if(soloInventory) {
 
-                if(!doorOwnsE && !menuBlocks && glfwGetWindowAttrib(native,GLFW_FOCUSED)) {
+                if(!crapsCapture && !doorOwnsE && !menuBlocks && glfwGetWindowAttrib(native,GLFW_FOCUSED)) {
                     constexpr auto player=Poker3D::SoloPrizes::localPlayer;
                     auto& items=holdem->soloPrizes().itemAuthority();
                     const auto anchor=holdem->hostPosition();
@@ -7441,7 +7592,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const bool pokerLeavePressed=pokerLeaveKey && !pokerLeaveKeyWasDown && !menuBlocks &&
                 glfwGetWindowAttrib(native,GLFW_FOCUSED) && !holdemSmoke;
             pokerLeaveKeyWasDown=pokerLeaveKey;
-            const bool seatPressed = inside && !doorOwnsE && pressed(GLFW_KEY_E) != 0.f && !pickupEConsumed;
+            const bool seatPressed = !crapsBusy && !crapsCapture && inside && !doorOwnsE && pressed(GLFW_KEY_E) != 0.f && !pickupEConsumed;
             bool petCat=false;
             std::optional<glm::vec3> petBoundsCenter;
             const bool localCat=static_cast<bool>(cat)
@@ -7451,7 +7602,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 ;
             // A grounded player can pet at any movement speed; other E targets
             // still take priority and only a fresh press reaches the cat.
-            const bool petInput=!menuBlocks && !pickupPrompt && !pickupEConsumed &&
+            const bool petInput=!crapsCapture && !menuBlocks && !pickupPrompt && !pickupEConsumed &&
                 !cashierAimed && !prizeAimed && !jukeboxAimed && jump.canSit() &&
                 glfwGetWindowAttrib(native,GLFW_FOCUSED);
             if(localCat) {
@@ -7487,7 +7638,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 Poker3D::setPokerLeave(roomHud,seated && holdem->handActive(),pokerLeaveQueued);
                 wasSeat=seatPressed;
                 const float step = holdemSmoke ? 1.f/60.f : glm::clamp(dt,0.f,.05f);
-                holdem->tick(step,pressed,seated && !menuBlocks,seated,!rouletteWalletBusy && !otherCardEscrow);
+                holdem->tick(step,pressed,seated && !menuBlocks,seated,!rouletteWalletBusy && !otherCardEscrow && !crapsBusy);
                 if(cat) {
                     auto& npc=cat->behavior;
                     // Test actual chip landings near the table-facing side of the cat.
@@ -7866,7 +8017,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         != Poker3D::Net::EquippedVisual::Empty);
 #endif
             avatars.setItemHeld(localSlot,localItemHeld);
-            avatars.advance(simDt,pressed(GLFW_KEY_R) != 0.f,root,hostYaw,motion,jump.progress(),
+            avatars.advance(simDt,crapsReplayFence.allow(crapsCapture,glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE,glfwGetKey(native,GLFW_KEY_R)==GLFW_PRESS) && pressed(GLFW_KEY_R)!=0.f,root,hostYaw,motion,jump.progress(),
                             groundSpeed,localSlot,displayPoses,crouched,gaze,eyeZoom);
             drawPlayerColliders(physicsDebug);
             // Follow the gameplay jump height immediately, but damp the
@@ -8450,6 +8601,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
         if(cardOnlineSmoke && cardFixtureStep==cardFixtureCount) return 0;
 #endif
 #ifdef POKER3D_SCREEN_HUD
+        if(crapsSoloSmoke){
+            if(crapsFixturePassed)std::cout<<"Craps native PASS: real regular table, four stand controller, exact point and dice, away then resume, field, traveled come, place profit and take-down, +60 fictional chips, unchanged tickets, fresh draw.\n";
+            return crapsFixturePassed?0:4;
+        }
         if(slotNativeSmoke) return slotFixtureCompleted==2u ? 0 : 4;
 #endif
         return frames && (!frameLimit || frames == frameLimit) ? 0 : 4;
