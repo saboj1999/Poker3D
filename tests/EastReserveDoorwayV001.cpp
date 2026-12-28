@@ -51,7 +51,7 @@ Grid flood(WalkController base,glm::vec3 start) {
 Net::Pose root(glm::vec3 p){Net::Pose q{};q.x=p.x;q.y=p.y-IV::eyeHeight;q.z=p.z;q.scene=Net::PoseScene::Interior;q.motion=1;q.active=true;return q;}
 int main(){
     WalkController w{};w.grandStations=true;w.roomSupport=IV::support;
-    w.secondTable=Layout::pokerOrigins[1];Slots::Cabinet::enabled=true;w.pinballPreview=true;w.crapsPreview=true;
+    w.secondTable=Layout::pokerOrigins[1];Slots::Cabinet::enabled=true;w.pinballPreview=true;w.bubblePreview=true;w.crapsPreview=true;
     const auto from=[](float x,float z){return Layout::shellOrigin+glm::vec3(x,5.44f+IV::eyeHeight,z);};
     const auto left=flood(w,from(-8.55f,8.5f)),right=flood(w,from(8.55f,8.5f));
     unsigned points=0,walks=0;
