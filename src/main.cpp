@@ -8396,7 +8396,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             }
 #endif
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
-            // Recovery is a distinct physical clipboard between ground cashier tellers.
+            // Recovery is a distinct physical clipboard at the bar-facing flank of the ground cashier.
             // The same public-side reach is used by solo and authenticated host.
             const auto recoveryEye=glm::vec3(walk.eye.x,1.4f,walk.eye.z);
             const bool recoveryAtDesk=recoveryClipboardReady&&recoveryQuizHud.rulesPointerReady()&&inside&&!tableLab&&!frameLimit&&!death.active()&&!doorOwnsE&&!menuBlocks&&
@@ -8414,10 +8414,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
             bool recoveryOpenNeutral=recoveryNeutral;
             for(int k=GLFW_KEY_SPACE;k<=GLFW_KEY_LAST;++k)if(raw(k)){if(k!=GLFW_KEY_E)recoveryOpenNeutral=false;if(recoveryUi.capture())recoveryNeutral=false;}
             const Poker3D::HudViewport rv(native);double rx=0,ry=0;glfwGetCursorPos(native,&rx,&ry);auto rp=rv.toFramebuffer(rx,ry);
-            auto rl=RQ::layout(rv.width,rv.height,recoveryQuizHud.usesDecoTypography(),recoveryUi.view(),recoveryUi.waiting());int rh=-1;
+            auto rl=RQ::layout(rv.width,rv.height,recoveryQuizHud.usesDecoTypography(),recoveryUi.view(),recoveryUi.waiting(),recoveryUi.notesPage());int rh=-1;
             for(unsigned k=0;k<rl.boxes.size();++k)if(rv.hasPointer()&&!rl.labels[k].empty()&&rl.boxes[k].contains(rp.x,rp.y))rh=int(k);
             const auto recoveryResult=recoveryUi.update({recoveryAtDesk,recoveryFocused,recoveryOpenEdge,raw(GLFW_KEY_ESCAPE),raw(GLFW_KEY_G),glfwGetInputMode(native,GLFW_CURSOR)==GLFW_CURSOR_NORMAL,recoveryNeutral,leftDown,
-                {raw(GLFW_KEY_1),raw(GLFW_KEY_2),raw(GLFW_KEY_3),raw(GLFW_KEY_4)},rh,recoveryClock(),recoveryEligible&&recoveryOpenNeutral});
+                {raw(GLFW_KEY_1),raw(GLFW_KEY_2),raw(GLFW_KEY_3),raw(GLFW_KEY_4)},rh,recoveryClock(),recoveryEligible&&recoveryOpenNeutral,raw(GLFW_KEY_N),raw(GLFW_KEY_LEFT),raw(GLFW_KEY_RIGHT)});
             if(recoveryResult.capture)setGameplayCursor(*recoveryResult.capture);
             if(recoveryResult.intent){
 #ifdef POKER3D_STEAM_PLAYTEST

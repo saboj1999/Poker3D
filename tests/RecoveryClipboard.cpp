@@ -7,12 +7,12 @@ using namespace Poker3D;namespace C=RecoveryClipboard;namespace Q=RecoveryQuiz;
 int main(){
  unsigned good=0,bad=0;
  for(float a:{1.48f,1.65f,1.8f,1.95f,2.1f})for(float b:{-.35f,-.20f,0.f,.20f,.35f}){
-  auto eye=C::frame.at(a,1.464f,b);if(a>2.0f&&b<-.3f){assert(!C::publicReach(true,eye));++bad;continue;}auto target=C::frame.at(C::front+.008f,C::top+.322f,0.f);auto f=glm::normalize(target-eye);
+  auto eye=C::frame.at(a,1.464f,C::side+b);auto target=C::frame.at(C::front+.008f,C::top+.322f,C::side);auto f=glm::normalize(target-eye);
   if(!(C::publicReach(true,eye)&&C::aimed(true,eye,eye,f)&&!C::aimed(true,eye,eye,-f))){std::cerr<<a<<" "<<b<<" reach="<<C::publicReach(true,eye)<<" aim="<<C::aimed(true,eye,eye,f)<<" reverse="<<C::aimed(true,eye,eye,-f)<<"\n";assert(false);}assert(!GroundCashier::guestZone(eye,0)&&!GroundCashier::guestZone(eye,1));assert(!ServiceQueues::blocksAtFloor(eye,0));++good;
  }
- for(float a:{-.5f,1.24f,1.44f,2.16f,2.7f})for(float b:{-.60f,0.f,.60f}){assert(!C::publicReach(true,C::frame.at(a,1.464f,b)));++bad;}
- for(float b:{-.37f,.37f,-1.048f,1.048f}){assert(!C::publicReach(true,C::frame.at(1.8f,1.464f,b)));++bad;}
- auto eye=C::frame.at(1.8f,1.464f,0);assert(!C::publicReach(false,eye));assert(!C::publicReach(true,C::frame.at(1.8f,6.904f,0)));
+ for(float a:{-.5f,1.24f,1.44f,2.16f,2.7f})for(float b:{-.60f,0.f,.60f}){assert(!C::publicReach(true,C::frame.at(a,1.464f,C::side+b)));++bad;}
+ for(float b:{-.37f,.37f,-1.048f,1.048f}){assert(!C::publicReach(true,C::frame.at(1.8f,1.464f,C::side+b)));++bad;}
+ auto eye=C::frame.at(1.8f,1.464f,C::side);assert(!C::publicReach(false,eye));assert(!C::publicReach(true,C::frame.at(1.8f,6.904f,C::side)));
  C::OpenKey key;Q::Controller ctrl;Q::Input i{};i.focused=true;i.permitted=true;
  i.open=key.poll(true,true);assert(i.open);assert(!ctrl.update(i).intent&&!ctrl.open()); // ineligible/inaccurate aim
  i.mayEnter=true;i.open=key.poll(true,true);assert(!i.open&&!ctrl.update(i).intent); // holding E while moving/looking cannot open

@@ -15,8 +15,13 @@ inline constexpr Tick cooldown=600,timeout=300;
 struct Balance {int money{},chips{},escrow{}; bool clear{};};
 inline bool eligible(Balance b){return b.clear&&b.money>=0&&b.chips>=0&&b.escrow==0&&std::int64_t(b.money)+b.chips+b.escrow<threshold;}
 enum class Tier:unsigned {Five=0,Ten=1,Fifteen=2};
-struct Plan {unsigned count,perCorrect;};
-inline constexpr std::array<Plan,3> plans{{{5,20},{10,30},{15,40}}};
+struct Plan {unsigned count,maxReward;};
+inline constexpr unsigned maxReward=1000;
+inline constexpr std::array<Plan,3> plans{{{5,100},{10,500},{15,maxReward}}};
+// Whole, in-game cash, computed exclusively by the authority from actual bank level.
+constexpr unsigned earned(Tier tier,unsigned correct,unsigned mercyCorrect,unsigned hardCorrect){
+ switch(tier){case Tier::Five:return 20*correct;case Tier::Ten:return 50*correct;case Tier::Fifteen:return 20*mercyCorrect+(940*hardCorrect)/12;}return 0;
+}
 inline constexpr bool valid(Tier t){return unsigned(t)<plans.size();}
 struct Question{std::string_view text;std::array<std::string_view,6> choices;unsigned correct;unsigned level;bool mercy{},rare{};};
 // Logic, harmless casino facts and White House source trivia only. No betting strategy.
@@ -27,7 +32,7 @@ struct Prompt {std::string_view text;std::array<std::string_view,4> choices;};
 enum class Phase:unsigned {Ready,Question,Completed,Locked,Expired};
 struct View {Phase phase=Phase::Locked; bool giftAvailable{}; unsigned remainingCooldown{}; unsigned question{},count{},correct{},reward{}; std::uint64_t token{}; Prompt prompt{};};
 struct Entry{unsigned question{};std::array<unsigned,4> order{};};
-struct Attempt {std::uint64_t token{};Tier tier{};Tick started{};std::vector<Entry> entries;unsigned index{},correct{};};
+struct Attempt {std::uint64_t token{};Tier tier{};Tick started{};std::vector<Entry> entries;unsigned index{},correct{},mercyCorrect{},hardCorrect{};};
 struct Record {bool gifted{};Tick retryAt{};std::optional<Attempt> attempt;View last{};};
 class Authority {
  std::map<Identity,Record> players_; std::mt19937_64 rng_; std::uint64_t serial_=0;
@@ -69,8 +74,8 @@ public:
   return {eligible(b)?Phase::Ready:Phase::Locked,!r.gifted&&eligible(b),remain(now,r.retryAt)};
  }
  template<class Credit> bool answer(Identity id,std::uint64_t token,unsigned question,unsigned option,Balance b,Tick now,Credit&&credit){
-  auto it=players_.find(id);if(it==players_.end())return false;auto&r=it->second;invalidate(r,b,now);if(!r.attempt||option>=4)return false;auto&a=*r.attempt;if(a.token!=token||a.index+1!=question)return false;const auto&e=a.entries[a.index];a.correct+=e.order[option]==bank[e.question].correct;++a.index;
-  if(a.index==a.entries.size()){const unsigned amount=a.correct*plans[unsigned(a.tier)].perCorrect; View receipt{Phase::Completed,false,remain(now,r.retryAt),a.index,a.index,a.correct,amount,a.token};r.attempt.reset();if(amount&&!credit(int(amount))){r.last={};r.last.phase=Phase::Expired;return false;}r.last=receipt;}
+  auto it=players_.find(id);if(it==players_.end())return false;auto&r=it->second;invalidate(r,b,now);if(!r.attempt||option>=4)return false;auto&a=*r.attempt;if(a.token!=token||a.index+1!=question)return false;const auto&e=a.entries[a.index];const auto& q=bank[e.question];if(e.order[option]==q.correct){++a.correct;if(a.tier==Tier::Fifteen){if(q.level==0&&q.mercy)++a.mercyCorrect;else if(q.level==2)++a.hardCorrect;}}++a.index;
+  if(a.index==a.entries.size()){const unsigned amount=earned(a.tier,a.correct,a.mercyCorrect,a.hardCorrect); View receipt{Phase::Completed,false,remain(now,r.retryAt),a.index,a.index,a.correct,amount,a.token};r.attempt.reset();if(amount&&!credit(int(amount))){r.last={};r.last.phase=Phase::Expired;return false;}r.last=receipt;}
   return true;
  }
  void abandon(Identity id){auto it=players_.find(id);if(it!=players_.end()&&it->second.attempt)close(it->second,Phase::Expired);}
