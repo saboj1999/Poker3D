@@ -9,7 +9,7 @@ int main(){
  assert(P::assetsPresent());
  Caldera::Engine::Engine e;P::Visual machine;unsigned colliders=0;
  machine.load(e,[&](glm::vec3,glm::vec3 half){++colliders;assert(half.x>0&&half.y>0&&half.z>0);});
- assert(colliders==1&&P::parts.size()==36&&e.objects.size()==45);
+ assert(colliders==1&&P::parts.size()==36&&e.objects.size()==46);
  auto object=[&](const char* name){return e.objects[P::partIndex(name)];};
  auto pos=[](const auto& obj){return glm::vec3(obj->matrix[3]);};
  auto shown=[&](const char* name){return pos(object(name)).y>-500;};
@@ -28,6 +28,7 @@ int main(){
  };
  tipWitness(0,C::restAngles[0]);tipWitness(1,C::restAngles[1]);
  assert(!shown("flipper-left-contact")&&!shown("flipper-right-contact"));
+ assert(pos(e.objects.back()).y<-500); // ready outside a focused cabinet has no cue
  s.advanceInput(.1,{false,true,true});machine.update(s.view(),.1);
  tipWitness(0,C::upAngles[0]);tipWitness(1,C::upAngles[1]);
  assert(!shown("flipper-left-contact")&&!shown("flipper-right-contact")&&s.view().score==0);
@@ -44,6 +45,11 @@ int main(){
  assert(s.pose({request.stamp,1,{.13,.51},.028})==N::Receipt::Applied);machine.update(s.view(),0);
  const auto target=Poker3D::PinballPlacement::origin+P::field({.13,.51})+.028f*P::normal;
  assert(shown("ball")&&glm::length(pos(object("ball"))-target)<1e-6f);
+ machine.update(s.view(),0,true);
+ const auto ring=Poker3D::PinballPlacement::origin+P::field({.13,.51})+.006f*P::normal;
+ assert(glm::length(pos(e.objects.back())-ring)<1e-6f);
+ assert(glm::length(pos(object("ball"))-target)<1e-6f); // guide must not alter the physical visual
+ machine.update(s.view(),0,false);assert(pos(e.objects.back()).y<-500);
  unsigned seq=0;
  auto hit=[&](N::Part p,unsigned i=0){return s.contact({s.commands().stamp,++seq,p,i,N::Edge::Begin});};
  for(unsigned i=0;i<3;++i)assert(hit(N::Part::PopBumper,i)==N::Receipt::Applied);
@@ -60,7 +66,7 @@ int main(){
  for(unsigned i=1;i<=3;++i)assert(shown(("rollover-"+std::to_string(i)+"-hit").c_str()));
  assert(shown("spinner-hit")&&shown("flipper-left-contact")&&shown("flipper-right-contact"));
  assert(s.view().score==10550);
- unsigned digits=0;for(unsigned i=P::parts.size();i<P::parts.size()+9;++i)if(pos(e.objects[i]).y>-500)++digits;
+ unsigned digits=0;for(std::size_t i=P::parts.size();i<P::parts.size()+9;++i)if(pos(e.objects[i]).y>-500)++digits;
  assert(digits==5);
  // Stationary lamps are not moved to follow flipper rotation.
  assert(glm::length(pos(object("flipper-left-contact"))-(Poker3D::PinballPlacement::origin+P::parts[P::partIndex("flipper-left-contact")].pivot))<1e-6f);

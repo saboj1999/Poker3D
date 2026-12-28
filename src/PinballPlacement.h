@@ -8,9 +8,16 @@ namespace Poker3D::PinballPlacement {
 inline constexpr glm::vec3 origin{-6.60f,0.f,-3.00f};
 inline constexpr glm::vec3 low{-.425f,0.f,-.735f},high{.425f,1.70f,.79f};
 inline constexpr glm::vec3 stand=origin+glm::vec3(0,0,1.27f);
-inline constexpr glm::vec3 viewEye=origin+glm::vec3(0,2.28f,1.42f);
-inline constexpr glm::vec3 viewTarget=origin+glm::vec3(0,1.17594f,.12731f);
-inline constexpr float fov=68.4f,bodyRadius=.20f;
+// Playfield-first focus; the status HUD intentionally replaces the backglass
+// while playing so the ball, its return and the paddles stay large.
+inline constexpr glm::vec3 viewEye=origin+glm::vec3(0,2.57f,.68f);
+inline constexpr glm::vec3 viewTarget=origin+glm::vec3(0,1.03f,.07f);
+inline constexpr float fov=49.f,bodyRadius=.20f;
+inline float fitFov(int width,int height){
+    if(width<=0||height<=0)return fov;
+    const float aspect=float(width)/height;
+    return aspect>=.84f?fov:glm::degrees(2.f*std::atan(std::tan(glm::radians(fov)*.5f)*(.84f/aspect)));
+}
 inline bool blocksWalk(bool enabled,glm::vec3 p){
     if(!enabled||p.y>1.50f)return false;
     const auto l=p-origin;

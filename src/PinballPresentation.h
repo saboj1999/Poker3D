@@ -40,6 +40,7 @@ inline bool assetsPresent(){
 class Visual {
     std::array<std::optional<Object>,parts.size()> objects_{};
     std::array<std::optional<Object>,9> digits_{};
+    std::optional<Object> ballGuide_;
     std::array<std::uint32_t,10> digitMeshes_{};
     std::uint32_t digitTexture_{INVALID_ID};
     std::uint32_t displayed_{~0u};
@@ -52,6 +53,27 @@ class Visual {
             v.push_back({p,color,{0,0,1},{.5f,.5f}});
         // Existing Caldera procedural meshes require clockwise front winding.
         indices.insert(indices.end(),{n,n+2,n+1,n,n+3,n+2});
+    }
+    static unsigned ballGuideMesh(Engine& e){
+        // Two thin, contrasting bands on the sloped felt, never a collider,
+        // never an alternative ball pose or a modification to the return opening.
+        std::vector<Caldera::Core::Vertex> vertices;
+        std::vector<std::uint32_t> indices;
+        constexpr unsigned sides=24;
+        constexpr std::array<float,3> radii{.019f,.023f,.026f};
+        const auto rear=glm::normalize(glm::cross(normal,glm::vec3(1,0,0)));
+        const auto point=[&](unsigned n,float radius){
+            const auto a=2.f*float(Core::pi)*float(n)/sides;
+            return glm::vec3(std::cos(a)*radius,0,0)+rear*(std::sin(a)*radius);
+        };
+        for(unsigned ring=0;ring<2;++ring)for(unsigned k=0;k<sides;++k){
+            const unsigned j=static_cast<unsigned>(vertices.size());
+            const glm::vec3 color=ring==0?glm::vec3(1.72f,1.20f,.40f):glm::vec3(.13f,.08f,.035f);
+            for(const auto& p:std::array<glm::vec3,4>{point(k,radii[ring+1]),point(k+1,radii[ring+1]),
+                point(k+1,radii[ring]),point(k,radii[ring])})vertices.push_back({p,color,normal,{.5f,.5f}});
+            indices.insert(indices.end(),{j,j+2,j+1,j,j+3,j+2});
+        }
+        return e.addMesh(vertices,indices);
     }
     void move(unsigned id,const glm::mat4& m){if(objects_[id])objects_[id]->setModelMatrix(m);}
     void place(std::string_view name,const glm::mat4& m){move(partIndex(name),m);}
@@ -97,11 +119,14 @@ public:
             digitMeshes_[i]=e.addMesh(v,idx);if(digitMeshes_[i]==INVALID_ID)throw std::runtime_error("Pinball digits failed");
         }
         for(auto& digit:digits_){auto o=e.addObject(digitMeshes_[0],digitTexture_);o.setModelMatrix(hidden());digit.emplace(std::move(o));}
+        const auto guide=ballGuideMesh(e);
+        if(guide==INVALID_ID)throw std::runtime_error("Pinball ball contrast cue failed");
+        auto cue=e.addObject(guide,digitTexture_);cue.setModelMatrix(hidden());ballGuide_.emplace(std::move(cue));
         const auto mid=(PinballPlacement::low+PinballPlacement::high)*.5f,half=(PinballPlacement::high-PinballPlacement::low)*.5f;
         addCollider(PinballPlacement::origin+mid,half);
         update(Core::View{},0.);
     }
-    void update(const Core::View& v,double elapsed){
+    void update(const Core::View& v,double elapsed,bool focusedPlay=false){
         const auto dt=float(std::clamp(elapsed,0.,.1));
         if(v.explicitLights){
             // Native-event session owns timers/masks independently of the
@@ -141,7 +166,9 @@ public:
         }
         consumed_=std::max(consumed_,v.eventSerial);
         }
-        place("ball",(v.phase==Core::Phase::GameOver||!v.ballPoseValid)?hidden():at(field(v.ball)+normal*float(v.ballNormalOffset)));
+        const bool visibleBall=v.phase!=Core::Phase::GameOver&&v.ballPoseValid;
+        place("ball",visibleBall?at(field(v.ball)+normal*float(v.ballNormalOffset)):hidden());
+        if(ballGuide_)ballGuide_->setModelMatrix(focusedPlay&&visibleBall?at(field(v.ball)+normal*.006f):hidden());
         for(unsigned i=0;i<2;++i){
             const auto name=i==0?"flipper-left":"flipper-right";
             place(name,glm::rotate(at(parts[partIndex(name)].pivot),float(v.flippers[i]),normal));
