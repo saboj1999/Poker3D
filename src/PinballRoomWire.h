@@ -59,7 +59,7 @@ inline bool valid(const R::Intent& i) {
         return i.sequence && i.token==R::Token{} && i.controls==0;
     return i.token.session && i.token.turn && i.token.turn<=R::maxTurn && i.token.slot<R::seats &&
         i.sequence && ((i.action==R::Action::Control && i.controls<=7) ||
-                       (i.action==R::Action::Leave && i.controls==0));
+                       ((i.action==R::Action::Leave || i.action==R::Action::Neutralize) && i.controls==0));
 }
 inline bool valid(const Frame& f) {
     const auto& s=f.state;

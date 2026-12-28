@@ -27,7 +27,7 @@ struct Snapshot {
     bool operator==(const Snapshot&) const = default;
     unsigned ballNumber() const {return turn ? (turn-1u)/seats+1u : 0u;}
 };
-enum class Action : std::uint8_t { Control=1,Leave=2,Join=3 };
+enum class Action : std::uint8_t { Control=1,Leave=2,Join=3,Neutralize=4 };
 struct Intent {Token token{};std::uint32_t sequence{};Action action=Action::Control;std::uint8_t controls{};};
 inline constexpr bool maskContains(unsigned mask,unsigned seat) {
     return seat<seats && (mask&(1u<<seat))!=0;
@@ -72,7 +72,8 @@ public:
            i.token.session!=state_.session || i.token.turn!=state_.turn ||
            state_.phase!=Phase::Playing) return false;
         if(i.action==Action::Leave) return i.controls==0 && leave(authenticatedSlot);
-        if(i.action!=Action::Control || i.controls>7 || token()!=i.token ||
+        if((i.action!=Action::Control && i.action!=Action::Neutralize) || i.controls>7 ||
+           (i.action==Action::Neutralize && i.controls!=0) || token()!=i.token ||
            i.sequence<=lastSequence_) return false;
         lastSequence_=i.sequence;controls_=i.controls;
         return true;

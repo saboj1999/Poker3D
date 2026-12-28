@@ -27,6 +27,9 @@
 #include "PinballPresentation.h"
 #include "PinballNativeEvents.h"
 #include "PinballCalderaPort.h"
+#if defined(POKER3D_STEAM_PLAYTEST) && defined(POKER3D_SCREEN_HUD)
+#include "PinballNativeOnline.h"
+#endif
 #endif
 #include "BarShelfDisplay.h"
 #include "CasinoInteriorStairs.h"
@@ -308,11 +311,17 @@ int runRoom(int argc, char** argv,unsigned resets) {
     namespace Craps=Poker3D::CrapsPreview;
     bool crapsPreview=false;
     bool pinballPreview=false;
+#if defined(POKER3D_STEAM_PLAYTEST) && defined(POKER3D_SCREEN_HUD)
+    const auto* onlinePinballFlag=std::getenv("POKER3D_ENABLE_ONLINE_PINBALL");
+    const bool pinballOnlineRequested=(!onlinePinballFlag || std::string_view(onlinePinballFlag)!="0") &&
+        casinoTravel && !offlineTitle && (titleLaunch || netMode) && Poker3D::PinballPresentation::assetsPresent();
+#else
+    constexpr bool pinballOnlineRequested=false;
+#endif
 #ifdef POKER3D_SCREEN_HUD
-    // Explicit local-only preview; never add unverifiable collision or a
-    // private score machine to an online session or existing title path.
+    // Solo has its explicit launcher, and online exposes only an exact installed cabinet.
     const auto* pinballFlag=std::getenv("POKER3D_ENABLE_PINBALL");
-    const bool pinballRequested=pinballNativeSmoke || (pinballFlag && std::string_view(pinballFlag)=="1" && mode=="--casino-interior");
+    const bool pinballRequested=pinballOnlineRequested || pinballNativeSmoke || (pinballFlag && std::string_view(pinballFlag)=="1" && mode=="--casino-interior");
     std::optional<Poker3D::PinballPresentation::Visual> pinballVisual;
 #endif
     const auto stationBlocksCamera=[&](glm::vec3 eye,float radius){
@@ -2603,7 +2612,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #ifdef POKER3D_SCREEN_HUD
         Poker3D::PinballNativeEvents::Session pinballGame;
         std::unique_ptr<Poker3D::PinballCaldera::Port> pinballPhysics;
-        if(pinballPreview)pinballPhysics=std::make_unique<Poker3D::PinballCaldera::Port>(*engine,propProxyMesh,pinballNativeSmoke);
+        if(pinballPreview && !pinballOnlineRequested)pinballPhysics=std::make_unique<Poker3D::PinballCaldera::Port>(*engine,propProxyMesh,pinballNativeSmoke);
         const auto syncPinballPhysics=[&](double elapsed=0.){Poker3D::PinballNativeEvents::sync(pinballPhysics.get(),pinballGame,elapsed);};
         if(pinballNativeSmoke) {
             namespace PB=Poker3D::PinballCaldera;
@@ -2798,6 +2807,28 @@ int runRoom(int argc, char** argv,unsigned resets) {
             return static_cast<Round::ClockMs>(std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::steady_clock::now().time_since_epoch()).count());
         };
+#ifdef POKER3D_SCREEN_HUD
+        namespace PBN=Poker3D::PinballNativeOnline;
+        namespace PBR=Poker3D::PinballRoom;
+        namespace PBW=Poker3D::PinballRoomWire;
+        PBN::Authority pinballAuthority;
+        PBW::Guest pinballReplica;
+        std::unique_ptr<Poker3D::PinballCaldera::Port> pinballRoomPhysics;
+        std::uint64_t pinballJoinAt=0,pinballJoinBase=0,pinballSendAt=0,pinballBroadcastAt=0;
+        std::uint32_t pinballSequence=0;
+        std::optional<PBR::Token> pinballInputToken;
+        std::optional<unsigned> pinballLastControls;
+        Poker3D::NeutralInputRelease pinballOnlineExit;
+        bool pinballOnlineArmed=false;
+        const auto clearOnlinePinball=[&] {
+            pinballRoomPhysics.reset();
+            pinballAuthority={};pinballReplica.reset();
+            pinballJoinAt=pinballJoinBase=pinballSendAt=pinballBroadcastAt=0;
+            pinballSequence=0;pinballInputToken.reset();pinballLastControls.reset();
+            pinballOnlineArmed=false;pinballOnlineExit.suppress();
+            if(pinballSavedCamera)closePinball(false);
+        };
+#endif
         std::array<std::optional<Poker3D::Phase2::Snapshot>,2> onlineSnapshots;
         std::array<std::optional<Poker3D::NextHand::Status>,2> onlineNextHand;
         std::array<std::array<std::optional<Poker3D::NextHand::Status>,Poker3D::Net::capacity>,2> sentNextHand{};
@@ -3098,6 +3129,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
         const auto toTitle = [&](const std::string& notice = {}) {
             clearWheelFoley();
 #ifdef POKER3D_STEAM_PLAYTEST
+            if(pinballOnlineRequested)clearOnlinePinball();
+#endif
+#ifdef POKER3D_STEAM_PLAYTEST
             localCardPending.reset(); pendingCardBet.reset(); cardWasSeated=false; cardOnlineEngaged=false; cardBWas=false; cardKeysWas={}; baccaratStakeWas={}; baccaratStakeIndex=0;
             slotRoom.reset(); chessRoom.reset(); cardTableRoom.reset(); steamRoom.reset(); lobby.leave();
             remoteFootsteps.reset();
@@ -3123,7 +3157,26 @@ int runRoom(int argc, char** argv,unsigned resets) {
         if (titleLaunch) clearRoomHud();
 #endif
 #ifdef POKER3D_STEAM_PLAYTEST
+#ifdef POKER3D_SCREEN_HUD
+        const auto pinballPeerPermitted=[&](unsigned slot,bool facing) {
+            if(!steamRoom || !steamRoom->isHost() || !steamRoom->peerReady(slot) || onlineItems.down(slot) ||
+               slotHeld(slot) || (cardTableRoom && cardTableRoom->seat(slot)) || (chessRoom && chessRoom->seat(slot)) ||
+               steamRoom->seatTagFor(slot)<Poker3D::TableSeatWire::noSeat) return false;
+            for(const auto& r:rouletteNet)if(r.gate.seated(slot))return false;
+            const auto& p=steamRoom->poses()[slot];
+            namespace PB=Poker3D::PinballPlacement;
+            if(!p.active || p.scene!=Poker3D::Net::PoseScene::Interior ||
+               p.motion==static_cast<std::uint8_t>(Poker3D::Motion::Sit))return false;
+            const glm::vec3 feet(p.x,p.y,p.z);
+            const glm::vec3 aim(std::sin(p.yaw),0,std::cos(p.yaw));
+            const auto to=PB::origin-feet;
+            return PB::approach(true,feet,facing?aim:to);
+        };
+#endif
         const auto setRoomPolicy = [&](Poker3D::Net::SteamRoom& room) {
+#ifdef POKER3D_SCREEN_HUD
+            if(pinballOnlineRequested)clearOnlinePinball();
+#endif
             if((cardTableAppAccepted || cardOnlineSmoke) && casinoTravel) {
                 const auto insideRoom=[&,authority=&room](unsigned slot) {
                     if(slot>=Poker3D::Net::capacity || !authority->peerReady(slot) || onlineItems.down(slot)) return false;
@@ -3250,6 +3303,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
             // final seat map after all incoming packets have been processed.
             room.setSeatsChanged(syncOnlineSeats);
             room.setPeerDeparture([&](unsigned peer) {
+#ifdef POKER3D_SCREEN_HUD
+                if(pinballOnlineRequested)pinballAuthority.departure(peer);
+#endif
                 if(slotRoom) slotRoom->depart(peer);
                 if(cardTableRoom) cardTableRoom->depart(peer);
                 if(chessRoom) chessRoom->depart(peer);
@@ -3266,6 +3322,17 @@ int runRoom(int argc, char** argv,unsigned resets) {
             });
             room.setTableHandlers(
                 [&](unsigned peer,std::string_view packet) {
+#ifdef POKER3D_SCREEN_HUD
+                    auto pinballPacket=packet;
+                    if(Poker3D::Net::type(pinballPacket,PBW::intentType)) {
+                        if(pinballOnlineRequested && pinballPreview && steamRoom && steamRoom->isHost() &&
+                           peer<PBR::seats && !onlineItems.down(peer)) {
+                            if(const auto intent=PBW::decodeIntent(packet))
+                                pinballAuthority.intent(peer,*intent,pinballPeerPermitted(peer,true),netClock());
+                        }
+                        return;
+                    }
+#endif
                     if(const auto vote=Poker3D::NextHand::decodeRequest(packet)) {
                         if(steamRoom && peer<Poker3D::Net::capacity && !onlineItems.down(peer)) {
                             syncOnlineSeats();
@@ -3312,6 +3379,14 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     hostTable.submit(static_cast<int>(peer),action,table);
                 },
                 [&](std::string_view packet) {
+#ifdef POKER3D_SCREEN_HUD
+                    auto pinballPacket=packet;
+                    if(Poker3D::Net::type(pinballPacket,PBW::stateType)) {
+                        if(pinballOnlineRequested && pinballPreview)
+                            if(const auto frame=PBW::decodeFrame(packet))pinballReplica.receive(*frame);
+                        return;
+                    }
+#endif
                     if(const auto vote=Poker3D::NextHand::decodeStatus(packet)) {
                         if(steamRoom && vote->table<tableCount && vote->recipient==steamRoom->slot())
                             onlineNextHand[vote->table]=*vote;
@@ -5015,7 +5090,155 @@ int runRoom(int argc, char** argv,unsigned resets) {
             // Local-only score machine. All existing common card/roulette
             // settlements tick above; local cat/items/poker simulation below
             // follows the slot early-render pattern without any wager or network.
-            if(pinballPreview && pinballVisual) {
+#ifdef POKER3D_STEAM_PLAYTEST
+            if(pinballPreview && pinballVisual && pinballOnlineRequested && steamRoom && inRoom) {
+                namespace PP=Poker3D::PinballPlacement;
+                using Mount=Caldera::Engine::HudAnchor;
+                using Tone=Poker3D::NeutralHud::Tone;
+                const auto ms=static_cast<std::uint64_t>(netClock());
+                const bool isHost=steamRoom->isHost();
+                if(isHost) {
+                    if(!pinballRoomPhysics)
+                        pinballRoomPhysics=std::make_unique<Poker3D::PinballCaldera::Port>(*engine,propProxyMesh,false);
+                    pinballAuthority.tick(pinballRoomPhysics.get(),double(dt),ms,
+                        [&](unsigned peer){return pinballPeerPermitted(peer,false);});
+                    if(ms>=pinballBroadcastAt) {
+                        pinballBroadcastAt=ms+55;
+                        if(const auto f=pinballAuthority.nextFrame()) {
+                            const auto wire=PBW::encodeFrame(*f);
+                            for(unsigned peer=1;peer<PBR::seats;++peer)
+                                if(steamRoom->peerReady(peer))steamRoom->sendTableState(peer,wire);
+                        }
+                    }
+                }
+                const auto& replica=pinballReplica.frame();
+                const PBR::Snapshot state=isHost ? pinballAuthority.state() :
+                    (replica ? replica->state : PBR::Snapshot{});
+                auto visual=isHost ? pinballAuthority.nativeView() :
+                    (replica ? PBW::toNative(*replica) : Poker3D::PinballMidnight::View{});
+                if(state.phase==PBR::Phase::Complete) {
+                    visual.phase=Poker3D::PinballMidnight::Phase::GameOver;
+                    visual.ballPoseValid=false;
+                }
+                const bool focus=glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE;
+                const bool free=inside && !rulesCapture && !menuBlocks && !doorOwnsE && !doorLocksMovement &&
+                    !seated && !pendingSeat && !localCardPending && !death.active() && !inventory.active() &&
+                    !cashier.active() && !prizeBooth.active() && !jukebox.active() &&
+                    !slotOwnSeat() && !slotClaimPending && !slotLeavePending && !slotStakeBlocked &&
+                    rouletteSeat<0 && !chessOwn && !chessPending && jump.canSit();
+                const bool wasPlaying=pinballSavedCamera.has_value();
+                const bool near=focus && free && PP::approach(true,slotFeet,camera.forward);
+                const auto sendPinball=[&](PBR::Token token,PBR::Action action,unsigned controls) {
+                    if(localSlot>=PBR::seats || pinballSequence==(std::numeric_limits<std::uint32_t>::max)())return false;
+                    const PBR::Intent req{token,++pinballSequence,action,static_cast<std::uint8_t>(controls)};
+                    if(isHost)return pinballAuthority.intent(localSlot,req,near,ms);
+                    return steamRoom->sendTableIntent(PBW::encodeIntent(req));
+                };
+                if(!pinballSavedCamera && near && slotE && state.phase!=PBR::Phase::Playing &&
+                    sendPinball({},PBR::Action::Join,0)) {
+                    pinballSavedCamera=camera;pinballJoinAt=ms;pinballJoinBase=state.session;
+                    pinballOnlineArmed=false;pinballOnlineExit.suppress();
+                    pinballLastControls.reset();pinballInputToken.reset();setGameplayCursor(false);
+                }
+                const bool belongs=state.session>pinballJoinBase && PBR::maskContains(state.participants,localSlot);
+                const bool admitted=belongs && PBR::maskContains(state.present,localSlot);
+                const bool ownTurn=admitted && state.phase==PBR::Phase::Playing && state.active==localSlot;
+                const bool exitReady=pinballOnlineExit.ready(focus,rawSlotE||escape);
+                const bool timedOut=pinballJoinAt && !belongs && ms-pinballJoinAt>PBN::joinWindow+2500;
+                bool ownsFrame=pinballSavedCamera.has_value();
+                if(ownsFrame && (!free || timedOut || (belongs&&!admitted) ||
+                    (wasPlaying && focus && exitReady && (escapeEdge || slotE)))) {
+                    if(admitted && state.phase==PBR::Phase::Playing)
+                        sendPinball({state.session,state.turn,static_cast<std::uint8_t>(localSlot)},PBR::Action::Leave,0);
+                    else if(!belongs)sendPinball({},PBR::Action::Leave,0);
+                    closePinball(free);pinballJoinAt=0;pinballInputToken.reset();pinballLastControls.reset();
+                    if(!free)ownsFrame=false;
+                }
+                pinballVisual->update(visual,double(dt),pinballSavedCamera.has_value());
+                roomHud.set("pinball.prompt",near&&!ownsFrame&&state.phase!=PBR::Phase::Playing
+                    ?"E: Join Midnight Express (free)":"",Mount::Center,0.f,130.f);
+                if(ownsFrame) {
+                    inventory.suspendInput(native);pinballJumpRelease.suppress();vitalsHud.clear();
+#ifdef POKER3D_SCREEN_SPRITES
+                    if(playerMapView)playerMapView->clear();
+#endif
+                    const bool playing=pinballSavedCamera.has_value();
+                    if(playing) {
+                        aimCardSeat(PP::viewEye,PP::viewTarget);
+                        if(ownTurn) {
+                            const PBR::Token token{state.session,state.turn,static_cast<std::uint8_t>(localSlot)};
+                            if(pinballInputToken!=token){
+                                pinballInputToken=token;pinballOnlineArmed=false;pinballLastControls.reset();
+                            }
+                            const unsigned bits=(glfwGetKey(native,GLFW_KEY_SPACE)==GLFW_PRESS?1u:0u) |
+                                (glfwGetKey(native,GLFW_KEY_LEFT_SHIFT)==GLFW_PRESS?2u:0u) |
+                                (glfwGetKey(native,GLFW_KEY_RIGHT_SHIFT)==GLFW_PRESS?4u:0u);
+                            if(!focus){
+                                pinballOnlineArmed=false;
+                                if(pinballLastControls) {
+                                    sendPinball(token,PBR::Action::Neutralize,0);
+                                    pinballLastControls.reset();
+                                }
+                            } else if(pinballOnlineArmed || !bits) {
+                                pinballOnlineArmed=true;
+                                if(!pinballLastControls || *pinballLastControls!=bits || ms>=pinballSendAt) {
+                                    if(sendPinball(token,PBR::Action::Control,bits)){
+                                        pinballLastControls=bits;pinballSendAt=ms+100;
+                                    }
+                                }
+                            }
+                        } else {
+                            pinballOnlineArmed=false;pinballInputToken.reset();pinballLastControls.reset();
+                        }
+                        const unsigned score=localSlot<PBR::seats ? state.scores[localSlot]+(ownTurn?visual.score:0) : 0;
+                        roomHud.set("pinball.score","SCORE "+std::to_string(score),Mount::TopLeft,24.f,24.f,Tone::Emphasis);
+                        roomHud.set("pinball.progress",admitted
+                            ?"BALL "+std::to_string(std::clamp(state.ballNumber(),1u,3u))+"/3"
+                            :"WAITING FOR PLAYERS",Mount::TopLeft,24.f,61.f);
+                        std::string board;
+                        for(unsigned p=0;p<PBR::seats;++p)if(PBR::maskContains(state.participants,p))
+                            board+=(board.empty()?"":"  |  ")+std::string("P")+std::to_string(p+1)+": "+std::to_string(state.scores[p]);
+                        roomHud.set("pinball.bank",board,Mount::TopLeft,24.f,97.f,Tone::Muted);
+                        const auto status=admitted && state.phase==PBR::Phase::Complete ? "ROUND COMPLETE" :
+                            ownTurn ? "YOUR TURN" : admitted ? "P"+std::to_string(state.active+1)+" UP" : std::string{};
+                        roomHud.set("pinball.event",status,Mount::TopRight,-24.f,24.f,Tone::Emphasis);
+                        roomHud.set("pinball.controls",ownTurn?"HOLD SPACE: LAUNCH  |  L/R SHIFT: FLIPPERS":"",Mount::BottomLeft,24.f,-29.f);
+                        roomHud.set("pinball.exit","E / ESC: LEAVE",Mount::BottomRight,-24.f,-29.f,Tone::Muted);
+                        walletHud.suppress(true);
+                    }
+                    pokerResultOverlay.clear();hideActiveGames();
+                    for(const char* k:{"room.cashier","room.prize","room.jukebox","room.cat-pet","inventory.pickup","casino.cards.prompt","chess.prompt","roulette.prompt","slots.prompt"})
+                        roomHud.remove(k);
+                    wasSeat=rouletteWasE=cashierEWas=chessEWas=blackjackEWas=rawSlotE;
+#ifdef POKER3D_SCREEN_SPRITES
+                    baccaratWasE=rawSlotE;
+#endif
+                    cardEWas=rawSlotE;
+                    // Match the regular room's one transport pump and shared
+                    // host services; never take the solo modal early-out.
+                    steamRoom->tick(std::clamp(dt,0.f,.1f),{slotFeet.x,slotFeet.y,slotFeet.z,hostYaw,0.f,
+                        static_cast<std::uint8_t>(Poker3D::Motion::Idle),true,{},{},{},Poker3D::Net::PoseScene::Interior},
+                        [&](unsigned peer){return onlineItems.publicEquipped(*steamRoom,peer);});
+                    if(steamRoom->lostHost()) {toTitle("The host left or the connection was lost.");continue;}
+                    if(isHost) {syncOnlineSeats();updatePokerAutoStart();}
+                    publishTable();
+                    serviceSeatedItems(Poker3D::InventoryMenu::Result{},false,slotFeet);
+                    if(prepareNetworkCat())tickNetworkCat(false);
+                    walk.velocity={};zoomInput.cancel();engine->update(false);
+                    auto peers=steamRoom->poses();
+                    for(auto& p:peers)if(p.scene!=Poker3D::Net::PoseScene::Interior)p.active=false;
+                    drawRemoteHeldItems(&peers);
+                    avatars.advance(std::clamp(dt,0.f,.05f),false,slotFeet,hostYaw,Poker3D::Motion::Idle,0.f,0.f,localSlot,&peers);
+                    avatars.maskLocalBodyInFirstPerson();
+                    const Poker3D::HudViewport viewport(native);roomHud.draw(viewport.width,viewport.height,true);
+                    if(playing)engine->drawWithViewFieldOfView(PP::fitFov(viewport.width,viewport.height));else engine->draw();
+                    ++frames;if(frameLimit && frames>=frameLimit)break;
+                    paceGameplay(now);continue;
+                }
+            }
+#endif
+
+            if(pinballPreview && pinballVisual && !pinballOnlineRequested) {
                 namespace PM=Poker3D::PinballMidnight;
                 namespace PP=Poker3D::PinballPlacement;
                 using Mount=Caldera::Engine::HudAnchor;
