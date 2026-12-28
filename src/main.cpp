@@ -301,7 +301,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
     const bool casinoTravel=cardOnlineSmoke || casinoTravelSmoke || mode=="--casino-entrance" || titleLaunch || netMode;
     const bool pinballSlowSmoke=mode=="--pinball-native-slow-smoke-test";
     const bool pinballSteamSmoke=steamEnabled && mode=="--pinball-online-native-smoke-test";
-    const bool pinballNativeSmoke=pinballSteamSmoke||pinballSlowSmoke||mode=="--pinball-native-smoke-test";
+    const bool pinballFourSmoke=mode=="--pinball-four-native-smoke-test";
+    const bool pinballNativeSmoke=pinballFourSmoke||pinballSteamSmoke||pinballSlowSmoke||mode=="--pinball-native-smoke-test";
     const bool slotNativeSmoke=mode=="--slot-native-smoke-test";
     const bool crapsSoloSmoke=mode=="--craps-solo-smoke-test";
     const bool bubbleNativeSmoke=mode=="--bubble-craps-native-smoke-test";
@@ -338,7 +339,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
     constexpr unsigned pinballCount=4;
     std::array<std::optional<Poker3D::PinballPresentation::Visual>,pinballCount> pinballVisuals;
     auto& pinballVisual=pinballVisuals[0];
-    const unsigned pinballLayoutCount=pinballNativeSmoke?1u:pinballCount;
+    const unsigned pinballLayoutCount=pinballNativeSmoke&&!pinballFourSmoke?1u:pinballCount;
     const auto cabinetOrigin=[](unsigned cabinet){return Poker3D::PinballPlacement::onlineOrigins.at(cabinet);};
 #endif
     bool bubblePreview=false;
@@ -483,7 +484,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if (glfwGetInputMode(native, GLFW_CURSOR) != mode)
                 throw std::runtime_error("Could not change game cursor mode");
         };
-        setGameplayCursor(!titleLaunch&&!bubbleNativeSmoke&&!bubbleOnlineSmoke&&!pinballSteamSmoke);
+        setGameplayCursor(!titleLaunch&&!bubbleNativeSmoke&&!bubbleOnlineSmoke&&!pinballSteamSmoke&&!pinballFourSmoke);
 
 
         // Build architecture with real static floor/wall boxes. Render panels are local to
@@ -1345,7 +1346,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         walk.serviceFixtures=!tableLab;
         walk.crapsPreview=crapsPreview;
         walk.pinballPreview=pinballPreview;
-        walk.pinballOnline=pinballPreview&&!pinballNativeSmoke;
+        walk.pinballOnline=pinballPreview&&(!pinballNativeSmoke||pinballFourSmoke);
         walk.bubblePreview=bubblePreview;
         namespace InteriorStairs=Poker3D::CasinoInteriorStairs;
         const bool interiorStairs=casinoInterior && !tableLab;
@@ -2730,6 +2731,69 @@ int runRoom(int argc, char** argv,unsigned resets) {
             pinballPhysics.reset();engine->destroy();window.destroy();return 0;
         }
 #endif
+        if(pinballFourSmoke){
+            namespace PP=Poker3D::PinballPlacement;
+            namespace PB=Poker3D::PinballCaldera;
+            namespace PM=Poker3D::PinballMidnight;
+            std::array<std::uint32_t,pinballCount> bodyIds{};
+            std::array<double,pinballCount> rear{};
+            std::array<unsigned,pinballCount> drains{};
+            const auto step=[&](PM::Input input,unsigned draw=4) {
+                for(unsigned i=0;i<pinballCount;++i){
+                    soloPinballGames[i].advanceInput(1./60.,input);syncPinballCabinet(i,1./60.);
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(17));
+                glfwPollEvents();engine->update(false);
+                if(draw<pinballCount){
+                    const auto o=cabinetOrigin(draw);
+                    camera.position=PP::viewEyeAt(o);
+                    const auto facing=glm::normalize(PP::viewTargetAt(o)-camera.position);
+                    camera.yaw=glm::degrees(std::atan2(facing.z,facing.x));
+                    camera.pitch=glm::degrees(std::asin(facing.y));camera.updateVectors();
+                    for(unsigned i=0;i<pinballCount;++i)
+                        pinballVisuals[i]->update(soloPinballGames[i].view(),1./60.,i==draw);
+                    const Poker3D::HudViewport viewport(native);
+                    engine->drawWithViewFieldOfView(PP::fitFov(viewport.width,viewport.height));
+                    if(!engine->getLastValidDrawnFrameForCurrentSurface())throw std::runtime_error("Four Pinball native frame missing.");
+                }
+            };
+            for(unsigned i=0;i<pinballCount;++i){
+                soloPinballPort(i);
+                if(!pinballVisuals[i]||!soloPinballGames[i].open())throw std::runtime_error("Native Pinball cabinet missing.");
+            }
+            step({});
+            for(unsigned n=0;n<48;++n)step({true,false,false});
+            step({});
+            for(unsigned i=0;i<pinballCount;++i){
+                if(!soloPinballPhysics[i]->currentBallPosition())throw std::runtime_error("Pinball cabinet failed to launch.");
+                bodyIds[i]=soloPinballPhysics[i]->currentBallId();
+                for(unsigned j=0;j<i;++j)if(bodyIds[i]==bodyIds[j])throw std::runtime_error("Pinball cabinets shared a body ID.");
+            }
+            for(unsigned n=0;n<650;++n){
+                bool done=true;
+                for(unsigned i=0;i<pinballCount;++i){
+                    const auto& state=soloPinballGames[i].view();
+                    if(state.phase==PM::Phase::Playing){
+                        done=false;
+                        if(const auto pos=soloPinballPhysics[i]->currentBallPosition()){
+                            const auto local=PB::sample(*pos,cabinetOrigin(i));
+                            if(std::abs(local.xy.x)>.62||soloPinballPhysics[i]->currentBallId()!=bodyIds[i])
+                                throw std::runtime_error("Pinball body escaped its cabinet or changed identity.");
+                            rear[i]=std::max(rear[i],local.xy.s);
+                        }
+                    }else if(state.ballNumber==2&&!soloPinballPhysics[i]->currentBallPosition())drains[i]=1;
+                }
+                if(done)break;
+                step({},n<4?n:pinballCount);
+            }
+            for(unsigned i=0;i<pinballCount;++i){
+                if(!drains[i]||rear[i]<.65||!soloPinballGames[i].view().score)
+                    throw std::runtime_error("Pinball cabinet missed native rear travel, scoring, or independent drain.");
+                soloPinballPhysics[i].reset();
+            }
+            std::cout<<"Four Pinball native PASS: four independent live spheres, boards, scores and natural drains.\n";
+            engine->destroy();window.destroy();return 0;
+        }
         if(pinballNativeSmoke) {
             namespace PB=Poker3D::PinballCaldera;
             using PM=Poker3D::PinballMidnight::Phase;
@@ -9409,6 +9473,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #ifdef POKER3D_SCREEN_HUD
         if(pinballSavedCamera)closePinball(false);
         for(auto& port:soloPinballPhysics)port.reset();
+#ifdef POKER3D_STEAM_PLAYTEST
+        for(auto& port:pinballRoomPhysics)port.reset();
+#endif
 #endif
         clearWires();
         clearSceneCollision();

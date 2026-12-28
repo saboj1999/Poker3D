@@ -550,12 +550,12 @@ validation_layers = false
             'OPTIONAL SOLO PINBALL AND CRAPS',
             'Close this game before launching Start-Pinball-Solo.cmd.',
             'This opens a separate OFFLINE casino session, not a Steam room.',
-            'In the Grand Hall, face Midnight Express and press E to play.',
+            'In the Grand Hall, face one of the four Midnight Express cabinets and press E.',
             'Hold/release Space to launch; Left/Right Shift flip; E or Esc leaves.',
             'R restarts after three balls. Free play, score only, no wagers or rewards.',
             'Traditional Craps is also playable in the East South room in this solo session.',
             'Traditional Craps remains solo-only. For multiplayer Pinball, use the regular Steam launcher.',
-            'Midnight Express: E joins the five-second roster, for 1-4 players.',
+            'Four separate Midnight Express cabinets: E joins that cabinet''s five-second roster (1-4 players).',
             'Each player gets one ball per pass, for three passes. Follow the on-screen turn order.'
         ) | Add-Content -LiteralPath (Join-Path $unpacked 'START_HERE.txt') -Encoding ASCII
     }
