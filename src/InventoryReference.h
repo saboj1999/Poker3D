@@ -221,26 +221,43 @@ public:
         if(!visible||c.street!=Street::Complete||!vp.valid()||!ready()) {clear();return;}
         const auto result=PokerResultUi::awards(c);
         if(result.empty()){clear();return;}
-        constexpr float width=820.f,rowHeight=145.f;
-        const float height=72.f+rowHeight*result.size();
-        scale_=std::min(Layout::overlayScale(vp),vp.height/(height+200.f));
-        ox_=(vp.width-width*scale_)*.5f;oy_=32.f*scale_;
+        constexpr float cardWidth=820.f,rowHeight=145.f,columnGap=18.f;
+        // Fit every authoritative pot-layer award above both poker control
+        // strips, not over them. A multi-column grid is used only when it
+        // improves physical text/card scale; no rows, amounts, or masks lost.
+        const float base=Layout::overlayScale(vp);
+        const auto bottom=PokerStripLayout::resultBottom(vp.width,vp.height);
+        unsigned columns=1,rows=static_cast<unsigned>(result.size());
+        float width=cardWidth,height=72.f+rowHeight*rows,top=110.f*base,best=0.f;
+        for(unsigned c=1;c<=std::min<unsigned>(3,result.size());++c) {
+            const unsigned r=(static_cast<unsigned>(result.size())+c-1)/c;
+            const float w=cardWidth*c+columnGap*(c-1),h=72.f+rowHeight*r;
+            // Wide grids begin below the upper-left pot and upper-right
+            // wallet badges. Single-column result stays below leave strip.
+            const float y=(c>1?242.f:110.f)*base;
+            const float candidate=std::min({base,(vp.width-16.f*base)/w,(bottom-y)/h});
+            if(candidate>best){best=candidate;columns=c;rows=r;width=w;height=h;top=y;}
+        }
+        if(best<=0.f){clear();return;}
+        scale_=best;ox_=(vp.width-width*scale_)*.5f;oy_=top;
         box(0,0,0,width,height);
         label(c.showdown?"SHOWDOWN":"HAND COMPLETE",22,20,20,2);label("PAID "+std::to_string(c.pot),width-24,20,20,0,true);
         if(c.countdown)label("Next hand in "+std::to_string(c.countdown)+"s",22,47,15,1);
         for(unsigned j=0;j<result.size();++j){
-            const auto& a=result[j];const float y=64.f+j*rowHeight;
+            const auto& a=result[j];const unsigned col=j/rows,row=j%rows;
+            const float x=col*(cardWidth+columnGap),y=64.f+row*rowHeight;
             const auto lines=PokerResultUi::awardLines(a);
             constexpr float lineY[]{5.f,33.f,64.f,94.f};
             for(unsigned n=0;n<lines.size();++n)
-                if(!lines[n].empty())label(lines[n],22,y+lineY[n],PokerResultUi::awardLineSizes[n],n==2||a.contested&&n==1?2:n==3?1:0);
+                if(!lines[n].empty())label(lines[n],x+22,y+lineY[n],PokerResultUi::awardLineSizes[n],n==2||a.contested&&n==1?2:n==3?1:0);
             if(a.contested&&a.best.score) {
-                label("BOARD",271,y+4,12,1);label("HOLE",650,y+4,12,1);
-                for(unsigned i=0;i<5;++i)card(c.board[i],274+i*61.f,y+25,49,69,a.best.used&(1u<<(i+2)));
-                for(unsigned i=0;i<2;++i)card(a.hole[i],653+i*61.f,y+25,49,69,a.best.used&(1u<<i));
+                label("BOARD",x+271,y+4,12,1);label("HOLE",x+650,y+4,12,1);
+                for(unsigned i=0;i<5;++i)card(c.board[i],x+274+i*61.f,y+25,49,69,a.best.used&(1u<<(i+2)));
+                for(unsigned i=0;i<2;++i)card(a.hole[i],x+653+i*61.f,y+25,49,69,a.best.used&(1u<<i));
             }
-            if(j+1<result.size())fill(5,22,y+rowHeight-6,width-44,1);
+            if(row+1<rows && j+1<result.size())fill(5,x+22,y+rowHeight-6,cardWidth-44,1);
         }
+        for(unsigned col=1;col<columns;++col)fill(5,col*(cardWidth+columnGap)-columnGap*.5f,60,1,height-78.f);
         flush();
     }
 
