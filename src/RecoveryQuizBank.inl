@@ -31,7 +31,7 @@
  Question{"In a 3 by 4 grid, how many small cells?",{"7","10","12","14","9","15"},2,2},
  Question{"How many degrees are inside a flat triangle?",{"90","120","180","360","270","45"},2,2},
  Question{"Double the alphabet position: A=2, B=4. F=?",{"8","10","12","14","16","18"},2,2},
- Question{"At 3:00, the hour and minute hands form...",{"A right angle","A straight angle","An acute angle","A full circle","A reflex angle","No angle"},0,2},
+ Question{"At 3:00, the smaller angle between clock hands is...",{"A right angle","A straight angle","An acute angle","A full circle","A reflex angle","No angle"},0,2},
  Question{"4 doors each have 3 distinct keys. Total keys?",{"7","10","12","16","13","20"},2,2},
  Question{"At 10 steps per lap, 7 laps is...",{"17","50","70","100","80","90"},2,2},
  Question{"Which number is prime?",{"21","27","29","33","25","35"},2,2},
