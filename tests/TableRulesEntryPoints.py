@@ -38,6 +38,9 @@ assert 'doorTravel.busy() || pinballSavedCamera.has_value()' in s
 assert 'permitted=!pinballOwnsModal' in s
 pin_draw='roomHud.draw(viewport.width,viewport.height,true)'
 assert s.count(pin_draw)==1
-assert s.count('drawRules();')==s.count('roomHud.draw(')-s.count(pin_draw)
+bubble_fixture=s[s.index('if(bubbleNativeSmoke) {'):s.index('std::array<std::uint32_t,6> crapsDiceMeshes')]
+bubble_draw='roomHud.draw(vp.width,vp.height,true)'
+assert s.count(bubble_draw)==bubble_fixture.count(bubble_draw)==1
+assert s.count('drawRules();')==s.count('roomHud.draw(')-s.count(pin_draw)-s.count(bubble_draw)
 assert 'menuBlocks |= rulesCapture' not in s and 'menuBlocks|=rulesCapture' not in s
 print('Table Rules main source entry points verified: all local/online confirmed seat modes, gates before actions, draw hooks, unmodified slot modal and timer/host calls.')
