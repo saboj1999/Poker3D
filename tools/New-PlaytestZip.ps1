@@ -437,6 +437,15 @@ foreach ($asset in $westReserveRows) {
 }
 if (!$InventoryOnly -and !([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe'))).Contains($westReserve.marker))) { throw 'Build matching Reserve bar/return source before packaging.' }
 $required += @($westReserveRows | ForEach-Object { $_.path.Replace('/','\') })
+# East portal inherits exactly six original texture files, west wing and balcony deck.
+$eastPortal = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'EastReservePortalV001Runtime.json') -Raw | ConvertFrom-Json
+$eastPortalPins = @($eastPortal.required_baseline)
+if ($eastPortalPins.Count -ne 8) { throw 'Invalid East portal dependency manifest.' }
+foreach ($asset in $eastPortalPins) {
+    $file = Get-Item -LiteralPath (Join-Path $release $asset.path)
+    if ($file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $file.Length -ne $asset.bytes -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne $asset.sha256) { throw "East portal inherited dependency differs: $($asset.path)" }
+}
+$required += @($eastPortalPins | ForEach-Object { $_.path.Replace('/','\') })
 # Physical floor and shared movement bake must be the matching release pair.
 $portalSeam = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'UpperPortalSeamRuntimeAssets.json') -Raw | ConvertFrom-Json
 $portalSeamFiles = @($portalSeam.required_assets.PSObject.Properties)
@@ -887,6 +896,15 @@ validation_layers = false
             try { $digest=([BitConverter]::ToString($hasher.ComputeHash($stream))).Replace('-','').ToLowerInvariant() }
             finally { $stream.Dispose(); $hasher.Dispose() }
             if ($digest -cne $asset.sha256) { throw "West Reserve asset checksum mismatch: $name" }
+        }
+        foreach ($asset in $eastPortalPins) {
+            $name = 'Poker3D/' + $asset.path
+            $match = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })
+            if ($match.Count -ne 1 -or $match[0].FullName.Replace('\','/') -cne $name -or $match[0].Length -ne $asset.bytes) { throw "East inherited ZIP missing/misnamed/duplicate: $name" }
+            $stream=$match[0].Open();$hasher=[Security.Cryptography.SHA256]::Create()
+            try { $digest=([BitConverter]::ToString($hasher.ComputeHash($stream))).Replace('-','').ToLowerInvariant() }
+            finally { $stream.Dispose(); $hasher.Dispose() }
+            if ($digest -cne $asset.sha256) { throw "East inherited asset ZIP checksum mismatch: $name" }
         }
         foreach ($asset in $portalSeamFiles) {
             $entry = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ceq ('Poker3D/'+$asset.Name) })
