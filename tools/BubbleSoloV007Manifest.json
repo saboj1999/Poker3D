@@ -1,0 +1,152 @@
+{
+  "version": "v007 isolated solo preview",
+  "scope": "28 exact reviewed neutral paths + one original project glyph texture; no game logic or native proof in archive",
+  "sourceNeutralSha256": "1831ffe248b6c6fa16f652998e0d65ed840a717ffd44dcd5a1fd92a040c5b53d",
+  "required_files": [
+    {
+      "path": "assets/models/bubble-communal-v005/wh-bubble-communal-v005-control-help-caldera.glb",
+      "bytes": 7228,
+      "sha256": "22db1aec857f6bd6b0bc1143b5821cbb4d63150d60e454dee515c40e63f14147"
+    },
+    {
+      "path": "assets/models/bubble-communal-v005/wh-bubble-communal-v005-control-roll-caldera.glb",
+      "bytes": 7240,
+      "sha256": "90138a9c683c90ccdd5363448ae45c8e0e7c4054e43f41580b6791d8beb40747"
+    },
+    {
+      "path": "assets/models/bubble-communal-v005/wh-bubble-communal-v005-control-wait-caldera.glb",
+      "bytes": 7228,
+      "sha256": "dda0798a6512a13060920908cfedb4fc6358809a27dab51fb23323bb02ef77bc"
+    },
+    {
+      "path": "assets/models/bubble-communal-v005/wh-bubble-communal-v005-die-caldera.glb",
+      "bytes": 11460,
+      "sha256": "4691aca1d217fd9def9a128fb091e5076b94dc0ff71c1519fb3cec5ce5756eb3"
+    },
+    {
+      "path": "assets/models/bubble-communal-v005/wh-bubble-communal-v005-dome-glass-standard.glb",
+      "bytes": 40356,
+      "sha256": "120633827bd55dccfe772f3130fae4ec60cd9687e33b0aebb351fa8796223896"
+    },
+    {
+      "path": "assets/models/bubble-communal-v005/wh-bubble-communal-v005-dome-guard-caldera.glb",
+      "bytes": 39232,
+      "sha256": "f2f0c856fbfc20aa8ad67b10a703aadce0e10c3d277b3fb8da77443f756d66c0"
+    },
+    {
+      "path": "assets/models/bubble-communal-v005/wh-bubble-communal-v005-shared-board-body-caldera.glb",
+      "bytes": 31364,
+      "sha256": "58aa5bc56a46abd62a46a92951629adf475bc119b2bc6ed6f684574be005811f"
+    },
+    {
+      "path": "assets/models/bubble-communal-v005/wh-bubble-communal-v005-station-body-caldera.glb",
+      "bytes": 17080,
+      "sha256": "c3121bd75b075ea16ac408ee11c373d6ff66a4cb9016fbda22e9d9dd1383f882"
+    },
+    {
+      "path": "assets/models/bubble-communal-v005/wh-bubble-communal-v005-stool-caldera.glb",
+      "bytes": 79564,
+      "sha256": "56e8fd80b86aa5fb0635653ce2bb837037695c18b36aa39804ea754de686784e"
+    },
+    {
+      "path": "assets/models/bubble-communal-v005/wh-bubble-communal-v005-table-caldera.glb",
+      "bytes": 551572,
+      "sha256": "945d348191fc2cbe46661501b961fb378bce06824436398c017e03d8d60fc4b1"
+    },
+    {
+      "path": "assets/models/bubble-communal-v005/wh-bubble-communal-v006-shared-board-display-caldera.glb",
+      "bytes": 1660,
+      "sha256": "2b0229d278d9ee9078fb2cbb6137e8480500c80f6e239c79c7e878a8cd5d3866"
+    },
+    {
+      "path": "assets/models/bubble-communal-v005/wh-bubble-communal-v006-station-display-caldera.glb",
+      "bytes": 1700,
+      "sha256": "649357660608ce1687422acac6ec43a5edf56d217d4457070feddeb03e38ba51"
+    },
+    {
+      "path": "assets/textures/wh-bubble-v005-die-atlas.png",
+      "bytes": 7306,
+      "sha256": "9496031c5642ff94b06c592c18d0c451f3656547d047abdbafbfffd1a15a57bb"
+    },
+    {
+      "path": "assets/textures/wh-bubble-v005-help.png",
+      "bytes": 1740,
+      "sha256": "f1a53844525ada8d9fd371c64f7bc38d533d385a79683d25b2b37982e6892faa"
+    },
+    {
+      "path": "assets/textures/wh-bubble-v005-mat-amber-marker.png",
+      "bytes": 74,
+      "sha256": "792033d4bdd37035bde2ef908f05a974a0d0527835b657b66a73a536811698a2"
+    },
+    {
+      "path": "assets/textures/wh-bubble-v005-mat-black-satin.png",
+      "bytes": 73,
+      "sha256": "56a2859ecf1fd396255caf48ecc983ab00d9ac79e3ed6ed0c6fee339bf6ee022"
+    },
+    {
+      "path": "assets/textures/wh-bubble-v005-mat-clear-concept-glass.png",
+      "bytes": 74,
+      "sha256": "f449d00db0ffdddc413787c4eab155d277d9c7711f8e53fd4dad339aa46bfd64"
+    },
+    {
+      "path": "assets/textures/wh-bubble-v005-mat-deep-green-baize.png",
+      "bytes": 168,
+      "sha256": "b6ac8b8930fd07a94e97f1385f3342f30c552223aba55b6a6aa10b6288195d3c"
+    },
+    {
+      "path": "assets/textures/wh-bubble-v005-mat-ivory-dice.png",
+      "bytes": 74,
+      "sha256": "82f489a124f13ffdd65d67d32c64dbc8307dfaae78c90c2b5ca2da12c09d73bb"
+    },
+    {
+      "path": "assets/textures/wh-bubble-v005-mat-matte-console-display.png",
+      "bytes": 73,
+      "sha256": "e43de883d73858968aeeb21aded4e878b316459335728dcd7ee725d56885d624"
+    },
+    {
+      "path": "assets/textures/wh-bubble-v005-mat-oxblood-leather.png",
+      "bytes": 196,
+      "sha256": "4104d60b2bc0a230a00a354c671b2de013bf8b5c522e330f7517427daa24aae3"
+    },
+    {
+      "path": "assets/textures/wh-bubble-v005-mat-rich-antiqued-brass.png",
+      "bytes": 74,
+      "sha256": "41e9fe6755b7f8f9dce5a87c5331ec2b6243a6e8f4dc22d414d9c0c0517006fe"
+    },
+    {
+      "path": "assets/textures/wh-bubble-v005-mat-walnut.png",
+      "bytes": 275,
+      "sha256": "6dfc5479b1c2e03d897f1accd0da4b527b6282c25b061701e691d3e6120b8557"
+    },
+    {
+      "path": "assets/textures/wh-bubble-v005-roll.png",
+      "bytes": 4206,
+      "sha256": "2c0eca620bca0a62be66ae1cafd7d3c2ed1cb25dc585be6d873dfa67c2f8d7be"
+    },
+    {
+      "path": "assets/textures/wh-bubble-v005-wait.png",
+      "bytes": 4252,
+      "sha256": "168e15fc2b83926debac761760dde72d9050f317ce333442ee1adc50cbd14653"
+    },
+    {
+      "path": "assets/textures/wh-bubble-v005-wh.png",
+      "bytes": 3988,
+      "sha256": "7b0338a87dfede6e4bdafc7563e33bda675fc15c3bb87bcaea4a77e08278ba02"
+    },
+    {
+      "path": "assets/textures/wh-bubble-v006-shared-offline.png",
+      "bytes": 26853,
+      "sha256": "68ca44bfd1ef4e8d4cb0f42da116a873a639eec21832bc0f89d701a8a950e4f3"
+    },
+    {
+      "path": "assets/textures/wh-bubble-v006-station-offline.png",
+      "bytes": 25681,
+      "sha256": "951f02f2eb7b71d284f8e17b37df8de7735029cd552894925f592795ebbfd087"
+    },
+    {
+      "path": "assets/textures/wh-bubble-v007-live-glyphs.png",
+      "bytes": 134626,
+      "sha256": "359e6947446b1af0a4d8ed6e986dd7f93f01340904342e175038174b34f76d80"
+    }
+  ]
+}
