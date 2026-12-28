@@ -6888,7 +6888,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     std::string title=localCardPending?"Joining table...":"";
                     std::string details,betStatus;
 #ifdef POKER3D_SCREEN_HUD
-                    std::optional<Poker3D::NeutralHud::Panel> cardStatusPanel,cardControlsPanel;
+                    std::optional<Poker3D::NeutralHud::Panel> cardStatusPanel,cardControlsPanel,cardUtilityPanel;
                     using BacHud=Poker3D::NeutralHud;
 #endif
                     if(own && seatAt) {
@@ -6941,7 +6941,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                 title+=seconds;
                             }
                             title+=cardOnlineEngaged?" | B: Seat view":" | B: Focus";
-                            title+=" | I: Inventory | E: Stand";
+                            title+=" | I: Inventory | E: Leave seat";
                             if(bj) {
                                 // Existing online UI uses the fixed 10-chip selector; do not
                                 // advertise or send it when Blackjack cannot pay a possible natural.
@@ -6977,7 +6977,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                 {
                                     namespace BJHud=Poker3D::BlackjackHud;
                                     using Tone=Poker3D::NeutralHud::Tone;
-                                    std::vector<BacHud::PanelItem> summary,controls;
+                                    std::vector<BacHud::PanelItem> summary,controls,utilities;
                                     const auto stake=std::int64_t(state->ownStakes[0])+state->ownStakes[1];
                                     const auto returned=std::int64_t(state->ownReturns[0])+state->ownReturns[1];
                                     const bool resolved=state->phase==CW::Phase::Resolved;
@@ -6993,10 +6993,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                         }
                                     };
                                     std::string headline;
-                                    if(resolved) headline=stake?BJHud::settlement(stake,returned):"Hand complete";
+                                    if(resolved) headline=stake?BJHud::settlement(stake,returned,playerCards[1].size!=0):"Hand complete";
                                     else if(turn) headline="Your turn | "+seconds;
                                     else if(open && pendingCardBet) headline="Sending bet "+std::to_string(pendingCardBet->amount);
                                     else if(open && stake) headline="Bet accepted | "+seconds;
+                                    else if(open && !bjCanBet10 && !newCardStakeBlocked) headline=bjBetBlocked;
                                     else if(open) headline=state->phase==CW::Phase::Betting?"Bets close in "+seconds:"Ready to bet";
                                     else if(!stake) headline="Next hand";
                                     else if(!playerCards[0].size) headline="Dealing cards";
@@ -7004,13 +7005,13 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                     else headline="Waiting for player | "+seconds;
                                     if((cardStakeBlocked || (open && !stake && newCardStakeBlocked)) && !turn) headline="Earlier wager settling";
                                     summary.push_back(BJHud::line(std::move(headline),{},Tone::Emphasis,1.25f));
-                                    if(stake && !resolved) summary.push_back(BJHud::line("Total bet "+std::to_string(stake)));
+                                    if(stake) summary.push_back(BJHud::line("Total bet "+std::to_string(stake)));
                                     if(const auto up=decode(state->dealerUp);up.rank) {
                                         if(resolved) {
                                             Poker3D::BlackjackRound::Hand d;d.add(up);addCards(d,state->revealedDealerTail);
                                             const auto points=d.score().value;
-                                            summary.push_back(BJHud::line("Dealer "+std::to_string(points)+(points>21?" | Bust":"")));
-                                        } else summary.push_back(BJHud::line("Dealer "+BJHud::cardLabel(up)+" + ?"));
+                                            summary.push_back(BJHud::line(BJHud::dealerResult(points,d.size)));
+                                        } else {summary.push_back(BJHud::line(BJHud::dealerUp(up)));summary.push_back(BJHud::line("Hole card hidden",{},Tone::Muted));}
                                     }
                                     for(unsigned h=0;h<playerCards.size();++h)if(playerCards[h].size) {
                                         Poker3D::BlackjackRound::Hand hand;addCards(hand,playerCards[h]);
@@ -7029,7 +7030,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                             else controls.push_back(BJHud::line(bjBetBlocked));
                                         }
                                     }
-                                    BJHud::seatControls(controls,cardOnlineEngaged);
+                                    BJHud::seatControls(utilities,cardOnlineEngaged,playerCards[0].size!=0,state->dealerUp!=0);
+                                    cardUtilityPanel=BJHud::utilities(std::move(utilities));
                                     cardStatusPanel=BJHud::status(std::move(summary));
                                     cardControlsPanel=BJHud::controls(std::move(controls));
                                 }
@@ -7161,10 +7163,13 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     if(cardStatusPanel && cardControlsPanel) {
                         roomHud.setPanel("casino.cards.status",std::move(*cardStatusPanel));
                         roomHud.setPanel("casino.cards.details",std::move(*cardControlsPanel));
+                        if(cardUtilityPanel)roomHud.setPanel("casino.cards.utilities",std::move(*cardUtilityPanel));
+                        else roomHud.remove("casino.cards.utilities");
                         roomHud.remove("casino.cards.stakes");
                     } else
 #endif
                     {
+                        roomHud.remove("casino.cards.utilities");
                         roomHud.set("casino.cards.status",title,Caldera::Engine::HudAnchor::TopLeft,18.f,100.f);
                         roomHud.set("casino.cards.details",details,Caldera::Engine::HudAnchor::Center,0.f,-110.f);
                         roomHud.set("casino.cards.stakes",betStatus,Caldera::Engine::HudAnchor::TopLeft,18.f,145.f);
@@ -7189,7 +7194,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     }
                     if(inventory.statsVisible()) {
                         roomHud.remove("casino.cards.status");
-                        roomHud.remove("casino.cards.details");
+                        roomHud.remove("casino.cards.details");roomHud.remove("casino.cards.utilities");
                         roomHud.remove("casino.cards.stakes");
                     }
                     const auto relaxFov=aimingFov(bool(seatAt) && cardSeatItems && !cardOnlineEngaged &&
@@ -7236,7 +7241,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     continue;
                 }
                 onlineCardPeeks.sample(false,gameplayKey(GLFW_KEY_J)==GLFW_PRESS,gameplayKey(GLFW_KEY_K)==GLFW_PRESS);
-                roomHud.remove("casino.cards.status"); roomHud.remove("casino.cards.details"); roomHud.remove("casino.cards.stakes");
+                roomHud.remove("casino.cards.status"); roomHud.remove("casino.cards.details");roomHud.remove("casino.cards.utilities"); roomHud.remove("casino.cards.stakes");
                 if(cardOnlineSmoke && cardFixtureStep<cardFixtureCount && frames%24==23) {
                     if(!cardFixtureIncoming[cardFixtureStep] || !cardFixtureLeft[cardFixtureStep] ||
                        !cardFixtureRendered[cardFixtureStep] || own || localCardPending ||
@@ -7343,7 +7348,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(joinBlackjack) {
                 blackjack.seated=true;blackjack.seat=blackjackNearest;blackjackSavedCamera=camera;blackjackEngaged=false;
                 blackjack.clock.seated(blackjackNow,blackjack.round);
-                blackjackShowCards=blackjack.round.phase()==Poker3D::BlackjackRound::Phase::Playing;
+                blackjackShowCards=blackjack.round.dealerCardCount()>0;
                 footsteps.reset();
                 Poker3D::playEffect("sit",true);
             }
