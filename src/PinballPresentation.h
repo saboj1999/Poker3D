@@ -98,16 +98,25 @@ class Visual {
         }
     }
 public:
-    template<class AddCollider> void load(Engine& e,AddCollider addCollider,glm::vec3 origin=PinballPlacement::origin){
-        if(!assetsPresent())throw std::runtime_error("Exact Pinball v003 runtime or compatibility bake missing; reinstall matching private overlay.");
-        origin_=origin;
-        for(unsigned i=0;i<parts.size();++i){
-            auto id=e.loadModel(bakedPath(parts[i].path).generic_string());if(id==INVALID_ID)throw std::runtime_error(std::string("Pinball component missing: ")+parts[i].path);
-            auto o=e.addModel(id,origin_+parts[i].pivot);
-            if(!o.hasModel())throw std::runtime_error("Pinball component instantiate failed");
-            o.setModelMatrix((std::string_view(parts[i].name).ends_with("-hit")||std::string_view(parts[i].name).ends_with("-contact"))?hidden():at(parts[i].pivot));objects_[i].emplace(std::move(o));
-        }
-        digitTexture_=e.addTexture("default_texture.png");if(digitTexture_==INVALID_ID)throw std::runtime_error("Pinball display texture missing");
+    struct SharedMeshes {
+        const Engine* owner=nullptr;
+        std::array<std::uint32_t,parts.size()> models{};
+        std::array<std::uint32_t,10> digits{};
+        std::uint32_t texture=INVALID_ID,guide=INVALID_ID;
+    };
+    template<class AddCollider> void load(Engine& e,AddCollider addCollider,
+        glm::vec3 origin=PinballPlacement::origin,SharedMeshes* reusable=nullptr){
+        SharedMeshes privateMeshes;
+        auto& assets=reusable?*reusable:privateMeshes;
+        if(assets.owner&&assets.owner!=&e)throw std::runtime_error("Pinball meshes belong to another scene engine.");
+        if(!assets.owner){
+            if(!assetsPresent())throw std::runtime_error("Exact Pinball v003 runtime or compatibility bake missing; reinstall matching private overlay.");
+            for(unsigned i=0;i<parts.size();++i){
+                assets.models[i]=e.loadModel(bakedPath(parts[i].path).generic_string());
+                if(assets.models[i]==INVALID_ID)throw std::runtime_error(std::string("Pinball component missing: ")+parts[i].path);
+            }
+            assets.texture=e.addTexture("default_texture.png");
+            if(assets.texture==INVALID_ID)throw std::runtime_error("Pinball display texture missing");
         constexpr std::array<unsigned,10> masks{0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f};
         for(unsigned i=0;i<10;++i){
             std::vector<Caldera::Core::Vertex> v;std::vector<std::uint32_t> idx;
@@ -119,12 +128,20 @@ public:
             if(bit(4))rect(v,idx,0,.006f,.006f,.027f);
             if(bit(5))rect(v,idx,0,.037f,.006f,.027f);
             if(bit(6))rect(v,idx,.006f,.032f,.026f,.006f);
-            digitMeshes_[i]=e.addMesh(v,idx);if(digitMeshes_[i]==INVALID_ID)throw std::runtime_error("Pinball digits failed");
+            assets.digits[i]=e.addMesh(v,idx);if(assets.digits[i]==INVALID_ID)throw std::runtime_error("Pinball digits failed");
+        }
+            assets.guide=ballGuideMesh(e);
+            if(assets.guide==INVALID_ID)throw std::runtime_error("Pinball ball contrast cue failed");
+            assets.owner=&e;
+        }
+        origin_=origin;digitMeshes_=assets.digits;digitTexture_=assets.texture;
+        for(unsigned i=0;i<parts.size();++i){
+            auto o=e.addModel(assets.models[i],origin_+parts[i].pivot);
+            if(!o.hasModel())throw std::runtime_error("Pinball component instantiate failed");
+            o.setModelMatrix((std::string_view(parts[i].name).ends_with("-hit")||std::string_view(parts[i].name).ends_with("-contact"))?hidden():at(parts[i].pivot));objects_[i].emplace(std::move(o));
         }
         for(auto& digit:digits_){auto o=e.addObject(digitMeshes_[0],digitTexture_);o.setModelMatrix(hidden());digit.emplace(std::move(o));}
-        const auto guide=ballGuideMesh(e);
-        if(guide==INVALID_ID)throw std::runtime_error("Pinball ball contrast cue failed");
-        auto cue=e.addObject(guide,digitTexture_);cue.setModelMatrix(hidden());ballGuide_.emplace(std::move(cue));
+        auto cue=e.addObject(assets.guide,digitTexture_);cue.setModelMatrix(hidden());ballGuide_.emplace(std::move(cue));
         const auto mid=(PinballPlacement::low+PinballPlacement::high)*.5f,half=(PinballPlacement::high-PinballPlacement::low)*.5f;
         addCollider(origin_+mid,half);
         update(Core::View{},0.);

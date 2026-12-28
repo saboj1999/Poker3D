@@ -718,6 +718,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             std::cout<<"Revision 03 Reserve scenery: "<<reserveRendered<<" staged props, no live table IDs.\n";
 #ifdef POKER3D_SCREEN_HUD
             if(pinballRequested) {
+                Poker3D::PinballPresentation::Visual::SharedMeshes cabinetMeshes;
                 for(unsigned cabinet=0;cabinet<pinballLayoutCount;++cabinet){
                 auto& visual=pinballVisuals[cabinet];
                 visual.emplace();
@@ -729,7 +730,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     const glm::vec3 support{center.x,(proxyTop+bottom)*.5f,center.z};
                     auto collider=engine->addObject(propProxyMesh);collider.setPosition(support);
                     addStaticBox(collider,support,{half.x,(proxyTop-bottom)*.5f,half.z});
-                },cabinetOrigin(cabinet));
+                },cabinetOrigin(cabinet),&cabinetMeshes);
                 }
                 pinballPreview=true;
                 std::cout<<"POKER3D_PINBALL_MIDNIGHT_V003 local free-play visual and native Caldera board ready.\n";
