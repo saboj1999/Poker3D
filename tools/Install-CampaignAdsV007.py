@@ -11,7 +11,13 @@ def provision(root,overlay,apply=False):
     def validate(data,row):
         if len(data)!=row["bytes"] or sha(data)!=row["sha256"]:
             raise ValueError(f"Exact SHA/size mismatch: {row['path']}")
-    for row in m["required_shells"]+m["required_shared_frame_textures"]:validate((root/row["path"]).read_bytes(),row)
+    repair=json.loads(pathlib.Path(__file__).with_name("Poker2WallRepairV001Manifest.json").read_text())
+    for row in m["required_shells"]:
+        data=(root/row["path"]).read_bytes()
+        if row["path"]==repair["path"] and all(row[k]==repair["prior"][k] for k in ("bytes","sha256")) and len(data)==repair["candidate"]["bytes"] and sha(data)==repair["candidate"]["sha256"]:
+            continue
+        validate(data,row)
+    for row in m["required_shared_frame_textures"]:validate((root/row["path"]).read_bytes(),row)
     pending=[]
     with zipfile.ZipFile(overlay) as z:
         paths=[p for p in z.namelist() if not p.endswith("/")]

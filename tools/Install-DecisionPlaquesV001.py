@@ -16,7 +16,10 @@ def provision(root,overlay,apply=False):
         if part==root:break
         if part.is_symlink() or getattr(part,"is_junction",lambda:False)():raise ValueError("Linked shell path forbidden.")
     data=path.read_bytes()
-    if not any(len(data)==a["bytes"] and sha(data)==a["sha256"] for a in shell["accepted"]):
+    repair=json.loads(pathlib.Path(__file__).with_name("Poker2WallRepairV001Manifest.json").read_text())
+    accepted=list(shell["accepted"])
+    if shell["path"]==repair["path"] and repair["prior"] in accepted:accepted.append(repair["candidate"])
+    if not any(len(data)==a["bytes"] and sha(data)==a["sha256"] for a in accepted):
         raise ValueError("Decision plaques require exact reviewed lower shell.")
     pending=[]
     with zipfile.ZipFile(overlay) as z:

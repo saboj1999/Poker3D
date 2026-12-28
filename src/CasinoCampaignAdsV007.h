@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <glm/vec3.hpp>
+#include <string_view>
 namespace Poker3D::CasinoCampaignAdsV007 {
 struct Asset {const char* path;std::uintmax_t bytes;};
 struct Mount {const char* label;unsigned model;glm::vec3 shellPosition;float yaw;float width,height,depth;glm::vec3 normal;float floor;unsigned triangles;};
@@ -58,7 +59,11 @@ inline bool filesPresent() {
         return std::filesystem::is_regular_file(a.path,ec)&&
                std::filesystem::file_size(a.path,ec)==a.bytes&&!ec;
     };
-    for(const auto& a:requiredShells)if(!valid(a))return false;
+    for(const auto& a:requiredShells)if(!valid(a)) {
+        std::error_code ec;
+        if(std::string_view(a.path)!="assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb" ||
+           !std::filesystem::is_regular_file(a.path,ec) || std::filesystem::file_size(a.path,ec)!=905476 || ec) return false;
+    }
     for(const auto& a:sharedTextures)if(!valid(a))return false;
     for(const auto& a:requiredAssets)if(!valid(a))return false;
     return true;

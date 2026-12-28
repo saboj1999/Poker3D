@@ -1,0 +1,59 @@
+{
+  "path": "assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb",
+  "prior": {
+    "bytes": 839600,
+    "sha256": "5e49294210871d95e2100b1dd3c9cd9c8b981798280cee58ae4b4b5d4bf2d5f1"
+  },
+  "candidate": {
+    "bytes": 905476,
+    "sha256": "a90e3060cd66d32cb4bca0aaa7871a60b73d6b07169e24ed6dc4a573a322e22c"
+  },
+  "dependencies": [
+    {
+      "path": "assets/textures/wh-v021-wh-bordeaux-ivory-marble.png",
+      "bytes": 168325,
+      "sha256": "7da5952e535402595f9aa39f93bff911cf9abae1c7f9883c0cb2994eb3b61118"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-walnut-art-deco-wainscot.png",
+      "bytes": 132141,
+      "sha256": "0df9a6bfedb80eb1ba8db30a2ffbb173c0dc6bced77cf9d4e03288190040d728"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-warm-ivory-deco-wall.png",
+      "bytes": 17542,
+      "sha256": "a9249522f82b4cd2b7fa512b24192f54aef8993f7fc89f387f71f761b9d90341"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-ivory-gold-flat-ceiling.png",
+      "bytes": 3677,
+      "sha256": "dc273949a6d963ded5f2108980ca74ae8bc50e1b27bea51151c9983a4167293e"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-warm-brass-architectural-trim.png",
+      "bytes": 83,
+      "sha256": "225857ff7d6a8fcf2d0f5e53e5d99ff519d26607ebbd072712b90b56d9730fc4"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-dome-exterior-deep-teal.png",
+      "bytes": 82,
+      "sha256": "6dfb2327731c3942648289d71ede24ed69a57ef30a18278f8f1b5b1f7f0d6cec"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-bordeaux-woven-carpet.png",
+      "bytes": 176116,
+      "sha256": "7bc9843d314c8b548c36fd7c56aa9a3ec0b2404303a5e02aa6cb73fa2c54e0ef"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-staff-charcoal-stone.png",
+      "bytes": 182870,
+      "sha256": "3c401c0270d21c8ae07642972d7aabac35f8c8529ee7217b3c64df3b0c4d5804"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-antique-brass-inlay.png",
+      "bytes": 82,
+      "sha256": "91272c1065215457d2c4c9c75777b352f152b24289bab5e71d6833b39a2fe27d"
+    }
+  ],
+  "marker": "POKER3D_POKER2_WALL_REPAIR_V001_COMPATIBLE"
+}
