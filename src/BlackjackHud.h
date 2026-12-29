@@ -1,5 +1,6 @@
 #pragma once
 #include "Blackjack.h"
+#include "BlackjackStake.h"
 #ifdef POKER3D_SCREEN_HUD
 #include "NeutralHud.h"
 #endif
@@ -46,6 +47,10 @@ inline void actions(std::vector<NeutralHud::PanelItem>& into,unsigned legal) {
     constexpr std::array keys{"H","S","D","P"};
     for(unsigned j=0;j<names.size();++j)if(legal&(1u<<j))
         into.push_back(line(names[j],keys[j],j==1?NeutralHud::Tone::Emphasis:NeutralHud::Tone::Normal));
+}
+inline void stakeControls(std::vector<NeutralHud::PanelItem>& into,int amount,int cap,std::string key,bool deal){
+    into.push_back(line((deal?"Deal | Bet ":"Bet ")+std::to_string(amount),std::move(key),NeutralHud::Tone::Emphasis));
+    if(cap>=BlackjackStake::defaultBet){into.push_back(line("Chip value","Up/Dn",NeutralHud::Tone::Muted));into.push_back(line("Highest preset","End",NeutralHud::Tone::Muted));}
 }
 inline void seatControls(std::vector<NeutralHud::PanelItem>& into,bool engaged,bool yourCards,bool dealerCards) {
     into.push_back(line(engaged?"Seat view":"Focus","B",NeutralHud::Tone::Muted));

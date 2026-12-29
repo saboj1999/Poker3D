@@ -198,10 +198,10 @@ public:
     }
     // Explicit pixel box for the independently measured Rules controls.
     // Only Rules uses this; the ordinary shared HUD retains its original layout.
-    void setRuleBox(std::string key,std::string text,HudStyleLayout::Box box,Tone tone) {
+    void setRuleBox(std::string key,std::string text,HudStyleLayout::Box box,Tone tone,bool centered=false) {
         set(key,std::move(text),HudAnchor::Center,0,0,tone);
 #ifdef POKER3D_SCREEN_SPRITES
-        for(auto& line:lines_) if(line.key==key && line.ruleBox!=box){line.ruleBox=box;dirty_=true;break;}
+        for(auto& line:lines_) if(line.key==key && (line.ruleBox!=box||line.trackerCentered!=centered)){line.ruleBox=box;line.trackerCentered=centered;dirty_=true;break;}
 #endif
     }
     bool rulesPointerReady() const {

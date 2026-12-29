@@ -1446,12 +1446,19 @@ int runRoom(int argc, char** argv,unsigned resets) {
             } else setOutdoorView(start,Entrance::authoredExterior.initialForward);
         }
         Poker3D::NeutralHud roomHud(*engine);
+        Poker3D::BlackjackButtons::KeyboardFence bjKeyFence;
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
         Poker3D::NeutralHud tableRulesHud(*engine);
         Poker3D::NeutralHud recoveryQuizHud(*engine);
         Poker3D::RecoveryQuiz::Controller recoveryUi;
         Poker3D::RecoveryClipboard::OpenKey recoveryKey;
         Poker3D::TableRules::Controller tableRules;
+        Poker3D::NeutralHud bjButtonsHud(*engine);
+        Poker3D::BlackjackButtons::PresetArt bjPresetArt(*engine);
+        Poker3D::BlackjackButtons::Pointer bjPointer;
+        std::optional<Poker3D::TableRules::Seat> bjDisplayedSeat;
+        Poker3D::BlackjackButtons::State bjDisplayedState{};
+        int bjDisplayedWidth=0,bjDisplayedHeight=0;
 #endif
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
         bool showWaypoints=true, waypointF9Was=false;
@@ -3032,6 +3039,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
         std::array<bool,4> independentSeen{};
         std::array<bool,8> cardKeysWas{};
         std::array<bool,2> baccaratStakeWas{};
+        std::array<bool,3> blackjackStakeWas{};
+        int blackjackOnlineWager=Poker3D::BlackjackStake::defaultBet;
         unsigned baccaratStakeIndex=0;
         const auto cardSeatFor=[&](unsigned slot)->std::optional<CardSeat> {
             if(!cardTableRoom) return {};
@@ -3491,7 +3500,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(pinballOnlineRequested)clearOnlinePinball();
 #endif
 #ifdef POKER3D_STEAM_PLAYTEST
-            localCardPending.reset(); pendingCardBet.reset(); cardWasSeated=false; cardOnlineEngaged=false; cardBWas=false; cardKeysWas={}; baccaratStakeWas={}; baccaratStakeIndex=0;
+            localCardPending.reset(); pendingCardBet.reset(); cardWasSeated=false; cardOnlineEngaged=false; cardBWas=false; cardKeysWas={}; baccaratStakeWas={}; baccaratStakeIndex=0; blackjackStakeWas={}; blackjackOnlineWager=Poker3D::BlackjackStake::defaultBet;
             bubbleHost.reset();bubbleState.reset();bubbleControls.reset();bubbleSent={};bubbleToastRound=0;bubbleToastUntil=0;
             slotRoom.reset(); chessRoom.reset(); cardTableRoom.reset(); steamRoom.reset(); lobby.leave();
             remoteFootsteps.reset();
@@ -4283,6 +4292,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
             // Rules owns local input only; existing game clocks, authority,
             // host ticks, snapshots and settlement branches continue.
             bool rulesCapture=false, rulesOpen=false;
+            namespace BJB=Poker3D::BlackjackButtons;
+            std::optional<BJB::Action> bjClick;
+            BJB::State bjCurrentState{},bjClickedState{};
+            bool bjButtonsReady=false;
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
             namespace TR=Poker3D::TableRules;
             const auto rulesSeat=[&]() -> std::optional<TR::Seat> {
@@ -4333,18 +4346,34 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 rulesHit(rulesLayout.next),rulesHit(rulesLayout.close),
                 inRoom&&!menus.active()&&!death.active()&&!inventory.active()&&!cashier.active()&&!prizeBooth.active()&&!jukebox.active()&&!doorTravel.busy()});
             rulesCapture=rulesResult.consume||recoveryUi.capture();rulesOpen=tableRules.open()||recoveryUi.open();
+            bjButtonsReady=rulesFocus&&sampledRulesSeat&&sampledRulesSeat->game==TR::Game::Blackjack&&bjButtonsHud.rulesPointerReady();
+            // Early title/menu/death/seat-loss paths may never call drawRules.
+            if(!bjButtonsReady||rulesOpen){BJB::draw(bjButtonsHud,BJB::Layout{},rulesVp.width,rulesVp.height);bjPresetArt.draw(BJB::Layout{});bjDisplayedSeat.reset();bjDisplayedState={};bjDisplayedWidth=bjDisplayedHeight=0;}
+            const bool bjClickEdge=bjPointer.update(rawRulesMouse(GLFW_MOUSE_BUTTON_LEFT),bjButtonsReady&&tableRules.pointer()&&!rulesOpen,rulesFocus);
+            if(bjClickEdge&&bjDisplayedSeat==sampledRulesSeat&&rulesVp.hasPointer()&&bjDisplayedWidth==rulesVp.width&&bjDisplayedHeight==rulesVp.height){
+                const auto l=BJB::Layout::make(bjDisplayedState,rulesVp.width,rulesVp.height,bjButtonsHud.usesDecoTypography(),rulesLayout.open,bjPresetArt.ready());
+                bjClick=l.hit(rulesPointer.x,rulesPointer.y);bjClickedState=bjDisplayedState;
+            }
             if(rulesResult.captureCursor)setGameplayCursor(*rulesResult.captureCursor);
             if(rulesCapture){zoomInput.cancel();walk.velocity={};}
             if(!sampledRulesSeat)TR::draw(tableRulesHud,tableRules,rulesVp,false);
             const auto drawRules=[&]{
                 const auto confirmed=rulesSeat();
-                TR::draw(tableRulesHud,tableRules,Poker3D::HudViewport(native),confirmed&&confirmed==sampledRulesSeat);
+                const auto vp=Poker3D::HudViewport(native);
+                TR::draw(tableRulesHud,tableRules,vp,confirmed&&confirmed==sampledRulesSeat);
+                const bool bjVisible=bjButtonsReady&&confirmed&&confirmed==sampledRulesSeat&&!rulesOpen&&!inventory.active();
+                const auto l=bjVisible?BJB::Layout::make(bjCurrentState,vp.width,vp.height,bjButtonsHud.usesDecoTypography(),TR::Layout::make(vp.width,vp.height,tableRulesHud.usesDecoTypography(),TR::Game::Blackjack,tableRules.page()).open,bjPresetArt.ready()):BJB::Layout{};
+                BJB::draw(bjButtonsHud,l,vp.width,vp.height);bjPresetArt.draw(l);
+                bjDisplayedSeat=bjVisible?confirmed:std::nullopt;bjDisplayedState=bjVisible?bjCurrentState:BJB::State{};bjDisplayedWidth=vp.width;bjDisplayedHeight=vp.height;
             };
 #else
             const bool sharedCrapsRules=false;
             const auto drawRules=[]{};
 #endif
             const auto gameplayKey=[&](int key){return rulesCapture?GLFW_RELEASE:glfwGetKey(native,key);};
+            constexpr std::array bjActionKeys{GLFW_KEY_D,GLFW_KEY_H,GLFW_KEY_S,GLFW_KEY_P,GLFW_KEY_UP,GLFW_KEY_DOWN,GLFW_KEY_END};
+            const bool bjKeyNeutral=std::none_of(bjActionKeys.begin(),bjActionKeys.end(),[&](int k){return glfwGetKey(native,k)==GLFW_PRESS;});
+            const bool bjKeyReady=bjKeyFence.update(glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE&&!rulesCapture&&!inventory.active()&&!menus.active(),bjKeyNeutral);
             const auto gameplayMouse=[&](int button){return rulesCapture?GLFW_RELEASE:glfwGetMouseButton(native,button);};
 #ifdef POKER3D_STEAM_PLAYTEST
             const bool nextHandPressed=nextHandKey.poll(glfwGetKey(native,GLFW_KEY_N)==GLFW_PRESS,
@@ -7078,6 +7107,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 const bool cardBEdge=cardB && !cardBWas;
                 cardBWas=cardB;
                 if(!own || !cardWasSeated) cardOnlineEngaged=false;
+                if(!own || !cardWasSeated)blackjackOnlineWager=Poker3D::BlackjackStake::defaultBet;
                 if(own || (localCardPending && netClock()>=cardPendingUntil)) localCardPending.reset();
                 if(!own) pendingCardBet.reset();
                 constexpr std::array<int,8> keys{
@@ -7098,6 +7128,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     stakeEdges[j]=down && !baccaratStakeWas[j];
                     baccaratStakeWas[j]=down;
                 }
+                constexpr std::array<int,3> blackjackStakeKeys{GLFW_KEY_UP,GLFW_KEY_DOWN,GLFW_KEY_END};
+                std::array<bool,3> blackjackStakeEdges{};
+                for(unsigned j=0;j<blackjackStakeEdges.size();++j){const bool down=gameplayKey(blackjackStakeKeys[j])==GLFW_PRESS;blackjackStakeEdges[j]=down&&!blackjackStakeWas[j];blackjackStakeWas[j]=down;}
                 std::optional<CardSeat> candidate;
                 if(!own && !localCardPending && inside && !boothWasOpen && !doorOwnsE &&
                    !menuBlocks && !seated && rouletteSeat<0 && jump.canSit() &&
@@ -7232,11 +7265,13 @@ int runRoom(int argc, char** argv,unsigned resets) {
                             title+=cardOnlineEngaged?" | B: Seat view":" | B: Focus";
                             title+=" | I: Inventory | E: Leave seat";
                             if(bj) {
-                                // Existing online UI uses the fixed 10-chip selector; do not
-                                // advertise or send it when Blackjack cannot pay a possible natural.
+                                // Online selection is local presentation; the host validates the actual submitted amount.
                                 const auto bjWallet=steamRoom->isHost()?hostTable.cashierState(0):onlineWallet;
-                                const bool bjCanBet10=bjWallet && Poker3D::BlackjackRound::canFundInitial(bjWallet->chips,10);
-                                const auto bjBetBlocked=!bjWallet?"Wallet syncing":bjWallet->chips<10?"Not enough chips":"Chip balance limit";
+                                const int bjCap=bjWallet?Poker3D::BlackjackRound::maxInitialStake(bjWallet->chips):0;
+                                if(bjWallet&&!pendingCardBet&&!state->ownStakes[0]&&(state->phase==CW::Phase::Waiting||state->phase==CW::Phase::Betting))
+                                    blackjackOnlineWager=Poker3D::BlackjackStake::clamp(blackjackOnlineWager,bjWallet->chips);
+                                bool bjCanBet=bjWallet && Poker3D::BlackjackStake::canSelect(bjWallet->chips,blackjackOnlineWager);
+                                const auto bjBetBlocked=!bjWallet?"Wallet syncing":bjWallet->chips<Poker3D::BlackjackStake::defaultBet?"Not enough chips":"Chip balance limit";
                                 if(state->dealerUp) details="Dealer "+label(state->dealerUp)+cards(state->revealedDealerTail);
                                 const auto& playerCards=state->blackjack[own->second];
                                 if(playerCards[0].size) details+=" | You"+cards(playerCards[0]);
@@ -7244,10 +7279,26 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                 if(details.empty() && state->ownStakes[0]) details="Bet accepted. Waiting for the deal.";
                                 else if(state->phase==CW::Phase::Playing && !playerCards[0].size)
                                     details+=" | Joining next hand";
+                                const bool bjPlaying=state->turnSlot==localSlot&&state->turn;
+                                const bool bjOpen=(state->phase==CW::Phase::Waiting||state->phase==CW::Phase::Betting)&&!state->ownStakes[0]&&!newCardStakeBlocked&&!pendingCardBet&&bjWallet.has_value();
+                                bjCurrentState={bjPlaying,bjOpen,cardStakeBlocked?state->legalMask&3u:state->legalMask,blackjackOnlineWager,bjCap,(std::uint64_t(state->round)<<16)|(std::uint64_t(state->activeHand)<<8)|playerCards[std::min<unsigned>(state->activeHand,1)].size};
+                                const auto bjClickLegal=[&](BJB::Action a){return bjClick&&*bjClick==a&&bjCurrentState.matches(a,bjClickedState)&&cardFocused&&cardWasSeated&&!menuBlocks&&!inventory.active()&&!cardModeChanged;};
                                 if((state->phase==CW::Phase::Waiting || state->phase==CW::Phase::Betting) &&
                                    !state->ownStakes[0]) {
-                                    if(!newCardStakeBlocked) details+=bjCanBet10?" | 7: Bet 10":" | "+std::string(bjBetBlocked);
-                                    if(bjCanBet10 && cardGameInput && cardWasSeated && edges[0]) placeCardBet(0,10);
+                                    if(bjWallet&&!newCardStakeBlocked&&!pendingCardBet&&(cardGameInput||bjClick)&&cardWasSeated){
+                                        const bool up= (cardGameInput&&bjKeyReady&&blackjackStakeEdges[0])||bjClickLegal(BJB::Action::Raise);
+                                        const bool down=(cardGameInput&&bjKeyReady&&blackjackStakeEdges[1])||bjClickLegal(BJB::Action::Lower);
+                                        const bool max=(cardGameInput&&bjKeyReady&&blackjackStakeEdges[2])||bjClickLegal(BJB::Action::Max);
+                                        const int direct=bjClick&&bjClickLegal(*bjClick)?BJB::presetAmount(*bjClick):0;
+                                        const bool adjust=up||down||max||direct;
+                                        if(direct)blackjackOnlineWager=direct;
+                                        else if(adjust)blackjackOnlineWager=Poker3D::BlackjackStake::adjust(blackjackOnlineWager,bjWallet->chips,
+                                            up?1:down?-1:0,false,max);
+                                        bjCanBet=Poker3D::BlackjackStake::canSelect(bjWallet->chips,blackjackOnlineWager);
+                                        if(!adjust&&bjCanBet&&((cardGameInput&&((bjKeyReady&&edges[6])||(cardGuestSmoke&&edges[0])))||bjClickLegal(BJB::Action::Deal)))placeCardBet(0,unsigned(blackjackOnlineWager));
+                                        bjCurrentState.stake=blackjackOnlineWager;if(pendingCardBet)bjCurrentState.betting=false;
+                                    }
+                                    if(!newCardStakeBlocked) details+=BJB::fallbackBetText(bjCanBet,blackjackOnlineWager,bjBetBlocked);
                                 }
                                 if(state->turnSlot==localSlot && state->turn) {
                                     details+=" | Hand "+std::to_string(unsigned(state->activeHand)+1);
@@ -7255,7 +7306,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                     constexpr std::array labels{" H:Hit"," S:Stand"," D:Double"," P:Split"};
                                     for(unsigned i=0;i<moves.size();++i) if((state->legalMask&(1u<<i)) && (i<2 || !cardStakeBlocked)) {
                                         details+=labels[i];
-                                        if(cardGameInput && cardWasSeated && edges[4+i]) {
+                                        if(cardWasSeated && ((cardGameInput&&(bjKeyReady||cardGuestSmoke)&&edges[4+i])||bjClickLegal(static_cast<BJB::Action>(unsigned(BJB::Action::Hit)+i)))) {
                                             const bool sent=cardTableRoom->request(own->first,moves[i]);
                                             if(cardGuestSmoke && i==1 && sent) cardBlackjackStand=true;
                                             break;
@@ -7286,7 +7337,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                     else if(turn) headline="Your turn | "+seconds;
                                     else if(open && pendingCardBet) headline="Sending bet "+std::to_string(pendingCardBet->amount);
                                     else if(open && stake) headline="Bet accepted | "+seconds;
-                                    else if(open && !bjCanBet10 && !newCardStakeBlocked) headline=bjBetBlocked;
+                                    else if(open && !bjCanBet && !newCardStakeBlocked) headline=bjBetBlocked;
                                     else if(open) headline=state->phase==CW::Phase::Betting?"Bets close in "+seconds:"Ready to bet";
                                     else if(!stake) headline="Next hand";
                                     else if(!playerCards[0].size) headline="Dealing cards";
@@ -7313,10 +7364,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                         summary.push_back(BJHud::line(line,{},turn && h==state->activeHand?Tone::Emphasis:Tone::Normal));
                                     }
                                     {
-                                        if(turn) BJHud::actions(controls,cardStakeBlocked?state->legalMask&3u:state->legalMask);
+                                        if(turn&&!bjButtonsReady) BJHud::actions(controls,cardStakeBlocked?state->legalMask&3u:state->legalMask);
                                         else if(open && !stake && !pendingCardBet && !newCardStakeBlocked) {
-                                            if(bjCanBet10)controls.push_back(BJHud::line("Bet 10","7",Tone::Emphasis));
-                                            else controls.push_back(BJHud::line(bjBetBlocked));
+                                            if(bjCanBet&&!bjButtonsReady)BJHud::stakeControls(controls,blackjackOnlineWager,bjCap,"D",true);
+                                            else if(!bjCanBet&&!bjButtonsReady)controls.push_back(BJHud::line(bjBetBlocked));
                                         }
                                     }
                                     BJHud::seatControls(utilities,cardOnlineEngaged,playerCards[0].size!=0,state->dealerUp!=0);
@@ -7625,9 +7676,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const bool blackjackPress=blackjackE && !blackjackEWas && blackjackFocus;
             blackjackEWas=blackjackE;
             for(auto& station:blackjackSolo) station.ui.poll([&](int key){
-                if(blackjackEscrowSmoke) return key==GLFW_KEY_N && (frames==2 || frames==6);
-                if(!blackjackSmoke) return gameplayKey(key)==GLFW_PRESS;
-                return (key==GLFW_KEY_N && (frames==2 || frames==6 || frames==18)) ||
+                if(blackjackEscrowSmoke) return key==GLFW_KEY_D && (frames==2 || frames==6);
+                if(!blackjackSmoke) return bjKeyReady&&gameplayKey(key)==GLFW_PRESS;
+                return (key==GLFW_KEY_D && (frames==2 || frames==6 || frames==18)) ||
                        (key==GLFW_KEY_D && (frames==4 || frames==20)) || (key==GLFW_KEY_P && frames==8) ||
                        (key==GLFW_KEY_S && (frames==10 || frames==12));
             });
@@ -7696,9 +7747,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     roomHud.remove("casino.blackjack.mode");
                     blackjackShowCards=false;blackjackCards.clear();
                     Poker3D::playEffect("stand",true);
-                } else if(!joinBlackjack && blackjackEligible && tableInput && !blackjackModeChanged) {
+                } else if(!joinBlackjack && blackjackEligible && (tableInput||bjClick) && !blackjackModeChanged && !inventory.active()) {
                     const bool otherBlackjack=std::any_of(blackjackSolo.begin(),blackjackSolo.end(),[&](const auto& station){return &station.ui!=&blackjack && blackjackEscrow(station);});
-                    const bool accepted=blackjack.act(chips,blackjackNow,!cardStakeBlocked && !localBaccaratEscrow && !otherBlackjack);
+                    const bool mayWager=!cardStakeBlocked&&!localBaccaratEscrow&&!otherBlackjack;
+                    const auto state=blackjack.buttonState(chips,mayWager);
+                    const auto actualClick=bjClick&&state.matches(*bjClick,bjClickedState)?bjClick:std::nullopt;
+                    const bool accepted=blackjack.act(chips,blackjackNow,mayWager,actualClick,!tableInput);
 #ifdef POKER3D_SCREEN_HUD
                     if(accepted && !blackjackPlaying && blackjack.clock.pending()>0) {
                         const auto t=blackjackTable;
@@ -7770,8 +7824,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 // This seated branch owns the frame and skips poker's usual cleanup.
                 Poker3D::clearPokerTableHud(roomHud,"holdem");
                 Poker3D::clearPokerTableHud(roomHud,"online");
-                blackjack.hud(roomHud,false,chips,blackjackEngaged,blackjackNow,!cardStakeBlocked && !localBaccaratEscrow &&
-                    !std::any_of(blackjackSolo.begin(),blackjackSolo.end(),[&](const auto& station){return &station.ui!=&blackjack && blackjackEscrow(station);}));
+                const bool blackjackMayWager=!cardStakeBlocked && !localBaccaratEscrow && !std::any_of(blackjackSolo.begin(),blackjackSolo.end(),[&](const auto& station){return &station.ui!=&blackjack && blackjackEscrow(station);});
+                bjCurrentState=blackjack.buttonState(chips,blackjackMayWager);
+                blackjack.hud(roomHud,false,chips,blackjackEngaged,blackjackNow,blackjackMayWager,bjButtonsReady);
                 walletHud.refresh(0,chips,static_cast<unsigned>(tickets),true);
                 vitalsHud.draw(hudWidth,hudHeight,vitals,!rulesOpen && !menuBlocks && !inventory.statsVisible());
                 const auto relaxFov=aimingFov(blackjack.seated && blackjackSeatItems && !blackjackEngaged &&
