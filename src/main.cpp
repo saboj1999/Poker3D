@@ -105,6 +105,7 @@
 #include "DeathHud.h"
 #include "CashierMenu.h"
 #include "GrandStations.h"
+#include "PrizeStaticDisplayV001.h"
 #include "TableServiceVisuals.h"
 #include "JukeboxMenu.h"
 #include "PaintingEasterEgg.h"
@@ -899,6 +900,14 @@ int runRoom(int argc, char** argv,unsigned resets) {
             };
             addService(Service::mainReturn,Cage::origin,Cage::yaw);
             addService(Service::prizeModel,Service::prize.origin,Service::prize.yaw);
+            // Optional exact display art entirely inside the already-secured
+            // fixture and shallow wall-mounted panels. Never creates an item,
+            // transaction, pickup target, body, price or inventory ID.
+            if(Poker3D::PrizeStaticDisplayV001::filesPresent()) {
+                for(const auto& mount:Poker3D::PrizeStaticDisplayV001::mounts)
+                    addService(mount.model,mount.position,mount.yaw);
+                std::cout<<"POKER3D_STATIC_PRIZE_DISPLAY_V001: visual stock and neutral directory only\n";
+            }
             orientedStatic(Service::prize.at((Service::prizeFront+Service::prizeRear)*.5f,1.26f,0),
                 {Service::prizeHalfWidth,1.26f,(Service::prizeFront-Service::prizeRear)*.5f},Service::prize.yaw);
             // Two reusable model resources. Each post and original span is
