@@ -13,7 +13,7 @@ int main(){
  visual.load(engine,[&](glm::vec3 center,glm::vec3 half){
   ++boxes;assert(half.x>0&&half.y>0&&half.z>0);assert(center.x==PinballPlacement::origin.x);
  });
- assert(boxes==1&&engine.objects.size()==P::parts.size()+9&&engine.meshes.size()==10);
+ assert(boxes==1&&engine.objects.size()==P::parts.size()+10&&engine.meshes.size()==11);
  auto record=[&](const char* n){return engine.objects[P::partIndex(n)];};
  auto xyz=[](const auto& o){return glm::vec3(o->matrix[3]);};
  auto shown=[&](const char* n){return xyz(record(n)).y>-500;};
@@ -40,5 +40,5 @@ int main(){
  assert(PinballPlacement::blocksWalk(true,PinballPlacement::origin));
  assert(!PinballPlacement::blocksWalk(false,PinballPlacement::origin));
  assert(!PinballPlacement::blocksWalk(true,PinballPlacement::origin+glm::vec3(0,5.44f,0)));
- std::cout<<"Pinball presentation source fixture PASS: 36 actual module paths, 9 physical score digits, clockwise meshes, ball/hinge/plunger transforms, hit alternate and phase return, focus-safe release, ground-only approach and one collider. API stand-in, not native renderer.\n";
+ std::cout<<"Pinball presentation source fixture PASS: 46 actual module paths, 9 physical score digits, clockwise meshes, ball/hinge/plunger transforms, hit alternate and phase return, focus-safe release, ground-only approach and one collider. API stand-in, not native renderer.\n";
 }

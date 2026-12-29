@@ -738,7 +738,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 },cabinetOrigin(cabinet),&cabinetMeshes);
                 }
                 pinballPreview=true;
-                std::cout<<"POKER3D_PINBALL_MIDNIGHT_V003 local free-play visual and native Caldera board ready.\n";
+                std::cout<<"POKER3D_PINBALL_MIDNIGHT_V006 local free-play visual and native Caldera board ready.\n";
             }
 #endif
             constexpr const char* glassPath="assets/models/pint-glass/pint-shaker-wh.glb";
@@ -2813,10 +2813,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
             namespace PM=Poker3D::PinballMidnight;
             std::array<std::uint32_t,pinballCount> bodyIds{};
             std::array<double,pinballCount> rear{};
-            std::array<unsigned,pinballCount> drains{};
-            const auto step=[&](PM::Input input,unsigned draw=4) {
+            std::array<unsigned,pinballCount> drains{}, retries{};
+            const auto step=[&](PM::Input input,unsigned draw=4,std::optional<unsigned> only={}) {
                 for(unsigned i=0;i<pinballCount;++i){
-                    soloPinballGames[i].advanceInput(1./60.,input);syncPinballCabinet(i,1./60.);
+                    soloPinballGames[i].advanceInput(1./60.,(!only||*only==i)?input:PM::Input{});syncPinballCabinet(i,1./60.);
                 }
                 std::this_thread::sleep_for(std::chrono::milliseconds(17));
                 glfwPollEvents();engine->update(false);
@@ -2845,10 +2845,20 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 bodyIds[i]=soloPinballPhysics[i]->currentBallId();
                 for(unsigned j=0;j<i;++j)if(bodyIds[i]==bodyIds[j])throw std::runtime_error("Pinball cabinets shared a body ID.");
             }
-            for(unsigned n=0;n<650;++n){
+            for(unsigned n=0;n<1800;++n){
                 bool done=true;
                 for(unsigned i=0;i<pinballCount;++i){
                     const auto& state=soloPinballGames[i].view();
+                    if(soloPinballGames[i].commands().sameBallReturn){
+                        done=false;
+                        if(++retries[i]>3)throw std::runtime_error("One cabinet repeatedly returned its ball.");
+                        const auto p=soloPinballPhysics[i]->currentBallPosition();
+                        const auto beforeBall=state.ballNumber;
+                        step({},pinballCount,i);for(unsigned j=0;j<48;++j)step({true,false,false},pinballCount,i);
+                        step({},i,i);
+                        if(!p||soloPinballPhysics[i]->currentBallId()!=bodyIds[i]||soloPinballGames[i].view().phase!=PM::Phase::Playing||soloPinballGames[i].view().ballNumber!=beforeBall)
+                            throw std::runtime_error("Four-cabinet same-body retry failed.");
+                    }
                     if(state.phase==PM::Phase::Playing){
                         done=false;
                         if(const auto pos=soloPinballPhysics[i]->currentBallPosition()){
@@ -2878,7 +2888,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const auto facing=glm::normalize(Poker3D::PinballPlacement::viewTarget-camera.position);
             camera.yaw=glm::degrees(std::atan2(facing.z,facing.x));
             camera.pitch=glm::degrees(std::asin(facing.y));camera.updateVectors();
-            unsigned draws=0,updates=0,totalLaunches=0,totalDrains=0;
+            unsigned draws=0,updates=0,totalLaunches=0,totalDrains=0,totalRetries=0;
             auto step=[&](Poker3D::PinballMidnight::Input input={},bool draw=false){
                 pinballGame.advanceInput(1./60.,input);syncPinballPhysics(1./60.);
                 std::this_thread::sleep_for(std::chrono::milliseconds(pinballSlowSmoke?34:17));
@@ -2905,7 +2915,19 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 double maxRear=0.,minForward=2.;
                 bool paused=false;
                 PB::Sample finalSample{};
-                for(unsigned i=0;i<630&&pinballGame.view().phase==PM::Playing;++i) {
+                unsigned retries=0;
+                for(unsigned i=0;i<1800&&(pinballGame.view().phase==PM::Playing||
+                        pinballGame.commands().sameBallReturn);++i) {
+                    if(pinballGame.commands().sameBallReturn){
+                        if(++retries>3)throw std::runtime_error("Pinball repeatedly returned without moving into main board");
+                        ++totalRetries;const auto p=pinballPhysics->currentBallPosition();
+                        step();for(unsigned j=0;j<48;++j)step({true,false,false});
+                        step({},true);
+                        if(!p||pinballPhysics->currentBallId()!=body||
+                           pinballGame.view().phase!=PM::Playing||pinballGame.view().ballNumber!=b)
+                            throw std::runtime_error("Same-body pinball retry failed");
+                        continue;
+                    }
                     if(const auto pose=pinballPhysics->currentBallPosition()){
                         const auto q=PB::sample(*pose);
                         finalSample=q;
@@ -2930,7 +2952,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 const auto& v=pinballGame.view();
                 std::cout<<"Pinball GPU ball "<<b<<" max rear="<<maxRear<<" min forward="<<minForward
                          <<" score="<<v.score<<" phase="<<unsigned(v.phase)<<" pause proof="<<paused<<" final x/s/h="<<finalSample.xy.x<<"/"<<finalSample.xy.s<<"/"<<finalSample.height<<"\n"<<std::flush;
-                if(v.phase==PM::Playing||pinballPhysics->currentBallPosition()||maxRear<.65||(b==1&&!paused))
+                if(v.phase==PM::Playing||pinballGame.commands().sameBallReturn||pinballPhysics->currentBallPosition()||maxRear<.65||(b==1&&!paused))
                     throw std::runtime_error("Native pinball did not traverse and physically drain.");
                 ++totalDrains;
             }
@@ -2940,7 +2962,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             step({},true);
             std::cout<<"Native pinball PASS: "<<totalLaunches<<" real Caldera launches, "<<totalDrains
                      <<" natural drains, native sampled scoring, frozen same ball on reentry, both paddles and reset. Updates="
-                     <<updates<<" draws="<<draws<<"\n";
+                     <<updates<<" draws="<<draws<<" same-ball retries="<<totalRetries<<"\n";
             pinballPhysics.reset();engine->destroy();window.destroy();return 0;
         }
         std::optional<decltype(camera)> pinballSavedCamera;
@@ -5772,7 +5794,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                             board+=(board.empty()?"":"  |  ")+std::string("P")+std::to_string(p+1)+": "+std::to_string(state.scores[p]);
                         roomHud.set("pinball.bank",board,Mount::TopLeft,24.f,97.f,Tone::Muted);
                         const auto status=admitted && state.phase==PBR::Phase::Complete ? "ROUND COMPLETE" :
-                            ownTurn ? "YOUR TURN" : admitted ? "P"+std::to_string(state.active+1)+" UP" : std::string{};
+                            ownTurn ? (visual.phase==Poker3D::PinballMidnight::Phase::Ready&&visual.ballPoseValid&&visual.ball.s<.075&&visual.ball.s>.054&&visual.ball.x>.252&&visual.ball.x<.283?"SAME BALL RETURNED | HOLD SPACE":"YOUR TURN") : admitted ? "P"+std::to_string(state.active+1)+" UP" : std::string{};
                         roomHud.set("pinball.event",status,Mount::TopRight,-24.f,24.f,Tone::Emphasis);
                         roomHud.set("pinball.controls",ownTurn?"HOLD SPACE: LAUNCH  |  L/R SHIFT: FLIPPERS":"",Mount::BottomLeft,24.f,-29.f);
                         roomHud.set("pinball.exit","E / ESC: LEAVE",Mount::BottomRight,-24.f,-29.f,Tone::Muted);
@@ -5896,6 +5918,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         else if(v.phase==PM::Phase::Ready) {
                             cueTone=Tone::Emphasis;
                             if(v.charge>0)cue="RELEASE SPACE | "+std::to_string(unsigned(v.charge*100))+"% POWER";
+                            else if(v.ballPoseValid&&v.ball.s<.075&&v.ball.s>.054&&v.ball.x>.252&&v.ball.x<.283)cue="SAME BALL RETURNED | HOLD SPACE";
                             else if(soloPinballPhysics[cabinet]->recentRecovery())cue="OUT OF PLAY | HOLD SPACE";
                             else if(last=="BALL DRAINED")cue="BALL DRAINED | HOLD SPACE";
                             else cue="HOLD SPACE TO CHARGE";

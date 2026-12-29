@@ -92,6 +92,7 @@ struct View {
     std::array<float,3> popFlash{},laneFlash{};
     std::array<float,2> slingFlash{},flipperFlash{};
     std::array<float,5> targetFlash{};
+    std::array<float,4> routeFlash{}; // visual only; no score or wire change
     float spinnerFlash{};
     std::uint64_t spinnerSerial{},visualReset{};
 

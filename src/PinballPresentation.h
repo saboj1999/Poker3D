@@ -1,5 +1,6 @@
 #pragma once
 #include "PinballContract.h"
+#include "PinballBoardV006.h"
 #include "PinballPlacement.h"
 #include "PinballMidnightParts.h"
 #include <Caldera/Engine/Caldera.h>
@@ -22,12 +23,12 @@ inline glm::mat4 at(glm::vec3 local){return glm::translate(glm::mat4(1),PinballP
 inline glm::mat4 hidden(){return glm::translate(glm::mat4(1),glm::vec3(0,-1000,0));}
 inline std::optional<unsigned> findPart(std::string_view name){for(unsigned i=0;i<parts.size();++i)if(parts[i].name==name)return i;return {};}
 inline unsigned partIndex(std::string_view name){if(auto id=findPart(name))return *id;throw std::runtime_error("Unknown pinball component");}
-inline constexpr const char* manifestDigest="cb8a4f51ea8a87b61f26004649a95d977df9bf279121b79b025e1464ac415f81";
-inline constexpr const char* installMarker="assets/models/pinball-midnight-express-v003/runtime-installed.sha256";
+inline constexpr const char* manifestDigest="df6a8fe324c49fe96983711e915c76f1892f55b21ab86730af86a942644ce94f";
+inline constexpr const char* installMarker="assets/models/pinball-midnight-express-v006/runtime-installed.sha256";
 // Rev10 Caldera ignores local transforms on imported glTF child meshes.
 inline std::filesystem::path bakedPath(std::string_view source){
     const auto name=std::filesystem::path(source).filename();
-    return std::filesystem::path("assets/models/pinball-midnight-express-v003-baked")/name;
+    return std::filesystem::path("assets/models/pinball-midnight-express-v006-baked")/name;
 }
 inline bool assetsPresent(){
     std::ifstream marker(installMarker);std::string digest,extra;
@@ -110,7 +111,7 @@ public:
         auto& assets=reusable?*reusable:privateMeshes;
         if(assets.owner&&assets.owner!=&e)throw std::runtime_error("Pinball meshes belong to another scene engine.");
         if(!assets.owner){
-            if(!assetsPresent())throw std::runtime_error("Exact Pinball v003 runtime or compatibility bake missing; reinstall matching private overlay.");
+            if(!assetsPresent())throw std::runtime_error("Exact Pinball v006 runtime or compatibility bake missing; reinstall matching private overlay.");
             for(unsigned i=0;i<parts.size();++i){
                 assets.models[i]=e.loadModel(bakedPath(parts[i].path).generic_string());
                 if(assets.models[i]==INVALID_ID)throw std::runtime_error(std::string("Pinball component missing: ")+parts[i].path);
@@ -210,6 +211,16 @@ public:
             const bool shown=std::string_view(name).ends_with("-hit")==spinning;
             place(name,shown?glm::rotate(at(parts[partIndex(name)].pivot),spinnerAngle_,glm::vec3(1,0,0)):hidden());
         }
+        constexpr std::array<const char*,4> routeNames{"inlane-left","inlane-right","outlane-left","outlane-right"};
+        for(unsigned i=0;i<routeNames.size();++i){
+            // Guest replicas expose actual admitted host position only, not
+            // local input or inferred score. Await a sampled near-sensor pose.
+            const bool sampled=v.phase==Core::Phase::Playing&&v.ballPoseValid&&v.ballNormalOffset<.035&&
+                Core::norm(v.ball-PinballBoardV006::routes[i])<.015;
+            reflect(routeNames[i],v.explicitLights?v.routeFlash[i]>0:sampled);
+        }
+        reflect("shooter-return-lamp",v.phase==Core::Phase::Ready&&v.ballPoseValid&&
+            v.ball.s<.075&&v.ball.s>.054&&v.ball.x>.252&&v.ball.x<.283);
         score(v.score);
     }
 };

@@ -9,7 +9,7 @@ int main(){
  assert(P::assetsPresent());
  Caldera::Engine::Engine e;P::Visual machine;unsigned colliders=0;
  machine.load(e,[&](glm::vec3,glm::vec3 half){++colliders;assert(half.x>0&&half.y>0&&half.z>0);});
- assert(colliders==1&&P::parts.size()==36&&e.objects.size()==46);
+ assert(colliders==1&&P::parts.size()==46&&e.objects.size()==56);
  auto object=[&](const char* name){return e.objects[P::partIndex(name)];};
  auto pos=[](const auto& obj){return glm::vec3(obj->matrix[3]);};
  auto shown=[&](const char* name){return pos(object(name)).y>-500;};
@@ -75,5 +75,5 @@ int main(){
  assert(shown("bank-1")&&shown("rollover-1")&&shown("spinner"));
  s.close();machine.update(s.view(),0);assert(!shown("ball"));
  assert(s.open());machine.update(s.view(),0);assert(!shown("ball")); // must await new native pose stamp
- std::cout<<"Pinball v003 source presentation PASS: 36 pinned modules, exact absolute inward paddle tips at rest/held, 9 score digits, plunger, 16 independently lit contact kinds over burst, stationary paddle lamps not actuation, native pose only, expiry and reentry\n";
+ std::cout<<"Pinball v006 source presentation PASS: 46 pinned modules, exact absolute inward paddle tips at rest/held, 9 score digits, plunger, 16 independently lit contact kinds over burst, stationary paddle lamps not actuation, native pose only, expiry and reentry\n";
 }
