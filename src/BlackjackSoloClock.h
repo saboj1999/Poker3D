@@ -10,7 +10,7 @@ class BlackjackSoloClock {
     std::optional<std::int64_t> closes_,awaySince_;
     int pending_={};
 public:
-    static constexpr std::int64_t bettingMs=5000,awayMs=30000;
+    static constexpr std::int64_t bettingMs=15000,awayMs=30000;
     struct Update {bool dealt{},settled{},refunded{};};
     int pending() const {return pending_;}
     bool walletBusy(const BlackjackRound& hand)const {return pending_>0 || hand.phase()==BlackjackRound::Phase::Playing;}

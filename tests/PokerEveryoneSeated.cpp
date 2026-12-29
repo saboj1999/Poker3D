@@ -57,5 +57,5 @@ int main() {
     assert(roulette.place(1000,1,1,5,wallet) && roulette.place(1000,2,2,5,wallet));
     assert(roulette.snapshot(1000).remainingMs==15000);
     assert(!roulette.tick(15999) && roulette.tick(16000));
-    std::cout<<"PASS: both poker tables keep the 5-second deadline when a player stands or disconnects, skip the deal below minimum, and leave roulette at 15 seconds.\n";
+    std::cout<<"PASS: both poker tables keep initial 5-second and fold result 5-second deadlines when a player stands or disconnects, skip the deal below minimum, and leave roulette at 15 seconds.\n";
 }

@@ -10,7 +10,7 @@ using namespace CrapsSolo;
 using Tick=std::uint64_t;
 enum class Phase {Waiting,Betting,Shooter,Rolling,Result,Fault};
 enum class LineEvent {None,ComeoutDecision,PointSet,PointMade,SevenOut,PointRetained};
-inline constexpr Tick bettingMs=15000,shooterMs=5000,rollingMs=900,resultMs=2500;
+inline constexpr Tick bettingMs=15000,shooterMs=10000,rollingMs=900,resultMs=5000;
 struct PublicView {
  Phase phase{};unsigned point{};std::optional<unsigned> shooter;
  unsigned seconds{};std::optional<Dice> settledDice;LineEvent line{};

@@ -1,4 +1,5 @@
 #pragma once
+#include "CasualTimingPolicy.h"
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -72,8 +73,8 @@ struct Rules {
     int tieProfitMultiple=8;
     int chipStep=20;
     int roundLimit=100000;
-    int bettingMs=15000;
-    int resultMs=12000;
+    int bettingMs=static_cast<int>(CasualTiming::cardBettingMs);
+    int resultMs=static_cast<int>(CasualTiming::baccaratResultMs);
 };
 using Stakes=std::array<int,3>;
 // Returned amount INCLUDES returned stake. Banker profit floors to whole chips;
@@ -92,7 +93,7 @@ class Table {
     Stakes stakes_{};
     Stage phase_=Stage::Waiting;
     std::int64_t deadline_{},postedCredit_{};
-    bool posted_=false;
+    bool posted_=false,visualResultStarted_=false;
     Deal last_{};
 public:
     explicit Table(Rules r={}):rules_(r){}
@@ -114,6 +115,15 @@ public:
     std::int64_t returned() const {return postedCredit_;}
     bool paid() const {return posted_;}
     bool open() const {return phase_!=Stage::Result;}
+    // Solo display may extend an already-paid result when the real renderer
+    // has not finished. The host never calls this method and settlement is
+    // immediate; a stalled/slow local frame does not consume readable dwell.
+    void visualResult(std::int64_t now,bool ready) {
+        if(phase_!=Stage::Result||!posted_||visualResultStarted_)return;
+        if(ready) {
+            visualResultStarted_=true;deadline_=now+CasualTiming::readableResultMs;
+        } else deadline_=std::max(deadline_,now+CasualTiming::readableResultMs);
+    }
     // Wallet operation takes a signed delta and must be atomic: false is no change.
     template<class Wallet> bool bet(Choice which,int amount,std::int64_t now,Wallet&& wallet) {
         if(idx(which)>=stakes_.size() || !open() || (phase_==Stage::Betting && now>=deadline_) ||
@@ -133,7 +143,7 @@ public:
     template<class Wallet,class Next> void advance(std::int64_t now,Wallet&& wallet,Next&& next) {
         if(phase_==Stage::Betting && now>=deadline_) {
             if(!wagered()){phase_=Stage::Waiting;deadline_=0;return;}
-            last_=next(); phase_=Stage::Result; posted_=false;
+            last_=next(); phase_=Stage::Result; posted_=false;visualResultStarted_=false;
             postedCredit_=credit(stakes_,last_.winner,rules_);
         }
         if(phase_!=Stage::Result) return;

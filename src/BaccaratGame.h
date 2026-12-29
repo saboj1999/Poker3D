@@ -296,6 +296,7 @@ public:
     void leave(GLFWwindow* w) {seat_=-1;suspendPanel(w);}
     template<class Wallet> void advance(std::int64_t now,Wallet&& wallet) {
         const Stage previous=table_.stage();
+        if(active()&&previous==Stage::Result)table_.visualResult(now,cardsReady());
         table_.advance(now,wallet,[&]{
             feedback_.clear();return shoe_.next();
         });

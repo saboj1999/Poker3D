@@ -52,8 +52,10 @@ inline Pose interpolate(Pose a,Pose b,float t,float lift=0.f) {
     return {a.x+(b.x-a.x)*u,a.y+(b.y-a.y)*u+lift*4.f*t*(1.f-t),a.z+(b.z-a.z)*u,
             a.yaw+std::remainder(b.yaw-a.yaw,2.f*pi)*u};
 }
-struct DefaultTiming {static constexpr float deal=dealSeconds,stagger=dealStagger,maxDelay=maxDealDelay;};
-struct BaccaratTiming {static constexpr float deal=.66f,stagger=.62f,maxDelay=3.10f;};
+// Per-game timing policies preserve unrelated render paths.
+struct DefaultTiming {static constexpr float deal=dealSeconds,stagger=dealStagger,maxDelay=maxDealDelay,flip=flipSeconds,move=moveSeconds;};
+struct BaccaratTiming:DefaultTiming {static constexpr float deal=.66f,stagger=.62f,maxDelay=3.10f;};
+struct CasualTiming:DefaultTiming {static constexpr float deal=.72f,stagger=.115f,maxDelay=1.84f,flip=.48f,move=.36f;};
 template<std::size_t N,class Timing=DefaultTiming>
 class Track {
     enum class Phase : std::uint8_t {None, Rest, Deal, Flip, Move, Collect};
@@ -138,7 +140,7 @@ public:
                                                 current.face==next.face;
                     const bool reveal=next.surface==Surface::Face && !faceAlreadyShown;
                     m={reveal?Phase::Flip:Phase::Move,next,current.visible()?current.pose:next.pose,
-                       0,reveal?flipSeconds:moveSeconds,current.roll,faceAlreadyShown};
+                       0,reveal?Timing::flip:Timing::move,current.roll,faceAlreadyShown};
                 }
             }
             old=next; // contains no back/absent identity
@@ -160,7 +162,9 @@ public:
         dt=std::min(dt,.25f);
         for(std::size_t i=0;i<N;++i){tickMotion(active_[i],dt);tickMotion(collecting_[i],dt);}
     }
-    bool settled() const {return std::all_of(active_.begin(),active_.end(),[](const auto& m){return m.phase==Phase::None||m.phase==Phase::Rest;});}
+    bool settled() const {
+        return std::all_of(active_.begin(),active_.end(),[](const Motion& m){return m.phase==Phase::None || m.phase==Phase::Rest;});
+    }
     SlotSamples sample(std::size_t i) const {return i<N?SlotSamples{pose(active_[i]),pose(collecting_[i])}:SlotSamples{};}
 };
 }

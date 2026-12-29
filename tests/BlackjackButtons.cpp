@@ -27,7 +27,7 @@ int main(int argc,char**argv){
  ui.poll([](int key){return key==GLFW_KEY_D;});assert(ui.act(chips,1,true));assert(chips==990&&ui.clock.pending()==10);
  ui.poll([](int key){return key==GLFW_KEY_D;});assert(!ui.act(chips,2,true));assert(chips==990);
  auto deck=BlackjackRound::shuffled(31);auto pos=deck.begin();for(auto c:std::initializer_list<Card>{{5,0},{10,0},{6,0},{6,1},{10,1}}){auto found=std::find(pos,deck.end(),c);assert(found!=deck.end());std::iter_swap(pos++,found);}
- assert(ui.clock.tick(5000,chips,ui.round,[&]{return deck;}).dealt);assert(ui.round.phase()==BlackjackRound::Phase::Playing&&ui.round.legal(BlackjackRound::Move::Double,chips));ui.poll([](int key){return key==GLFW_KEY_D;});assert(!ui.act(chips,5001,true)&&chips==990);ui.poll([](int){return false;});assert(!ui.act(chips,5002,true));ui.poll([](int key){return key==GLFW_KEY_D;});assert(ui.act(chips,5003,true));
+ assert(ui.clock.tick(BlackjackSoloClock::bettingMs,chips,ui.round,[&]{return deck;}).dealt);assert(ui.round.phase()==BlackjackRound::Phase::Playing&&ui.round.legal(BlackjackRound::Move::Double,chips));ui.poll([](int key){return key==GLFW_KEY_D;});assert(!ui.act(chips,15001,true)&&chips==990);ui.poll([](int){return false;});assert(!ui.act(chips,15002,true));ui.poll([](int key){return key==GLFW_KEY_D;});assert(ui.act(chips,15003,true));
  BlackjackTableUi click;click.seated=true;click.clock.seated(0,click.round);int money=1000;
  assert(!click.act(money,1,true,B::Action::Raise,true)&&click.wager==50);
  assert(!click.act(money,1,true,B::Action::Preset200,true)&&click.wager==200&&money==1000);assert(!click.act(money,1,true,B::Action::Preset500,true)&&click.wager==500&&money==1000);
@@ -39,6 +39,19 @@ int main(int argc,char**argv){
  B::State seen{false,true,0,100,500},current{false,true,0,100,199};assert(!current.matches(B::Action::Preset200,seen)&&current.matches(B::Action::Preset100,seen));
 
  auto earlier=B::State{false,true,0,200,500};auto now=B::State{false,true,0,198,498};assert(!now.matches(B::Action::Deal,earlier)&&now.matches(B::Action::Raise,earlier));assert(!B::State{}.matches(B::Action::Deal,earlier));auto oldHand=B::State{true,false,15,10,500,1};auto nextHand=oldHand;nextHand.beat=2;assert(!nextHand.matches(B::Action::Hit,oldHand));
+ // The shared paced presentation contract applies equally to physical clicks and hotkeys.
+ BlackjackTableUi gated;gated.seated=true;int balance=1000;
+ assert(gated.round.start(500,balance,deck));auto playing=gated.buttonState(balance,true,true);
+ assert(playing.playing&&playing.enabled(B::Action::Double));auto hidden=gated.buttonState(balance,true,false);
+ assert(!hidden.playing&&!hidden.betting&&!hidden.matches(B::Action::Double,playing));
+ assert(!gated.act(balance,15000,true,B::Action::Double,true,false)&&balance==500&&gated.round.hand(0).size==2);
+ gated.poll([](int key){return key==GLFW_KEY_D;});assert(!gated.act(balance,15001,true,{},false,false));
+ gated.poll([](int key){return key==GLFW_KEY_D;});assert(!gated.act(balance,18000,true,{},false,true)&&balance==500);
+ gated.poll([](int){return false;});assert(gated.act(balance,18001,true,B::Action::Double,true,true));
+ assert(gated.round.phase()==BlackjackRound::Phase::Result);const int receipt=balance;
+ assert(!gated.buttonState(balance,true,false).betting);assert(!gated.act(balance,18002,true,B::Action::Deal,true,false)&&balance==receipt);
+ assert(!gated.act(balance,18003,true,B::Action::Preset10,true,false)&&balance==receipt);
+ assert(gated.buttonState(balance,true,true).betting);
  unsigned count=0;float minGlyph=1e9f;
  for(auto [w,h]:{std::pair{1920,1080},std::pair{1280,720},std::pair{720,960},std::pair{640,480},std::pair{1292,515},std::pair{2560,1080},std::pair{800,600},std::pair{1024,768}}){
   for(unsigned phase=0;phase<7;++phase){
