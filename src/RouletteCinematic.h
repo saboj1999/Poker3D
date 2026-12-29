@@ -44,6 +44,10 @@ public:
         const float tangent=std::tan(glm::radians(46.f)*.5f)*
             std::max(1.f,(4.f/3.f)/aspect);
         const Pose bet{betEye,-90.f,-89.8f,glm::degrees(2.f*std::atan(tangent))};
+        return composeFitted(seat,bet,wheelCenter);
+    }
+    Pose composeFitted(const Pose& seat,const Pose& bet,glm::vec3 wheelCenter)const noexcept {
+        if(modal_<=0.f)return seat;
         constexpr float radius=.66f;
         const float heading=1.20f+orbit_;
         const glm::vec3 eye=wheelCenter+glm::vec3(std::cos(heading)*radius,1.05f,std::sin(heading)*radius);

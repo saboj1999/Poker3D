@@ -99,6 +99,7 @@
 #include "BlackjackTableUi.h"
 #include "CardTableLook.h"
 #include "PlayView.h"
+#include "TableFocus.h"
 #include "BlackjackCardVisuals.h"
 #include "BlackjackWagerVisuals.h"
 #include "PlayerVitalsHud.h"
@@ -5598,7 +5599,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE;
                 const bool click=glfwGetMouseButton(native,GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS;
                 const bool freshClick=click&&!bubbleClickWas;bubbleClickWas=click;
-                const auto picked=freshClick&&bubbleSolo->active()&&near?
+                const auto picked=freshClick&&bubbleSolo->active()&&near&&glfwGetMouseButton(native,GLFW_MOUSE_BUTTON_RIGHT)!=GLFW_PRESS?
                     Poker3D::BubbleSoloVisual::pick(*near,camera.position,camera.forward):std::nullopt;
                 const bool wasActive=bubbleSolo->active();
                 const auto clock=std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count();
@@ -5638,7 +5639,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     !(cardTableRoom&&cardTableRoom->seated(localSlot))&&rouletteSeat<0&&!chessOwn&&!chessPending;
                 const bool click=glfwGetMouseButton(native,GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS;
                 const bool freshClick=click&&!bubbleClickWas;bubbleClickWas=click;
-                const auto picked=allowed&&freshClick&&engaged&&near?
+                const auto picked=allowed&&freshClick&&engaged&&near&&glfwGetMouseButton(native,GLFW_MOUSE_BUTTON_RIGHT)!=GLFW_PRESS?
                     Poker3D::BubbleSoloVisual::pick(*near,camera.position,camera.forward):std::nullopt;
                 const auto allowedClaim=allowed&&aimed&&jump.canSit();
                 bubbleControls.update({keyDown(GLFW_KEY_E),escape,keyDown(GLFW_KEY_UP),keyDown(GLFW_KEY_DOWN),
@@ -6891,11 +6892,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     }
                     if(current && controls) setGameplayCursor(!chessBoardView);
                     engine->update(current && controls && !chessBoardView && !release);
-                    if(current && chessBoardView) {
-                        const float side=*current==0?1.f:-1.f;
-                        aimCardSeat(chessOrigin+glm::vec3(0,1.52f,.30f*side),
-                            chessOrigin+glm::vec3(0,.7844f,0));
-                    } else if(current) camera.position=root+glm::vec3(0,1.23f,0);
+                    if(current && !chessBoardView) camera.position=root+glm::vec3(0,1.23f,0);
                     // Relax uses the same lens as walking; Camera::fov may still
                     // contain a previous seat or scripted view's narrower value.
                     constexpr float chessRelaxFov=Caldera::Engine::Engine::defaultViewFieldOfView;
@@ -6904,9 +6901,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     float chessFov=aimingFov(chessCanZoom && !frameLimit,chessRelaxFov);
                     if(current && chessBoardView) {
                         const auto viewport=Poker3D::HudViewport(native);
-                        const auto corners=Poker3D::PlayView::corners(Poker3D::PlayView::chessBounds(chessOrigin));
-                        chessFov=Poker3D::PlayView::fov(Poker3D::PlayView::basis(camera),corners,
-                            Poker3D::PlayView::aspect(viewport.width,viewport.height),32.f,.82f,.68f);
+                        chessFov=Poker3D::TableFocus::apply(camera,Poker3D::TableFocus::fit(
+                            Poker3D::TableFocus::Game::Chess,chessOrigin,root,Poker3D::PlayView::aspect(viewport.width,viewport.height)));
                     }
                     if(chessSmoke && current && (frames==3 || frames==11)) {
                         Poker3D::HoldZoom fixtureZoom;
@@ -7566,7 +7562,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                 }
                             }
                         } else if(cardOnlineEngaged) {
-                            if(!bjSeat) {
+                            if(bjSeat)playFov=Poker3D::TableFocus::apply(camera,Poker3D::TableFocus::fit(
+                                Poker3D::TableFocus::Game::Blackjack,origin,root,Poker3D::PlayView::aspect(viewport.width,viewport.height)));
+                            else {
                                 bool readResult=false;
                                 if(const auto& state=cardTableRoom->view(own->first);state&&state->phase==CW::Phase::Resolved) {
 #ifdef POKER3D_SCREEN_SPRITES
@@ -7579,11 +7577,6 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                 const auto ratio=Poker3D::PlayView::aspect(viewport.width,viewport.height);
                                 playFov=readResult?Poker3D::BaccaratPresentation::resultFocus(camera,origin,own->second,ratio):
                                     Poker3D::BaccaratPresentation::focus(camera,origin,own->second,ratio);
-                            } else {
-                                CardLook::overhead(camera,origin+glm::vec3(0.f,.8f,.10f),root,2.36f);
-                                const auto bounds=Poker3D::PlayView::corners(Poker3D::PlayView::cardBounds(origin,true));
-                                playFov=Poker3D::PlayView::fov(Poker3D::PlayView::basis(camera),bounds,
-                                    Poker3D::PlayView::aspect(viewport.width,viewport.height),32.f,.80f,.60f);
                             }
                         }
                     }
@@ -7842,10 +7835,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         const auto hand=unsigned(std::max(0,blackjack.round.active()));
                         CardLook::overhead(camera,peekPoint(blackjackOrigin,peek,unsigned(blackjack.seat),hand,blackjack.round.handCount()==2),foot,Poker3D::BlackjackCards::peekHeight);
                     } else if(blackjackEngaged) {
-                        CardLook::overhead(camera,blackjackOrigin+glm::vec3(0,.8f,.10f),foot,2.36f);
-                        const auto bounds=Poker3D::PlayView::corners(Poker3D::PlayView::cardBounds(blackjackOrigin,true));
-                        playFov=Poker3D::PlayView::fov(Poker3D::PlayView::basis(camera),bounds,
-                            Poker3D::PlayView::aspect(hudWidth,hudHeight),32.f,.80f,.60f);
+                        playFov=Poker3D::TableFocus::apply(camera,Poker3D::TableFocus::fit(
+                            Poker3D::TableFocus::Game::Blackjack,blackjackOrigin,foot,Poker3D::PlayView::aspect(hudWidth,hudHeight)));
                     }
                 }
                 if(blackjackSmoke && relaxFov!=ordinaryCardFov)
@@ -8351,9 +8342,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         rouletteCinematic.update(rouletteSmoke?.05f:dt, rouletteMenu, wheelView);
                         rouletteBlend=rouletteCinematic.modalBlend();
                         const Cine::Pose seatView{visEye,rouletteBaseCamera.yaw,rouletteBaseCamera.pitch,rouletteBaseCamera.fov};
-                        const auto casinoView=rouletteCinematic.compose(seatView,
-                            R::localToWorld({.41f,3.05f,0.f},t),R::localToWorld(R::wheelMount,t),
-                            float(hudWidth)/std::max(1,hudHeight));
+                        const auto fitted=Poker3D::TableFocus::roulette(R::originAt(t),hudWidth,hudHeight);
+                        const auto casinoView=rouletteCinematic.composeFitted(seatView,
+                            {fitted.basis.eye,fitted.yaw,fitted.pitch,fitted.fov},R::localToWorld(R::wheelMount,t));
                         camera.position=casinoView.position;
                         camera.yaw=casinoView.yaw;camera.pitch=casinoView.pitch;
                         camera.fov=casinoView.fov;camera.updateVectors();
@@ -8850,7 +8841,28 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 return aimingFov(!menuBlocks && !cardView && !frameLimit && !assetPreview,baseFov);
             };
             const auto drawWithGameplayZoom=[&](float renderedFov) {
-                if(renderedFov==baseFov) engine->draw();
+                // Bubble's physical HELP/ROLL buttons are aimed from the normal
+                // guest camera. A held overview is draw-only and fences clicks;
+                // all posted keyboard actions and host timer continue as before.
+                std::optional<unsigned> bubbleFocusSeat;
+                if(renderedFov<baseFov&&!menuBlocks&&!rulesCapture){
+                    if(bubbleSolo&&bubbleSolo->active())bubbleFocusSeat=bubbleSolo->seat();
+#ifdef POKER3D_STEAM_PLAYTEST
+                    else if(bubbleOnline&&bubbleState&&bubbleState->stand<4)bubbleFocusSeat=bubbleState->stand;
+#endif
+                }
+                if(crapsSolo && crapsSolo->active() && crapsSolo->stand() && renderedFov<baseFov && !menuBlocks && !rulesCapture){
+                    const auto relaxed=camera;
+                    const auto foot=Craps::origin+Craps::stands[*crapsSolo->stand()];
+                    const float tableFov=Poker3D::TableFocus::apply(camera,Poker3D::TableFocus::fit(
+                        Poker3D::TableFocus::Game::Craps,Craps::origin,foot,Poker3D::PlayView::aspect(hudWidth,hudHeight)));
+                    engine->drawWithViewFieldOfView(tableFov);camera=relaxed;
+                } else if(bubbleFocusSeat){
+                    const auto relaxed=camera;namespace BP=Poker3D::BubblePreview;
+                    const float tableFov=Poker3D::TableFocus::apply(camera,Poker3D::TableFocus::fit(
+                        Poker3D::TableFocus::Game::Bubble,BP::origin,BP::origin+BP::seat[*bubbleFocusSeat],Poker3D::PlayView::aspect(hudWidth,hudHeight)));
+                    engine->drawWithViewFieldOfView(tableFov);camera=relaxed;
+                } else if(renderedFov==baseFov) engine->draw();
                 else engine->drawWithViewFieldOfView(renderedFov);
             };
             if(!cashierE) pickupEConsumed=false;
@@ -9175,7 +9187,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 drawHeldInventory(soloInventory);
                 const bool cardView=amount>.001f || ownPeek || boardPeek;
                 if(soloInventory) tickPainting(!rulesCapture && !cardView && !menuBlocks && glfwGetWindowAttrib(native,GLFW_FOCUSED),dt);
-                drawWithGameplayZoom(cardView ? baseFov : renderedFov);
+                if(!cardView && renderedFov<baseFov && !rulesCapture) {
+                    const auto relaxed=camera;
+                    const float tableFov=Poker3D::TableFocus::apply(camera,Poker3D::TableFocus::fit(
+                        Poker3D::TableFocus::Game::Poker,tableOrigin(0),holdem->hostPosition(),Poker3D::PlayView::aspect(hudWidth,hudHeight)));
+                    drawWithGameplayZoom(tableFov);camera=relaxed;
+                } else drawWithGameplayZoom(cardView ? baseFov : renderedFov);
                 if(++frames==1) std::cout << "Poker3D first draw completed.\n" << std::flush;
                 if(frameLimit && frames>=frameLimit) break;
                 paceGameplay(now);
@@ -9797,6 +9814,14 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     camera.updateVectors(); drawWithGameplayZoom(baseFov);
                     camera.position=ordinaryPosition; camera.yaw=ordinaryYaw;
                     camera.pitch=ordinaryPitch; camera.fov=ordinaryFov; camera.updateVectors();
+                } else if(controls && targetPeek==0.f && renderedFov<baseFov) {
+                    const auto relaxed=camera;
+                    const auto stool=Poker3D::TableSeatWire::stool(steamRoom->seatTagFor(localSlot));
+                    const auto origin=tableOrigin(focusedTable);
+                    const auto foot=tableLayouts[focusedTable].seat(stool).anchor;
+                    const float tableFov=Poker3D::TableFocus::apply(camera,Poker3D::TableFocus::fit(
+                        Poker3D::TableFocus::Game::Poker,origin,foot,Poker3D::PlayView::aspect(hudWidth,hudHeight)));
+                    drawWithGameplayZoom(tableFov);camera=relaxed;
                 } else drawWithGameplayZoom(targetPeek>0.f ? baseFov : renderedFov);
             } else
 #endif
