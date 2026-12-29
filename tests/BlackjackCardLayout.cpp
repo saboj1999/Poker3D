@@ -32,6 +32,9 @@ float clearance(const Rect& a,const Rect& b) {
     return best;
 }
 int main(int argc,char**) {
+    // Initial cards center precisely on each actual authored two-card midpoint.
+    for(unsigned seat=0;seat<4;++seat){const auto a=player(seat,0,false,0),b=player(seat,0,false,1);assert(std::abs((a.x+b.x)-(seats[seat].first.x+seats[seat].second.x))<.00001f);assert(std::abs((a.z+b.z)-(seats[seat].first.z+seats[seat].second.z))<.00001f);}
+    assert(std::abs(dealer(0).x+dealer(1).x)<.00001f);
     // All sixteen possible per-seat split combinations, maximum hits, and
     // dealer occupancy. The same exact targets are used in solo and online.
     const Rect tray{{0.f,-.29f},{1.f,0.f},{0.f,1.f},.61f,.155f};
@@ -58,6 +61,14 @@ int main(int argc,char**) {
             const auto f=footprint(dealer(i));
             assert(clearance(f,tray)>.006f);
             all.push_back(f);
+        }
+        // All four printed wager rings: both stack footprints remain outside
+        // the complete 12-card split occupancy and dealer row.
+        for(unsigned seat=0;seat<4;++seat)for(unsigned h=0;h<2;++h){
+            const auto at=wagerPoint(seat,h);const auto dir=seats[seat].right;
+            const Rect chip{{at.x,at.z},{dir.x,dir.z},{-dir.z,dir.x},.039f,.039f};
+            for(const auto& c:all)assert(clearance(chip,c)>.002f);
+            if(h){const auto first=wagerPoint(seat,0);const Rect a{{first.x,first.z},chip.right,chip.depth,.039f,.039f};assert(clearance(a,chip)>.005f);}
         }
         for(std::size_t i=0;i<all.size();++i) {
             for(auto c:all[i].corners()) {
