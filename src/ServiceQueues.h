@@ -55,6 +55,9 @@ struct Layout {
     unsigned railCount{},postCount{};
     float rugA{},rugB{};
     const char* rug{};
+    unsigned rugCount{1};
+    std::array<float,2> rugCenters{};
+    constexpr glm::vec3 rugPosition(unsigned i) const {return frame.at(rugA,0,rugB+rugCenters[i]);}
     constexpr void addPost(Post p) {
         for(unsigned i=0;i<postCount;++i) if(posts[i]==p)return;
         posts[postCount++]=p;
@@ -76,9 +79,13 @@ constexpr Layout snake(Frame f,int start,int half,int shift,const char* rug) {
     for(int k=0;k<2;++k)l.add({start+1400*k,half+shift,start+1400*(k+1),half+shift});
     return l;
 }
+// Separate lanes centered on the two existing teller windows (±0.80 m).
+// The shared divider and outer rails stop before the unobstructed apron.
+// 1.60 m post center spacing / 1.20 m between rope envelopes;
+// 1.845 m face-to-first-post, 1.245 m usable controller apron.
 constexpr Layout direct() {
-    Layout l{};l.frame=reserve;l.rugA=2.95f;l.rugB=0;l.rug=reserveRug;
-    for(int b:{-650,650})for(int k=0;k<2;++k)l.add({1550+1400*k,b,1550+1400*(k+1),b});
+    Layout l{};l.frame=reserve;l.rugA=4.35f;l.rugB=0;l.rug=reserveRug;l.rugCount=2;l.rugCenters={-.80f,.80f};
+    for(int b:{-1600,0,1600})for(int k=0;k<2;++k)l.add({2950+1400*k,b,2950+1400*(k+1),b});
     return l;
 }
 inline constexpr std::array<Layout,3> queues{
@@ -88,7 +95,7 @@ inline constexpr std::array<Layout,3> queues{
 };
 static_assert(queues[0].postCount==16 && queues[0].railCount==14);
 static_assert(queues[1].postCount==12 && queues[1].railCount==10);
-static_assert(queues[2].postCount==6 && queues[2].railCount==4);
+static_assert(queues[2].postCount==9 && queues[2].railCount==6 && queues[2].rugCount==2);
 struct Security {Frame frame;glm::vec3 localMin,localMax;};
 // Literal Recovery clipboard attached shelf, exact measured model AABB in the
 // main cashier frame (x=tangent, z=facade-forward). The shared local/host

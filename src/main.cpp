@@ -104,6 +104,7 @@
 #include "BlackjackWagerVisuals.h"
 #include "PlayerVitalsHud.h"
 #include "DeathHud.h"
+#include "CashierAccess.h"
 #include "CashierMenu.h"
 #include "GrandStations.h"
 #include "TableServiceVisuals.h"
@@ -850,7 +851,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             auto doorVisual=engine->addModel(doorModel,Reserve::doorOrigin);
             if(!doorVisual.hasModel()) throw std::runtime_error("Reserve cashier visual door failed to instantiate");
             doorVisual.setRotation({0.f,Reserve::doorYaw,0.f});
-            std::cout<<Reserve::runtimeMarker<<" visual only, unchanged cashier guard\n";
+            std::cout<<Reserve::runtimeMarker<<" public front exchange ready, unchanged staff guard\n";
         }
         bool recoveryClipboardReady=false;
         if(casinoInterior && !tableLab) {
@@ -916,7 +917,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     if(!instance.hasModel())throw std::runtime_error("Service queue span instance failed");
                     instance.setRotation({0.f,q.ropeYaw(q.rails[i]),0.f});
                 }
-                addService(q.rug,q.frame.at(q.rugA,0,q.rugB),q.frame.yaw);
+                for(unsigned i=0;i<q.rugCount;++i)
+                    addService(q.rug,q.rugPosition(i),q.frame.yaw);
             }
             std::cout<<"POKER3D_SERVICE_QUEUES_V001: secure main + regular prize, west Reserve visual queue; no staff auth/east prize\n";
         }
@@ -1797,6 +1799,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         if(casinoTravelSmoke) { vitals.damage(23.f); for(int i=0;i<40;++i) vitals.step(.1f,true,true,true,true); }
         Poker3D::PlayerVitalsHud vitalsHud(*engine);
         Poker3D::CashierMenu cashier(*engine);
+        std::optional<Poker3D::CashierAccess::Site> cashierOpenSite;
         unsigned cashierFixtureCalls=0;
         int cashierFixtureLots=0;
         Poker3D::PrizeBoothMenu prizeBooth(*engine);
@@ -3774,8 +3777,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                        peer<Poker3D::Net::capacity) {
                         syncOnlineSeats();
                         const auto& pose=steamRoom->poses()[peer];
-                        const bool reachable=pose.active && pose.y<=.35f &&
-                            std::abs(pose.y)<.35f && Stations::reachable(casinoInterior,Stations::Cashier,{pose.x,1.4f,pose.z},.30f);
+                        const auto cashierSite=Poker3D::CashierAccess::peerSite(casinoInterior,pose);
+                        const bool reachable=Poker3D::CashierAccess::permits(cashierSite,*request);
                         hostTable.submitCashier(static_cast<int>(peer),*request,reachable && !slotHeld(peer) && rouletteFree(peer,netClock()) &&
                             !bubbleReserved(peer) && !(cardTableRoom && cardTableRoom->blackjackWalletBusy(peer)));
                         return;
@@ -8742,10 +8745,14 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                        !prizeBooth.active() && !jukebox.active() && !inventory.active()));
             const auto cashierEye=glm::vec3(walk.eye.x,1.4f,walk.eye.z);
             const bool stationFloor=std::abs(walk.eye.y-1.464f)<.40f;
+            namespace CashAccess=Poker3D::CashierAccess;
+            const auto cashierSite=jump.canSit()?CashAccess::reachable(casinoInterior,walk.eye):std::nullopt;
+            const auto cashierAimSite=jump.canSit()?CashAccess::aim(casinoInterior,viewOrigin,camera.forward,walk.eye):std::nullopt;
             const bool cashierEligible=cashierEligibleBase&&(!cashier.active()||
-                (stationFloor&&Stations::reachable(casinoInterior,Stations::Cashier,cashierEye)));
-            const bool cashierPhysicalAim=cashierEligible && stationFloor &&
-                Stations::aim(casinoInterior,Stations::Cashier,viewOrigin,camera.forward,cashierEye).has_value();
+                (cashierSite&&cashierSite==cashierOpenSite));
+            const bool cashierPhysicalAim=cashierEligible && cashierAimSite.has_value();
+            const bool reserveCashierMenu=(cashier.active()?cashierOpenSite:cashierAimSite)==CashAccess::Site::Reserve;
+            if(!cashier.active())cashierOpenSite=cashierAimSite;
             if(cashierSmoke && frames==0 && (!cashierPhysicalAim || !holdem || holdem->handActive()))
                 throw std::runtime_error("Fresh cashier fixture has no real aim or has a phantom poker hand");
             const bool cashierAimed=cashierSmoke || cashierPhysicalAim;
@@ -8753,8 +8760,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const float cashierBeforeYaw=camera.yaw,cashierBeforePitch=camera.pitch;
             const bool cashierHeld=cashier.tick(native,cashierEligible,cashierAimed,
                 cashierSmoke ? (frames==0 || frames==16) : cashierE&&!cashierEWas,
-                cashierMoney,cashierChips,wallet.cashierRules(),
+                cashierMoney,cashierChips,CashAccess::displayRules(wallet.cashierRules(),reserveCashierMenu),
                 [&](Poker3D::CashierRequest request) -> Poker3D::CashierBalances {
+                    const auto wireRequest=CashAccess::toWire(request,reserveCashierMenu);
+                    if(!wireRequest||!CashAccess::permits(cashierSite,*wireRequest))
+                        return {Poker3D::ExchangeResult::Unavailable,cashierMoney,cashierChips};
+                    request=*wireRequest;
                     if(cashierSmoke) {
                         ++cashierFixtureCalls;cashierFixtureLots=request.lots;
                         const auto result=holdem->exchangeAtCashier(wallet,request);
@@ -8767,9 +8778,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         if(steamRoom->isHost()) {
                             syncOnlineSeats();
                             const auto result=hostTable.submitCashier(0,request,
-                                !slotHeld(0) && !bubbleReserved(0) && !seated && jump.canSit() && stationFloor && rouletteFree(0,netClock()) &&
+                                !slotHeld(0) && !bubbleReserved(0) && !seated && jump.canSit() && rouletteFree(0,netClock()) &&
                                 !(cardTableRoom && cardTableRoom->blackjackWalletBusy(0)) &&
-                                Stations::reachable(casinoInterior,Stations::Cashier,cashierEye));
+                                CashAccess::permits(cashierSite,request));
                             publishTable();
                             return {result,onlineWallet->money,onlineWallet->chips};
                         }
@@ -8780,7 +8791,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
                     const auto result=holdem->exchangeAtCashier(wallet,request);
                     return {result,wallet.cash(0),holdem->localStack()};
-                },cashierSmoke?&cashierInput:nullptr,holdem && holdem->handActive());
+                },cashierSmoke?&cashierInput:nullptr,holdem && holdem->handActive(),reserveCashierMenu);
+            if(!cashier.active())cashierOpenSite.reset();
             if(cashierSmoke) {
                 if(camera.position!=cashierBeforeCamera || camera.yaw!=cashierBeforeYaw || camera.pitch!=cashierBeforePitch)
                     throw std::runtime_error("Cashier changed camera");
@@ -8801,7 +8813,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(frames==14) std::cout<<"Cashier cancel PASS: Esc, no charge, release fenced.\n";
             }
             if(cashierAimed && !cashierHeld)
-                roomHud.set("room.cashier","E: Cashier",Caldera::Engine::HudAnchor::BottomLeft,24.f,-105.f);
+                roomHud.set("room.cashier",reserveCashierMenu?"E: Reserve cashier":"E: Cashier",Caldera::Engine::HudAnchor::BottomLeft,24.f,-105.f);
             else roomHud.remove("room.cashier");
             const bool prizeEligible=!rulesCapture && !crapsCapture && !tableLab && inside && !doorOwnsE && (soloInventory || onlineInventory) && !seated && !menuBlocks && !cashierHeld && !jukebox.active() && !inventory.active() &&
                 (!prizeBooth.active()||(stationFloor&&Stations::reachable(casinoInterior,Stations::Prize,cashierEye)));
