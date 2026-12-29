@@ -1,0 +1,93 @@
+{
+  "base_release": "1258d17107ddbc9c5d3db0f87d43d228ecd726ea",
+  "marker": "POKER3D_GALLERY_V002_REV13",
+  "required_baseline": [
+    {
+      "path": "assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb",
+      "bytes": 905476,
+      "sha256": "a90e3060cd66d32cb4bca0aaa7871a60b73d6b07169e24ed6dc4a573a322e22c"
+    }
+  ],
+  "required_assets": [
+    {
+      "path": "assets/models/gallery-v001/wh-gallery-v001-after-the-signal-caldera.glb",
+      "bytes": 18700,
+      "sha256": "cbaa9c5b622f65c99f8dd3ec54786cd3b65afba7c37c91403873789941870698"
+    },
+    {
+      "path": "assets/models/gallery-v001/wh-gallery-v001-bush-committee-caldera.glb",
+      "bytes": 18692,
+      "sha256": "019b304f993670097bce59a30287f060ef9752ce8d20c11400ca3105e3d95042"
+    },
+    {
+      "path": "assets/models/gallery-v001/wh-gallery-v001-coolidge-caldera.glb",
+      "bytes": 20620,
+      "sha256": "79fa2f7a9cdd28bab0819579a8a85cecb9fa4c1b7f03e8232e2dcf5e42678057"
+    },
+    {
+      "path": "assets/models/gallery-v001/wh-gallery-v001-memory-circuit-caldera.glb",
+      "bytes": 18692,
+      "sha256": "a930ea95da2d7b41be0f1c1a7a30218651d08efa8f1b45ab2e68f6fed20c7076"
+    },
+    {
+      "path": "assets/models/gallery-v001/wh-gallery-v001-other-platform-caldera.glb",
+      "bytes": 18692,
+      "sha256": "8a6b3c28d124eff4353f454aef86d3ef1a5157ccd6c3d685784a1eb09e18b7dd"
+    },
+    {
+      "path": "assets/textures/wh-gallery-v001-after-the-signal.png",
+      "bytes": 824316,
+      "sha256": "54280a070a43b86cd9be37a61d64fb43faeed57234efc149a9fe69e546a3c3dd"
+    },
+    {
+      "path": "assets/textures/wh-gallery-v001-antique-brass.png",
+      "bytes": 86,
+      "sha256": "328a024f2c405df56520ddd3bc341c1539815ead68adc710c573e6fb886c7726"
+    },
+    {
+      "path": "assets/textures/wh-gallery-v001-bush-committee.png",
+      "bytes": 822243,
+      "sha256": "ee62d4ca01ad56af724f08538b1547d113c3525fe2c7c7e93affadfca0464d5e"
+    },
+    {
+      "path": "assets/textures/wh-gallery-v001-coolidge-art.png",
+      "bytes": 2329174,
+      "sha256": "0164bb150c43b9ccb048d4be4b3a0b867ead21fb2b75042427252ec9f9f8bb3a"
+    },
+    {
+      "path": "assets/textures/wh-gallery-v001-coolidge-plaque.png",
+      "bytes": 15463,
+      "sha256": "e62010aa051da05c1000fa488d5909b2b286ab706a6496a45068009e861df7e4"
+    },
+    {
+      "path": "assets/textures/wh-gallery-v001-memory-circuit.png",
+      "bytes": 818358,
+      "sha256": "a890f0179e9add61994df240a200fb1a32b556b43a28ed915fd65769f1bd59f0"
+    },
+    {
+      "path": "assets/textures/wh-gallery-v001-other-platform.png",
+      "bytes": 866202,
+      "sha256": "1f525664badb6b3dcddc97d2734c249d1172fe5563ec158899ca62d6467debd8"
+    },
+    {
+      "path": "assets/textures/wh-gallery-v001-recess.png",
+      "bytes": 86,
+      "sha256": "de7bba1a4c834266a3b125330aa8e98ddf8c1a7045e612c7cd1eb203405cb67f"
+    },
+    {
+      "path": "assets/textures/wh-gallery-v001-walnut.png",
+      "bytes": 105,
+      "sha256": "655096cdecb548ffec67faa5e6448ba95e76ec0d7af16f48894d90304a3a141f"
+    }
+  ],
+  "overlay_sha256": "cf3b762156c16ccc3d7d8c3519d10ed7394432329d92c737c35c938e4afe0b28",
+  "art_source": {
+    "title": "A Friend in Need",
+    "artist": "Cassius Marcellus Coolidge",
+    "year": 1903,
+    "status": "Public domain faithful reproduction",
+    "URL": "https://commons.wikimedia.org/wiki/File:A_Friend_in_Need_1903_C.M.Coolidge.jpg",
+    "sourceSHA256": "4b25736cd449e214d96f07355aeb761604842e8a782137393f4240155e644d43"
+  },
+  "placement_revision": "V002 face-only enlargement and Bush Committee relocation, original V001 exact overlay bytes"
+}
