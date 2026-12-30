@@ -5,6 +5,7 @@
 #include "CasinoTableWire.h"
 #include "BubbleRoomWire.h"
 #include "SlotWire.h"
+#include "SlotBonusWire.h"
 #include "ChessWire.h"
 #include "LobbyPolicy.h"
 #include "MixedPokerWire.h"
@@ -157,6 +158,9 @@ public:
     }
     using SlotPlayerPayload=std::function<void(unsigned,const Poker3D::Slots::Intent&)>;
     using SlotHostPayload=std::function<void(const Poker3D::Slots::State&)>;
+    using SlotBonusGuest=std::function<void(unsigned,const Poker3D::Slots::Bonus::Wire::Request&)>;
+    using SlotBonusHost=std::function<void(std::string_view)>;
+    void setSlotBonusHandlers(SlotBonusGuest guest,SlotBonusHost host){slotBonusGuest=std::move(guest);slotBonusHost=std::move(host);}
     void setSlotHandlers(SlotPlayerPayload guest,SlotHostPayload host){slotPlayerPayload=std::move(guest);slotHostPayload=std::move(host);}
     bool sendSlotIntent(const Poker3D::Slots::Intent& i){return sendTableIntent(Poker3D::Slots::Wire::encode(i));}
     bool sendSlotState(unsigned slot,const Poker3D::Slots::State& state){return hosting&&state.recipient==slot&&sendTableState(slot,Poker3D::Slots::Wire::encode(state));}
@@ -188,6 +192,10 @@ public:
         return hosting && sendTableState(slot,chess::wire::encodeHistory(match,first,moves));
     }
     void setSeatLock(std::function<bool()> lock) { seatsLocked=std::move(lock); }
+    // An optional authority may finish deterministic pending outcomes before the
+    // transport destroys the old authenticated wallet slot. False quarantines
+    // the connection index and retries; no guest payload or replacement enters.
+    void setBeforePeerDeparture(std::function<bool(unsigned)> handler){beforePeerDeparture=std::move(handler);}
     void setPeerDeparture(std::function<void(unsigned)> handler) { peerDeparture=std::move(handler); }
     void setSeatsChanged(std::function<void()> handler) { seatsChanged=std::move(handler); }
     bool sendTableIntent(const std::string& payload) {
@@ -314,8 +322,16 @@ public:
         client->joinDeadline=std::chrono::steady_clock::now()+std::chrono::seconds(5);
         return client;
     }
+    // Socket-pair fixture does not install the global real-room callback.
+    // Read the actual closed local connection and execute the same status path.
+    bool hiddenClosedPeer(unsigned peer){
+        if(!hosting||listener!=k_HSteamListenSocket_Invalid||peer==0||peer>=capacity||!peers[peer])return false;
+        SteamNetConnectionInfo_t info{};if(!sockets->GetConnectionInfo(peers[peer],&info))return false;
+        if(info.m_eState!=k_ESteamNetworkingConnectionState_ClosedByPeer&&info.m_eState!=k_ESteamNetworkingConnectionState_ProblemDetectedLocally)return false;
+        SteamNetConnectionStatusChangedCallback_t event{};event.m_hConn=peers[peer];event.m_info=info;onChanged(event);return true;
+    }
     static bool arcadeAdmissionLoopbackTest() {
-        for(bool mixed:{false,true}){
+        for(bool mixed:{false,true})for(bool bonusMismatch:{false,true}){
             SteamRoom host;host.hosting=true;host.localSlot=0;host.mixedProtocol_=mixed;
             host.sockets=SteamNetworkingSockets();if(!host.sockets)return false;
             host.group=host.sockets->CreatePollGroup();if(!host.group)return false;
@@ -324,8 +340,9 @@ public:
             for(unsigned i=1;i<=3;++i){
                 auto& guest=guests.h[i];if(!host.sockets->CreateSocketPair(&host.peers[i],&guest,false,nullptr,nullptr)||
                     !host.sockets->SetConnectionPollGroup(host.peers[i],host.group))return false;
-                const bool arcade=i==2?!arcadeFeatureEnabled():arcadeFeatureEnabled();
-                auto packet=mixed?MixedPoker::Wire::hello(slotFeatureEnabled(),arcade):hello(slotFeatureEnabled(),arcade);
+                const bool arcade=i==2&&!bonusMismatch?!arcadeFeatureEnabled():arcadeFeatureEnabled();
+                const bool bonus=i==2&&bonusMismatch?!slotBonusFeatureEnabled():slotBonusFeatureEnabled();
+                auto packet=mixed?MixedPoker::Wire::hello(slotFeatureEnabled(),arcade,bonus):hello(slotFeatureEnabled(),arcade,bonus);
                 // Prior protocol with otherwise exact feature bits must be refused.
                 if(i==3)packet[3]=mixed?'G':char(0x3F);
                 if(!host.send(guest,packet,k_nSteamNetworkingSend_ReliableNoNagle))return false;
@@ -333,7 +350,7 @@ public:
             for(unsigned i=0;i<100&&(!host.ready[1]||host.peers[2]||host.peers[3]);++i){host.tick(.05f,{});std::this_thread::sleep_for(std::chrono::milliseconds(5));}
             if(!host.ready[1]||host.ready[2]||host.peers[2]||host.ready[3]||host.peers[3])return false;
         }
-        std::cout<<"Arcade geometry hello: actual Steam ordinary and mixed matching peer admitted; feature-mismatched and prior-protocol peers refused.\n";
+        std::cout<<"Arcade geometry hello: actual Steam ordinary and mixed matching peer admitted; arcade/bonus feature-mismatched and prior-protocol peers refused.\n";
         return true;
     }
     using LoopbackCards=bool(*)(SteamRoom&, ISteamNetworkingSockets&, const std::array<HSteamNetConnection,capacity>&);
@@ -677,11 +694,14 @@ private:
     BubbleHostPayload bubbleHostPayload;
     SlotPlayerPayload slotPlayerPayload;
     SlotHostPayload slotHostPayload;
+    SlotBonusGuest slotBonusGuest;SlotBonusHost slotBonusHost;
     static constexpr std::size_t MaxTablePacket=CasinoTableWire::transportLimit;
     PlayerPayload playerPayload;
     HostPayload hostPayload;
     std::function<bool()> seatsLocked;
     std::function<void(unsigned)> peerDeparture;
+    std::function<bool(unsigned)> beforePeerDeparture;
+    std::array<bool,capacity> departingPeer_{};
     std::function<void()> seatsChanged;
     float accumulated{};
     std::function<LobbyAdmission(std::uint64_t)> lobbyAdmission;
@@ -783,12 +803,8 @@ private:
         if(hosting) {
             for(auto& record:awaitLobby) if(record.connection==connection) record={};
             for(unsigned i=1;i<capacity;++i) if(peers[i]==connection) {
-                const bool admitted=ready[i];
-                ready[i]=false;peers[i]=0;room[i]={};receivedSeq[i]=0;helloDeadline[i]={};awaitRespawnPose_[i].reset();
-                if(seatState.change(i,TableSeatWire::noSeat)) {if(seatsChanged) seatsChanged(); publishSeats();}
-                if(admitted && peerDeparture) peerDeparture(i);
-                if(lobbyAdmission) slots.allowed[i-1]=0;
-                std::cout << "Player " << i+1 << " disconnected.\n" << std::flush;
+                if(ready[i]&&beforePeerDeparture&&!beforePeerDeparture(i))departingPeer_[i]=true;
+                else finishPeerDeparture(i);
                 break;
             }
         } else if(connection==upstream) {
@@ -807,9 +823,19 @@ private:
         sockets->CloseConnection(connection,0,nullptr,false);
     }
 
+    void finishPeerDeparture(unsigned i){
+        departingPeer_[i]=false;
+        const bool admitted=ready[i];
+        ready[i]=false;peers[i]=0;room[i]={};receivedSeq[i]=0;helloDeadline[i]={};awaitRespawnPose_[i].reset();
+        if(seatState.change(i,TableSeatWire::noSeat)) {if(seatsChanged) seatsChanged(); publishSeats();}
+        if(admitted && peerDeparture) peerDeparture(i);
+        if(lobbyAdmission) slots.allowed[i-1]=0;
+        std::cout << "Player " << i+1 << " disconnected.\n" << std::flush;
+    }
     void pump() {
         SteamAPI_RunCallbacks();
         sockets->RunCallbacks();
+        if(hosting)for(unsigned i=1;i<capacity;++i)if(departingPeer_[i]&&beforePeerDeparture&&beforePeerDeparture(i))finishPeerDeparture(i);
         assignWaitingLobbyPeers();
         if(!hosting && !upstream) return;
         SteamNetworkingMessage_t* received[32]{};
@@ -824,6 +850,7 @@ private:
                 if(hosting) {
                     // The transport binding, not the network packet, owns the player slot.
                     for(unsigned i=1;i<capacity;++i) if(peers[i]==msg->m_conn) {
+                        if(departingPeer_[i])break;
                         if(!ready[i]) {
                             if(mixedProtocol_?MixedPoker::Wire::decodeHello(payload):decodeHello(payload)) {
                                 admit(i);
@@ -871,6 +898,8 @@ private:
                                     send(peers[i],TableSeatWire::encodeState(seatState.keys),k_nSteamNetworkingSend_Reliable);
                             } else if(chess::wire::family(payload)) {
                                 if(const auto x=chess::wire::decodeIntent(payload);x && chessPlayerPayload)chessPlayerPayload(i,*x);
+                            } else if(Poker3D::Slots::Bonus::Wire::family(payload)) {
+                                if(auto x=Poker3D::Slots::Bonus::Wire::decodeRequest(payload);x&&slotBonusGuest)slotBonusGuest(i,*x);
                             } else if(Poker3D::Slots::Wire::routeGuest(payload,i,[&](unsigned slot,const Poker3D::Slots::Intent& x){if(slotPlayerPayload)slotPlayerPayload(slot,x);})) {
                                 // Consume the exact slot family, even if malformed or wrong direction.
                             } else if((BubbleRoomWire::intentFamily(payload) || BubbleRoomWire::stateFamily(payload))) {
@@ -922,6 +951,8 @@ private:
                             else if(chess::wire::family(payload)) {
                                 if(const auto x=chess::wire::decodeState(payload);x && chessHostPayload)chessHostPayload(*x);
                                 else if(const auto history=chess::wire::decodeHistory(payload);history && chessHistoryPayload)chessHistoryPayload(*history);
+                            } else if(Poker3D::Slots::Bonus::Wire::family(payload)) {
+                                if(slotBonusHost)slotBonusHost(payload);
                             } else if(Poker3D::Slots::Wire::routeHost(payload,localSlot,[&](const Poker3D::Slots::State& x){if(slotHostPayload)slotHostPayload(x);})) {
                                 // Consume the exact slot family; only authenticated upstream host enters here.
                             } else if((BubbleRoomWire::intentFamily(payload) || BubbleRoomWire::stateFamily(payload))) {

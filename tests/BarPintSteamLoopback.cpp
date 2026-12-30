@@ -66,4 +66,3 @@ int main(){
     CHECK(replica.frame()->holder==W::noHolder&&consumed==6&&bad==0);
     std::cout<<"Virtual pint Steam local socket PASS: reliable peer-scoped route, host admitted poses, pickup/fill/drink/return, wrong direction/recipient, old token and abandon\n";
 }
-

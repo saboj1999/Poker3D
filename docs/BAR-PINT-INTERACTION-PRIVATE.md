@@ -224,4 +224,3 @@ checked from verified package:
 Keep the approved geometry and exact assets; test live rendered
 hand/liquid placement and native pointer/modal behavior in a matching
 two-PC Rev16 playtest. Do not enable a separate old online protocol.
-

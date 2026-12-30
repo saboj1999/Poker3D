@@ -105,4 +105,3 @@ inline Intent intent(const State& s,std::uint64_t seq,BP::Action op,glm::vec3 ai
     return {s.epoch,s.revision,s.token,seq,op,directed(op)?aim:glm::vec3{}};
 }
 }
-

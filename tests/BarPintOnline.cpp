@@ -77,4 +77,3 @@ int main(){
     malformed.action=BP::Action::Abandon;malformed.aim={1,0,0};assert(W::encode(malformed).empty());
     std::cout<<"BarPintOnline 4 independent authenticated recipients, single shared glass, exact route/yaw, token/epoch/revision/sequence, duplicate/reconnect, modal and item release; malformed/foreign state rejection PASS\n";
 }
-

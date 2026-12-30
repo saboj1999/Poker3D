@@ -168,6 +168,11 @@
 #include "ImpossibleSteamCheck.h"
 #include "CasinoTableSteamRoom.h"
 #include "SlotSteamBinding.h"
+#ifdef POKER3D_SLOT_BONUS
+#include "SlotBonusSteamBinding.h"
+#include "SlotBonusUi.h"
+static_assert(Poker3D::Net::magic[3]==char(0x40),"Slot bonuses require coordinated protocol 0x40");
+#endif
 #include "CasinoCardLoopback.h"
 #include "RecoveryQuizLoopback.h"
 #include "SteamLobby.h"
@@ -3102,6 +3107,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
         glm::vec3 slotFixtureWalkEye{};
         bool slotEWas=false,slotSpaceWas=false,slotUpWas=false,slotDownWas=false,slotMouseWas=false,slotMaxWas=false,slotPayWas=false,slotCancelClaim=false;
         std::optional<unsigned> slotPaytableMachine,slotControlsMachine;
+#ifdef POKER3D_SLOT_BONUS
+        std::array<bool,6> priorBonusKeys{};
+#endif
         std::string slotNotice;
         std::optional<decltype(camera)> slotSavedCamera;
         Poker3D::NeutralInputRelease pinballJumpRelease;
@@ -3358,7 +3366,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
         namespace CW=Poker3D::CasinoTableWire;
         std::unique_ptr<CR::SteamBinding> cardTableRoom;
         std::unique_ptr<chess::SteamBinding> chessRoom;
-        std::unique_ptr<Slot::SteamBinding> slotRoom;
+        #ifdef POKER3D_SLOT_BONUS
+        using SlotRoomBinding=Slot::Bonus::SteamBinding;
+#else
+        using SlotRoomBinding=Slot::SteamBinding;
+#endif
+        std::unique_ptr<SlotRoomBinding> slotRoom;
         namespace BR=Poker3D::BubbleRoom;
         namespace BW=Poker3D::BubbleRoomWire;
         std::unique_ptr<BR::Host> bubbleHost;
@@ -4064,7 +4077,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
             for(const char* k:{"chess.turn","chess.status","chess.help","chess.prompt","chess.export","chess.export-notice"}) roomHud.remove(k);
             roomHud.remove("inventory.pickup");
-            for(const char* k:{"slots.prompt","slots.title","slots.reels","slots.stake","slots.controls","slots.notice",
+            for(const char* k:{"slots.prompt","slots.title","slots.reels","slots.stake","slots.controls","slots.notice","slots.bonus.title","slots.bonus.0","slots.bonus.1","slots.bonus.2","slots.bonus.3","slots.bonus.4","slots.bonus.5",
                 "craps.prompt","craps.status","craps.selection","craps.controls","craps.away"}) roomHud.remove(k);
             roomHud.remove("room.jukebox");
             drawTurnNotice(false,0);
@@ -4396,7 +4409,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             rouletteNet={};
             #ifdef POKER3D_SCREEN_HUD
             if(Slot::Cabinet::enabled && casinoTravel) {
-                slotRoom=std::make_unique<Slot::SteamBinding>(room,hostTable,
+                slotRoom=std::make_unique<SlotRoomBinding>(room,hostTable,
                     [&,authority=&room](unsigned peer,unsigned machine) {
                         if(peer>=Poker3D::Net::capacity || !authority->peerReady(peer) || onlineItems.down(peer)) return false;
                         const auto& pose=authority->poses()[peer];
@@ -6506,6 +6519,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const bool slotMax=rawSlotMax&&!slotMaxWas,slotPay=rawSlotPay&&!slotPayWas;
             slotEWas=rawSlotE;slotSpaceWas=rawSlotSpace;slotUpWas=rawSlotUp;slotDownWas=rawSlotDown;slotMouseWas=rawSlotMouse;
             slotMaxWas=rawSlotMax;slotPayWas=rawSlotPay;
+            #ifdef POKER3D_SLOT_BONUS
+            std::optional<unsigned> bonusChoice;
+            for(unsigned i=0;i<6;++i){const bool down=glfwGetKey(native,GLFW_KEY_1+int(i))==GLFW_PRESS;
+                if(down&&!priorBonusKeys[i]&&!bonusChoice&&gameplayKey(GLFW_KEY_1+int(i))==GLFW_PRESS&&glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE)bonusChoice=i;priorBonusKeys[i]=down;}
+#endif
             const auto slotTime=slotNativeSmoke?1+Slot::Time(frames)*500:slotClock();
             const auto slotFeet=walk.eye-glm::vec3(0.f,1.464f,0.f);
             // Rev03 has independently ticking card-game stations; every unpaid
@@ -7224,6 +7242,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     slotPresentSince[id]=slotTime;
                 }
                 if(state->phase==Slot::Phase::Result && state->hasResult)slotLastReels[id]=state->reels;
+#ifdef POKER3D_SLOT_BONUS
+                if(slotRoom)if(const auto& b=slotRoom->bonusView(id);b&&b->revealed)slotLastReels[id]=b->reels;
+#endif
                 const float progress=state->phase==Slot::Phase::Spinning ?
                     std::clamp(float(Slot::spinMs-state->ms+slotTime-slotPresentSince[id])/float(Slot::spinMs),0.f,1.f):1.f;
                 Slot::Cabinet::present(id,state->phase,slotLastReels[id],progress);
@@ -7376,6 +7397,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
                 const auto active=slotOwn?slotOwn:slotClaimPending?slotClaimPending:slotLeavePending;
                 auto view=active?slotView(*active):std::nullopt;
+#ifdef POKER3D_SLOT_BONUS
+                const auto bonus=active&&slotRoom?slotRoom->bonusView(*active):std::nullopt;
+                const bool bonusInteractive=bonus&&bonus->own&&
+                    (bonus->phase==Slot::Bonus::Phase::Preview||bonus->phase==Slot::Bonus::Phase::Choosing||bonus->phase==Slot::Bonus::Phase::Settling);
+                if(bonusInteractive){slotHeldBalance.reset();slotSpinRound.reset();slotRevealRound.reset();closeSlotPaytable();}
+#endif
                 constexpr std::array<int,6> houseStakes{{1,5,10,25,50,100}};
                 constexpr std::array<int,4> reserveStakes{{100,500,1000,5000}};
                 const bool reserve=active && *active>=Slot::houseMachines;
@@ -7388,7 +7415,13 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     const auto shown=slotHeldBalance?slotHeldBalance:chips;
                     return active && shown && *shown>=0 && *shown<=Slot::cap && stake<=*shown &&
                            Slot::allowedStake(*active,stake) &&
-                           std::int64_t(*shown)-stake+std::int64_t(stake)*Slot::sampleRules.maxReturn()<=Slot::cap;
+                           std::int64_t(*shown)-stake+std::int64_t(stake)*
+#ifdef POKER3D_SLOT_BONUS
+                           (slotRoom?Slot::Bonus::maximum(*active):Slot::sampleRules.maxReturn())
+#else
+                           Slot::sampleRules.maxReturn()
+#endif
+                           <=Slot::cap;
                 };
                 const auto displayAdvance=Slot::advancePendingDisplay(slotTime,slotSpinUntil,view,
                     slotSpinRound,slotRevealRound,slotHeldBalance);
@@ -7414,11 +7447,24 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         closeSlotPaytable();clearSlotControls();slotLeavePending=slotOwn;slotLeaveUntil=slotTime+3000;
                         slotHeldBalance.reset();slotSpinRound.reset();slotRevealRound.reset();
                     } else slotNotice="Leave not accepted";
-                } else if(slotOwn && !slotLeavePending && slotFocus && action==4u && view && !slotSpinRound &&
+                }
+#ifdef POKER3D_SLOT_BONUS
+                else if(bonusInteractive){
+                    // Existing physical CASH OUT / E / Esc remains an exit;
+                    // numbered bonus choices never spend another stake.
+                    if(slotOwn&&slotFocus&&!slotJustOpened&&!slotLeavePending&&bonusChoice&&bonus->phase==Slot::Bonus::Phase::Choosing&&bonus->enabled[*bonusChoice]){
+                        if(!slotRoom->choose(*slotOwn,*bonusChoice))slotNotice="Choice not accepted";
+                    }
+                }
+#endif
+                else if(slotOwn && !slotLeavePending && slotFocus && action==4u && view && !slotSpinRound &&
                           view->phase!=Slot::Phase::Spinning) {
                     if(slotPaytableMachine) closeSlotPaytable();
                     else {
                         slotPaytableMachine=slotOwn;
+                        #ifdef POKER3D_SLOT_BONUS
+                        if(!slotRoom)
+#endif
                         Slot::Cabinet::presentPaytable(*slotOwn,true);
                     }
                     slotNotice.clear();
@@ -7496,12 +7542,34 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 roomHud.remove("slots.prompt");
                 // Actual cabinet display receives authoritative phase/reels via present().
                 // The small status is a chip receipt, not a detached reel panel.
+                #ifdef POKER3D_SLOT_BONUS
+                if(bonusInteractive||(bonus&&bonus->own&&bonus->phase==Slot::Bonus::Phase::Result&&!bonus->description.empty())){
+                    const auto display=Slot::Bonus::screen(*bonus);resultStatus=bonusInteractive?display.sub+" | "+display.clock:display.result;
+                    roomHud.set("slots.bonus.title",display.detail,Mount::TopLeft,24.f,96.f);
+                    for(unsigned i=0;i<6;++i){
+                        const auto text=display.buttons[i].empty()?std::string{}:std::to_string(i+1)+" | "+display.buttons[i]+(display.enabled[i]?"":" (read only)");
+                        roomHud.set("slots.bonus."+std::to_string(i),text,Mount::TopLeft,24.f,132.f+float(i)*28.f);
+                    }
+                } else if(slotRoom&&slotPaytableMachine&&active){
+                    const auto& spec=Slot::Bonus::spec(*active);const auto profile=Slot::Bonus::adjusted(*active);
+                    roomHud.set("slots.bonus.title",std::string(spec.name)+" | No extra stake | 4 of 216 ordered trigger lines",Mount::TopLeft,24.f,96.f);
+                    roomHud.set("slots.bonus.0",spec.feature,Mount::TopLeft,24.f,132.f);
+                    roomHud.set("slots.bonus.1",std::string(profile.special)+" | "+profile.detail,Mount::TopLeft,24.f,160.f);
+                    std::string triple="Triples: ";for(auto n:profile.triple)triple+=std::to_string(n)+"x ";
+                    roomHud.set("slots.bonus.2",triple,Mount::TopLeft,24.f,188.f);
+                    for(unsigned i=0;i<2;++i){std::string lines="Trigger: ";for(unsigned j=0;j<2;++j){if(j)lines+=" | ";for(auto r:spec.trigger[i*2+j])lines+=Slot::Bonus::symbol(r)+" ";}roomHud.set("slots.bonus."+std::to_string(i+3),lines,Mount::TopLeft,24.f,216.f+float(i)*28.f);}
+                    roomHud.remove("slots.bonus.5");
+                } else {roomHud.remove("slots.bonus.title");for(unsigned i=0;i<6;++i)roomHud.remove("slots.bonus."+std::to_string(i));}
+#endif
                 roomHud.set("slots.reels",resultStatus,Mount::BottomLeft,24.f,-90.f);
                 roomHud.set("slots.stake","Stake: "+std::to_string(stake)+" chips",Mount::BottomLeft,24.f,-45.f);
                 constexpr std::array<const char*,6> slotControlNames{{"BET -","BET +","SPIN","MAX BET","PAYTABLE","CASH OUT / LEAVE"}};
                 std::string slotHint="UP/DOWN stake | SPACE spin | M max | P paytable | E/ESC leave";
                 if(hoveredControl && *hoveredControl<slotControlNames.size())
                     slotHint=std::string("Click: ")+slotControlNames[*hoveredControl]+" | E/ESC leave";
+                #ifdef POKER3D_SLOT_BONUS
+                if(bonusInteractive)slotHint="1-6 choose | E/ESC leave";
+#endif
                 roomHud.set("slots.controls",slotHint,Mount::BottomRight,-24.f,-45.f);
                 roomHud.set("slots.notice",slotNotice,Mount::BottomRight,-24.f,-90.f);
                 for(const char* k:{"room.cashier","room.prize","room.jukebox","room.cat-pet","inventory.pickup","casino.cards.prompt","chess.prompt","roulette.prompt"})roomHud.remove(k);
@@ -7574,7 +7642,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 ++frames;if(frameLimit && frames>=frameLimit)break;
                 paceGameplay(now);continue;
             }
-            for(const char* k:{"slots.title","slots.reels","slots.stake","slots.controls","slots.notice"})roomHud.remove(k);
+            for(const char* k:{"slots.title","slots.reels","slots.stake","slots.controls","slots.notice","slots.bonus.title","slots.bonus.0","slots.bonus.1","slots.bonus.2","slots.bonus.3","slots.bonus.4","slots.bonus.5"})roomHud.remove(k);
             slotHeldBalance.reset();slotSpinRound.reset();slotRevealRound.reset();
             if(slotNativeSmoke) {
                 if(slotFixtureFrame!=11u || slotSavedCamera || slotOwnSeat() ||

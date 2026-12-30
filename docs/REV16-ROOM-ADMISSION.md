@@ -1,6 +1,6 @@
 # Rev16 room admission and message assignments
 
-Rev16 changes ordinary room magic to P3D 0x40 and experimental mixed room magic to NPFH. Older peers must fail before authenticated admission, even if optional slot/arcade geometry bits match. The existing feature bits remain independent of the room family.
+Rev16 changes ordinary room magic to P3D 0x40 and experimental mixed room magic to NPFH. Older peers must fail before authenticated admission, even if optional slot/arcade geometry bits match. The feature bits remain independent of the room family: slots 1, arcade 2, slot bonus 4. Optional lounge stays disabled pending exact art and a separate future matching gate.
 
 | Request / state IDs | Authority |
 | --- | --- |
