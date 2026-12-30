@@ -2,10 +2,11 @@
 #include "PokerSteam.h"
 #include "RoomPokerTables.h"
 #include "CasinoTableSteamRoom.h"
+#include "MixedPatronRoamingFixture.h"
 
 namespace Poker3D::Net {
 // Verified opt-in room path: real human seat/action messages and shared
-// RoomPokerTables, one NPF4 view/pose table while the other remains P3D.
+// RoomPokerTables, one NPF5 view/pose table while the other remains P3D.
 inline bool SteamRoom::mixedLiveRouterTest(){
     namespace M=MixedPoker;namespace W=M::Wire;
     using Room=Phase2::RoomPokerTables;
@@ -17,6 +18,10 @@ inline bool SteamRoom::mixedLiveRouterTest(){
     host.sockets=SteamNetworkingSockets();if(!host.sockets)return fail(__LINE__);
     host.group=host.sockets->CreatePollGroup();if(!host.group)return fail(__LINE__);
     Room router(2);if(!router.enableMixed(layouts[1]))return fail(__LINE__);
+        M::RoamingFixture roam;if(!roam.setup(patron,layouts[1],"assets/nav/casino.nav"))return fail(__LINE__);
+#ifdef POKER3D_NPC_NAV
+    if(!roam.usingCache||!roam.patron.hasLongRest())return fail(__LINE__);
+#endif
     struct Guest {
         std::unique_ptr<SteamRoom> room;
         std::optional<Phase2::Snapshot> ordinary;
@@ -79,11 +84,12 @@ inline bool SteamRoom::mixedLiveRouterTest(){
             else if(const auto money=CashierWire::decodeState(packet);money&&money->recipient==p)g.wallet=money;
         });
         guests[p].room->setMixedHandlers({},[&,p](std::string_view packet){
-            auto& g=guests[p];M::View view;W::PoseFrame frame;
+            auto& g=guests[p];M::View view;W::PoseFrame frame;W::RosterFrame roster;
             if(W::decodeView(packet,view)){
                 g.mixed=view;
-                if(!g.npcAuthorized&&std::find(view.participants.begin(),view.participants.end(),patron)!=view.participants.end())
-                    g.npcAuthorized=g.pose.authorize(patron);
+
+            } else if(W::decodeRoster(packet,roster)){
+                if(roster.npc==patron)g.npcAuthorized=g.pose.observeRoster(roster);
             } else if(W::decodePoseFrame(packet,frame)){
                 g.pose.observe(frame,layouts,[&](M::Identity identity,unsigned t,unsigned stool){
                     if(t!=1||!g.mixed)return false;
@@ -96,25 +102,21 @@ inline bool SteamRoom::mixedLiveRouterTest(){
     if(!pump([&]{for(unsigned p=1;p<capacity;++p)if(guests[p].room->slot()!=p)return false;return true;}))return fail(__LINE__);
     for(unsigned p=1;p<capacity;++p)guests[p].room->checkpointGuestPose(feet[p]);
     if(!pump([&]{for(unsigned p=1;p<capacity;++p)if(!host.poses()[p].active)return false;return true;}))return fail(__LINE__);
-    // Ordinary authenticated P3D seat requests in both tables under NPF4 room gate.
+    // Ordinary authenticated P3D seat requests in both tables under NPF5 room gate.
     if(!host.requestSeat(1,0)||!guests[1].room->requestSeat(1,1)||
        !guests[2].room->requestSeat(0,0)||!guests[3].room->requestSeat(0,1))return fail(__LINE__);
     if(!pump([&]{return host.seatTagFor(0)==TableSeatWire::tag(1,0)&&host.seatTagFor(1)==TableSeatWire::tag(1,1)&&
         host.seatTagFor(2)==TableSeatWire::tag(0,0)&&host.seatTagFor(3)==TableSeatWire::tag(0,1)&&
         guests[1].room->seatTagFor(1)==TableSeatWire::tag(1,1);}))return fail(__LINE__);
     const auto zero=Room::Clock::time_point{};
-    router.updateAutoStart(zero,4831);
-    if(!router.updateAutoStart(zero+std::chrono::seconds(15),4831)||!router.active(0)||!router.active(1))return fail(__LINE__);
     std::uint32_t seq=0;
     const auto publish=[&]{
         ++seq;
-        const auto pt=layouts[1].seat(2).anchor;
-        Pose p{pt.x,pt.y,pt.z,0,1,seatedPoseMotion,true,{},{},0,PoseScene::Interior};
-        const W::PoseFrame frame{patron,seq,p,1,2};
+        const auto frame=roam.patron.frame(seq);
         for(unsigned peer=1;peer<capacity;++peer){
             const auto ordinary=router.snapshot(peer,0);const auto mixed=router.mixedView(peer);
             if(!mixed||!host.sendTableState(peer,TableSeatWire::encodeSnapshot(0,ordinary))||
-               !host.sendMixedState(peer,W::encodeView(*mixed))||
+               !host.sendMixedState(peer,W::encodeView(*mixed))||!host.sendMixedState(peer,W::encodeRoster({patron}))||
                !host.sendTableState(peer,CashierWire::encodeState(*router.cashierState(peer)))||
                !host.sendMixedState(peer,W::encodePoseFrame(frame)))return false;
         }
@@ -126,6 +128,20 @@ inline bool SteamRoom::mixedLiveRouterTest(){
                g.wallet->chips!=router.cashierState(peer)->chips||g.pose.frame()->sequence!=seq)return false;
         }return true;});
     };
+    // Guests receive the authenticated off-table pose before the NPC can
+    // reserve a stool. Walking frames are genuine controller positions.
+    if(!publish()||router.mixedNpcStool(patron)>=0||guests[1].pose.frame()->table!=2)return fail(__LINE__);
+    auto before=roam.patron.feet();bool sawWalk=false;
+    for(unsigned i=0;i<160&&roam.patron.stool()<0;++i){
+        roam.patron.tick(.10f,router);
+        if(roam.patron.phase()==M::RoamingPatron::Phase::Approaching&&glm::distance(before,roam.patron.feet())>.05f&&!sawWalk){
+            if(!publish()||guests[1].pose.frame()->pose.motion!=1||router.mixedNpcStool(patron)>=0)return fail(__LINE__);
+            sawWalk=true;
+        }
+    }
+    if(!sawWalk||roam.patron.stool()<0||router.mixedNpcStool(patron)!=roam.patron.stool()||!publish())return fail(__LINE__);
+    router.updateAutoStart(zero,4831);
+    if(!router.updateAutoStart(zero+std::chrono::seconds(15),4831)||!router.active(0)||!router.active(1))return fail(__LINE__);
     if(!publish()||!guests[1].mixed->poker.ownHole[0].rank||guests[1].mixed->poker.recipient==1||
        !guests[2].ordinary->ownHole[0].rank||guests[2].mixed->poker.ownHole[0].rank)return fail(__LINE__);
     // Real physical leave + rejoin path; the mixed hand stays reserved.
@@ -165,10 +181,23 @@ inline bool SteamRoom::mixedLiveRouterTest(){
     const auto done=*router.mixedView(0);
     for(unsigned i=0;i<4;++i)if(done.participants[i]==patron)total+=done.poker.players[i].stack;
     if(total!=5045)return fail(__LINE__);
+    router.markResultPublished(1,done.poker.handId);
+    if(!host.releaseSeat()||!guests[1].room->releaseSeat()||
+       !pump([&]{return host.seatTagFor(0)==TableSeatWire::noSeat&&host.seatTagFor(1)==TableSeatWire::noSeat;}))return fail(__LINE__);
+    const auto resting=roam.patron.feet();float travelled=0;
+    const float goalDistance=roam.patron.hasLongRest()?10.f:1.f;
+    for(unsigned i=0;i<2400&&travelled<goalDistance;++i){
+        roam.patron.tick(.1f,router);
+        travelled=glm::distance(resting,roam.patron.feet());
+    }
+    if(travelled<goalDistance||router.mixedNpcStool(patron)>=0||!publish()||
+       guests[1].pose.frame()->table!=2||glm::distance(roam.patron.feet(),
+          glm::vec3(guests[1].pose.frame()->pose.x,guests[1].pose.frame()->pose.y,guests[1].pose.frame()->pose.z))>.001f)return fail(__LINE__);
+    std::cout<<"Mixed patron after settled hand travelled "<<travelled<<"m, verified by all guests.\n";
     std::cout<<"Mixed live room router Steam PASS: both actual seat/action routes, human-only Poker 1, mixed Poker 2, "
-             <<humans<<" human turns, "<<seq<<" simultaneous view/wallet/NPC pose waves, private hands, away/reseat, exact shared ledger.\n";
+             <<humans<<" human turns, "<<seq<<" simultaneous view/wallet/NPC pose waves, actual off-table walk and admitted stool, private hands, away/reseat, exact shared ledger.\n";
     // Same admitted sockets and ledger, actual CasinoRoom::SteamBinding,
-    // ordinary card messages plus the NPF4-only independent seat marker.
+    // ordinary card messages plus the NPF5-only independent seat marker.
     namespace CR=CasinoRoom;namespace CW=CasinoTableWire;
     // Release the physical poker stools before claiming another game, just
     // as the actual app requires. Shared ledger rejects debits while held.

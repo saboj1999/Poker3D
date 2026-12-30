@@ -59,10 +59,16 @@ public:
            std::any_of(connected_.begin(),connected_.end(),[](bool v){return v;}))return false;
         auto trial=std::make_unique<MixedPoker::Authority>(bankroll_,layout);
         const auto npc=MixedPoker::Identity::npc(101,1);
-        if(!trial->enrollNpc(npc,initialStack)||!trial->claimNpc(npc,2,layout.seat(2).anchor))return false;
+        if(!trial->enrollNpc(npc,initialStack))return false;
         mixed_=std::move(trial);return true;
     }
     bool mixedEnabled(unsigned table)const{return mixedAt(table);}
+    bool mixedHumanPresent()const{return mixed_&&mixed_->npcHumanPresent();}
+    bool mixedNpcLive(MixedPoker::Identity npc)const{return mixed_&&mixed_->npcIdentity()==npc&&mixed_->npcLifeActive();}
+    int mixedNpcStool(MixedPoker::Identity npc)const{return mixed_?mixed_->npcPhysicalStool(npc):-1;}
+    bool permitsMixedNpcSeat(MixedPoker::Identity npc,int stool)const{return mixed_&&mixed_->permitsNpcSeat(npc,stool);}
+    bool claimMixedNpc(MixedPoker::Identity npc,int stool,glm::vec3 feet){return mixed_&&mixed_->claimNpc(npc,stool,feet);}
+    bool standMixedNpc(MixedPoker::Identity npc){return mixed_&&mixed_->standNpc(npc);}
     void markResultPublished(unsigned table,std::uint32_t hand){if(mixedAt(table))mixed_->markResultPublished(hand);}
     std::optional<MixedPoker::View> mixedView(unsigned peer)const{
         if(!mixed_||peer>=capacity)return {};

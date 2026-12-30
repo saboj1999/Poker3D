@@ -9,6 +9,7 @@ namespace M=MixedPoker;
 int main(){
     Room room(2);const PokerTableLayout layout{1,{-33.5f,0,-14.85f}};
     assert(!room.mixedEnabled(1)&&room.enableMixed(layout)&&room.mixedEnabled(1)&&!room.mixedEnabled(0));
+    assert(room.claimMixedNpc(MixedPoker::Identity::npc(101,1),2,layout.seat(2).anchor));
     Room::SeatMap seats{};
     const std::array<bool,4> connected{true,true,true,true};
     std::array<std::uint32_t,4> gens{1,1,1,1};
@@ -79,6 +80,7 @@ int main(){
     // Churn in the controlled room: a standing guest cannot monopolize
     // an internal participant slot once the completed rewards are published.
     Room churn(2);assert(churn.enableMixed(layout));
+    assert(churn.claimMixedNpc(MixedPoker::Identity::npc(101,1),2,layout.seat(2).anchor));
     Room::SeatMap claims{};
     claims[0]=Room::Seat{1,0};claims[1]=Room::Seat{1,1};claims[2]=Room::Seat{1,3};
     churn.sync(connected,claims,gens);

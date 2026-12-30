@@ -111,7 +111,7 @@ class Authority {
     bool claim(Identity who,int stool){
         if(!live(who)||!Phase2::validPeer(stool))return false;
         int index=find(who);
-        if(index>=0 && !bindings_[index].connected)return false;
+        if(index>=0 && !bindings_[index].connected && table_.active())return false;
         if(index<0)index=available(who);
         if(index<0||!table_.permitsSeatClaim(index,stool))return false;
         for(int i=0;i<Phase2::capacity;++i)
@@ -227,12 +227,26 @@ public:
         queuedLeave_[peer]=enabled;table_.externalBalanceChanged(i);return true;
     }
     // These operations are never on an untrusted intent path.
+    bool npcHumanPresent()const{return realSeated();}
+    int npcPhysicalStool(Identity who)const{
+        const auto i=find(who);return who==npc_&&i>=0&&bindings_[i].connected?bindings_[i].stool:-1;
+    }
+    bool permitsNpcSeat(Identity who,int stool)const{
+        if(who!=npc_||!live(who)||!Phase2::validPeer(stool)||table_.active())return false;
+        int i=find(who);
+        if(i<0)i=available(who);
+        if(i<0||!table_.permitsSeatClaim(i,stool))return false;
+        for(int j=0;j<Phase2::capacity;++j)
+            if(j!=i&&bindings_[j].connected&&bindings_[j].stool==stool)return false;
+        return true;
+    }
     bool claimNpc(Identity who,int stool,glm::vec3 feet){
-        return who.kind==Kind::Npc&&Phase2::validPeer(stool)&&layout_.acceptsClaim(unsigned(stool),feet)&&claim(who,stool);
+        return permitsNpcSeat(who,stool)&&layout_.acceptsClaim(unsigned(stool),feet)&&claim(who,stool);
     }
     bool standNpc(Identity who) {
         const int i=find(who);
-        return who.kind==Kind::Npc&&i>=0&&!table_.participates(i)&&leave(who);
+        return who==npc_&&live(who)&&i>=0&&!table_.active()&&!table_.participates(i)&&
+            (!table_.snapshot(-1).handId||table_.snapshot(-1).handId==publishedResult_)&&depart(who);
     }
     bool retireNpc(Identity who) {
         const int i=find(who);
