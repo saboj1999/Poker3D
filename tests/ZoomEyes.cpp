@@ -41,20 +41,20 @@ int main() {
            N::packEyeZoom(medium)<N::packEyeZoom(strongerAgain) && N::packEyeZoom(strongest)==100);
     assert(N::packEyeZoom(-1.f)==0 && N::packEyeZoom(2.f)==100);
     const auto payload=N::encodePose(intent);
-    assert(payload.size()==5+N::poseBytes && N::poseBytes==25);
+    assert(payload.size()==5+N::poseBytes && N::poseBytes==26);
     N::Pose decoded;
     assert(N::decodePose(payload,decoded) && decoded.eyeZoom==intent.eyeZoom && decoded.yaw==.5f &&
            decoded.gaze.yaw==35 && decoded.equipped==N::EquippedVisual::Empty);
-    auto bad=payload; bad.back()=char(101);
+    auto bad=payload; bad[bad.size()-2]=char(101);
     assert(!N::decodePose(bad,decoded));
-    auto old=payload; old[3]='\x0c'; old.back()=char(1);
+    auto old=payload; old[3]='\x0c'; old[old.size()-2]=char(1);
     assert(!N::decodePose(old,decoded) && N::otherProtocol(old));
     N::Room host{}; host[1]=decoded; // authenticated transport assigns the slot
     N::refreshEquipped(host,[](unsigned){return N::EquippedVisual::TestCube;});
     const auto packet=N::encodeRoom(host);
     N::Room received{};
     assert(N::decodeRoom(packet,received) && received[1].eyeZoom==intent.eyeZoom && !received[2].eyeZoom);
-    auto inactive=packet; inactive[5+N::poseBytes-1]=char(1);
+    auto inactive=packet; inactive[5+N::poseBytes-2]=char(1);
     assert(!N::decodeRoom(inactive,received));
 
     const auto head=glm::rotate(glm::translate(glm::mat4(1.f),{2.f,1.f,-3.f}),.7f,{0.f,1.f,0.f});
@@ -86,5 +86,5 @@ int main() {
     assert(guestEyes.atSocket(head,left)==leftBase && guestEyes.atSocket(head,right)==rightBase);
     host[1]={};
     assert(N::decodeRoom(N::encodeRoom(host),received) && !received[1].active && !received[1].eyeZoom);
-    std::cout<<"PASS: wheel monotonicity/clamps, eased eye-only scale, exact release/re-arm, quantized v13 metadata, invalid/old and inactive flags rejected\n";
+    std::cout<<"PASS: wheel monotonicity/clamps, eased eye-only scale, exact release/re-arm, quantized scene-tagged metadata, invalid/old and inactive flags rejected\n";
 }

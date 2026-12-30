@@ -1,12 +1,14 @@
 from pathlib import Path
 s=(Path(__file__).resolve().parents[1]/'src/main.cpp').read_text()
 for marker in (
- 'if(!cardView && renderedFov<baseFov && !rulesCapture)',
- 'else if(controls && targetPeek==0.f && renderedFov<baseFov)',
+ 'TableFocus::pokerOverview(!rulesCapture,cardView,handOrbit,renderedFov,baseFov)',
+ 'TableFocus::pokerOverview(controls,targetPeek>0.f,thirdPerson,renderedFov,baseFov)',
  'if(bjSeat)playFov=Poker3D::TableFocus::apply',
  'else if(blackjackEngaged)',
  'Poker3D::TableFocus::Game::Chess,chessOrigin,root',
  'rouletteCinematic.composeFitted(seatView',
+ 'rouletteCinematic.matchesDrawn(t,unsigned(rouletteSeat)',
+ 'rouletteCinematic.noteDrawn(rouletteCinematic.canPick(wheelView)',
  'if(crapsSolo && crapsSolo->active() && crapsSolo->stand() && renderedFov<baseFov',
  'bubbleSolo&&bubbleSolo->active())bubbleFocusSeat=bubbleSolo->seat()',
  'bubbleOnline&&bubbleState&&bubbleState->stand<4',

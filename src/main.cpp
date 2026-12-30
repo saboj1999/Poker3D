@@ -9732,7 +9732,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         const auto phaseOpen=[&] {return !actualRound || (Selector::open(view.phase) &&
                             (view.phase!=Round::Phase::Betting || view.remainingMs>0));};
                         std::string detail;
-                        if(acceptsWagers(inputReady,rouletteOwnsInput,rouletteCinematic.canPick(wheelView),changingMode) && hudViewport.hasPointer()) {
+                        const bool feltReady=rouletteCinematic.canPick(wheelView) &&
+                            rouletteCinematic.matchesDrawn(t,unsigned(rouletteSeat),
+                                {hudViewport.logicalWidth,hudViewport.logicalHeight},{hudWidth,hudHeight},casinoView);
+                        if(acceptsWagers(inputReady,rouletteOwnsInput,feltReady,changingMode) && hudViewport.hasPointer()) {
                             double mx=0,my=0;glfwGetCursorPos(native,&mx,&my);
                             const glm::ivec2 logical(hudViewport.logicalWidth,hudViewport.logicalHeight);
                             const glm::ivec2 framebuffer(hudWidth,hudHeight);
@@ -9994,12 +9997,16 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         if(rulesOpen || inventory.statsVisible())clearTrackerArt();
                 roomHud.draw(hudViewport.width,hudViewport.height,!rulesOpen && !inventory.statsVisible());
                 drawRules();
-                        if(!thirdPerson && rouletteBlend<.01f) avatars.maskLocalBodyInFirstPerson();
+                        // Focused felt/wheel cameras are local viewing modes; a
+                        // local seated body must never obscure the betting cells.
+                        if(!thirdPerson || rouletteBlend>.001f) avatars.maskLocalBodyInFirstPerson();
                         drawHeldInventory(soloInventory || onlineInventory);
 #ifdef POKER3D_STEAM_PLAYTEST
                         drawRemoteHeldItems(roulettePoses);
 #endif
                         engine->drawWithViewFieldOfView(camera.fov);
+                        rouletteCinematic.noteDrawn(rouletteCinematic.canPick(wheelView),t,unsigned(rouletteSeat),
+                            {hudViewport.logicalWidth,hudViewport.logicalHeight},{hudWidth,hudHeight},casinoView);
                         camera=rouletteBaseCamera;
                         if(++frames==1) std::cout<<"Poker3D first draw completed.\n"<<std::flush;
                         if(frameLimit && frames>=frameLimit) break;
@@ -10634,7 +10641,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 drawHeldInventory(soloInventory);
                 const bool cardView=amount>.001f || ownPeek || boardPeek;
                 if(soloInventory) tickPainting(!rulesCapture && !cardView && !menuBlocks && glfwGetWindowAttrib(native,GLFW_FOCUSED),dt);
-                if(!cardView && renderedFov<baseFov && !rulesCapture) {
+                if(Poker3D::TableFocus::pokerOverview(!rulesCapture,cardView,handOrbit,renderedFov,baseFov)) {
                     const auto relaxed=camera;
                     const float tableFov=Poker3D::TableFocus::apply(camera,Poker3D::TableFocus::fit(
                         Poker3D::TableFocus::Game::Poker,tableOrigin(0),holdem->hostPosition(),Poker3D::PlayView::aspect(hudWidth,hudHeight)));
@@ -11298,7 +11305,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     camera.updateVectors(); drawWithGameplayZoom(baseFov);
                     camera.position=ordinaryPosition; camera.yaw=ordinaryYaw;
                     camera.pitch=ordinaryPitch; camera.fov=ordinaryFov; camera.updateVectors();
-                } else if(controls && targetPeek==0.f && renderedFov<baseFov) {
+                } else if(Poker3D::TableFocus::pokerOverview(controls,targetPeek>0.f,thirdPerson,renderedFov,baseFov)) {
                     const auto relaxed=camera;
                     const auto stool=Poker3D::TableSeatWire::stool(steamRoom->seatTagFor(localSlot));
                     const auto origin=tableOrigin(focusedTable);

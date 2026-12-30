@@ -1,6 +1,7 @@
 #pragma once
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <glm/glm.hpp>
 
 namespace Poker3D::RouletteCinematic {
@@ -11,6 +12,12 @@ struct Pose {
 class View {
     float modal_=0.f, wheel_=0.f, orbit_=0.f;
     bool open_=false;
+    struct Presented {
+        unsigned table,seat;
+        glm::ivec2 logical,framebuffer;
+        Pose pose;
+    };
+    std::optional<Presented> presented_;
     static float ramp(float x,bool toward,float dt,float duration) noexcept {
         return std::clamp(x+(toward?dt:-dt)/duration,0.f,1.f);
     }
@@ -33,7 +40,25 @@ public:
     }
     float modalBlend() const noexcept {return modal_;}
     bool canPick(bool spinning) const noexcept {
-        return open_ && !spinning && modal_>=.98f && wheel_<=.02f;
+        return open_ && !spinning && modal_>=1.f && wheel_<=0.f;
+    }
+    // Exactly the most recently *drawn* stable betting projection owns
+    // pointer clicks. Resize, seat/table change, or cinematic transition must
+    // publish a fresh frame; do not resolve clicks against an unseen camera.
+    void noteDrawn(bool ready,unsigned table,unsigned seat,glm::ivec2 logical,
+                   glm::ivec2 framebuffer,const Pose& pose) noexcept {
+        if(!ready || logical.x<=0 || logical.y<=0 || framebuffer.x<=0 || framebuffer.y<=0)
+            presented_.reset();
+        else presented_=Presented{table,seat,logical,framebuffer,pose};
+    }
+    bool matchesDrawn(unsigned table,unsigned seat,glm::ivec2 logical,
+                      glm::ivec2 framebuffer,const Pose& pose) const noexcept {
+        if(!presented_) return false;
+        const auto& p=*presented_;
+        return p.table==table && p.seat==seat && p.logical==logical && p.framebuffer==framebuffer &&
+            glm::length(p.pose.position-pose.position)<.0001f &&
+            std::abs(std::remainder(p.pose.yaw-pose.yaw,360.f))<.001f &&
+            std::abs(p.pose.pitch-pose.pitch)<.001f && std::abs(p.pose.fov-pose.fov)<.001f;
     }
     Pose compose(const Pose& seat,glm::vec3 betEye,glm::vec3 wheelCenter,
                  float aspect=16.f/9.f) const noexcept {

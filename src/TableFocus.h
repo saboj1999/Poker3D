@@ -1,12 +1,20 @@
 #pragma once
 #include "PlayView.h"
 #include "RouletteSelectorLayout.h"
+#include "RouletteBettingPreview.h"
 #include <glm/glm.hpp>
 #include <array>
 #include <cmath>
 #include <vector>
 namespace Poker3D::TableFocus {
 enum class Game { Poker,Blackjack,Roulette,Chess,Craps,Bubble };
+// RMB in seated first person is a lens-only gesture: it must not replace the
+// eye/aim with an unrelated seat-wide fitted frame. Third person retains the
+// established oblique overview, and H/K card peeks have absolute priority.
+inline bool pokerOverview(bool controls,bool cardView,bool thirdPerson,
+                          float zoomFov,float ordinaryFov) noexcept {
+    return controls && !cardView && thirdPerson && zoomFov<ordinaryFov;
+}
 // Exact runtime tabletop plans; only active table presentation, never locomotion,
 // seat, collider, cards, rules or authority. Margins leave HUD rows usable.
 inline constexpr float halfX=.91f,halfY=.76f;
@@ -46,23 +54,36 @@ inline Frame fit(Game game,glm::vec3 origin,glm::vec3 guest,float aspect){
     const float distance=game==Game::Chess?.88f:game==Game::Craps?2.45f:game==Game::Bubble?2.05f:1.65f;
     return fromOblique(PlayView::oblique(c,guest,pts,aspect,distance,halfX,verticalLimit(game),verticalLimit(game)));
 }
-// Keep betting targets above the bottom selector, even at the end stool.
-// Physical picks continue to use the very same fitted camera basis and FOV.
+// Bet mode frames the actual clickable felt rather than the separate wheel
+// and bulky table shell. Full wheel framing belongs to the spin cinematic.
+inline PlayView::Box rouletteFeltBounds(glm::vec3 origin) {
+    glm::vec2 lo(100.f),hi(-100.f);
+    for(const auto& zone:RoulettePreview::zones)for(unsigned i=0;i<zone.count;++i) {
+        lo=glm::min(lo,zone.polygon[i]);hi=glm::max(hi,zone.polygon[i]);
+    }
+    // Small real-world surround margin for felt labels and chip stacks.
+    lo-=glm::vec2(.025f);hi+=glm::vec2(.025f);
+    return {origin+glm::vec3(lo.x,RoulettePreview::feltHeight,lo.y),
+            origin+glm::vec3(hi.x,RoulettePreview::feltHeight+.12f,hi.y)};
+}
 inline Frame roulette(glm::vec3 origin,glm::vec3 guest,int w,int h){
-    const auto b=bounds(Game::Roulette,origin);const auto c=(b.lo+b.hi)*.5f;
+    const auto b=rouletteFeltBounds(origin);const auto c=(b.lo+b.hi)*.5f;
     const auto pts=PlayView::corners(b);
-    const float ratio=PlayView::aspect(w,h),top=.88f;
-    const float lower=std::clamp(2.f*RouletteSelector::Layout::make(w,h).band.y/std::max(1,h)-1.f-.035f,.20f,.88f);
-    auto side=guest-c;side.y=0.f;side=glm::length(side)>.001f?glm::normalize(side):glm::vec3(0,0,1);
-    // Shift the aim toward the near edge so the felt is above the HUD.
-    // Search a small forward/backward target shift with a fixed seat-facing direction.
+    const float ratio=w>0&&h>0?float(w)/h:16.f/9.f,top=.88f;
+    const float lower=std::clamp(2.f*RouletteSelector::Layout::make(w,h).band.y/std::max(1,h)-1.f-.035f,.05f,.88f);
+    auto side=guest-c;side.y=0.f;
+    side=glm::length(side)>.001f?glm::normalize(side):glm::vec3(0,0,1);
+    // A steep but still oblique seat-side view places the eye in front of the
+    // stool in normal viewports. Narrow displays may widen the lens instead
+    // of moving behind the local avatar. Shift the target toward the near side
+    // to keep all physical felt cells above the denomination selector.
     PlayView::ObliqueFrame best{};float bestScore=-1.f;
     for(int i=0;i<=32;++i){
-        const auto aim=c+side*(.04f*i);
-        auto f=PlayView::oblique(aim,aim+side,pts,ratio,1.85f,halfX,top,lower);
+        const auto aim=c+side*(.025f*i);
+        auto f=PlayView::oblique(aim,aim+side,pts,ratio,1.05f,halfX,top,lower,78.f,58.f);
         float xmin=1.f,xmax=-1.f,ymin=1.f,ymax=-1.f;
         for(auto p:pts){const auto q=PlayView::project(f.basis,p,f.fov,ratio);xmin=std::min(xmin,q.x);xmax=std::max(xmax,q.x);ymin=std::min(ymin,q.y);ymax=std::max(ymax,q.y);}
-        const float score=std::max((xmax-xmin)/(2.f*halfX),(ymax-ymin)/(top+lower));
+        const float score=((xmax-xmin)/(2.f*halfX))*((ymax-ymin)/(top+lower));
         if(score>bestScore){bestScore=score;best=f;}
     }
     return fromOblique(best);

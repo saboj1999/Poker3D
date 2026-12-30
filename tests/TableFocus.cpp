@@ -12,7 +12,7 @@
 #include <iomanip>
 using namespace Poker3D;
 namespace F=TableFocus;namespace V=PlayView;
-struct Camera {glm::vec3 position{},forward{},right{},up{};float fov{},yaw{},pitch{};
+struct FixtureCamera {glm::vec3 position{},forward{},right{},up{};float fov{},yaw{},pitch{};
   void updateVectors(){const auto y=glm::radians(yaw),p=glm::radians(pitch);forward=glm::normalize(glm::vec3(std::cos(y)*std::cos(p),std::sin(p),std::sin(y)*std::cos(p)));right=glm::normalize(glm::cross(forward,glm::vec3(0,1,0)));up=glm::normalize(glm::cross(right,forward));}
 };
 int main(int argc,char**){
@@ -27,10 +27,10 @@ int main(int argc,char**){
   for(unsigned seat=0;seat<seats;++seat)for(auto size:sizes){
    glm::vec3 foot=o;
    switch(g){case G::Poker:foot+=PokerTableLayout::localSeats[seat].anchor;break;case G::Blackjack:foot+=bjSeats[seat];break;case G::Chess:foot+=board.seatAnchor(seat);break;case G::Craps:foot+=CrapsPreview::stands[seat];break;case G::Roulette:foot+=RouletteSeatPose::anchors[seat];break;case G::Bubble:foot+=BubblePreview::seat[seat];break;default:break;}
-   const float ratio=V::aspect(size.x,size.y);const auto frame=g==G::Roulette?F::roulette(o,foot,size.x,size.y):F::fit(g,o,foot,ratio);Camera cam;assert(F::apply(cam,frame)==frame.fov);
-   assert(cam.pitch<-40.f&&cam.pitch>-55.f);auto side=foot-o;side.y=0;auto viewSide=cam.position-o;viewSide.y=0;assert(glm::dot(side,viewSide)>0);auto basis=V::basis(cam);assert(glm::length(basis.forward-frame.basis.forward)<.0001f&&glm::length(basis.right-frame.basis.right)<.0001f);
+   const float ratio=V::aspect(size.x,size.y);const auto frame=g==G::Roulette?F::roulette(o,foot,size.x,size.y):F::fit(g,o,foot,ratio);FixtureCamera cam;assert(F::apply(cam,frame)==frame.fov);
+   assert(g==G::Roulette?(cam.pitch<-50.f&&cam.pitch>-66.f):(cam.pitch<-40.f&&cam.pitch>-55.f));auto side=foot-o;side.y=0;auto viewSide=cam.position-o;viewSide.y=0;assert(glm::dot(side,viewSide)>0);auto basis=V::basis(cam);assert(glm::length(basis.forward-frame.basis.forward)<.0001f&&glm::length(basis.right-frame.basis.right)<.0001f);
    auto box=F::bounds(g,o);float x=0,y=0;
-   for(auto p:F::points(g,o)){auto q=V::project(basis,p,cam.fov,ratio);assert(std::abs(q.x)<F::halfX+.001f);if(g==G::Roulette){assert(q.y<.881f);assert((1-q.y)*size.y*.5f<RouletteSelector::Layout::make(size.x,size.y).band.y);}else assert(std::abs(q.y)<F::verticalLimit(g)+.001f);x=std::max(x,std::abs(q.x));y=std::max(y,std::abs(q.y));++corners;}
+   for(auto p:(g==G::Roulette?[] (glm::vec3 a){auto q=V::corners(F::rouletteFeltBounds(a));return std::vector<glm::vec3>(q.begin(),q.end());}(o):F::points(g,o))){auto q=V::project(basis,p,cam.fov,ratio);assert(std::abs(q.x)<F::halfX+.001f);if(g==G::Roulette){assert(q.y<.881f);assert((1-q.y)*size.y*.5f<RouletteSelector::Layout::make(size.x,size.y).band.y);}else assert(std::abs(q.y)<F::verticalLimit(g)+.001f);x=std::max(x,std::abs(q.x));y=std::max(y,std::abs(q.y));++corners;}
    worst=std::min(worst,std::max(x/F::halfX,y/F::verticalLimit(g)));assert(x>=.65f||y>=.65f);
    if(g==G::Chess){auto near=board.squareCenter(seat==0?0:63)+o;auto far=board.squareCenter(seat==0?56:7)+o;assert(V::project(basis,near,cam.fov,ratio).y<V::project(basis,far,cam.fov,ratio).y);}
    if(g==G::Chess&&table==0)for(int i=0;i<64;++i){auto p=board.squareCenter(i);auto q=V::project(basis,p,cam.fov,ratio);auto l=glm::vec2(size)*.5f;assert(board.pickAt(cam,cam.fov,size.x/2,size.y/2,size.x,size.y,(q.x+1)*l.x/2,(1-q.y)*l.y/2)==i);++chess;}
