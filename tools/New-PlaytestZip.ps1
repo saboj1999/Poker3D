@@ -346,13 +346,13 @@ if ((Get-FileHash -LiteralPath $worldCardAsset -Algorithm SHA256).Hash -ne $hudC
     throw 'World card atlas changed; preserve its matte/specular mask.'
 }
 
-$reserveMarker = 'POKER3D_RESERVE_CASHIER_V008'
+$reserveMarker = 'POKER3D_RESERVE_CASHIER_V009'
 $reserveBinary = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe'))).Contains($reserveMarker)
-if (!$ReserveCashierV008 -or !$reserveBinary) { throw 'This branch requires the Reserve cashier v008 feature binary and explicit -ReserveCashierV008.' }
+if (!$ReserveCashierV008 -or !$reserveBinary) { throw 'This branch requires the Reserve cashier v009 fixed leaf feature binary and explicit -ReserveCashierV008.' }
 $reserveRows = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'ReserveCashierV008Runtime.json') -Raw | ConvertFrom-Json)
 if ($reserveRows.Count -ne 49 -or @($reserveRows.path | Sort-Object -Unique).Count -ne 49) { throw 'Invalid Reserve cashier manifest' }
 foreach ($row in $reserveRows) {
-    if ($row.path -cnotmatch '^assets/(models/reserve-cashier-upstairs-v008/[a-zA-Z0-9-]+\.glb|textures/[a-z0-9-]+\.png)$') { throw 'Unexpected Reserve cashier path' }
+    if ($row.path -cnotmatch '^assets/(models/reserve-cashier-upstairs-v009/[a-zA-Z0-9-]+\.glb|textures/[a-z0-9-]+\.png)$') { throw 'Unexpected Reserve cashier path' }
     $file = Get-Item -LiteralPath (Join-Path $release $row.path)
     if ($file.LinkType -or $file.Length -ne $row.bytes -or (Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant() -cne $row.sha256) { throw "Reserve cashier asset mismatch: $($row.path)" }
 }

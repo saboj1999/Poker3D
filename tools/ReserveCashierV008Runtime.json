@@ -1,13 +1,13 @@
 [
   {
-    "path": "assets/models/reserve-cashier-upstairs-v008/WH-reserve-cashier-upstairs-combined-v008-caldera.glb",
-    "bytes": 1940288,
-    "sha256": "11e786c399536c096003616b79e94061d84360c8c3e8d4077b70f65c93212725"
+    "path": "assets/models/reserve-cashier-upstairs-v009/WH-reserve-cashier-upstairs-combined-v009-caldera.glb",
+    "bytes": 2001372,
+    "sha256": "d5ee5aa300818421bcf0de6a7e02e322bcafac8c540784b0523db3ed6cd0cddb"
   },
   {
-    "path": "assets/models/reserve-cashier-upstairs-v008/reserve-staff-door-caldera.glb",
-    "bytes": 44132,
-    "sha256": "201add90ce1ee58a39842334fdde6943b386626510604eac95e16dd179854680"
+    "path": "assets/models/reserve-cashier-upstairs-v009/reserve-staff-door-caldera.glb",
+    "bytes": 87516,
+    "sha256": "734b6381076598c0a253d9502eb61928f4aa59c160239b611d12220ac483c813"
   },
   {
     "path": "assets/textures/wh-cashier-stock-v010-reserve-amber-face-spec.png",
@@ -70,9 +70,9 @@
     "sha256": "9660b391cfe60817a672d7016f364f63ad05ac48a226a40ea2d375656b37a58f"
   },
   {
-    "path": "assets/textures/wh-reserve-cashier-upstairs-v002-232e3118dd2aee1f9b3f.png",
-    "bytes": 1235,
-    "sha256": "256c4c271c62d43d9743249b4829ec64d408ce643d0902c330134d05fe537635"
+    "path": "assets/textures/wh-reserve-cashier-v009-edge-1k.png",
+    "bytes": 1072,
+    "sha256": "9c9a8ef255aa15ebcbdee2ee7f69960b709c7754b2712a077d50915d7d969e20"
   },
   {
     "path": "assets/textures/wh-reserve-cashier-upstairs-v002-26afe3172c539cba9141.png",
@@ -90,9 +90,9 @@
     "sha256": "bf461635cb60189e11aade87f4092c24de80191bbe666340ee72caf50495f821"
   },
   {
-    "path": "assets/textures/wh-reserve-cashier-upstairs-v002-3d112c89b787a877be3f.png",
-    "bytes": 1227,
-    "sha256": "bb1417ad96d70c293641dd7a07ec5a64578e6865422fd379ce15fefcd709f77f"
+    "path": "assets/textures/wh-reserve-cashier-v009-edge-10k.png",
+    "bytes": 1041,
+    "sha256": "6d18088bee7b736abc7641c19a30a9b1b0eb29acfd46dc7fbf48b74e6d6fb2ae"
   },
   {
     "path": "assets/textures/wh-reserve-cashier-upstairs-v002-3d2607a718f38c8b43ae.png",
@@ -140,9 +140,9 @@
     "sha256": "97f3a12b0451a20e64af47183ce8c1f0701ee75bb6362600798563489a4aa850"
   },
   {
-    "path": "assets/textures/wh-reserve-cashier-upstairs-v002-63433c758c7194190529.png",
-    "bytes": 1226,
-    "sha256": "5a7402b658471a1a9810edc6870841580aec36aef7524cfd8b388faa38d140f4"
+    "path": "assets/textures/wh-reserve-cashier-v009-edge-5k.png",
+    "bytes": 1029,
+    "sha256": "ad1d93e541007878a8715160373005878f37173e07b04c7f8b5690c304355dad"
   },
   {
     "path": "assets/textures/wh-reserve-cashier-upstairs-v002-6374dc973b69c54f5911.png",
@@ -160,9 +160,9 @@
     "sha256": "8f9578b464b832cb2385403a88a1f61013aa3af273d5779a6ffb253b750a0a16"
   },
   {
-    "path": "assets/textures/wh-reserve-cashier-upstairs-v002-78ceb2eeb91ece9471ea.png",
-    "bytes": 18137,
-    "sha256": "bae9ed4e8b38aad2c4834e63c4964402b5fcd427e69c9cf1e5a3ced6cce5f324"
+    "path": "assets/textures/wh-reserve-cashier-v009-house-credit-face.png",
+    "bytes": 34563,
+    "sha256": "e7b82afab0eddd34dfefc10c7f0860ae347293ae700a08315699d4fb1f93e2bc"
   },
   {
     "path": "assets/textures/wh-reserve-cashier-upstairs-v002-8103654c3c4595b6c58f.png",
