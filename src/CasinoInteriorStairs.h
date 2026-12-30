@@ -130,8 +130,13 @@ inline std::optional<glm::vec3> supportDetailed(glm::vec3 previousEye,glm::vec3 
         }
         return glm::vec3{candidate.x,eyeHeight+h,candidate.z};
     }
-    if(std::abs(old)<=maxRise && (CasinoGameplayLayout::permitsFeet(candidate)||toeApron(shell)||secondaryToe(shell)))
+    if(std::abs(old)<=maxRise && (CasinoGameplayLayout::permitsFeet(candidate)||toeApron(shell)||secondaryToe(shell))) {
+        if(MainBarLounge::blocksSegment(previousEye-CasinoGameplayLayout::shellOrigin,shell)) {
+            if(reason) *reason={"main bar lounge scenery",0};
+            return {};
+        }
         return glm::vec3{candidate.x,eyeHeight,candidate.z};
+    }
     if(reason) *reason={h>0.f ? "unsupported rise/drop" : "outside authored support",0};
     return {};
 }
