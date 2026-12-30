@@ -25,7 +25,7 @@ int main(){
   assert(send(1,guestBet)!=CW::Result::Accepted&&balance(1)==200);
   for(unsigned peer=0;peer<2;++peer){const auto s=copy(peer);assert(s.ownStakes[0]==1000&&s.revealedDealerTail.size==0);}
   auto d=BlackjackRound::shuffled(7);auto at=d.begin();for(auto c:std::initializer_list<Card>{{14,0},{14,1},{9,2},{13,0},{12,1},{8,2}}){auto a=std::find(at,d.end(),c);assert(a!=d.end());std::iter_swap(at++,a);}
-  t+=5000;host.update(t,[]{return Baccarat::Deal{};},[&]{return d;});
+  t+=CR::cardBettingMs;host.update(t,[]{return Baccarat::Deal{};},[&]{return d;});
   assert(balance(0)==2500&&balance(1)==2700);
   for(unsigned peer=0;peer<2;++peer){auto s=copy(peer);assert(s.phase==CW::Phase::Resolved&&s.ownReturns[0]==2500&&s.revealedDealerTail.size==1);}
   host.update(t,[]{return Baccarat::Deal{};},[&]{return d;});assert(balance(0)==2500&&balance(1)==2700);
