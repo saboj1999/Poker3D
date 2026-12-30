@@ -16,3 +16,4 @@ tools/CardDecksV004RuntimeAssets.json text eol=lf
 
 # Exact editable arcade cartridge/audio pins must survive Windows checkout unchanged.
 assets/arcade/** -text whitespace=cr-at-eol
+/tools/BubbleMultiV003Manifest.json text eol=lf

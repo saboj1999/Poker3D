@@ -1,0 +1,292 @@
+{
+  "required_files": [
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-cabinet-caldera.glb",
+      "bytes": 677176,
+      "sha256": "c3b55118adcf7c7a23aefb01f355a79b85dcf7f390e485f476ab48237bb27b0f"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-die-a-caldera.glb",
+      "bytes": 49176,
+      "sha256": "e6693da7e613801c2c21ac28f1f57dd4f6245baee0f647153f3a2357600dbdc4"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-die-b-caldera.glb",
+      "bytes": 49176,
+      "sha256": "b69cd183cf234ea65ecd9e16f608d7171cf707083363ce11a33c72213d18bb36"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-glass-caldera.glb",
+      "bytes": 20212,
+      "sha256": "f26b8079488783c9b67ad162ae9dfc665da1bcfbd90cdf80ed78e71ff5853ec1"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-s0-display-live-caldera.glb",
+      "bytes": 1616,
+      "sha256": "6d0bcb333f4cfa97d4aa4db8a02ae7e7633c1655a91ed45e85fc5545c22d67af"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-s0-display-offline-caldera.glb",
+      "bytes": 1632,
+      "sha256": "444d728b3aca3a64d3c78421469ed5f0ca6c96c216a473eba45a91e72f85a6fd"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-s0-help-caldera.glb",
+      "bytes": 10220,
+      "sha256": "e93b9b6755a4e4962fe4fb276f9d3e0d3c6f4540dd03984a7a1e57828346af78"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-s0-leave-caldera.glb",
+      "bytes": 10224,
+      "sha256": "74d1497aed33240ef234e9375d1348ba3a87db1d5dd16313310b7580574a9687"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-s0-roll-caldera.glb",
+      "bytes": 10220,
+      "sha256": "e5c00c5dcd4febc4457311c8ffef08e72b27f514776deca484ecdc2fbf5ba1d9"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-s1-display-live-caldera.glb",
+      "bytes": 1616,
+      "sha256": "e282448f8e48f0d88004731b1796bd5b352e54b3d2df1ab89d9d5afac6d203c5"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-s1-display-offline-caldera.glb",
+      "bytes": 1632,
+      "sha256": "38c862dbbe6f93d9975a1fac6b1f272be31a7453e55e1f08e6f964932aade508"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-s1-help-caldera.glb",
+      "bytes": 10224,
+      "sha256": "88beff8b90569b0f269cfb48f3179edba7560c0b6dbc51e101bb1534c069ef7a"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-s1-leave-caldera.glb",
+      "bytes": 10224,
+      "sha256": "5e4905d17f32cc1315d7a39ee91dab7283ee38745117395aa5d304af6d22aeca"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-s1-roll-caldera.glb",
+      "bytes": 10224,
+      "sha256": "5503818c6f8b67d034a53ed1710b7dd76876ee53f7ec81a99d02baf8e750df12"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-s2-display-live-caldera.glb",
+      "bytes": 1616,
+      "sha256": "0731ecc0dc97f6aa43b812fccba22d8b5d602cc82110e3f642eeac7cc2da5a7b"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-s2-display-offline-caldera.glb",
+      "bytes": 1632,
+      "sha256": "977875dbda254f3862d68f92403faddfa3f85a692371ddf47139874bd9ea0be3"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-s2-help-caldera.glb",
+      "bytes": 10220,
+      "sha256": "e01a45d92a4455033a3f36e8e09db6325a78fb8747c3601a181e3478d9f9ebed"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-s2-leave-caldera.glb",
+      "bytes": 10224,
+      "sha256": "4fcffcd5611df3bf6fe9423b70fdc749858b7f039cd9567c3781166875a0f804"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-s2-roll-caldera.glb",
+      "bytes": 10220,
+      "sha256": "345ccf3ccdfc82ab986f95a1b2490859ae6ac89ee93b88bc1cfa449874cccdc6"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-s3-display-live-caldera.glb",
+      "bytes": 1616,
+      "sha256": "45955d351d0f04102440a9923fb9169dab9db38420b72e06cef0f4c72431fed7"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-s3-display-offline-caldera.glb",
+      "bytes": 1632,
+      "sha256": "3f01d1b420e94323ecb2eb2d61895b99cf7fc6933eae4b89850ea5c1e20d53e8"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-s3-help-caldera.glb",
+      "bytes": 10224,
+      "sha256": "16598ac6b07a0374bda74844d29b1b17adae8ac87a70d62b83244646d50599a7"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-s3-leave-caldera.glb",
+      "bytes": 10224,
+      "sha256": "9145978b5d6e1c0810c88d15da55dfb8726efaf0db2c256aa3a48853874cf61c"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-s3-roll-caldera.glb",
+      "bytes": 10224,
+      "sha256": "1cac8ece5548160b0cca03700bf9891956d206e5a3a183981946bfa139ec6434"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-sign-live-caldera.glb",
+      "bytes": 1992,
+      "sha256": "690e74d8265de08a149ceb7a925e4f8c092d63be8036f2a8dd2290e45a4b0919"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-crown-sign-offline-caldera.glb",
+      "bytes": 1996,
+      "sha256": "8de90239e27f3372081f1f778577307d013c2af54496e621d78d4d310fbeba06"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-personal-cabinet-caldera.glb",
+      "bytes": 308680,
+      "sha256": "fefd341180caa3f8f65d034411b7c2289eeb55999c0f809b3854b0b93dc44a63"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-personal-die-a-caldera.glb",
+      "bytes": 49188,
+      "sha256": "33fde6d23fb0312c98e374dfb610515a465d586a6456d4b9dce5cd120b1e25fb"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-personal-die-b-caldera.glb",
+      "bytes": 49188,
+      "sha256": "804fd4d34b0fad6fc142d12d6453e88826f69f5a4529d06c285356506d4e443e"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-personal-glass-caldera.glb",
+      "bytes": 20216,
+      "sha256": "8045cb5dcbf8727675c71e4ab099887d4e728743e8d5694d85c6697e7a060cf0"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-personal-s0-display-live-caldera.glb",
+      "bytes": 1588,
+      "sha256": "878c5fcd9dd6dc0516ecf8f3b8994fda6c7ac3614709a785e8386a26afe74299"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-personal-s0-display-offline-caldera.glb",
+      "bytes": 1608,
+      "sha256": "ea54b0af89c3229bef386b5f2400bde559f611a45d6593427010b5abe82b534d"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-personal-s0-help-caldera.glb",
+      "bytes": 10232,
+      "sha256": "f323d56d561ffcbd737d1ca3bad490e7747e2fa4ec42e452d84eac31ac7b3d3c"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-personal-s0-leave-caldera.glb",
+      "bytes": 10232,
+      "sha256": "a6a6cbb811ce3f149a3472f41752eda4f646283af50dd66f7c252d4cec96c413"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-personal-s0-roll-caldera.glb",
+      "bytes": 10232,
+      "sha256": "d73635e15a4bf154d651a27675eb241856bcf0c56ec95b56e5c9ab72cd655c7f"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-personal-sign-live-caldera.glb",
+      "bytes": 1576,
+      "sha256": "6a1c108fde2badce8b4c7e2d2f77774b5ef95c16455627e80852abd6b9c812ba"
+    },
+    {
+      "path": "assets/models/bubble-multi-v001/wh-bubble-personal-sign-offline-caldera.glb",
+      "bytes": 1580,
+      "sha256": "d49ddc968e2d9758a296701b662e1ad737022a3fd7e7cf0c3856b219b7423931"
+    },
+    {
+      "path": "assets/textures/wh-bubble-multi-v001-13c7e74d38d6121c5705.png",
+      "bytes": 936899,
+      "sha256": "13c7e74d38d6121c57051ad5b440dd89e3d384916c47b8df43212f60f66003b5"
+    },
+    {
+      "path": "assets/textures/wh-bubble-multi-v001-1a0f8a70fc977398fd97.png",
+      "bytes": 78,
+      "sha256": "1a0f8a70fc977398fd97d68fcc8551e36092e601e0eb48d7d50b33d67b3d8447"
+    },
+    {
+      "path": "assets/textures/wh-bubble-multi-v001-212d12ce08a5d54007b6.png",
+      "bytes": 78,
+      "sha256": "212d12ce08a5d54007b6f1bd942108f166bfd313f4c99619b34d0b2631c23082"
+    },
+    {
+      "path": "assets/textures/wh-bubble-multi-v001-2cd80dd9b2c97d382226.png",
+      "bytes": 32867,
+      "sha256": "2cd80dd9b2c97d382226496d22fe51f8ad23c8a3888a9e2063c07ba5627ebbb5"
+    },
+    {
+      "path": "assets/textures/wh-bubble-multi-v001-3f65add1ea182eafd84f.png",
+      "bytes": 34807,
+      "sha256": "3f65add1ea182eafd84f76bd4a8bbe3db68687f54bda8476db42584ebc1bddd0"
+    },
+    {
+      "path": "assets/textures/wh-bubble-multi-v001-4dbebca0a65c8402aeaf.png",
+      "bytes": 78,
+      "sha256": "4dbebca0a65c8402aeaf8133544a6499f6778ce68b970aec34298f1257ec0804"
+    },
+    {
+      "path": "assets/textures/wh-bubble-multi-v001-61fc59c28a1fffa34f66.png",
+      "bytes": 35171,
+      "sha256": "61fc59c28a1fffa34f663ca9bab4fedb1312606b19401b9ae8b9fdbe8ee42f30"
+    },
+    {
+      "path": "assets/textures/wh-bubble-multi-v001-6e9275edf607452e54d9.png",
+      "bytes": 1390,
+      "sha256": "6e9275edf607452e54d962fde0c9fb9877e0ad39f5bd099fddff4a874439a65b"
+    },
+    {
+      "path": "assets/textures/wh-bubble-multi-v001-83694c4ae4dd96823281.png",
+      "bytes": 78,
+      "sha256": "83694c4ae4dd96823281b93eade5e475ca227d7a1d89c96aaca6c54cd6ae3ce9"
+    },
+    {
+      "path": "assets/textures/wh-bubble-multi-v001-85a5ebd92dab16e097db.png",
+      "bytes": 32706,
+      "sha256": "85a5ebd92dab16e097dbaec4b4de7faf41b2b65e47dd00c1bcfe923455040328"
+    },
+    {
+      "path": "assets/textures/wh-bubble-multi-v001-9c19ad3069a82b3b061a.png",
+      "bytes": 2598,
+      "sha256": "9c19ad3069a82b3b061a2ba4582313fbbc64cd99199aef6f624f40d842fb7539"
+    },
+    {
+      "path": "assets/textures/wh-bubble-multi-v001-9df9139d07245dd4965f.png",
+      "bytes": 78,
+      "sha256": "9df9139d07245dd4965fa01a3bd6a32f73d55dfa64485a62dfa804ef9b90c875"
+    },
+    {
+      "path": "assets/textures/wh-bubble-multi-v001-b7a41eba3bdd3e46d6c4.png",
+      "bytes": 78,
+      "sha256": "b7a41eba3bdd3e46d6c42b97487af17309a343fb0ade50040b8015389783230b"
+    },
+    {
+      "path": "assets/textures/wh-bubble-multi-v001-bbf4d84f18b7afeb8895.png",
+      "bytes": 11716,
+      "sha256": "bbf4d84f18b7afeb8895f2a8949bf39b564fef84e37ede98b8ac93d3cbdf2716"
+    },
+    {
+      "path": "assets/textures/wh-bubble-multi-v001-c3a2a6a9f1372e217f78.png",
+      "bytes": 79,
+      "sha256": "c3a2a6a9f1372e217f780d1d0e994fdf35122788e8c185a5a89a223bf0e68f8d"
+    },
+    {
+      "path": "assets/textures/wh-bubble-multi-v001-d1e55cfb8f36ac54ee75.png",
+      "bytes": 2617,
+      "sha256": "d1e55cfb8f36ac54ee75065402c8ea31cbd731f4d759123938238d728ea3bd66"
+    },
+    {
+      "path": "assets/textures/wh-bubble-multi-v001-e8ca3ce17c47887351e0.png",
+      "bytes": 30647,
+      "sha256": "e8ca3ce17c47887351e0680fc022646bee8b2950ae3d24ed450ee9d6b7ac2859"
+    },
+    {
+      "path": "assets/textures/wh-bubble-multi-v001-f94ccb93a69dbae3f40f.png",
+      "bytes": 30771,
+      "sha256": "f94ccb93a69dbae3f40facd767f359ce15bf99722d265ba2d180886f371135b8"
+    },
+    {
+      "path": "assets/textures/wh-bubble-multi-v001-fd4d3680b83c1e8d41b6.png",
+      "bytes": 78,
+      "sha256": "fd4d3680b83c1e8d41b6f04661f307d24683faafd33a70c661fc1dc32bf14477"
+    }
+  ],
+  "required_baseline": [
+    {
+      "path": "assets/textures/wh-bubble-v007-live-glyphs.png",
+      "bytes": 134626,
+      "sha256": "359e6947446b1af0a4d8ed6e986dd7f93f01340904342e175038174b34f76d80",
+      "source": "Rev11 exact installed PR44 existing; do not duplicate asset"
+    }
+  ]
+}

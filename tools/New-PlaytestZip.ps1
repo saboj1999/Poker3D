@@ -23,7 +23,8 @@ param(
     [switch] $IncludeCampaignAdsV007,
     [switch] $IncludePrizeStaticDisplayV001,
     [Alias("IncludePinballV003")] [switch] $IncludePinballV006,
-    [switch] $IncludeBubbleSoloV007
+    [switch] $IncludeBubbleSoloV007,
+    [switch] $IncludeBubbleMultiV003
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -556,6 +557,28 @@ if ($IncludeGalleryV002) {
     $playtestRuntimeNames += @($galleryAssets | ForEach-Object { $_.path })
     $required += @($galleryAssets + $galleryBase | ForEach-Object { $_.path.Replace('/','\') })
 }
+# Opt-in only; current private source does not implement the live machine renderer.
+if ($IncludeBubbleMultiV003) {
+    if (!$IncludeBubbleSoloV007) { throw 'Bubble multi requires the existing Bubble model and protocol.' }
+    $manifest = Join-Path $PSScriptRoot 'BubbleMultiV003Manifest.json'
+    if ((Get-FileHash -LiteralPath $manifest).Hash.ToLowerInvariant() -cne 'deb5c937489a342195924494376ecedbea4e5a32254a327cbe818db018f8a7c8') { throw 'Bubble multi manifest digest mismatch.' }
+    if (!$binary.Contains('POKER3D_BUBBLE_MULTI_V003_RUNTIME')) { throw 'Matching live Bubble multi executable required; isolated presentation contract not deployable.' }
+    $catalog = Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json
+    $multiRows = @($catalog.required_files) + @($catalog.required_baseline)
+    if ($catalog.required_files.Count -ne 56 -or $catalog.required_baseline.Count -ne 1 -or @($multiRows.path | Sort-Object -Unique).Count -ne 57) { throw 'Invalid Bubble multi catalogue.' }
+    foreach ($row in $multiRows) {
+        if ($row.path -cnotmatch '^assets/(models/bubble-multi-v001/wh-bubble-[a-z0-9-]+\.glb|textures/wh-bubble-[a-z0-9-]+\.png)$') { throw "Unexpected Bubble multi asset: $($row.path)" }
+        $item = Get-Item -LiteralPath (Join-Path $release $row.path)
+        $parent = $item.Directory
+        while ($parent) {
+            if ($parent.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Linked Bubble multi asset parent: $($row.path)" }
+            $parent = $parent.Parent
+        }
+        if ($item.LinkType -or $item.Length -ne $row.bytes -or (Get-FileHash -LiteralPath $item.FullName).Hash.ToLowerInvariant() -cne $row.sha256) { throw "Bubble multi asset mismatch: $($row.path)" }
+    }
+    $playtestRuntimeNames += @($catalog.required_files.path)
+    $required += @($catalog.required_files.path)
+}
 $assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
 $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach-Object {
     $relative = 'assets/' + $_.FullName.Substring($assetRoot.Length+1).Replace('\','/')
@@ -1038,6 +1061,19 @@ validation_layers = false
                 try { $digest=([BitConverter]::ToString($hasher.ComputeHash($stream))).Replace('-','').ToLowerInvariant() }
                 finally { $stream.Dispose(); $hasher.Dispose() }
                 if ($digest -cne $asset.sha256) { throw "Gallery ZIP hash mismatch: $name" }
+            }
+        }
+        if ($IncludeBubbleMultiV003) {
+            foreach ($row in $multiRows) {
+                $name = 'Poker3D/'+$row.path
+                $matches = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })
+                if ($matches.Count -ne 1 -or $matches[0].FullName.Replace('\','/') -cne $name -or $matches[0].Length -ne $row.bytes) { throw "Bubble multi ZIP missing or duplicate: $name" }
+                $stream = $matches[0].Open()
+                try {
+                    $sha = [Security.Cryptography.SHA256]::Create()
+                    try { $hash = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','').ToLowerInvariant() } finally { $sha.Dispose() }
+                } finally { $stream.Dispose() }
+                if ($hash -cne $row.sha256) { throw "Bubble multi ZIP hash mismatch: $name" }
             }
         }
         $prohibited = @($entries | Where-Object {
