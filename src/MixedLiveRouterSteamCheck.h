@@ -3,10 +3,11 @@
 #include "RoomPokerTables.h"
 #include "CasinoTableSteamRoom.h"
 #include "MixedPatronRoamingFixture.h"
+#include "MigratingPatron.h"
 
 namespace Poker3D::Net {
 // Verified opt-in room path: real human seat/action messages and shared
-// RoomPokerTables, one NPF8 view/pose table while the other remains P3D.
+// RoomPokerTables, one NPF9 view/pose table while the other remains P3D.
 inline bool SteamRoom::mixedLiveRouterTest(){
     namespace M=MixedPoker;namespace W=M::Wire;
     using Room=Phase2::RoomPokerTables;
@@ -31,6 +32,7 @@ inline bool SteamRoom::mixedLiveRouterTest(){
         std::optional<OnlineNpcLife::Replica> life;
         std::optional<OnlineNpcLife::LootOffer> loot;
         bool npcAuthorized{};
+        std::function<bool(unsigned)> baccaratSeat;
     };
     std::array<Guest,capacity> guests;
     const auto foot=[](unsigned table,unsigned stool){
@@ -101,9 +103,13 @@ inline bool SteamRoom::mixedLiveRouterTest(){
             } else if(W::decodePoseFrame(packet,frame)){
                 if(g.life&&(!g.life->view()||!g.life->view()->alive||g.life->view()->who!=frame.npc))return;
                 g.pose.observe(frame,layouts,[&](M::Identity identity,unsigned t,unsigned stool){
+                    if(t==W::baccaratSeatTable)return identity.id==101&&g.baccaratSeat&&g.baccaratSeat(stool);
                     if(t!=1||!g.mixed)return false;
                     for(unsigned i=0;i<4;++i)if(g.mixed->participants[i]==identity&&g.mixed->physicalStools[i]==int(stool))return true;
                     return false;
+                },[](unsigned stool)->std::optional<glm::vec3>{
+                    if(stool>=BaccaratPresentation::seats.size())return {};
+                    return CasinoGameplayLayout::cardTableOrigin(0,1)+BaccaratPresentation::seats[stool];
                 });
             }
         });
@@ -111,7 +117,7 @@ inline bool SteamRoom::mixedLiveRouterTest(){
     if(!pump([&]{for(unsigned p=1;p<capacity;++p)if(guests[p].room->slot()!=p)return false;return true;}))return fail(__LINE__);
     for(unsigned p=1;p<capacity;++p)guests[p].room->checkpointGuestPose(feet[p]);
     if(!pump([&]{for(unsigned p=1;p<capacity;++p)if(!host.poses()[p].active)return false;return true;}))return fail(__LINE__);
-    // Ordinary authenticated P3D seat requests in both tables under NPF8 room gate.
+    // Ordinary authenticated P3D seat requests in both tables under NPF9 room gate.
     if(!host.requestSeat(1,0)||!guests[1].room->requestSeat(1,1)||
        !guests[2].room->requestSeat(0,0)||!guests[3].room->requestSeat(0,1))return fail(__LINE__);
     if(!pump([&]{return host.seatTagFor(0)==TableSeatWire::tag(1,0)&&host.seatTagFor(1)==TableSeatWire::tag(1,1)&&
@@ -244,7 +250,7 @@ inline bool SteamRoom::mixedLiveRouterTest(){
     for(unsigned p=1;p<capacity;++p)if(!host.sendMixedState(p,W::encodeLootOffer(life.offer())))return fail(__LINE__);
     if(!pump([&]{return guests[1].loot&&!guests[1].loot->item;}))return fail(__LINE__);
     host.setNpcLootHandler({});
-    std::cout<<"NPF8 corpse loot Steam PASS: authenticated guest request transferred exact item once; duplicate rejected; empty offer replicated.\n";
+    std::cout<<"NPF9 corpse loot Steam PASS: authenticated guest request transferred exact item once; duplicate rejected; empty offer replicated.\n";
     for(unsigned i=0;i<240&&!life.snapshot().alive;++i)life.tick(.1f,[&]{return roam.patron.respawnFeet();});
     const auto revived=life.snapshot();
     if(!revived.alive||revived.who!=M::Identity::npc(101,2)||!roam.patron.resume(revived.who,revived.feet)||
@@ -253,9 +259,9 @@ inline bool SteamRoom::mixedLiveRouterTest(){
        !host.sendMixedState(p,W::encodePoseFrame(roam.patron.frame(1))))return fail(__LINE__);
     if(!pump([&]{for(unsigned p=1;p<capacity;++p)if(!guests[p].pose.frame()||
         guests[p].pose.frame()->npc!=revived.who)return false;return true;}))return fail(__LINE__);
-    std::cout<<"NPF8 NPC life Steam PASS: all three authenticated guests saw neutral death and fresh-generation respawn; stale old-life state/pose did not revive the patron.\n";
+    std::cout<<"NPF9 NPC life Steam PASS: all three authenticated guests saw neutral death and fresh-generation respawn; stale old-life state/pose did not revive the patron.\n";
     // Same admitted sockets and ledger, actual CasinoRoom::SteamBinding,
-    // ordinary card messages plus the NPF8-only independent seat marker.
+    // ordinary card messages plus the NPF9-only independent seat marker.
     namespace CR=CasinoRoom;namespace CW=CasinoTableWire;
     // The roaming fixture has already released both poker stools above.
     // Confirm that cross-game claims start without a held poker seat.
@@ -273,45 +279,117 @@ inline bool SteamRoom::mixedLiveRouterTest(){
     CR::SteamBinding cardsHost(host,router,permit,scene,sync,clock,[&]{return deck;});
     CR::SteamBinding cardsGuest(*guests[1].room,router,permit,scene,sync,clock);
     CR::SteamBinding cardsLate(*guests[3].room,router,permit,scene,sync,clock);
-    if(!cardsHost.enableBaccaratPatron()||cardsGuest.enableBaccaratPatron())return fail(__LINE__);
+    CR::SteamBinding cardsGuest2(*guests[2].room,router,permit,scene,sync,clock);
     constexpr auto key=CW::npcBaccaratKey;
     const auto ready=[&](const CR::SteamBinding& b){const auto& x=b.view(key);return x&&CW::hasBaccaratPatron(*x);};
+    guests[1].baccaratSeat=[&](unsigned stool){return stool==CW::npcBaccaratChair&&ready(cardsGuest);};
+    guests[2].baccaratSeat=[&](unsigned stool){return stool==CW::npcBaccaratChair&&ready(cardsGuest2);};
+    guests[3].baccaratSeat=[&](unsigned stool){return stool==CW::npcBaccaratChair&&ready(cardsLate);};
     const auto cardPump=[&](auto pred){return pump([&]{cardsHost.update();return pred();});};
-    if(!cardPump([&]{return ready(cardsHost)&&ready(cardsGuest)&&ready(cardsLate);}))return fail(__LINE__);
+#ifdef POKER3D_NPC_NAV
+    auto navMesh=NpcNavigation::load("assets/nav/casino.nav");if(!navMesh)return fail(__LINE__);
+    M::MigratingPatron migrant(router,cardsHost,layouts[1],CasinoGameplayLayout::cardTableOrigin(0,1));
+    const auto clear=[&](glm::vec3 p){return NpcNavigation::clear(roam.walk,p);};
+    const auto step=[&](glm::vec3 a,glm::vec3 b){return NpcNavigation::segment(roam.walk,a,b);};
+    if(!migrant.configure(revived.who,revived.feet,NpcNavigation::provider(roam.walk,std::move(navMesh)),clear,step)||
+       cardsGuest.prepareMigratingBaccarat(revived.who))return fail(__LINE__);
+    const NpcWallet::Key actorKey{revived.who.id,revived.who.generation};
+    const int sharedBefore=*router.npcWallets().balance(actorKey);
+    std::uint32_t migrationSeq=1;
+    const auto publishMigration=[&]{
+        if(!life.setFeet(life.snapshot().who,migrant.feet()))return false;
+        const auto f=migrant.frame(++migrationSeq);
+        cardsHost.update();
+        if(!sendLife(life.snapshot()))return false;
+        for(unsigned p=1;p<capacity;++p){
+            const auto v=router.mixedView(p);
+            if(!v||!host.sendMixedState(p,W::encodeView(*v))||
+               !host.sendMixedState(p,W::encodeRoster({f.npc}))||!host.sendMixedState(p,W::encodePoseFrame(f)))return false;
+        }
+        return cardPump([&]{for(unsigned p=1;p<capacity;++p)
+            if(!guests[p].pose.frame()||guests[p].pose.frame()->sequence!=f.sequence||
+               guests[p].pose.frame()->table!=f.table||guests[p].pose.frame()->npc!=f.npc)return false;return true;});
+    };
+    for(unsigned i=0;i<200&&migrant.venue()!=NpcVenue::Coordinator::poker;++i)migrant.tick(.1f);
+    if(migrant.venue()!=NpcVenue::Coordinator::poker||router.mixedNpcStool(revived.who)<0||
+       !publishMigration()||!router.npcWallets().active(actorKey))return fail(__LINE__);
+    const auto pokerFeet=migrant.feet();bool sawTravel=false;
+    for(unsigned i=0;i<2000&&migrant.venue()!=NpcVenue::Coordinator::baccarat;++i){
+        migrant.tick(.1f);
+        if(!sawTravel&&migrant.phase()==M::RoamingPatron::Phase::Approaching&&glm::distance(pokerFeet,migrant.feet())>5.f){
+            if(migrant.frame(1).table!=2||!publishMigration())return fail(__LINE__);sawTravel=true;
+        }
+    }
+    if(!sawTravel||migrant.venue()!=NpcVenue::Coordinator::baccarat||router.mixedNpcStool(revived.who)>=0||
+       cardsHost.baccaratPatronBalance()!=sharedBefore||!cardPump([&]{return ready(cardsHost)&&ready(cardsGuest)&&ready(cardsGuest2)&&ready(cardsLate);})||
+       !publishMigration()||guests[1].pose.frame()->table!=W::baccaratSeatTable)return fail(__LINE__);
     if(CW::hasBaccaratPatron(*cardsGuest.view(CR::baccaratKey)))return fail(__LINE__);
     if(cardsHost.request(key,CW::Action::Claim,CW::npcBaccaratChair))return fail(__LINE__);
     if(!cardsHost.request(key,CW::Action::Claim,0)||!cardsGuest.request(key,CW::Action::Claim,1))return fail(__LINE__);
     if(!cardPump([&]{return cardsHost.seat(1)&&CW::chairFor(*cardsGuest.view(key),1);}))return fail(__LINE__);
     const auto beforeHost=router.cashierState(0)->chips,beforeGuest=router.cashierState(1)->chips;
     if(!cardsHost.request(key,CW::Action::Bet,0,20)||!cardsGuest.request(key,CW::Action::Bet,1,20))return fail(__LINE__);
-    if(!cardPump([&]{return cardsHost.baccaratPatronBalance()==980&&cardsGuest.view(key)->ownStakes[1]==20;}))return fail(__LINE__);
+    if(!cardPump([&]{return cardsHost.baccaratPatronBalance()==sharedBefore-20&&cardsGuest.view(key)->ownStakes[1]==20;}))return fail(__LINE__);
     if(router.cashierState(0)->chips!=beforeHost-20||router.cashierState(1)->chips!=beforeGuest-20||
        cardsHost.baccaratPatronStakes()[Baccarat::idx(Baccarat::Choice::Banker)]!=20||
        cardsLate.view(key)->ownStakes[0]||cardsLate.view(key)->ownStakes[1])return fail(__LINE__);
     if(!cardsGuest.request(key,CW::Action::Leave))return fail(__LINE__);
     if(!cardPump([&]{return !cardsHost.seat(1)&&!CW::chairFor(*cardsGuest.view(key),1);}))return fail(__LINE__);
+    migrant.tick(.1f); // actual outstanding escrow prevents departure
     nowMs+=Baccarat::Rules{}.bettingMs;
     if(!cardPump([&]{return cardsGuest.view(key)->phase==CW::Phase::Resolved&&cardsLate.view(key)->phase==CW::Phase::Resolved;}))return fail(__LINE__);
     const auto& resolved=*cardsGuest.view(key);
     if(resolved.baccarat!=cardsLate.view(key)->baccarat||!CW::hasBaccaratPatron(resolved))return fail(__LINE__);
     const auto expected=resolved.ownReturns[1];
     if(router.cashierState(1)->chips!=beforeGuest-20+int(expected)||
-       cardsHost.baccaratPatronBalance()!=980+int(expected)||
+       cardsHost.baccaratPatronBalance()!=sharedBefore-20+int(expected)||
        router.cashierState(0)->chips!=beforeHost-20+int(cardsHost.view(key)->ownReturns[0]))return fail(__LINE__);
     const auto paid=cardsHost.baccaratPatronBalance();
     cardsHost.update();
     if(cardsHost.baccaratPatronBalance()!=paid||router.cashierState(1)->chips!=beforeGuest-20+int(expected))return fail(__LINE__);
-    std::cout<<"Mixed Baccarat Steam PASS: real card router, independently reserved patron stool, host/guest wagers, spectator view without private bets, shared shoe, away human payout and separate patron ledger, exactly-once credit.\n";
+    std::cout<<"NPF9 mixed Baccarat migration Steam PASS: shared actor101 bankroll, actual approach/seat pose across all guests, away human payout and exactly-once credit.\n";
     if(!cardsHost.request(key,CW::Action::Leave)||
        !guests[2].room->releaseSeat()||
        !pump([&]{return host.seatTagFor(2)==TableSeatWire::noSeat;}))return fail(__LINE__);
-    CR::SteamBinding cardsGuest2(*guests[2].room,router,permit,scene,sync,clock);
+    for(unsigned i=0;i<2000&&migrant.venue()!=NpcVenue::Coordinator::poker;++i)migrant.tick(.1f);
+    if(migrant.venue()!=NpcVenue::Coordinator::poker||router.mixedNpcStool(revived.who)<0||
+       *router.npcWallets().balance(actorKey)!=paid||!cardPump([&]{return !ready(cardsGuest)&&!ready(cardsGuest2)&&!ready(cardsLate);})||
+       !publishMigration())return fail(__LINE__);
+    std::cout<<"NPF9 actor101 returned to Poker2 with same life and exact "<<paid<<" chip account.\n";
+    // A second visit validates neutral death during actual Baccarat escrow:
+    // remove physical marker, retain the lease, and refuse respawn until
+    // the old result has settled into the same actor account.
+    nowMs+=Baccarat::Rules{}.resultMs+1;cardsHost.update();
+    for(unsigned i=0;i<2000&&migrant.venue()!=NpcVenue::Coordinator::baccarat;++i)migrant.tick(.1f);
+    if(migrant.venue()!=NpcVenue::Coordinator::baccarat)return fail(__LINE__);
+    if(!cardPump([&]{return ready(cardsHost)&&ready(cardsGuest)&&ready(cardsLate);}))return fail(__LINE__);
+    if(!publishMigration())return fail(__LINE__);
+    if(!cardsHost.request(key,CW::Action::Claim,0))return fail(__LINE__);
+    if(!cardPump([&]{return cardsHost.seat(0)&&cardsHost.view(key)&&CW::chairFor(*cardsHost.view(key),0);}))return fail(__LINE__);
+    if(!cardsHost.request(key,CW::Action::Bet,1,20))return fail(__LINE__);
+    if(!cardPump([&]{return cardsHost.baccaratPatronBalance()==paid-20;}))return fail(__LINE__);
+    const auto deadFeet=migrant.neutralDeathFeet();if(!deadFeet||!life.setFeet(revived.who,*deadFeet))return fail(__LINE__);
+    if(life.health({OnlineNpcLife::address(revived.who),life.nextHealthRevision(),0.f})!=ActorHealth::Result::Died||
+       !migrant.suspend()||!router.npcWallets().active(actorKey)||!sendLife(life.snapshot())||
+       !cardPump([&]{return observedLife(revived.who,false)&&!ready(cardsGuest)&&!ready(cardsLate);}))return fail(__LINE__);
+    for(unsigned i=0;i<220;++i)if(life.tick(.1f,[&]{return migrant.respawnFeet();}))return fail(__LINE__);
+    if(life.snapshot().alive||!router.npcWallets().active(actorKey))return fail(__LINE__);
+    nowMs+=Baccarat::Rules{}.bettingMs+1;
+    if(!cardPump([&]{return !router.npcWallets().active(actorKey);}))return fail(__LINE__);
+    const auto oldPaid=*router.npcWallets().balance(actorKey);
+    for(unsigned i=0;i<10&&!life.snapshot().alive;++i)life.tick(.1f,[&]{return migrant.respawnFeet();});
+    const auto newLife=life.snapshot();
+    if(!newLife.alive||newLife.who!=M::Identity::npc(101,3)||!migrant.resume(newLife.who,newLife.feet)||
+       router.npcWallets().balance({101,3})!=oldPaid||router.npcWallets().balance(actorKey))return fail(__LINE__);
+    migrationSeq=0;
+    if(!publishMigration()||!observedLife(newLife.who,true)||!cardsHost.request(key,CW::Action::Leave))return fail(__LINE__);
+    std::cout<<"NPF9 Baccarat life PASS: death removed seat, old-life escrow settled, respawn preserved exact account under generation3.\n";
     constexpr auto bjKey=CW::npcBlackjackKey;
     if(!cardsHost.enableBlackjackPatron()||cardsGuest2.enableBlackjackPatron())return fail(__LINE__);
     const auto bjReady=[&](const auto& b){const auto& x=b.view(bjKey);return x&&CW::hasBlackjackPatron(*x);};
     // Fresh guest2 binding needs state publications; its previous sent revisions
     // were delivered without a receiver, so refresh that fixture generation.
-    cardsHost.depart(2);
+
     if(!cardPump([&]{return bjReady(cardsHost)&&bjReady(cardsGuest2)&&bjReady(cardsLate);}))return fail(__LINE__);
     if(cardsHost.request(bjKey,CW::Action::Claim,CW::npcBlackjackChair))return fail(__LINE__);
     if(!cardsHost.request(bjKey,CW::Action::Claim,0)||!cardsGuest2.request(bjKey,CW::Action::Claim,1))return fail(__LINE__);
@@ -342,5 +420,9 @@ inline bool SteamRoom::mixedLiveRouterTest(){
     if(cardsHost.blackjackPatronBalance()!=1080||router.cashierState(2)->chips!=bjGuest+20)return fail(__LINE__);
     std::cout<<"Mixed Blackjack Steam PASS: real ledger and card router, independent typed patron/peer2 seat remap, masked dealer, away guest auto-stand payout, NPC split + double both hands, spectator view and exactly-once award.\n";
     return true;
+#else
+    // Live migration acceptance requires the matching CAL-128 cache.
+    return fail(__LINE__);
+#endif
 }
 }

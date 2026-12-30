@@ -246,6 +246,17 @@ public:
         }
         patron_.chair.reset();return true;
     }
+    // Neutral life suspension releases the physical stool immediately but
+    // retains unpaid escrow and its exclusive actor wallet lease.
+    bool suspendSharedBaccaratPatron(Baccarat::NpcOwner owner){
+        if(!sharedPatronWallet_||owner!=patron_.owner)return false;
+        patron_.chair.reset();
+        if(patronLease_&&!bac_.npcBusy(owner)){
+            if(!npcAccounts_.release(*patronLease_))return false;
+            patronLease_.reset();
+        }
+        return true;
+    }
     bool betBaccaratPatron(Baccarat::NpcOwner owner,Serial round,Serial sequence,
                            Baccarat::Choice choice,int amount,Time now) {
         if(!owner||owner!=patron_.owner||!patron_.chair||!patronWallet_||now<0||
@@ -434,6 +445,8 @@ public:
         bac_.advance(now,bacAdjust(),std::forward<BacDeal>(deal),[&](auto owner,auto delta) {
             return patronWallet_?patronWallet_(owner,delta):WalletResult::Retry;
         });
+        if(sharedPatronWallet_&&!patron_.chair&&patronLease_&&!bac_.npcBusy(patron_.owner))
+            if(npcAccounts_.release(*patronLease_))patronLease_.reset();
         const auto old=blackjack_.phase();
         // A disconnect can refund the last human wager before the deal.
         // Return the patron's escrow through the same core leave/refund path

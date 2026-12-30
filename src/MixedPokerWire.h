@@ -5,9 +5,9 @@
 #include <span>
 namespace Poker3D::MixedPoker::Wire {
 // Deliberately separate from P3D magic. SteamRoom only dispatches this
-// version after reciprocal NPF8 admission in the explicit experiment.
+// version after reciprocal NPF9 admission in the explicit experiment.
 // No ordinary room can negotiate it or accept these packets.
-inline constexpr std::string_view magic="NPF8";
+inline constexpr std::string_view magic="NPF9";
 inline bool family(std::string_view s){return s.size()>=3&&s.substr(0,3)=="NPF";}
 inline std::string hello(bool slots=Net::slotFeatureEnabled()){
     std::string out(magic);out+='H';out.push_back(slots?1:0);return out;
@@ -21,7 +21,7 @@ inline std::string assignment(Assignment a){
     std::string out(magic);out+='A';Phase2::Detail::byte(out,a.peer);Phase2::Detail::num(out,a.generation);return out;
 }
 inline bool decodeAssignment(std::string_view s,Assignment& out){
-    if(s.size()!=10||s.substr(0,5)!="NPF8A")return false;
+    if(s.size()!=10||s.substr(0,5)!="NPF9A")return false;
     Phase2::Detail::Reader r{s.substr(5)};Assignment a{r.byte(),r.num()};
     if(a.peer==0||a.peer>=Net::capacity||!a.generation)return false;
     out=a;return true;
@@ -49,7 +49,7 @@ inline std::string encodeIntent(const Intent& i){
     Phase2::Detail::num(out,static_cast<unsigned>(i.action.raiseTo));return out;
 }
 inline bool decodeIntent(std::string_view s,Intent& out){
-    if(s.size()!=24||s.substr(0,5)!="NPF8I")return false;
+    if(s.size()!=24||s.substr(0,5)!="NPF9I")return false;
     Phase2::Detail::Reader r{s.substr(5)};Intent i;i.generation=r.num();i.sequence=r.num();
     i.kind=static_cast<IntentKind>(r.byte());i.stool=r.byte();i.action.revision=r.num();
     i.action.action=static_cast<Action>(r.byte());i.action.raiseTo=r.chips();
@@ -120,7 +120,7 @@ inline bool decodeView(std::string_view bytes,View& out){
     constexpr unsigned ids=1+2*Phase2::capacity;
     constexpr unsigned pokerBytes=5+113;
     constexpr unsigned extra=Phase2::capacity+1;
-    if(bytes.size()!=5+ids*9+extra+pokerBytes||bytes.substr(0,5)!="NPF8V")return false;
+    if(bytes.size()!=5+ids*9+extra+pokerBytes||bytes.substr(0,5)!="NPF9V")return false;
     Phase2::Detail::Reader r{bytes.substr(5,ids*9+extra)};
     View v;v.viewer=takeId(r);
     for(auto& id:v.participants)id=takeId(r);
@@ -137,7 +137,7 @@ inline std::string encodeWallet(const WalletFrame& w){
     std::string out(magic);out+='W';putId(out,w.recipient);Phase2::Detail::num(out,w.sequence);out+=state;return out;
 }
 inline bool decodeWallet(std::string_view s,WalletFrame& out){
-    if(s.size()<18||s.substr(0,5)!="NPF8W")return false;
+    if(s.size()<18||s.substr(0,5)!="NPF9W")return false;
     Phase2::Detail::Reader r{s.substr(5,13)};WalletFrame w;w.recipient=takeId(r);w.sequence=r.num();
     const auto state=CashierWire::decodeState(s.substr(18));
     if(w.recipient.kind!=Kind::Human||!w.recipient||!w.sequence||!state||state->recipient!=w.recipient.id)return false;
@@ -179,7 +179,7 @@ inline std::string encodeLife(const OnlineNpcLife::PublicState& life){
     Phase2::Detail::byte(out,life.alive);return out;
 }
 inline bool decodeLife(std::string_view bytes,OnlineNpcLife::PublicState& out){
-    if(bytes.size()!=47||bytes.substr(0,5)!="NPF8L")return false;
+    if(bytes.size()!=47||bytes.substr(0,5)!="NPF9L")return false;
     Phase2::Detail::Reader r{bytes.substr(5)};OnlineNpcLife::PublicState life;
     life.room=takeLifeNum(r);life.revision=takeLifeNum(r);life.who=takeId(r);
     life.health=std::bit_cast<float>(r.num());for(unsigned i=0;i<3;++i)life.feet[i]=std::bit_cast<float>(r.num());
@@ -194,7 +194,7 @@ inline std::string encodeLootOffer(const OnlineNpcLife::LootOffer& offer){
     lifeNum(out,offer.item);lifeNum(out,offer.itemRevision);Phase2::Detail::byte(out,unsigned(offer.kind));return out;
 }
 inline bool decodeLootOffer(std::string_view bytes,OnlineNpcLife::LootOffer& out){
-    if(bytes.size()!=49||bytes.substr(0,5)!="NPF8O")return false;
+    if(bytes.size()!=49||bytes.substr(0,5)!="NPF9O")return false;
     Phase2::Detail::Reader r{bytes.substr(5)};OnlineNpcLife::LootOffer o;
     o.room=takeLifeNum(r);o.revision=takeLifeNum(r);o.corpse=takeId(r);
     const auto region=r.byte();if(region>1)return false;o.at.region=static_cast<PrizeSession::Region>(region);
@@ -216,7 +216,7 @@ inline std::string encodeLootRequest(const LootRequest& request){
     lifeNum(out,i.item);lifeNum(out,i.itemRevision);lifeNum(out,i.room);return out;
 }
 inline bool decodeLootRequest(std::string_view bytes,LootRequest& out){
-    if(bytes.size()!=48||bytes.substr(0,5)!="NPF8Q")return false;
+    if(bytes.size()!=48||bytes.substr(0,5)!="NPF9Q")return false;
     Phase2::Detail::Reader r{bytes.substr(5)};LootRequest request;
     request.generation=r.num();auto& i=request.intent;i.sequence=r.num();i.corpse=takeId(r);
     const auto region=r.byte();if(region>1)return false;i.at.region=static_cast<PrizeSession::Region>(region);
@@ -229,11 +229,12 @@ inline std::string encodeRoster(RosterFrame f){
     std::string out(magic);out+='R';putId(out,f.npc);return out;
 }
 inline bool decodeRoster(std::string_view bytes,RosterFrame& out){
-    if(bytes.size()!=14||bytes.substr(0,5)!="NPF8R")return false;
+    if(bytes.size()!=14||bytes.substr(0,5)!="NPF9R")return false;
     Phase2::Detail::Reader r{bytes.substr(5)};RosterFrame f{takeId(r)};
     if(!r.ok||f.npc.kind!=Kind::Npc||!f.npc)return false;
     out=f;return true;
 }
+inline constexpr unsigned baccaratSeatTable=3;
 struct PoseFrame {
     Identity npc;
     std::uint32_t sequence{};
@@ -246,7 +247,7 @@ inline bool validPoseFrame(const PoseFrame& f){
     return f.npc.kind==Kind::Npc&&f.npc&&f.sequence&&f.pose.active&&
         f.pose.scene==Net::PoseScene::Interior&&Net::valid(f.pose)&&
         f.pose.equipped==Net::EquippedVisual::Empty&&
-        (f.pose.motion==Net::seatedPoseMotion?(f.table<2&&f.stool<4):(f.table==2&&f.stool==4));
+        (f.pose.motion==Net::seatedPoseMotion?((f.table<2&&f.stool<4)||(f.table==baccaratSeatTable&&f.stool==2)):(f.table==2&&f.stool==4));
 }
 inline std::string encodePoseFrame(const PoseFrame& f){
     if(!validPoseFrame(f))return {};
@@ -256,7 +257,7 @@ inline std::string encodePoseFrame(const PoseFrame& f){
     Net::appendPose(out,f.pose);return out;
 }
 inline bool decodePoseFrame(std::string_view bytes,PoseFrame& out){
-    if(bytes.size()!=5+9+4+2+Net::poseBytes||bytes.substr(0,5)!="NPF8P")return false;
+    if(bytes.size()!=5+9+4+2+Net::poseBytes||bytes.substr(0,5)!="NPF9P")return false;
     Phase2::Detail::Reader r{bytes.substr(5)};PoseFrame f;
     f.npc=takeId(r);f.sequence=r.num();f.table=r.byte();f.stool=r.byte();
     if(!Net::takePose(r.s,f.pose)||!validPoseFrame(f))return false;
@@ -276,13 +277,16 @@ public:
     bool observeRoster(RosterFrame f){return f.npc.kind==Kind::Npc&&f.npc&&(f.npc==expected_||authorize(f.npc));}
     void retire(Identity npc){if(expected_==npc){expected_={};frame_.reset();}}
     bool observe(const PoseFrame& frame,std::span<const PokerTableLayout> tables,
-                 const std::function<bool(Identity,unsigned,unsigned)>& assignedSeat) {
+                 const std::function<bool(Identity,unsigned,unsigned)>& assignedSeat,
+                 const std::function<std::optional<glm::vec3>(unsigned)>& baccaratAnchor={}) {
         if(frame.npc!=expected_||!validPoseFrame(frame)||frame.sequence<=last_)return false;
         if(frame.pose.motion==Net::seatedPoseMotion){
-            if(frame.table>=tables.size()||!assignedSeat(frame.npc,frame.table,frame.stool))return false;
-            const auto anchor=tables[frame.table].seat(frame.stool).anchor;
+            if(!assignedSeat(frame.npc,frame.table,frame.stool))return false;
+            std::optional<glm::vec3> anchor;
+            if(frame.table==baccaratSeatTable){if(baccaratAnchor)anchor=baccaratAnchor(frame.stool);}
+            else if(frame.table<tables.size())anchor=tables[frame.table].seat(frame.stool).anchor;
             const glm::vec3 feet(frame.pose.x,frame.pose.y,frame.pose.z);
-            if(glm::distance(feet,anchor)>.06f)return false;
+            if(!anchor||glm::distance(feet,*anchor)>.06f)return false;
         }
         last_=frame.sequence;frame_=frame;return true;
     }
