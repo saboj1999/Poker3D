@@ -27,8 +27,8 @@ namespace Poker3D::Net {
 class SteamRoom {
 public:
     SteamRoom(bool isHost, Slots invite, std::uint64_t host, bool nonblockingJoin=false,
-              bool externalSteam=false,std::function<LobbyAdmission(std::uint64_t)> lobbyMember={})
-        : hosting(isHost), slots(invite), lobbyAdmission(std::move(lobbyMember)) {
+              bool externalSteam=false,std::function<LobbyAdmission(std::uint64_t)> lobbyMember={},bool mixedRoom=false)
+        : hosting(isHost), mixedProtocol_(mixedRoom), slots(invite), lobbyAdmission(std::move(lobbyMember)) {
         // Startup may throw; keep all partially created handles owned.
         try {
             if(!externalSteam) {
@@ -51,7 +51,7 @@ public:
             callback.SetPtr(k_ESteamNetworkingConfig_Callback_ConnectionStatusChanged,
                             reinterpret_cast<void*>(&SteamRoom::changed));
             if (hosting) {
-                localSlot=0;
+                localSlot=0;if(mixedProtocol_)mixedGeneration_[0]=1;
                 group=sockets->CreatePollGroup();
                 if(!group) throw std::runtime_error("Could not initialize Steam poll group.");
                 listener=sockets->CreateListenSocketP2P(virtualPort,1,&callback);
@@ -109,6 +109,7 @@ public:
     void setMixedHandlers(MixedGuestPayload guest,MixedHostPayload host){
         mixedGuestPayload_=std::move(guest);mixedHostPayload_=std::move(host);
     }
+    bool mixedEnabled()const{return mixedProtocol_;}
     std::uint32_t mixedGeneration(unsigned peer)const{
         if(!mixedProtocol_)return 0;
         if(hosting)return peerReady(peer)?mixedGeneration_[peer]:0;
@@ -129,6 +130,7 @@ public:
         return sendTableState(peer,data);
     }
     static bool mixedLoopbackTest();
+    static bool mixedLiveRouterTest();
     using PlayerPayload = std::function<void(unsigned,std::string_view)>;
     using HostPayload = std::function<void(std::string_view)>;
     void setTableHandlers(PlayerPayload player, HostPayload host) {
@@ -608,7 +610,7 @@ private:
     static inline SteamRoom* active=nullptr;
     static constexpr int virtualPort=320;
     bool hosting{},initialized{},disconnected{};
-    bool mixedProtocol_{}; // remains off except explicitly constructed experiment
+    bool mixedProtocol_{},mixedExperimentOnly_{}; // explicit opt-in, ordinary room defaults unchanged
     std::uint32_t mixedLocalGeneration_{};
     std::array<std::uint32_t,capacity> mixedGeneration_{},mixedLastIntent_{};
     MixedGuestPayload mixedGuestPayload_;
@@ -623,6 +625,7 @@ private:
             ++mixedGeneration_[i];mixedLastIntent_[i]=0;
             ready[i]=true;
             send(peers[i],MixedPoker::Wire::assignment({i,mixedGeneration_[i]}),k_nSteamNetworkingSend_Reliable);
+            if(!mixedExperimentOnly_)send(peers[i],TableSeatWire::encodeState(seatState.keys),k_nSteamNetworkingSend_Reliable);
             return;
         }
         ready[i]=true;
@@ -819,7 +822,7 @@ private:
                                 }))
                                 awaitRespawnPose_[i].reset();
                         } else {
-                            if(mixedProtocol_) {
+                            if(mixedProtocol_&&(mixedExperimentOnly_||MixedPoker::Wire::family(payload))) {
                                 MixedPoker::Wire::Intent intent;
                                 if(MixedPoker::Wire::decodeIntent(payload,intent)&&
                                    intent.generation==mixedGeneration_[i]&&intent.sequence>mixedLastIntent_[i]){
@@ -849,7 +852,7 @@ private:
                         break;
                     }
                 } else if(msg->m_conn==upstream) {
-                    if(mixedProtocol_){
+                    if(mixedProtocol_&&(localSlot==capacity||mixedExperimentOnly_||MixedPoker::Wire::family(payload))){
                         MixedPoker::Wire::Assignment assignedMixed;
                         if(localSlot==capacity&&MixedPoker::Wire::decodeAssignment(payload,assignedMixed)){
                             localSlot=assignedMixed.peer;mixedLocalGeneration_=assignedMixed.generation;

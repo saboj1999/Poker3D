@@ -13,7 +13,7 @@ inline bool SteamRoom::mixedLoopbackTest(){
     constexpr PokerTableLayout layout{0,{0,0,0}};
     const std::array<PokerTableLayout,1> layouts{layout};
     const auto npc=M::Identity::npc(101,1);
-    SteamRoom host;host.hosting=true;host.localSlot=0;host.mixedProtocol_=true;host.mixedGeneration_[0]=1;
+    SteamRoom host;host.hosting=true;host.localSlot=0;host.mixedProtocol_=host.mixedExperimentOnly_=true;host.mixedGeneration_[0]=1;
     host.sockets=SteamNetworkingSockets();
     if(!host.sockets)return failed(__LINE__);
     host.group=host.sockets->CreatePollGroup();
@@ -52,7 +52,7 @@ inline bool SteamRoom::mixedLoopbackTest(){
            !host.sockets->CreateSocketPair(&host.peers[peer],&guest,false,nullptr,nullptr)||
            !host.sockets->SetConnectionPollGroup(host.peers[peer],host.group))return failed(__LINE__);
         auto client=std::unique_ptr<SteamRoom>(new SteamRoom);
-        client->sockets=host.sockets;client->upstream=guest;client->mixedProtocol_=true;
+        client->sockets=host.sockets;client->upstream=guest;client->mixedProtocol_=client->mixedExperimentOnly_=true;
         client->joinDeadline=std::chrono::steady_clock::now()+std::chrono::seconds(5);
         if(!client->send(guest,handshake,reliable))return failed(__LINE__);
         guests[peer]={};guests[peer].room=std::move(client);
@@ -63,6 +63,9 @@ inline bool SteamRoom::mixedLoopbackTest(){
     if(!pair(3,hello())||!pumpUntil([&]{return host.peers[3]==0;})||host.peerReady(3))return failed(__LINE__);
     guests[3]={};
     if(!pair(3,"NPF1H"+std::string(1,slotFeatureEnabled()?1:0))||
+       !pumpUntil([&]{return host.peers[3]==0;})||host.peerReady(3))return failed(__LINE__);
+    guests[3]={};
+    if(!pair(3,"NPF2H"+std::string(1,slotFeatureEnabled()?1:0))||
        !pumpUntil([&]{return host.peers[3]==0;})||host.peerReady(3))return failed(__LINE__);
     guests[3]={};
     if(!pair(3,W::hello(!slotFeatureEnabled()))||

@@ -34,9 +34,17 @@ inline std::string timing(const char* label,unsigned seconds) {
     return seconds?" | "+std::string(label)+" "+std::to_string(seconds)+"s":"";
 }
 inline void poker(ActiveGamesHud& hud,ActiveGamesHud::Slot slot,const std::string& title,
-                  const Phase2::Snapshot& s,int self,Memory& cache,double now) {
+                  const Phase2::Snapshot& s,int self,Memory& cache,double now,const std::array<std::string,4>* names=nullptr) {
     cache.update(s.handId);
-    if(s.recipient!=self || !Phase2::validPeer(self)) {cache={};hud.clear(slot);return;}
+    if(s.recipient!=self || !Phase2::validPeer(self)) {
+        cache={};
+        // A mixed-table result may already have been delivered before a
+        // standing human's participant index is reclaimed for another guest.
+        // Keep that confirmed receipt through its normal display dwell.
+        if(names&&self<0&&s.street==Street::Complete&&hud.entries[slot].resultId==s.handId)hud.live(slot,0,{});
+        else hud.clear(slot);
+        return;
+    }
     if(!s.players[self].inHand || !s.players[self].connected) {
         cache.cards.clear();cache.dealtStool.reset();hud.live(slot,0,{});return;
     }
@@ -64,9 +72,9 @@ inline void poker(ActiveGamesHud& hud,ActiveGamesHud::Slot slot,const std::strin
     if(player.folded) line+=" | Folded";
     else if(s.actor==self) {
         line+=" | Action: You";if(s.toCall>0)line+=" | Call "+std::to_string(s.toCall);
-    } else if(Phase2::validPeer(s.actor))line+=" | Action: Player "+std::to_string(s.actor+1);
+    } else if(Phase2::validPeer(s.actor))line+=" | Action: "+(names?(*names)[s.actor]:"Player "+std::to_string(s.actor+1));
     if(committed)line+=" | Stake "+std::to_string(*committed);
-    const auto who=[&](int p){return p==self?std::string("You"):"P"+std::to_string(p+1);};
+    const auto who=[&](int p){return p==self?std::string("You"):names?(*names)[p]:"P"+std::to_string(p+1);};
     if(Phase2::validPeer(s.smallBlind)&&Phase2::validPeer(s.bigBlind))
         line+="\nSB "+who(s.smallBlind)+" | BB "+who(s.bigBlind);
     if(Phase2::validPeer(s.dealer))line+=" | D "+who(s.dealer);

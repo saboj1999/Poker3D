@@ -141,6 +141,7 @@
 #ifdef POKER3D_STEAM_PLAYTEST
 #include "PokerSteam.h"
 #include "MixedPokerSteamCheck.h"
+#include "MixedLiveRouterSteamCheck.h"
 #include "CasinoTableSteamRoom.h"
 #include "SlotSteamBinding.h"
 #include "CasinoCardLoopback.h"
@@ -283,6 +284,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
     const bool netMode = mode=="--host" || mode=="--join";
     const bool mixedNpcSteamCheck=mode=="--mixed-npc-steam-check";
     const bool steamCheck = mode=="--steam-check"||mixedNpcSteamCheck;
+    const auto* mixedNpcFlag=std::getenv("POKER3D_ENABLE_NPC_POKER");
+    const bool mixedNpcRequested=!steamCheck&&mixedNpcFlag&&std::string_view(mixedNpcFlag)=="1";
 #ifdef POKER3D_STEAM_PLAYTEST
     const bool cardGuestSmoke=mode=="--card-guest-hidden-test";
     const bool bubbleOnlineSmoke=mode=="--bubble-room-hidden-test";
@@ -412,7 +415,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         if(steamCheck) {
             if(argc!=2 || !SteamAPI_Init()) throw std::runtime_error("Steam sign-in or the private 480 app configuration is unavailable.");
             const bool ready=SteamUser() && SteamUtils() && SteamUtils()->GetAppID()==480 && SteamNetworkingSockets();
-            const bool loopback=ready && (mixedNpcSteamCheck?Poker3D::Net::SteamRoom::mixedLoopbackTest():Poker3D::Net::SteamRoom::loopbackTest(Poker3D::CasinoRoom::checkCardTableLoopback));
+            const bool loopback=ready && (mixedNpcSteamCheck?(Poker3D::Net::SteamRoom::mixedLoopbackTest()&&Poker3D::Net::SteamRoom::mixedLiveRouterTest()):Poker3D::Net::SteamRoom::loopbackTest(Poker3D::CasinoRoom::checkCardTableLoopback));
             SteamAPI_Shutdown();
             if(!ready) throw std::runtime_error("Could not initialize Spacewar networking.");
             if(!loopback) throw std::runtime_error(mixedNpcSteamCheck?"Mixed NPC Steam loopback failed.":"Three-guest local Steam pose or seat test failed.");
@@ -461,7 +464,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(invites.forPeer(id)<Poker3D::Net::capacity) throw std::runtime_error("Each guest SteamID64 must be unique.");
                 invites.allowed[i-2]=id;
             }
-            steamRoom=std::make_unique<Poker3D::Net::SteamRoom>(host,invites,host ? 0 : readSteamId(argv[2]));
+            steamRoom=std::make_unique<Poker3D::Net::SteamRoom>(host,invites,host ? 0 : readSteamId(argv[2]),false,false,std::function<Poker3D::Net::LobbyAdmission(std::uint64_t)>{},mixedNpcRequested);
             localSlot=steamRoom->slot();
             remotePoses=&steamRoom->poses();
         }
@@ -3237,6 +3240,34 @@ int runRoom(int argc, char** argv,unsigned resets) {
         std::array<std::optional<Poker3D::NextHand::Status>,2> onlineNextHand;
         std::array<std::array<std::optional<Poker3D::NextHand::Status>,Poker3D::Net::capacity>,2> sentNextHand{};
         Poker3D::NextHand::KeyEdge nextHandKey;
+        namespace Mixed=Poker3D::MixedPoker;
+        namespace MixedWire=Poker3D::MixedPoker::Wire;
+        constexpr unsigned npcPokerTable=1,npcPokerStool=2;
+        const auto roomPatron=Mixed::Identity::npc(101,1);
+        std::optional<Mixed::View> onlineMixedView;
+        MixedWire::PoseReplica mixedPatronPose;
+        bool mixedPatronAuthorized=false;
+        std::uint32_t patronPoseSequence=0;
+        Round::ClockMs patronSendAt=0;
+        std::unique_ptr<Poker3D::AvatarPreview> patronAvatar;
+        const auto patronPose=[&] {
+            const auto point=tableLayouts[npcPokerTable].seat(npcPokerStool).anchor;
+            const auto local=point-tableLayouts[npcPokerTable].origin;
+            Poker3D::Net::Pose p{point.x,point.y,point.z,std::atan2(-local.x,-local.z),1.f,
+                Poker3D::Net::seatedPoseMotion,true,{},{},0,Poker3D::Net::PoseScene::Interior};
+            return p;
+        };
+        const auto updatePatronAvatar=[&](bool inside,float dt) {
+            if(!patronAvatar)return;
+            std::optional<Poker3D::Net::Pose> pose;
+            if(inside&&steamRoom&&steamRoom->mixedEnabled()){
+                if(steamRoom->isHost()&&hostTable.mixedEnabled(npcPokerTable))pose=patronPose();
+                else if(mixedPatronPose.frame())pose=mixedPatronPose.frame()->pose;
+            }
+            if(!pose){patronAvatar->hideAll();return;}
+            patronAvatar->advance(std::clamp(dt,0.f,.05f),false,{pose->x,pose->y,pose->z},pose->yaw,
+                static_cast<Poker3D::Motion>(pose->motion),pose->phase,0.f);
+        };
         auto& onlineSnapshot=onlineSnapshots[0]; // The cat still belongs to table 1.
         const auto localPokerHand=[&]() -> std::optional<unsigned> {
             if(!steamRoom || localSlot>=Poker3D::Net::capacity) return {};
@@ -3244,7 +3275,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             for(unsigned table=0;table<tableCount;++table) {
                 const auto& state=onlineSnapshots[table];
                 if(state && state->street>=Poker3D::Street::Preflop && state->street<=Poker3D::Street::River &&
-                   state->players[localSlot].inHand) return table;
+                   Poker3D::Phase2::validPeer(state->recipient)&&state->players[state->recipient].inHand) return table;
             }
             return {};
         };
@@ -3276,7 +3307,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     seatsForRouter[i]=Poker3D::Phase2::RoomPokerTables::Seat{
                         Poker3D::TableSeatWire::table(key),static_cast<int>(Poker3D::TableSeatWire::stool(key))};
             }
-            hostTable.sync(connected,seatsForRouter);
+            std::array<std::uint32_t,4> generations{};
+            if(steamRoom->mixedEnabled())for(unsigned i=0;i<4;++i)generations[i]=steamRoom->mixedGeneration(i);
+            hostTable.sync(connected,seatsForRouter,generations);
             for(const auto& entry:worldItems.items()) if(entry && entry->chair) {
                 const auto key=entry->chair->key;
                 unsigned occupant=Poker3D::Net::capacity;
@@ -3452,6 +3485,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             for(unsigned table=0;table<tableCount;++table) {
                 auto& local=onlineSnapshots[table];
                 local=hostTable.snapshot(0,table);
+                if(hostTable.mixedEnabled(table))onlineMixedView=hostTable.mixedView(0);
                 onlineNextHand[table]=hostTable.nextHandStatus(0,table);
                 if(local->street==Poker3D::Street::Complete && rewardedHand[table]!=local->handId) {
                     rewardedHand[table]=local->handId;
@@ -3459,6 +3493,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     for(unsigned i=0;i<Poker3D::Net::capacity;++i)
                         if(const auto reward=hostTable.prizeWin(static_cast<int>(i),table);reward)
                             onlineItems.award(*steamRoom,i,rewardId,*reward);
+                    hostTable.markResultPublished(table,local->handId);
                 }
             }
             for(unsigned i=1;i<Poker3D::Net::capacity;++i) {
@@ -3471,8 +3506,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
                    steamRoom->sendTableState(i,Poker3D::CashierWire::encodeState(*balance))) sentWallet[i]=balance;
                 for(unsigned table=0;table<tableCount;++table) {
                     const auto state=hostTable.snapshot(static_cast<int>(i),table);
-                    if(sentRevisions[table][i]!=state.revision || sentCountdown[table][i]!=state.countdownSeconds) {
-                        if(steamRoom->sendTableState(i,Poker3D::TableSeatWire::encodeSnapshot(table,state))) {
+                    if(sentRevisions[table][i]!=state.revision || sentCountdown[table][i]!=state.countdownSeconds ||
+                       (hostTable.mixedEnabled(table)&&netClock()>=patronSendAt)) {
+                        const auto mixed=hostTable.mixedEnabled(table)?hostTable.mixedView(i):std::nullopt;
+                        const bool sent=mixed?steamRoom->sendMixedState(i,MixedWire::encodeView(*mixed)):
+                            (!hostTable.mixedEnabled(table)&&steamRoom->sendTableState(i,Poker3D::TableSeatWire::encodeSnapshot(table,state)));
+                        if(sent) {
                             sentRevisions[table][i]=state.revision; sentCountdown[table][i]=state.countdownSeconds;
                         }
                     }
@@ -3481,6 +3520,13 @@ int runRoom(int argc, char** argv,unsigned resets) {
                        steamRoom->sendTableState(i,Poker3D::NextHand::encode(vote)))
                         sentNextHand[table][i]=vote;
                 }
+            }
+            if(hostTable.mixedEnabled(npcPokerTable)&&netClock()>=patronSendAt) {
+                patronSendAt=netClock()+100;
+                const MixedWire::PoseFrame frame{roomPatron,++patronPoseSequence,patronPose(),npcPokerTable,npcPokerStool};
+                const auto packet=MixedWire::encodePoseFrame(frame);
+                for(unsigned peer=1;peer<Poker3D::Net::capacity;++peer)
+                    if(steamRoom->peerReady(peer))steamRoom->sendMixedState(peer,packet);
             }
         };
         const auto onlineHandActive = [&] {
@@ -3626,7 +3672,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
             for(auto& view:onlineViews) if(view) view->clear();
             onlineView=nullptr; onlineSnapshots={}; onlineNextHand={}; sentNextHand={}; renderedRevision={}; sentRevisions={}; sentCountdown={};
             focusedTable=occupiedTable=0; rewardedHand={}; roomReward=0; onlineWallet.reset(); sentWallet={};
-            hostTable.reset();
+            hostTable.reset();onlineMixedView.reset();mixedPatronPose={};mixedPatronAuthorized=false;patronPoseSequence=0;patronSendAt=0;
+            if(patronAvatar)patronAvatar->hideAll();
             recoveryAuthority=RQ::Authority{};recoveryIdentity={};
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
             recoveryUi.reset();RQ::draw(recoveryQuizHud,recoveryUi,Poker3D::HudViewport(native),false);
@@ -3682,6 +3729,32 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
 #endif
         const auto setRoomPolicy = [&](Poker3D::Net::SteamRoom& room) {
+            onlineMixedView.reset();mixedPatronPose={};mixedPatronAuthorized=false;patronPoseSequence=0;patronSendAt=0;
+            if(room.mixedEnabled()) {
+                if(!casinoInterior||tableCount<=npcPokerTable)throw std::runtime_error("NPC trial needs casino Poker 2.");
+                if(room.isHost()&&!hostTable.enableMixed(tableLayouts[npcPokerTable]))
+                    throw std::runtime_error("NPC test table could not acquire the room authority.");
+                if(!patronAvatar)patronAvatar=std::make_unique<Poker3D::AvatarPreview>(*engine,eyeModel,stoolModel,true,2,&avatars);
+                patronAvatar->hideAll();
+                room.setMixedHandlers({},[&](std::string_view packet){
+                    Mixed::View view;MixedWire::PoseFrame pose;
+                    if(MixedWire::decodeView(packet,view)){
+                        if(onlineMixedView&&(view.poker.revision<onlineMixedView->poker.revision||
+                            (view.poker.revision==onlineMixedView->poker.revision&&
+                             view.poker.countdownSeconds==onlineMixedView->poker.countdownSeconds)))return;
+                        onlineMixedView=view;onlineSnapshots[npcPokerTable]=view.poker;
+                        if(!mixedPatronAuthorized&&std::find(view.participants.begin(),view.participants.end(),roomPatron)!=view.participants.end())
+                            mixedPatronAuthorized=mixedPatronPose.authorize(roomPatron);
+                    } else if(MixedWire::decodePoseFrame(packet,pose)) {
+                        mixedPatronPose.observe(pose,tableLayouts,[&](Mixed::Identity who,unsigned table,unsigned stool){
+                            if(table!=npcPokerTable||!onlineMixedView)return false;
+                            for(unsigned i=0;i<onlineMixedView->participants.size();++i)
+                                if(onlineMixedView->participants[i]==who&&onlineMixedView->physicalStools[i]==int(stool))return true;
+                            return false;
+                        });
+                    }
+                });
+            }
             bubbleHost.reset();bubbleState.reset();bubbleControls.reset();bubbleSent={};bubbleToastRound=0;bubbleToastUntil=0;
             if(bubbleOnline&&bubblePreview&&room.isHost())bubbleHost=std::make_unique<BR::Host>(hostTable);
 #ifdef POKER3D_SCREEN_HUD
@@ -3807,6 +3880,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     [&](const auto& station){return station.gate.seated(peer);});
                 if(onlineItems.down(peer) || slotHeld(peer) || bubbleHeld(peer) || rouletteSeated || (cardTableRoom && cardTableRoom->seat(peer)) || (chessRoom && chessRoom->seat(peer)) || table>=tableCount ||
                    (casinoTravel && pose.scene!=Poker3D::Net::PoseScene::Interior)) return false;
+                if(steamRoom&&steamRoom->mixedEnabled())syncOnlineSeats();
                 return hostTable.permitsSeatClaim(static_cast<int>(peer),{table,static_cast<int>(stool)}) &&
                        pose.active && tableLayouts[table].acceptsClaim(stool,{pose.x,pose.y,pose.z});
             });
@@ -3942,7 +4016,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     Poker3D::Phase2::Snapshot next;
                     unsigned table;
                     if(Poker3D::TableSeatWire::decodeSnapshot(packet,table,next) && table<tableCount && steamRoom &&
-                       next.recipient==static_cast<int>(steamRoom->slot())) {
+                       next.recipient==static_cast<int>(steamRoom->slot()) && !(steamRoom->mixedEnabled()&&table==npcPokerTable)) {
                         auto& state=onlineSnapshots[table];
                         if(!state || next.revision>state->revision || (next.revision==state->revision &&
                             next.countdownSeconds!=state->countdownSeconds)) state=std::move(next);
@@ -4604,7 +4678,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         std::function<Poker3D::Net::LobbyAdmission(std::uint64_t)> admit;
                         if(hosting) admit=[&](std::uint64_t id){return lobby.admission(id);};
                         steamRoom=std::make_unique<Poker3D::Net::SteamRoom>(
-                            hosting,Poker3D::Net::Slots{},hosting ? 0 : lobby.owner(),true,true,std::move(admit));
+                            hosting,Poker3D::Net::Slots{},hosting ? 0 : lobby.owner(),true,true,std::move(admit),mixedNpcRequested);
                         setRoomPolicy(*steamRoom);
                         showHostId=false;
                         if(!hosting) menus.openTitle("Connecting... Esc cancels");
@@ -4868,6 +4942,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const bool doorOwnsE=casinoTravel && (doorSuppressUntilRelease || doorWasBusy || doorTravel.busy());
             const bool doorLocksMovement=casinoTravel && (doorWasBusy || doorTravel.busy());
             const bool inside= !outdoor;
+#ifdef POKER3D_STEAM_PLAYTEST
+            updatePatronAvatar(inside&&inRoom,dt);
+#endif
 #ifdef POKER3D_STEAM_PLAYTEST
             if(outdoor) catReplica.clearPetPresentation();
 #endif
@@ -6695,7 +6772,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     CardHud::poker(activeGames,slot,title,holdem->hudSnapshot(),0,cardHudMemory[slot],activeHudNow);
 #ifdef POKER3D_STEAM_PLAYTEST
                 } else if(!holdem && steamRoom && onlineSnapshots[t]) {
-                    CardHud::poker(activeGames,slot,title,*onlineSnapshots[t],static_cast<int>(localSlot),cardHudMemory[slot],activeHudNow);
+                    std::optional<std::array<std::string,4>> names;
+                    if(t==npcPokerTable&&onlineMixedView)names=Mixed::participantLabels(*onlineMixedView);
+                    CardHud::poker(activeGames,slot,title,*onlineSnapshots[t],onlineSnapshots[t]->recipient,cardHudMemory[slot],activeHudNow,names?&*names:nullptr);
 #endif
                 } else activeGames.live(slot,0,{});
             }
@@ -8480,7 +8559,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                             publishTable();
                             if(const auto hand=localPokerHand()) {
                                 const auto& state=onlineSnapshots[*hand];
-                                drawTurnNotice(!menuBlocks && state && state->actor==static_cast<int>(localSlot),hudHeight,true);
+                                drawTurnNotice(!menuBlocks && state && state->actor==state->recipient,hudHeight,true);
                             } else drawTurnNotice(false,hudHeight);
                             drawRoulettePoses=steamRoom->poses();
                             for(unsigned peer=0;peer<Poker3D::Net::capacity;++peer) {
@@ -9767,7 +9846,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     const auto& state=onlineSnapshots[table];
                     if(!state) continue;
                     if(state->street>=Poker3D::Street::Preflop && state->street<=Poker3D::Street::River &&
-                       localSlot<Poker3D::Net::capacity && state->players[localSlot].inHand) activeLocal=table;
+                       Poker3D::Phase2::validPeer(state->recipient) && state->players[state->recipient].inHand) activeLocal=table;
                     const auto countdown=Poker3D::Phase2::countdownNotice(*state);
                     if(notice.empty() && !countdown.empty())
                         notice=twoPokerTables ? "Table "+std::to_string(table+1)+": "+countdown : countdown;
@@ -9792,16 +9871,27 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     if(!view) view=std::make_unique<Poker3D::OnlineTableView>(
                         *engine,seats,roomHud,Poker3D::TableVisualAnchor{tableOrigin(table),regularV007,table},false);
                     view->setPresentationFocused(focus);
-                    const auto& appearances=onlineItems.publicChipLooks();
+                    auto appearances=onlineItems.publicChipLooks();
+                    if(table==npcPokerTable&&onlineMixedView){
+                        const auto humanLooks=appearances;appearances=Poker3D::ChipLooks::houseLooks;
+                        for(unsigned i=0;i<appearances.size();++i){const auto actor=onlineMixedView->participants[i];
+                            if(actor.kind==Mixed::Kind::Human)appearances[i]=humanLooks[actor.id];}
+                    }
+                    if(table==npcPokerTable&&onlineMixedView)view->setParticipantNames(Mixed::participantLabels(*onlineMixedView));
                     if(onlineSnapshots[table] && (renderedRevision[table]!=onlineSnapshots[table]->revision ||
                         renderedChipLooks[table]!=appearances)) {
-                        view->apply(*onlineSnapshots[table],appearances);
+                        view->apply(table==npcPokerTable&&onlineMixedView?Mixed::cardPresentation(*onlineMixedView):*onlineSnapshots[table],appearances);
                         renderedChipLooks[table]=appearances;
                         renderedRevision[table]=onlineSnapshots[table]->revision;
                     }
                     const bool tableSeated=focus && seated && occupiedTable==table;
                     const bool controls=tableSeated && !pendingSeat && !menuBlocks && !rulesCapture;
-                    view->setNextHandStatus(Poker3D::NextHand::forPresentation(onlineNextHand[table],pokerLeaveQueued));
+                    auto voteForView=Poker3D::NextHand::forPresentation(onlineNextHand[table],pokerLeaveQueued);
+                    if(table==npcPokerTable&&onlineMixedView&&voteForView){
+                        const int r=onlineMixedView->poker.recipient;
+                        if(r<0)voteForView.reset();else voteForView->recipient=unsigned(r);
+                    }
+                    view->setNextHandStatus(voteForView);
                     if(controls && nextHandPressed && !pokerLeaveQueued && !inventory.active() &&
                        onlineNextHand[table] && onlineSnapshots[table]) {
                         const auto& vote=*onlineNextHand[table];
@@ -9872,7 +9962,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                             const auto& s=*onlineSnapshots[i];
                             const bool active=s.street>=Poker3D::Street::Preflop&&s.street<=Poker3D::Street::River;
                             if(active)return status(true);
-                            const auto used=std::count_if(s.players.begin(),s.players.end(),[](const auto& p){return p.connected&&p.stool>=0&&p.stool<4;});
+                            const auto used=i==npcPokerTable&&onlineMixedView?
+                                std::count_if(onlineMixedView->physicalStools.begin(),onlineMixedView->physicalStools.end(),[](int stool){return stool>=0;}):
+                                std::count_if(s.players.begin(),s.players.end(),[](const auto& p){return p.connected&&p.stool>=0&&p.stool<4;});
                             return status(false,unsigned(4-used));
                         }
 #endif
@@ -10073,6 +10165,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         }
 #ifdef POKER3D_STEAM_PLAYTEST
         for(auto& view:onlineViews) view.reset();
+        patronAvatar.reset();
         slotRoom.reset(); chessRoom.reset(); cardTableRoom.reset(); cardGuest.close(); steamRoom.reset(); fixtureCardBinding.reset(); fixtureCardHost.reset();
         if(cardOnlineSmoke && cardFixtureStep!=cardFixtureCount) throw std::runtime_error("Hidden online card app timed out.");
 #endif

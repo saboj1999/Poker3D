@@ -30,19 +30,21 @@ static_assert(std::size(StickRig::Clips) == 13, "Expected seven locomotion clips
 class AvatarPreview {
     friend struct CapturedLookNativeSmoke;
 public:
-    AvatarPreview(Caldera::Engine::Engine& engine, uint32_t eyeModel, uint32_t stoolModel, bool networked = false) {
-        std::array<uint32_t, StickRig::PartCount> meshes{};
-        for (std::size_t i = 0; i < meshes.size(); ++i)
+    AvatarPreview(Caldera::Engine::Engine& engine, uint32_t eyeModel, uint32_t stoolModel, bool networked = false,unsigned patronColor=0,const AvatarPreview* shareRig=nullptr) {
+        renderCount_=patronColor?1u:players.size();
+        auto& meshes=rigMeshes_;
+        if(shareRig)meshes=shareRig->rigMeshes_;
+        else for (std::size_t i = 0; i < meshes.size(); ++i)
             meshes[i] = createPart(engine, StickRig::Parts[i]);
 
         constexpr std::array<const char*,4> colors{
             "avatar-red-player-color.png", "avatar-blue-player-color.png",
             "avatar-yellow-player-color.png", "avatar-purple-player-color.png"
         };
-        for (std::size_t slot = 0; slot < players.size(); ++slot) {
+        for (std::size_t slot = 0; slot < renderCount_; ++slot) {
             auto& player = players[slot];
             player.anchor = {(static_cast<float>(slot)-1.5f)*1.62f,0,-2.05f};
-            const auto tint = engine.addTexture(colors[slot]);
+            const auto tint = patronColor?engine.addTexture("avatar-patron-grey-"+std::to_string(patronColor)+".png"):engine.addTexture(colors[slot]);
             if (tint == INVALID_ID) throw std::runtime_error("Avatar color texture missing");
             player.parts.reserve(meshes.size());
             for (auto mesh : meshes)
@@ -50,7 +52,7 @@ public:
             for (const auto& mount : eyeMounts)
                 player.eyes.emplace_back(engine.addModel(eyeModel,player.anchor+mount));
         }
-        if (!networked) engine.addModel(stoolModel, players[3].anchor + glm::vec3(0,-.03f,0));
+        if (!networked&&!patronColor) engine.addModel(stoolModel, players[3].anchor + glm::vec3(0,-.03f,0));
 
     }
 
@@ -120,7 +122,7 @@ public:
         // back into a moving pose, not into the start of a new stride.
         gait = std::fmod(gait + dt*groundSpeed*.41f,1.f);
         const float blendLength = desired >= Motion::Takeoff ? .11f : .16f;
-        for (std::size_t slot = 0; slot < players.size(); ++slot) {
+        for (std::size_t slot = 0; slot < renderCount_; ++slot) {
             const bool isLocal = slot == localSlot;
             auto& player = players[slot];
             if(isLocal || !peers) player.remoteBaseline=false;
@@ -430,6 +432,8 @@ private:
         std::vector<Caldera::Engine::CalderaObject> parts, eyes;
     };
     std::array<Player,4> players;
+    std::size_t renderCount_=4;
+    std::array<uint32_t,StickRig::PartCount> rigMeshes_{};
     std::array<std::optional<PlayerColliderDebug::Bounds>,4> colliderGuides_{};
     void playItemClip(unsigned slot,int clip) {
         if(slot>=players.size()) return;

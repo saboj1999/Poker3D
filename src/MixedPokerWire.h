@@ -3,9 +3,9 @@
 #include <span>
 namespace Poker3D::MixedPoker::Wire {
 // Deliberately separate from P3D magic. SteamRoom only dispatches this
-// version after reciprocal NPF2 admission in the explicit experiment.
+// version after reciprocal NPF3 admission in the explicit experiment.
 // No ordinary room can negotiate it or accept these packets.
-inline constexpr std::string_view magic="NPF2";
+inline constexpr std::string_view magic="NPF3";
 inline bool family(std::string_view s){return s.size()>=3&&s.substr(0,3)=="NPF";}
 inline std::string hello(bool slots=Net::slotFeatureEnabled()){
     std::string out(magic);out+='H';out.push_back(slots?1:0);return out;
@@ -19,7 +19,7 @@ inline std::string assignment(Assignment a){
     std::string out(magic);out+='A';Phase2::Detail::byte(out,a.peer);Phase2::Detail::num(out,a.generation);return out;
 }
 inline bool decodeAssignment(std::string_view s,Assignment& out){
-    if(s.size()!=10||s.substr(0,5)!="NPF2A")return false;
+    if(s.size()!=10||s.substr(0,5)!="NPF3A")return false;
     Phase2::Detail::Reader r{s.substr(5)};Assignment a{r.byte(),r.num()};
     if(a.peer==0||a.peer>=Net::capacity||!a.generation)return false;
     out=a;return true;
@@ -47,7 +47,7 @@ inline std::string encodeIntent(const Intent& i){
     Phase2::Detail::num(out,static_cast<unsigned>(i.action.raiseTo));return out;
 }
 inline bool decodeIntent(std::string_view s,Intent& out){
-    if(s.size()!=24||s.substr(0,5)!="NPF2I")return false;
+    if(s.size()!=24||s.substr(0,5)!="NPF3I")return false;
     Phase2::Detail::Reader r{s.substr(5)};Intent i;i.generation=r.num();i.sequence=r.num();
     i.kind=static_cast<IntentKind>(r.byte());i.stool=r.byte();i.action.revision=r.num();
     i.action.action=static_cast<Action>(r.byte());i.action.raiseTo=r.chips();
@@ -118,7 +118,7 @@ inline bool decodeView(std::string_view bytes,View& out){
     constexpr unsigned ids=1+2*Phase2::capacity;
     constexpr unsigned pokerBytes=5+113;
     constexpr unsigned extra=Phase2::capacity+1;
-    if(bytes.size()!=5+ids*9+extra+pokerBytes||bytes.substr(0,5)!="NPF2V")return false;
+    if(bytes.size()!=5+ids*9+extra+pokerBytes||bytes.substr(0,5)!="NPF3V")return false;
     Phase2::Detail::Reader r{bytes.substr(5,ids*9+extra)};
     View v;v.viewer=takeId(r);
     for(auto& id:v.participants)id=takeId(r);
@@ -135,7 +135,7 @@ inline std::string encodeWallet(const WalletFrame& w){
     std::string out(magic);out+='W';putId(out,w.recipient);Phase2::Detail::num(out,w.sequence);out+=state;return out;
 }
 inline bool decodeWallet(std::string_view s,WalletFrame& out){
-    if(s.size()<18||s.substr(0,5)!="NPF2W")return false;
+    if(s.size()<18||s.substr(0,5)!="NPF3W")return false;
     Phase2::Detail::Reader r{s.substr(5,13)};WalletFrame w;w.recipient=takeId(r);w.sequence=r.num();
     const auto state=CashierWire::decodeState(s.substr(18));
     if(w.recipient.kind!=Kind::Human||!w.recipient||!w.sequence||!state||state->recipient!=w.recipient.id)return false;
@@ -185,7 +185,7 @@ inline std::string encodePoseFrame(const PoseFrame& f){
     Net::appendPose(out,f.pose);return out;
 }
 inline bool decodePoseFrame(std::string_view bytes,PoseFrame& out){
-    if(bytes.size()!=5+9+4+2+Net::poseBytes||bytes.substr(0,5)!="NPF2P")return false;
+    if(bytes.size()!=5+9+4+2+Net::poseBytes||bytes.substr(0,5)!="NPF3P")return false;
     Phase2::Detail::Reader r{bytes.substr(5)};PoseFrame f;
     f.npc=takeId(r);f.sequence=r.num();f.table=r.byte();f.stool=r.byte();
     if(!Net::takePose(r.s,f.pose)||!validPoseFrame(f))return false;

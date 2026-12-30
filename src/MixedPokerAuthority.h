@@ -31,6 +31,22 @@ struct View {
     bool viewerLeaveQueued{};
     Phase2::Snapshot poker;
 };
+// Select dealt identities for cards and payout presentation, but never
+// overwrite the actual physical seat map used by the authority.
+inline std::array<std::string,4> participantLabels(const View& view){
+    std::array<std::string,4> names{};
+    for(unsigned i=0;i<names.size();++i){
+        const auto who=view.handParticipants[i]?view.handParticipants[i]:view.participants[i];
+        names[i]=who.kind==Kind::Npc?"NPC Patron":who.kind==Kind::Human?
+            "Player "+std::to_string(who.id+1):"Seat "+std::to_string(i+1);
+    }
+    return names;
+}
+inline Phase2::Snapshot cardPresentation(const View& view){
+    auto state=view.poker;
+    for(auto& p:state.players)if(p.inHand&&Phase2::validPeer(p.handStool))p.stool=p.handStool;
+    return state;
+}
 class Authority {
     struct Binding {Identity who{};bool connected{};int stool=-1;};
     Phase2::RoomBankroll& humans_;
@@ -41,6 +57,7 @@ class Authority {
     Identity npc_{};
     std::uint32_t lastNpcGeneration_{};
     std::array<Identity,Phase2::capacity> dealt_{};
+    std::uint32_t publishedResult_{};
     int npcChips_{},unused_{};
     Phase2::HostTable table_;
     int find(Identity who)const{
@@ -75,10 +92,19 @@ class Authority {
         const int past=first==0?1:Phase2::capacity;
         for(int i=first;i<past;++i) if(!bindings_[i].connected &&
             (!bindings_[i].who || !table_.active()))return i;
+        if(!table_.active()){
+            const auto state=table_.snapshot(-1);
+            if(!state.handId||state.handId==publishedResult_)for(int i=first;i<past;++i)
+                if(bindings_[i].connected&&bindings_[i].stool<0&&bindings_[i].who.kind==Kind::Human&&bindings_[i].who.id!=0)return i;
+        }
         return -1;
     }
     bool attach(Identity who,int index,int stool) {
-        if(index<0||!live(who)||bindings_[index].connected)return false;
+        if(index<0||!live(who))return false;
+        if(bindings_[index].connected){
+            if(bindings_[index].stool>=0||table_.active()||bindings_[index].who.kind!=Kind::Human||bindings_[index].who.id==0)return false;
+            if(!depart(bindings_[index].who))return false;
+        }
         bindings_[index]={who,true,stool};sync();return true;
     }
     bool claim(Identity who,int stool){
@@ -89,7 +115,7 @@ class Authority {
         if(index<0||!table_.permitsSeatClaim(index,stool))return false;
         for(int i=0;i<Phase2::capacity;++i)
             if(i!=index&&bindings_[i].connected&&bindings_[i].stool==stool)return false;
-        if(!bindings_[index].connected)return attach(who,index,stool);
+        if(!bindings_[index].connected||bindings_[index].who!=who)return attach(who,index,stool);
         if(bindings_[index].stool>=0)return false;
         bindings_[index].stool=stool;sync();return true;
     }
@@ -146,6 +172,23 @@ public:
         if(npc_||who.kind!=Kind::Npc||!who||who.generation<=lastNpcGeneration_||initialChips<0||initialChips>Phase2::maxChips/2)return false;
         npc_=who;lastNpcGeneration_=who.generation;npcChips_=initialChips;return true;
     }
+    bool participatesHuman(unsigned peer,std::uint32_t generation)const{
+        const auto who=Identity::human(peer,generation);const int i=find(who);
+        return live(who)&&i>=0&&table_.participates(i);
+    }
+    bool permitsHumanSeat(unsigned peer,std::uint32_t generation,int stool)const{
+        const auto who=Identity::human(peer,generation);
+        if(!live(who)||!Phase2::validPeer(stool))return false;
+        int i=find(who);if(i<0)i=available(who);
+        if(i<0||!table_.permitsSeatClaim(i,stool))return false;
+        for(int j=0;j<Phase2::capacity;++j)
+            if(i!=j&&bindings_[j].connected&&bindings_[j].stool==stool)return false;
+        return true;
+    }
+    int physicalHumanStool(unsigned peer,std::uint32_t generation)const{
+        const auto who=Identity::human(peer,generation);const int i=find(who);
+        return live(who)&&i>=0&&bindings_[i].connected?bindings_[i].stool:-1;
+    }
     bool claimHuman(unsigned peer,std::uint32_t generation,int stool) {
         return claim(Identity::human(peer,generation),stool);
     }
@@ -175,12 +218,36 @@ public:
         if(!realSeated()||!table_.start(0,seed))return false;
         recordDeal();return true;
     }
-    bool update(Phase2::HostTable::Clock::time_point now,std::uint32_t seed){
+    void suspendAutoStart(){table_.suspendAutoStart();}
+    void armFullRoomCooldown(Phase2::HostTable::Clock::time_point now){if(realSeated())table_.armFullRoomCooldown(now);}
+    bool update(Phase2::HostTable::Clock::time_point now,std::optional<std::uint32_t> seed={},bool everyoneSeated=false){
         if(!realSeated()){table_.suspendAutoStart();return false;}
-        if(!table_.updateAutoStart(now,seed,false))return false;
+        if(!table_.updateAutoStart(now,seed,everyoneSeated))return false;
         recordDeal();return true;
     }
     bool active()const{return table_.active();}
+    void markResultPublished(std::uint32_t hand){
+        if(!table_.active()&&table_.snapshot(-1).handId==hand)publishedResult_=hand;
+    }
+    std::optional<bool> prizeWin(unsigned peer,std::uint32_t generation)const{
+        const auto who=Identity::human(peer,generation);const int i=find(who);
+        return live(who)&&i>=0?table_.prizeWin(i):std::nullopt;
+    }
+    bool submitReady(unsigned peer,std::uint32_t generation,NextHand::Request request){
+        const auto who=Identity::human(peer,generation);const int i=find(who);
+        return live(who)&&i>=0&&table_.submitReady(i,request);
+    }
+    NextHand::Status nextHandStatus(unsigned peer,std::uint32_t generation,unsigned table)const{
+        const auto who=Identity::human(peer,generation);const int i=find(who);
+        auto status=live(who)&&i>=0?table_.nextHandStatus(i,table):NextHand::Status{};
+        status.table=table;status.recipient=peer;return status;
+    }
+    void npcReady(unsigned table){
+        const int i=find(npc_);
+        if(i<0)return;
+        const auto status=table_.nextHandStatus(i,table);
+        if(status.open&&!status.voted&&status.localEligible)table_.submitReady(i,{table,status.hand,status.epoch});
+    }
     bool submitHuman(unsigned peer,std::uint32_t generation,const Phase2::ActionRequest& action){
         const auto who=Identity::human(peer,generation);
         const int i=find(who);
@@ -199,6 +266,21 @@ public:
     // This method is an authority adapter seam for room-wide wallet routing,
     // not a client request or an independent cash ledger. Existing poker
     // reservation and external-delta rules remain authoritative.
+    bool canExternalChips(unsigned peer,std::uint32_t generation,int value)const{
+        const auto who=Identity::human(peer,generation);
+        if(!live(who)||value<0||value>Phase2::maxChips)return false;
+        const int i=find(who);
+        return i<0||(!(value<humans_.chips[peer]&&bindings_[i].stool>=0)&&table_.canApplyExternalStackChange(i,value));
+    }
+    bool applyExternalDelta(unsigned peer,std::uint32_t generation,int value){
+        if(!canExternalChips(peer,generation,value))return false;
+        const int i=find(Identity::human(peer,generation));
+        return i<0||table_.applyExternalStackChange(i,value);
+    }
+    void externalBalanceChanged(unsigned peer,std::uint32_t generation){
+        const int i=find(Identity::human(peer,generation));
+        if(i>=0)table_.externalBalanceChanged(i);
+    }
     bool applyExternalChips(unsigned peer,std::uint32_t generation,int value){
         const auto who=Identity::human(peer,generation);
         if(!live(who)||value<0||value>Phase2::maxChips)return false;

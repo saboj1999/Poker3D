@@ -87,6 +87,7 @@ private:
     std::array<glm::vec3,4> anchors_{};
     NeutralHud& hud_;
     std::optional<Snapshot> snapshot_;
+    std::array<std::string,4> participantNames_{"Player 1","Player 2","Player 3","Player 4"};
     std::optional<NextHand::Status> nextHand_;
     std::optional<OnlineVisual::Table> drawn_;
     int raiseTo_=0;
@@ -122,9 +123,9 @@ private:
         for(unsigned i=0;i<s.players.size();++i)if(s.players[i].payout>0){
             paid+=s.players[i].payout;
             if(!winners.empty())winners+=" / ";
-            winners+="Player "+std::to_string(i+1)+" paid "+std::to_string(s.players[i].payout);
+            winners+=participantNames_[i]+" paid "+std::to_string(s.players[i].payout);
         }
-        const std::string turn=ownTurn?"Action: You":OnlineVisual::stool(s.actor)?"Action: Player "+std::to_string(s.actor+1):s.countdownSeconds?"Starts in "+std::to_string(s.countdownSeconds)+"s":"Waiting for players";
+        const std::string turn=ownTurn?"Action: You":OnlineVisual::stool(s.actor)?"Action: "+participantNames_[s.actor]:s.countdownSeconds?"Starts in "+std::to_string(s.countdownSeconds)+"s":"Waiting for players";
         setPokerTableStatus(hud_,"online",tableSeated_,complete,OnlineVisual::streetName(s.street),complete?paid:s.pot,
                             turn,ownTurn,std::move(winners));
         std::vector<PokerHudItem> actions;
@@ -161,6 +162,9 @@ public:
     OnlineTableView& operator=(const OnlineTableView&)=delete;
 
     // Disable the previous view before enabling the new owner of shared HUD/cues.
+    void setParticipantNames(const std::array<std::string,4>& names){
+        if(names==participantNames_)return;participantNames_=names;refreshHud();
+    }
     void setPresentationFocused(bool focused) {
         if(focused==presentationFocused_) return;
         if(!focused) clearHud();
@@ -182,7 +186,7 @@ public:
         tossReplay_={};
         payoutEdge_={};
         if(chips_) chips_->clear();
-        snapshot_.reset();
+        snapshot_.reset();participantNames_={"Player 1","Player 2","Player 3","Player 4"};
         nextHand_.reset();
         drawn_.reset();
         raiseTo_=0;

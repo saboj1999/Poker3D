@@ -5,7 +5,7 @@ using namespace Poker3D;
 namespace M=MixedPoker;namespace W=MixedPoker::Wire;
 int main(){
     assert(W::decodeHello(W::hello(false),false));
-    assert(!W::decodeHello(W::hello(true),false)&&!W::decodeHello(Net::hello(false),false));
+    assert(!W::decodeHello(W::hello(true),false)&&!W::decodeHello(Net::hello(false),false)&&!W::decodeHello("NPF2H"+std::string(1,0),false));
     W::Assignment a;const auto assignment=W::assignment({2,7});
     assert(W::decodeAssignment(assignment,a)&&a.peer==2&&a.generation==7);
     assert(!W::decodeAssignment(Net::assign(2),a)&&W::assignment({0,1}).empty());
@@ -36,5 +36,5 @@ int main(){
     assert(authority.standHuman(1,1));
     view=*authority.snapshotHuman(1,1);assert(view.physicalStools[1]==-1&&view.poker.players[1].inHand&&!view.viewerLeaveQueued&&!view.poker.ownHole[0].rank);
     assert(W::decodeView(W::encodeView(view),decodedView));
-    std::cout<<"NPF2 wire: exact handshake/assignment/intent lengths, generation, invalid intent, wallet recipient/replay, distinct physical/dealt seat and queued leave PASS\n";
+    std::cout<<"NPF3 wire: exact handshake/assignment/intent lengths, generation, invalid intent, wallet recipient/replay, distinct physical/dealt seat and queued leave PASS\n";
 }
