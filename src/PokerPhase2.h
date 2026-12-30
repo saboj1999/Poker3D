@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cstdint>
 #include <limits>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -92,6 +93,11 @@ public:
     using Clock=std::chrono::steady_clock;
     HostTable()=default;
     explicit HostTable(RoomBankroll& shared) : shared_(&shared) {}
+    // Optional authority-owned participant chip port. Indices are table-local,
+    // never transport peer IDs. The mixed adapter binds actual room wallets
+    // or separate NPC balances; cashier operations remain on the room router.
+    using ChipPort=std::function<int&(int)>;
+    explicit HostTable(ChipPort port):chipPort_(std::move(port)) {}
     bool participates(int peer) const {return validPeer(peer) && active() && handConnection_[peer];}
     bool active() const { return game_.inHand(); }
     void suspendAutoStart() { if(!active()) cancelCountdown(); }
@@ -109,7 +115,7 @@ public:
             if(!connected[i]) continue;
             if(!connected_[i]) {
                 connected_[i]=true;
-                if(!shared_) ledger().resetPeer(i,initialStack);
+                if(!shared_&&!chipPort_) ledger().resetPeer(i,initialStack);
                 changed=true;
             }
             const int s=stools[i];
@@ -171,7 +177,7 @@ public:
         for(int p=0;p<capacity;++p) {
             if(!eligible(p)) continue;
             const int s=stools_[p];
-            recordedStacks_[p]=game_.players[s].stack=ledger().chips[p];
+            recordedStacks_[p]=game_.players[s].stack=chips(p);
             handPeers_[s]=p; handSeat_[p]=s; handConnection_[p]=true;
         }
         if(!game_.startHand(seed)) return false;
@@ -243,14 +249,14 @@ public:
     bool canApplyExternalStackChange(int peer,int chips) const {
         if(!participates(peer)) return true;
         const auto& player=game_.players[handSeat_[peer]];
-        return chips>0 || chips==ledger().chips[peer] || player.folded || !player.stack;
+        return chips>0 || chips==this->chips(peer) || player.folded || !player.stack;
     }
     bool applyExternalStackChange(int peer,int chips) {
         if(!canApplyExternalStackChange(peer,chips)) return false;
         if(!participates(peer)) return true;
         auto& player=game_.players[handSeat_[peer]];
         if(player.folded || player.stack==0) return true; // never re-enter a hand or revoke an all-in
-        const int delta=chips-ledger().chips[peer];
+        const int delta=chips-this->chips(peer);
         if(delta<0) {
             // Any off-table excess is spendable first, but never manufacture
             // a poker all-in in the middle of a turn via a roulette bet.
@@ -270,19 +276,19 @@ public:
         if(validPeer(peer) && (participates(peer) || validPeer(stools_[peer]))) bump();
     }
     std::optional<CashierWire::State> cashierState(int peer) const {
-        if(!validPeer(peer)||!connected_[peer]) return {};
+        if(chipPort_||!validPeer(peer)||!connected_[peer]) return {};
         return CashierWire::State{static_cast<unsigned>(peer),ledger().cashier.cash(peer),
-                                  ledger().chips[peer],ledger().receipts[peer]};
+                                  chips(peer),ledger().receipts[peer]};
     }
     ExchangeResult submitCashier(int peer,CashierRequest request,bool reachedCounter) {
         using R=ExchangeResult;
-        if(!validPeer(peer)||!connected_[peer]||!CashierWire::valid(request)||revision_==maxRevision)
+        if(chipPort_||!validPeer(peer)||!connected_[peer]||!CashierWire::valid(request)||revision_==maxRevision)
             return R::InvalidRequest;
         const bool standing=!validPeer(physicalStools_[peer]);
         const auto handStool=handSeat_[peer];
         const int committed=active()&&handConnection_[peer]&&validPeer(handStool)?
             game_.players[handStool].committed:0;
-        const auto result=ledger().cashier.exchange(peer,request,ledger().chips[peer],
+        const auto result=ledger().cashier.exchange(peer,request,chips(peer),
                                             reachedCounter&&standing&&!active(),committed);
         auto& receipt=ledger().receipts[peer];
         if(request.sequence>receipt.sequence) receipt={request.sequence,result};
@@ -309,7 +315,7 @@ public:
         for(int p=0;p<capacity;++p) {
             auto& out=r.players[p];
             out.connected=connected_[p]; out.stool=stools_[p];
-            if(out.connected && (p==recipientPeer || validPeer(out.stool))) out.stack=ledger().chips[p];
+            if(out.connected && (p==recipientPeer || validPeer(out.stool))) out.stack=chips(p);
             const int s=handSeat_[p];
             if(!validPeer(s)) continue;
             // A new peer using a departed peer's slot is not dealt into that hand.
@@ -348,6 +354,9 @@ private:
     Holdem game_;
     RoomBankroll owned_;
     RoomBankroll* shared_{};
+    ChipPort chipPort_{};
+    int& chips(int participant) {return chipPort_?chipPort_(participant):ledger().chips[participant];}
+    int chips(int participant) const {return chipPort_?chipPort_(participant):ledger().chips[participant];}
     RoomBankroll& ledger() {return shared_ ? *shared_ : owned_;}
     const RoomBankroll& ledger() const {return shared_ ? *shared_ : owned_;}
     std::array<bool,capacity> connected_{},handConnection_{};
@@ -369,11 +378,11 @@ private:
         fullRoomCountdown_=false;
         return setCountdown(0);
     }
-    bool eligible(int p) const { return connected_[p] && validPeer(stools_[p]) && ledger().chips[p]>0; }
+    bool eligible(int p) const { return connected_[p] && validPeer(stools_[p]) && chips(p)>0; }
     bool canStart(int peer) const {
         if(peer!=0 || !connected_[0] || active() || revision_==maxRevision) return false;
         int eligibleCount=0,total=0;
-        for(int p=0;p<capacity;++p) if(eligible(p)) { ++eligibleCount; total+=ledger().chips[p]; }
+        for(int p=0;p<capacity;++p) if(eligible(p)) { ++eligibleCount; total+=chips(p); }
         return eligibleCount>=2 && total<=maxChips/2;
     }
     int peerOf(int stool) const { return validPeer(stool) ? handPeers_[stool] : noPeer; }
@@ -383,7 +392,7 @@ private:
             // Posting blinds, calling, raising or paying out changes only
             // the poker stack; never overwrite off-table chips (e.g. a
             // roulette win credited after this player went all-in).
-            ledger().chips[p]+=stack-recordedStacks_[p];
+            chips(p)+=stack-recordedStacks_[p];
             recordedStacks_[p]=stack;
         }
     }
@@ -396,7 +405,7 @@ private:
             if(handConnection_[p] && active()) folds[handSeat_[p]]=true;
             connected_[p]=false; handConnection_[p]=false;
             stools_[p]=-1;
-            if(!shared_) ledger().resetPeer(static_cast<unsigned>(p),0);
+            if(!shared_&&!chipPort_) ledger().resetPeer(static_cast<unsigned>(p),0);
         }
         if(changed && game_.forceFold(folds)) recordBalances();
         return changed;
