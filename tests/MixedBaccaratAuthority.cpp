@@ -107,5 +107,3 @@ int main() {
     forged=marker;forged.occupant[0]=CW::npcOccupant;assert(!CW::valid(forged));
     forged=marker;forged.ownSeat.seatGeneration=1;assert(!CW::valid(forged));    std::cout<<"Shared Baccarat human host/guest plus distinct NPC, 1 deal, away settlement, commission, retry, stale identity, seat collision, human wire isolation passed\n";
 }
-
-
