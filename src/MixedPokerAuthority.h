@@ -2,6 +2,7 @@
 #include "NpcPractice.h"
 #include "PokerPhase2.h"
 #include "NpcWalletRegistry.h"
+#include <set>
 
 namespace Poker3D::MixedPoker {
 // This is a table-authority adapter, not an authenticated network endpoint.
@@ -56,6 +57,8 @@ class Authority {
     std::array<std::uint32_t,Net::capacity> liveGeneration_{},lastGeneration_{};
     std::array<bool,Net::capacity> queuedLeave_{};
     Identity npc_{};
+    std::map<unsigned,Identity> registeredNpcs_;
+    std::set<unsigned> suspendedNpcs_;
     bool npcLifeActive_{};
     std::uint32_t lastNpcGeneration_{};
     std::array<Identity,Phase2::capacity> dealt_{};
@@ -79,12 +82,16 @@ class Authority {
     int& stack(int i) {
         const auto who=bindings_.at(i).who;
         if(who.kind==Kind::Human)return humans_.chips.at(who.id);
-        if(who.kind==Kind::Npc&&who==npc_&&npcLease_)if(auto* balance=npcWallet_.pokerPort(*npcLease_))return *balance;
+        if(who.kind==Kind::Npc&&npcLease_&&npcLease_->actor==walletKey(who))if(auto* balance=npcWallet_.pokerPort(*npcLease_))return *balance;
         return unused_;
     }
     bool live(Identity who)const{
         if(!who)return false;
-        if(who.kind==Kind::Npc)return who==npc_&&npcLifeActive_;
+        if(who.kind==Kind::Npc){
+            if(who==npc_)return npcLifeActive_;
+            const auto it=registeredNpcs_.find(who.id);
+            return it!=registeredNpcs_.end()&&it->second==who&&!suspendedNpcs_.contains(who.id)&&bool(npcWallet_.balance(walletKey(who)));
+        }
         return liveGeneration_[who.id]==who.generation;
     }
     void sync(){
@@ -184,6 +191,42 @@ public:
         if(!npcWallet_.ensure(walletKey(who),initialChips))return false;
         npc_=who;npcLifeActive_=true;lastNpcGeneration_=who.generation;return true;
     }
+    // Register already-enrolled room accounts, never mint a second stack.
+    bool registerNpc(Identity who){
+        if(who.kind!=Kind::Npc||!who||who.id==npc_.id||!npcWallet_.balance(walletKey(who)))return false;
+        return registeredNpcs_.emplace(who.id,who).second;
+    }
+    // A walking or otherwise non-leased patron can renew without changing
+    // any table escrow or active dealt identity. A stale registration cannot
+    // re-admit after its exact wallet generation is replaced.
+    bool renewIdleRegisteredNpc(Identity prior,Identity next){
+        const auto it=registeredNpcs_.find(prior.id);
+        if(it==registeredNpcs_.end()||it->second!=prior||next.kind!=Kind::Npc||
+           next.id!=prior.id||next.generation<=prior.generation||suspendedNpcs_.contains(prior.id)||
+           npcWallet_.active(walletKey(prior)))return false;
+        const int i=find(prior);if(i>=0&&(bindings_[i].connected||table_.active()))return false;
+        if(!npcWallet_.renew(walletKey(prior),walletKey(next)))return false;
+        it->second=next;return true;
+    }
+    bool npcLive(Identity who)const{return who.kind==Kind::Npc&&live(who);}
+    // Neutral extra lifecycle seam: remove physical occupancy/action rights
+    // immediately, keep dealt identity and exact wallet lease until published.
+    bool suspendRegisteredNpc(Identity who){
+        if(who==npc_||!npcLive(who))return false;const int i=find(who);
+        if(i>=0&&bindings_[i].connected&&!depart(who))return false;
+        suspendedNpcs_.insert(who.id);completeQueuedLeaves();return true;
+    }
+    bool retireSettledNpc(Identity who){
+        const auto it=registeredNpcs_.find(who.id);if(it==registeredNpcs_.end()||it->second!=who||!suspendedNpcs_.contains(who.id)||table_.active())return false;
+        const auto state=table_.snapshot(-1);if(state.handId&&state.handId!=publishedResult_)return false;
+        const int i=find(who);if(i>=0&&bindings_[i].connected)return false;
+        if(npcLease_&&npcLease_->actor==walletKey(who)&&!releaseNpcLease())return false;
+        if(i>=0)bindings_[i]={};sync();return true;
+    }
+    bool resumeRegisteredNpc(Identity prior,Identity next){
+        if(next.kind!=Kind::Npc||next.id!=prior.id||next.generation<=prior.generation||!retireSettledNpc(prior)||!npcWallet_.renew(walletKey(prior),walletKey(next)))return false;
+        registeredNpcs_[prior.id]=next;suspendedNpcs_.erase(prior.id);return true;
+    }
     Identity npcIdentity()const{return npc_;}
     bool npcLifeActive()const{return npcLifeActive_;}
     bool authenticatedHuman(Identity human)const{return human.kind==Kind::Human && live(human);}
@@ -204,7 +247,7 @@ public:
         if(state.handId && state.handId!=publishedResult_)return false;
         const int i=find(prior);
         if(i>=0 && bindings_[i].connected)return false;
-        if(!releaseNpcLease()||!npcWallet_.renew(walletKey(prior),walletKey(next)))return false;
+        if((npcLease_&&npcLease_->actor==walletKey(prior)&&!releaseNpcLease())||!npcWallet_.renew(walletKey(prior),walletKey(next)))return false;
         if(i>=0)bindings_[i]={};
         npc_=next;npcLifeActive_=true;lastNpcGeneration_=next.generation;
         sync();return true; // existing NPC bankroll never reset
@@ -241,11 +284,11 @@ public:
     // These operations are never on an untrusted intent path.
     bool npcHumanPresent()const{return realSeated();}
     int npcPhysicalStool(Identity who)const{
-        const auto i=find(who);return who==npc_&&i>=0&&bindings_[i].connected?bindings_[i].stool:-1;
+        const auto i=find(who);return npcLive(who)&&i>=0&&bindings_[i].connected?bindings_[i].stool:-1;
     }
     bool permitsNpcSeat(Identity who,int stool)const{
-        if(who!=npc_||!live(who)||!Phase2::validPeer(stool)||table_.active()||
-           !npcWallet_.available(walletKey(who))||npcBalance()>Phase2::maxChips/2)return false;
+        if(!npcLive(who)||npcLease_||!Phase2::validPeer(stool)||table_.active()||
+           !npcWallet_.available(walletKey(who))||npcWallet_.balance(walletKey(who)).value_or(Phase2::maxChips)>Phase2::maxChips/2)return false;
         int i=find(who);
         if(i<0)i=available(who);
         if(i<0||!table_.permitsSeatClaim(i,stool))return false;
@@ -262,15 +305,15 @@ public:
     }
     bool standNpc(Identity who) {
         const int i=find(who);
-        return who==npc_&&live(who)&&i>=0&&!table_.active()&&!table_.participates(i)&&
-            (!table_.snapshot(-1).handId||table_.snapshot(-1).handId==publishedResult_)&&npcLease_&&npcWallet_.owns(*npcLease_)&&
+        return npcLive(who)&&i>=0&&!table_.active()&&!table_.participates(i)&&
+            (!table_.snapshot(-1).handId||table_.snapshot(-1).handId==publishedResult_)&&npcLease_&&npcLease_->actor==walletKey(who)&&npcWallet_.owns(*npcLease_)&&
             depart(who)&&releaseNpcLease();
     }
     bool retireNpc(Identity who) {
         const int i=find(who);
         if(who!=npc_||!who||(i>=0&&table_.participates(i)))return false;
-        if(npcLease_&&(table_.active()||(table_.snapshot(-1).handId&&table_.snapshot(-1).handId!=publishedResult_)))return false;
-        depart(who);if(!releaseNpcLease())return false;npc_={};npcLifeActive_=false;return true;
+        if(npcLease_&&npcLease_->actor==walletKey(who)&&(table_.active()||(table_.snapshot(-1).handId&&table_.snapshot(-1).handId!=publishedResult_)))return false;
+        depart(who);if(npcLease_&&npcLease_->actor==walletKey(who)&&!releaseNpcLease())return false;npc_={};npcLifeActive_=false;return true;
     }
     bool begin(std::uint32_t seed){
         if(!realSeated()||!table_.start(0,seed))return false;
@@ -301,8 +344,9 @@ public:
         status.table=table;status.recipient=peer;return status;
     }
     void npcReady(unsigned table){
-        const int i=find(npc_);
-        if(i<0||!npcLifeActive_)return;
+        if(!npcLease_)return;const auto who=Identity::npc(npcLease_->actor.id,npcLease_->actor.generation);
+        const int i=find(who);
+        if(i<0||!npcLive(who))return;
         const auto status=table_.nextHandStatus(i,table);
         if(status.open&&!status.voted&&status.localEligible)table_.submitReady(i,{table,status.hand,status.epoch});
     }

@@ -68,7 +68,7 @@ public:
     MixedPoker::Authority* mixedAuthority(){return mixed_.get();}
     bool mixedEnabled(unsigned table)const{return mixedAt(table);}
     bool mixedHumanPresent()const{return mixed_&&mixed_->npcHumanPresent();}
-    bool mixedNpcLive(MixedPoker::Identity npc)const{return mixed_&&mixed_->npcIdentity()==npc&&mixed_->npcLifeActive();}
+    bool mixedNpcLive(MixedPoker::Identity npc)const{return mixed_&&mixed_->npcLive(npc);}
     int mixedNpcStool(MixedPoker::Identity npc)const{return mixed_?mixed_->npcPhysicalStool(npc):-1;}
     bool permitsMixedNpcSeat(MixedPoker::Identity npc,int stool)const{return mixed_&&mixed_->permitsNpcSeat(npc,stool);}
     bool claimMixedNpc(MixedPoker::Identity npc,int stool,glm::vec3 feet){return mixed_&&mixed_->claimNpc(npc,stool,feet);}

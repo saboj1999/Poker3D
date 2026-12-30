@@ -3372,6 +3372,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 for(const auto& frame:frames){const auto& p=frame.pose;
                     const auto it=std::find(NP::roamingIds.begin(),NP::roamingIds.end(),frame.npc.id);
                     if(it==NP::roamingIds.end()||glm::distance(glm::vec3(p.x,p.y,p.z),glm::vec3(viewer.x,viewer.y,viewer.z))>60.f)continue;
+                    if(frame.table==1&&!steamRoom->isHost()&&!remotePopulation.pokerOwner(frame.npc))continue;
                     if(frame.table==MixedWire::baccaratSeatTable){
                         const auto state=cardTableRoom?cardTableRoom->view(CW::npcBaccaratKey):std::optional<CW::State>{};
                         if(!state||!CW::hasBaccaratPatron(*state)||(!steamRoom->isHost()&&!remotePopulation.seatedOwner(frame.npc)))continue;
@@ -3952,7 +3953,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(room.isHost()&&patronHasCache&&roamingPatron.enabled()){
                     const unsigned count=NP::configuredCount(std::getenv("POKER3D_NPC_COUNT"));
                     if(livePopulation.configure(count-2,hostTable.npcWallets(),patronNav,patronClear,patronStep,roamingPatron.feet()))
-                        std::cout<<"Experimental NPC population: "<<count<<" requested, "<<livePopulation.size()<<" additional host roaming patrons.\n";
+                        {for(const auto& frame:livePopulation.all())if(!hostTable.mixedAuthority()->registerNpc(frame.npc))throw std::runtime_error("NPC Poker registration failed");
+                        std::cout<<"Experimental NPC population: "<<count<<" requested, "<<livePopulation.size()<<" additional host roaming patrons.\n";}
                     else std::cout<<"Experimental NPC population: no complete safe route set; additional patrons disabled.\n";
                 }
                 if(!patronAvatar)patronAvatar=std::make_unique<Poker3D::AvatarPreview>(*engine,eyeModel,stoolModel,true,2,&avatars);
@@ -3975,7 +3977,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         if(onlineMixedView&&(view.poker.revision<onlineMixedView->poker.revision||
                             (view.poker.revision==onlineMixedView->poker.revision&&
                              view.poker.countdownSeconds==onlineMixedView->poker.countdownSeconds)))return;
-                        onlineMixedView=view;onlineSnapshots[npcPokerTable]=view.poker;
+                        remotePopulation.observePokerView(view);onlineMixedView=view;onlineSnapshots[npcPokerTable]=view.poker;
 
                     } else if(MixedWire::decodeRoster(packet,roster)) {
                         if(guestPatronLife&&guestPatronLife->view()&&guestPatronLife->view()->alive&&guestPatronLife->view()->who==roster.npc)mixedPatronPose.observeRoster(roster);
@@ -4036,6 +4038,15 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         [&,bac,approach](auto who,glm::vec3 feet){return patronClear(feet)&&glm::distance(feet,approach)<=.01f&&bac->claimRegisteredBaccarat({who.id,who.generation},CW::npcBaccaratChair,netClock(),true);},
                         [bac](auto who){return bac->baccaratPatronBusy({who.id,who.generation});},
                         [bac](auto who){return bac->standBaccaratPatron({who.id,who.generation});}});
+                }
+                if(room.mixedEnabled()&&room.isHost()&&livePopulation.size()){
+                    const auto layout=tableLayouts[npcPokerTable];const auto anchor=layout.seat(2).anchor;
+                    const auto approach=anchor+glm::normalize(anchor-layout.origin)*.59f;
+                    livePopulation.enableGame({approach,anchor,layout.origin,
+                        [&](auto who){return hostTable.permitsMixedNpcSeat(Mixed::Identity::npc(who.id,who.generation),2);},
+                        [&,approach](auto who,glm::vec3 feet){return patronClear(feet)&&glm::distance(feet,approach)<=.01f&&hostTable.claimMixedNpc(Mixed::Identity::npc(who.id,who.generation),2,feet);},
+                        [&](auto){return hostTable.active(npcPokerTable);},
+                        [&](auto who){return hostTable.standMixedNpc(Mixed::Identity::npc(who.id,who.generation));},npcPokerTable,2});
                 }
                 if(room.mixedEnabled()&&cardTableAnchor(CW::npcBlackjackKey,CW::npcBlackjackChair)) {
                     if(room.isHost()&&!cardTableRoom->enableBlackjackPatron())
@@ -4139,6 +4150,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     return accepted;
                 });
                 if(livePopulation.size()&&!livePopulation.attachLife(*onlineItems.hostNpcInventory(),onlineItems.hostNpcEpoch()))throw std::runtime_error("NPC extra life admission failed");
+                livePopulation.setGenerationRenewal([&](auto prior,auto next){return hostTable.mixedAuthority()->renewIdleRegisteredNpc(Mixed::Identity::npc(prior.id,prior.generation),Mixed::Identity::npc(next.id,next.generation));});
                 onlineItems.setAdditionalPatronActors([&]{return livePopulation.actorEntries();});
             }
             onlineItems.setRespawnPlacement([&,authority=&room](unsigned peer)->std::optional<Poker3D::Net::Pose> {

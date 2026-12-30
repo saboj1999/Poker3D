@@ -21,11 +21,13 @@ public:
         std::function<bool(NpcWallet::Key)> available;
         std::function<bool(NpcWallet::Key,glm::vec3)> claim;
         std::function<bool(NpcWallet::Key)> busy,release;
+        unsigned table=MixedPoker::Wire::baccaratSeatTable,stool=2;
     };
 private:
-    std::optional<GamePort> game_;std::optional<unsigned> gameActor_;std::size_t gameCursor_{};float gameRetry_=0.f;
+    std::vector<GamePort> games_;std::optional<GamePort> game_;std::optional<unsigned> gameActor_;std::size_t gameCursor_{},venueCursor_{};float gameRetry_=0.f;
     std::vector<Walker> walkers_;
     NpcActivities::Navigate route_;std::function<bool(glm::vec3,glm::vec3)> step_;std::function<bool(glm::vec3)> clear_;std::size_t cursor_{};
+    std::function<bool(NpcWallet::Key,NpcWallet::Key)> renew_;
     NpcWallet::Registry* wallets_{};PrizeSession* inventory_{};std::uint64_t room_{};
     struct Seen{std::uint32_t generation{},sequence{};};std::array<Seen,Net::capacity> seen_{};
     Walker* find(MixedPoker::Identity who){for(auto& w:walkers_)if(who==MixedPoker::Identity::npc(w.actor.who.id,w.actor.who.generation))return &w;return nullptr;}
@@ -80,8 +82,12 @@ public:
     }
     unsigned size()const{return static_cast<unsigned>(walkers_.size());}
     bool enableGame(GamePort port){if(!port.available||!port.claim||!port.busy||!port.release||!step_||!step_(port.approach,port.approach))return false;
-        game_=std::move(port);return true;}
+        if(port.table!=1&&port.table!=MixedPoker::Wire::baccaratSeatTable)return false;
+        if(std::any_of(games_.begin(),games_.end(),[&](const auto& g){return g.table==port.table;}))return false;
+        games_.push_back(std::move(port));return true;}
+    bool disableGame(unsigned table){if(gameActor_)return false;const auto n=games_.size();std::erase_if(games_,[&](const auto& port){return port.table==table;});return games_.size()!=n;}
     std::optional<unsigned> gameActor()const{return gameActor_;}
+    void setGenerationRenewal(std::function<bool(NpcWallet::Key,NpcWallet::Key)> renew){renew_=std::move(renew);}
     bool attachLife(PrizeSession& inventory,std::uint64_t room){
         if(!room||inventory_||!wallets_)return false;
         inventory_=&inventory;room_=room;
@@ -134,7 +140,7 @@ public:
             if(current.health==0.f&&wallets_->active(w->actor.who))return R::Rejected;
             w->vitals.syncHealth(current.health);w->healthRevision=current.revision;++w->lifeRevision;
             if(current.health>0.f)return R::Updated;
-            auto& a=w->actor;if(w->gameTarget&&gameActor_==a.who.id){gameActor_.reset();gameRetry_=1.f;}w->gameTarget=w->sawRound=false;a.phase=Phase::Dead;a.goal.reset();a.route.clear();a.next=0;++a.revision;
+            auto& a=w->actor;if(w->gameTarget&&gameActor_==a.who.id){gameActor_.reset();game_.reset();gameRetry_=1.f;}w->gameTarget=w->sawRound=false;a.phase=Phase::Dead;a.goal.reset();a.route.clear();a.next=0;++a.revision;
             w->corpseTimer=20.f;inventory_->unequip(a.inventoryOwner);return R::Died;
         });
     }
@@ -162,7 +168,7 @@ public:
                     const auto spawn=w.a;bool blocked=occupied&&occupied(spawn);
                     for(const auto& other:walkers_)if(other.actor.who!=a.who)blocked|=glm::distance(spawn,other.actor.feet)<.8f;
                     const NpcWallet::Key next{a.who.id,a.who.generation+1};
-                    if(!blocked&&clear_(spawn)&&wallets_->renew(a.who,next)){
+                    if(!blocked&&clear_(spawn)&&(renew_?renew_(a.who,next):wallets_->renew(a.who,next))){
                         a.who=next;a.feet=spawn;a.phase=Phase::Idle;a.retry=.5f;a.route.clear();a.next=0;a.revision=1;
                         w.vitals.respawn();w.healthRevision=0;++w.lifeRevision;w.nextB=true;
                     }
@@ -172,14 +178,14 @@ public:
             if(a.phase==Phase::Seated&&game_){
                 const bool busy=game_->busy(a.who);if(busy)w.sawRound=true;a.seatedFor+=dt;
                 if(!busy&&(w.sawRound||a.seatedFor>=15.f)&&step_(game_->approach,game_->approach)&&game_->release(a.who)){
-                    a.feet=game_->approach;a.phase=Phase::Idle;a.retry=1.f;w.gameTarget=w.sawRound=false;gameActor_.reset();gameRetry_=1.f;++a.revision;
+                    a.feet=game_->approach;a.phase=Phase::Idle;a.retry=1.f;w.gameTarget=w.sawRound=false;gameActor_.reset();game_.reset();gameRetry_=1.f;++a.revision;
                 }continue;
             }
             if(a.phase!=Phase::Walking){a.retry=std::max(0.f,a.retry-dt);continue;}
             float left=dt*1.45f;
             while(left>0.f&&a.next<a.route.size()){
                 const auto delta=a.route[a.next]-a.feet;const float d=glm::length(delta);const auto p=d>left?a.feet+delta*(left/d):a.route[a.next];
-                if(!step_(a.feet,p)){a.phase=Phase::Idle;a.retry=2.f;a.route.clear();if(w.gameTarget){w.gameTarget=false;gameActor_.reset();gameRetry_=1.f;}++a.revision;break;}
+                if(!step_(a.feet,p)){a.phase=Phase::Idle;a.retry=2.f;a.route.clear();if(w.gameTarget){w.gameTarget=false;gameActor_.reset();game_.reset();gameRetry_=1.f;}++a.revision;break;}
                 bool overlap=false;for(const auto& other:walkers_)if(other.actor.who!=a.who)overlap|=glm::distance(other.actor.feet,p)<.45f;
                 if(overlap)break;
                 if(d>.001f)a.yaw=std::atan2(delta.x,delta.z);
@@ -190,13 +196,14 @@ public:
                     a.phase=Phase::Seated;a.feet=game_->anchor;a.seatedFor=0.f;w.sawRound=false;
                     const auto towards=game_->center-a.feet;a.yaw=std::atan2(towards.x,towards.z);
                 }else{a.phase=Phase::Idle;a.retry=2.f+float(a.who.id%5)*.5f;
-                    if(w.gameTarget){w.gameTarget=false;gameActor_.reset();gameRetry_=1.f;}else w.nextB=!w.nextB;
+                    if(w.gameTarget){w.gameTarget=false;gameActor_.reset();game_.reset();gameRetry_=1.f;}else w.nextB=!w.nextB;
                 }a.route.clear();++a.revision;
             }
         }
         unsigned budget=2;
         // Rotate real candidates; never acquire a wallet/seat until arrival.
-        if(game_&&!gameActor_&&gameRetry_<=0.f){
+        if(!games_.empty()&&!gameActor_&&gameRetry_<=0.f){
+            game_=games_[venueCursor_++%games_.size()];
             for(std::size_t i=0;i<walkers_.size();++i){auto& w=walkers_[gameCursor_++%walkers_.size()];auto& a=w.actor;
                 if(a.phase!=Phase::Idle||!game_->available(a.who))continue;
                 --budget;auto p=route_(a.feet,game_->approach);
@@ -214,7 +221,7 @@ public:
     std::vector<MixedPoker::Wire::PoseFrame> all()const{
         std::vector<MixedPoker::Wire::PoseFrame> out;for(const auto& w:walkers_){const auto& a=w.actor;if(a.phase==Phase::Dead)continue;
             Net::Pose pose{a.feet.x,a.feet.y,a.feet.z,a.yaw,0.f,std::uint8_t(a.phase==Phase::Seated?Net::seatedPoseMotion:a.phase==Phase::Walking?1:0),true};pose.scene=Net::PoseScene::Interior;
-            out.push_back({MixedPoker::Identity::npc(a.who.id,a.who.generation),a.revision,pose,a.phase==Phase::Seated?MixedPoker::Wire::baccaratSeatTable:2u,a.phase==Phase::Seated?2u:4u});}return out;
+            out.push_back({MixedPoker::Identity::npc(a.who.id,a.who.generation),a.revision,pose,a.phase==Phase::Seated&&game_?game_->table:2u,a.phase==Phase::Seated&&game_?game_->stool:4u});}return out;
     }
     struct PeerCursor{std::array<float,8> last{};std::array<std::uint32_t,8> generation{};std::array<bool,8> alive{};std::array<std::uint64_t,8> lifeRevision{};
         PeerCursor(){last.fill(-1000.f);}};
@@ -249,9 +256,14 @@ class LiveReplica {
     std::map<unsigned,OnlineNpcLife::Replica> lives_;
     std::map<unsigned,OnlineNpcLife::LootOffer> offers_;
     std::uint64_t room_{};
+    MixedPoker::Identity pokerOwner_{};std::uint32_t pokerRevision_{};
 public:
-    bool receive(std::string_view b){
-        MixedPoker::Wire::BaccaratSeatOwner owner;
+    void observePokerView(const MixedPoker::View& view){
+        if(view.poker.revision<pokerRevision_)return;pokerRevision_=view.poker.revision;pokerOwner_={};
+        for(unsigned i=0;i<view.participants.size();++i)if(view.physicalStools[i]==2&&view.participants[i].kind==MixedPoker::Kind::Npc&&roamingId(view.participants[i].id))pokerOwner_=view.participants[i];
+        for(auto i=frames_.begin();i!=frames_.end();)if(i->second.table==1&&i->second.npc!=pokerOwner_)i=frames_.erase(i);else ++i;
+    }
+    bool receive(std::string_view b){MixedPoker::Wire::BaccaratSeatOwner owner;
         if(MixedPoker::Wire::decodeBaccaratSeatOwner(b,owner)){
             if(!seat_.observe(owner))return false;
             for(auto i=frames_.begin();i!=frames_.end();)if(i->second.table==MixedPoker::Wire::baccaratSeatTable&&!seat_.authorizes(i->second.npc))i=frames_.erase(i);else ++i;
@@ -273,7 +285,8 @@ public:
                it->second.view()->who!=offer.corpse||it->second.view()->revision!=offer.revision)return false;
             offers_[offer.corpse.id]=offer;return true;
         }
-        if(!MixedPoker::Wire::decodeRoamer(b,f)||(f.table==MixedPoker::Wire::baccaratSeatTable&&!seat_.authorizes(f.npc)))return false;
+        if(!MixedPoker::Wire::decodeRoamer(b,f)||(f.table==MixedPoker::Wire::baccaratSeatTable&&!seat_.authorizes(f.npc))||
+            (f.table==1&&(f.npc!=pokerOwner_||glm::distance(glm::vec3(f.pose.x,f.pose.y,f.pose.z),PokerTableLayout{1,CasinoGameplayLayout::pokerOrigins[1]}.seat(2).anchor)>.06f)))return false;
         const auto lifeIt=lives_.find(f.npc.id);
         if(lifeIt==lives_.end()||!lifeIt->second.view()||!lifeIt->second.view()->alive||lifeIt->second.view()->who!=f.npc)return false;
         auto i=frames_.find(f.npc.id);if(i!=frames_.end()&&i->second.npc==f.npc&&i->second.sequence>=f.sequence)return false;
@@ -283,6 +296,7 @@ public:
     const auto& lives()const{return lives_;}
     const auto& offers()const{return offers_;}
     bool seatedOwner(MixedPoker::Identity who)const{return seat_.authorizes(who);}
-    void clear(){frames_.clear();lives_.clear();offers_.clear();room_=0;seat_={};}
+    bool pokerOwner(MixedPoker::Identity who)const{return who&&pokerOwner_==who;}
+    void clear(){frames_.clear();lives_.clear();offers_.clear();room_=0;seat_={};pokerOwner_={};pokerRevision_=0;}
 };
 }
