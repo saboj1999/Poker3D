@@ -367,6 +367,10 @@ public:
     }
     bool floorFallActive(unsigned slot) const {return slot<players.size() && players[slot].fall.active();}
     float floorFallJointError(unsigned slot) const {return players.at(slot).fall.lengthError();}
+    std::optional<glm::vec3> floorFallTorso(unsigned slot)const {
+        if(!floorFallActive(slot))return {};
+        return players[slot].fall.points()[AvatarArticulation::Chest];
+    }
     const auto& colliderGuides() const noexcept {return colliderGuides_;}
     void hideAll() {
         colliderGuides_={};

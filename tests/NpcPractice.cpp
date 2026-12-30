@@ -95,6 +95,16 @@ int main(){
     // cannot copy it. Successful transfer retains identity and revision.
     for(unsigned i=0;i<24;++i)assert(inventory.grantItem(1,"test-cube"));
     const auto corpse=roster.find(victim.id)->feet;
+    const auto torso=corpse+glm::vec3(0,.2f,0);
+    const auto eye=corpse+glm::vec3(0,1.f,.5f);
+    const auto posed=[&](unsigned slot)->std::optional<glm::vec3>{return slot==victim.stool?std::optional<glm::vec3>(torso):std::nullopt;};
+    const auto unhindered=[](glm::vec3,glm::vec3){return true;};
+    const auto obstructed=[](glm::vec3,glm::vec3){return false;};
+    const auto hit=roster.aimLoot(inventory,corpse,eye,torso-eye,posed,unhindered);
+    assert(hit&&hit->id==victim.id&&hit->item.id==item->id&&hit->generation==victim.generation);
+    assert(!roster.aimLoot(inventory,corpse,eye,eye-torso,posed,unhindered));
+    assert(!roster.aimLoot(inventory,corpse,eye,torso-eye,posed,obstructed));
+    assert(!roster.aimLoot(inventory,corpse+glm::vec3(5,0,0),eye,torso-eye,posed,unhindered));
     assert(!roster.loot(inventory,victim.id,victim.generation,1,corpse,first,item->id,item->revision));
     assert(inventory.describe(victim.id.value,first)->id==item->id);
     auto free=inventory.describe(1,first);assert(free&&inventory.remove(1,free->id));
@@ -103,6 +113,7 @@ int main(){
     assert(roster.loot(inventory,victim.id,victim.generation,1,corpse,first,item->id,item->revision));
     assert(!roster.loot(inventory,victim.id,victim.generation,1,corpse,first,item->id,item->revision));
     assert(!inventory.describe(victim.id.value,first));
+    assert(!roster.aimLoot(inventory,corpse,eye,torso-eye,posed,unhindered));
     assert(inventory.describe(1,first)->id==item->id&&inventory.describe(1,first)->revision==item->revision+1);
     assert(inventory.describe(bystander.id.value,first));
     while(hand.inHand()){

@@ -9076,6 +9076,22 @@ int runRoom(int argc, char** argv,unsigned resets) {
                             text=result==Poker3D::SoloWorldItems::Pickup::Applied?"Picked up":"Backpack full";
                         }
                         roomHud.set("inventory.pickup",std::move(text),Caldera::Engine::HudAnchor::Center,0.f,75.f);
+                    } else if(!seated && inside && !death.active() &&
+                              !cashierHeld && !prizeHeld && !jukeboxHeld) {
+                        const auto feet=walk.eye-glm::vec3(0,Door::eyeHeight,0);
+                        const auto loot=holdem->practicePatrons().aimLoot(items,feet,camera.position,camera.forward,
+                            [&](unsigned slot){return avatars.floorFallTorso(slot);},
+                            [&](glm::vec3 eye,glm::vec3 point){return Poker3D::BallPickup::clear(eye,point,currentItemScene(),itemVisibilityBoxes);});
+                        if(loot) {
+                            pickupPrompt=true;
+                            auto text=std::string("E: Loot ")+std::string(loot->item.sku);
+                            if(interactEdge) {
+                                pickupEConsumed=true;
+                                text=holdem->lootPatron(loot->id,loot->generation,feet,loot->at,loot->item.id,loot->item.revision)
+                                    ?"Looted":"Backpack full";
+                            }
+                            roomHud.set("inventory.pickup",std::move(text),Caldera::Engine::HudAnchor::Center,0.f,75.f);
+                        } else roomHud.remove("inventory.pickup");
                     } else roomHud.remove("inventory.pickup");
                 } else roomHud.remove("inventory.pickup");
 

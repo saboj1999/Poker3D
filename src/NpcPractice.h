@@ -3,6 +3,7 @@
 #include "Holdem.h"
 #include "PlayerVitals.h"
 #include "PrizeSession.h"
+#include "InteractionBounds.h"
 #include <functional>
 #include <vector>
 
@@ -37,6 +38,11 @@ struct Patron {
 
     bool seated()const{return phase==Phase::Waiting;}
     bool walking()const{return phase==Phase::Approaching||phase==Phase::Leaving;}
+};
+struct LootCandidate {
+    Id id{};std::uint64_t generation{};
+    PrizeSession::Location at{};
+    PrizeSession::WorldTransfer item{};
 };
 class Roster {
     std::array<Patron,3> people_{};
@@ -144,6 +150,33 @@ public:
            !std::isfinite(feet.x)||!std::isfinite(feet.y)||!std::isfinite(feet.z)||
            glm::distance(feet,p->feet)>1.25f) return false;
         return inventory.transferOwned(p->id.value,recipient,at,item,revision);
+    }
+    // Local interaction only: the visible corpse torso and player feet must
+    // both be in range. Reuse the existing world pickup occlusion predicate.
+    std::optional<LootCandidate> aimLoot(const PrizeSession& inventory,glm::vec3 feet,
+        glm::vec3 eye,glm::vec3 forward,const std::function<std::optional<glm::vec3>(unsigned)>& torso,
+        const std::function<bool(glm::vec3,glm::vec3)>& clear)const {
+        const auto finite=[](glm::vec3 p){return std::isfinite(p.x)&&std::isfinite(p.y)&&std::isfinite(p.z);};
+        if(!enabled_ || !finite(feet)||!finite(eye)||!finite(forward)||glm::length(forward)<.01f)return {};
+        forward=glm::normalize(forward);
+        std::optional<LootCandidate> closest;float front=3.f;
+        for(const auto& p:people_) {
+            if(p.alive()||glm::distance(feet,p.feet)>1.25f)continue;
+            const auto center=torso(p.stool);
+            if(!center || !finite(*center) || !clear(eye,*center))continue;
+            const InteractionBounds volume{*center,{.34f,.22f,.34f}};
+            const auto hit=volume.hit(eye,forward,front);
+            if(!hit || *hit>=front)continue;
+            for(auto region:{PrizeSession::Region::Hotbar,PrizeSession::Region::Backpack}) {
+                const auto count=region==PrizeSession::Region::Hotbar?PrizeSession::slotCount:PrizeSession::backpackCount;
+                for(std::size_t i=0;i<count;++i) {
+                    const PrizeSession::Location at{region,i};
+                    if(auto item=inventory.describe(p.id.value,at)){closest=LootCandidate{p.id,p.generation,at,*item};front=*hit;break;}
+                }
+                if(front==*hit)break;
+            }
+        }
+        return closest;
     }
     bool allSeated()const{
         return enabled_&&std::all_of(people_.begin(),people_.end(),[](const Patron& p){return p.seated();});
