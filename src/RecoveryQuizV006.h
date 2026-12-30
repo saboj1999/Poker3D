@@ -125,7 +125,14 @@ public:
   return data;
  }
 };
-inline std::shared_ptr<const Bank> loadHostBank(){const char* p=std::getenv("POKER3D_RECOVERY_BANK");if(!p||!*p)return {};const std::filesystem::path path(p);return path.is_absolute()?Bank::load(path):nullptr;}
+inline std::shared_ptr<const Bank> loadHostBank(){
+ const char* p=std::getenv("POKER3D_RECOVERY_BANK");if(!p||!*p)return {};
+ try{const std::filesystem::path path(p);if(!path.is_absolute()||std::filesystem::is_symlink(path)||!std::filesystem::is_regular_file(path))return {};
+  const auto canonical=std::filesystem::canonical(path),cwd=std::filesystem::canonical(std::filesystem::current_path());
+  const auto relative=canonical.lexically_relative(cwd);if(!relative.empty()&&*relative.begin()!="..")return {};
+  return Bank::load(canonical);
+ }catch(...){return {};}
+}
 struct Prompt {std::string_view text;std::array<std::string_view,4> choices;};
 enum class Phase:unsigned {Ready,Question,Completed,Locked,Expired};
 struct View {Phase phase=Phase::Locked; bool giftAvailable{}; unsigned remainingCooldown{}; unsigned question{},count{},correct{},reward{}; std::uint64_t token{}; Prompt prompt{};unsigned notesCount{},notesPage{};std::string_view note{};};
