@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <limits>
 #include <stdexcept>
+#include "LocalWallet.h"
 namespace Poker3D {
 // Off-table wins are spendable immediately but cannot revive an all-in.
 // Until the hand completes, newly credited chips do not enter the dealt pot.
@@ -22,6 +23,12 @@ public:
         if(next<balance(playable)) playable=std::min(playable,next);
         parked_=next-playable;
         return true;
+    }
+    bool creditRecoveryChips(int& playable,int amount,bool handActive,bool impossible=false) {
+        if(handActive||playable<0||(impossible?amount!=5000:(amount<=0||amount>1000)))return false;
+        const int current=balance(playable);
+        if(current>sharedChipLimit-amount)return false;
+        return set(playable,current+amount,false,false);
     }
     void release(int& playable) {playable=balance(playable);parked_=0;}
 };

@@ -210,6 +210,10 @@ public:
         soloPrizes_.applyRouletteTickets(tickets);
         return true;
     }
+    bool creditRecoveryChips(int amount,bool impossible=false) {
+        if(together_||smoke_||!externalWallet_.creditRecoveryChips(game.players[0].stack,amount,game.inHand(),impossible))return false;
+        table.refreshBankroll(game);refreshHud();return true;
+    }
     ExchangeResult exchangeAtCashier(LocalWallet& wallet, CashierRequest request) {
         auto& player=game.players[0];
         const auto result=wallet.exchange(0,request,player.stack,!game.inHand() && !together_ && !smoke_,

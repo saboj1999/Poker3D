@@ -1,4 +1,8 @@
 #pragma once
+#if defined(POKER3D_RECOVERY_V006_RUNTIME) || defined(POKER3D_RECOVERY_V006_SYNTHETIC_TEST)
+#include "RecoveryQuizUiV006.h"
+#else
+#pragma once
 #include "RecoveryQuizWire.h"
 #include "HudViewport.h"
 namespace Poker3D::RecoveryQuiz {
@@ -65,3 +69,5 @@ inline Layout layout(int w,int h,bool deco,View v,bool waiting,std::optional<uns
 inline void draw(NeutralHud& hud,const Controller& c,const HudViewport& vp,bool show){for(unsigned i=0;i<6;++i)hud.remove("recovery."+std::to_string(i));hud.remove("recovery.body");if(!show||!c.open()||!vp.valid()){hud.draw(vp.width,vp.height,false);return;}auto l=layout(vp.width,vp.height,hud.usesDecoTypography(),c.view(),c.waiting(),c.notesPage());hud.setRuleBox("recovery.body",l.text,l.body,NeutralHud::Tone::Normal);for(unsigned i=0;i<6;++i)if(!l.labels[i].empty())hud.setRuleBox("recovery."+std::to_string(i),l.labels[i],l.boxes[i],i==4?NeutralHud::Tone::Emphasis:NeutralHud::Tone::Normal);hud.draw(vp.width,vp.height,true);}
 }
 #endif
+
+#endif // isolated Recovery V006

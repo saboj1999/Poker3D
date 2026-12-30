@@ -1,0 +1,3 @@
+# Never commit private data or audit fixtures.
+*
+!.gitignore

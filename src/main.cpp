@@ -1,3 +1,7 @@
+#define POKER3D_RECOVERY_V006_RUNTIME 1
+#if defined(POKER3D_RECOVERY_V006_SYNTHETIC_TEST) || defined(POKER3D_RECOVERY_V006_HOST_DATA)
+#error "Synthetic Recovery V006 fixture must never be compiled into the actual game"
+#endif
 #include <bit>
 #include <Caldera/Engine/Caldera.h>
 #include "WalkController.h"
@@ -162,6 +166,7 @@
 #include "CasinoTableSteamRoom.h"
 #include "SlotSteamBinding.h"
 #include "CasinoCardLoopback.h"
+#include "RecoveryQuizLoopback.h"
 #include "SteamLobby.h"
 #include "PokerPhase2.h"
 #include "RoomPokerTables.h"
@@ -451,7 +456,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         if(steamCheck) {
             if(argc!=2 || !SteamAPI_Init()) throw std::runtime_error("Steam sign-in or the private 480 app configuration is unavailable.");
             const bool ready=SteamUser() && SteamUtils() && SteamUtils()->GetAppID()==480 && SteamNetworkingSockets();
-            const bool loopback=ready && (impossibleSteamCheck?Poker3D::Net::SteamRoom::impossibleLoopbackTest():arcadeSteamCheck?Poker3D::Net::SteamRoom::arcadeAdmissionLoopbackTest():mixedNpcSteamCheck?(Poker3D::Net::SteamRoom::mixedLoopbackTest()&&Poker3D::Net::SteamRoom::mixedLiveRouterTest()):Poker3D::Net::SteamRoom::loopbackTest(Poker3D::CasinoRoom::checkCardTableLoopback));
+            const bool loopback=ready && (impossibleSteamCheck?Poker3D::Net::SteamRoom::impossibleLoopbackTest():arcadeSteamCheck?Poker3D::Net::SteamRoom::arcadeAdmissionLoopbackTest():mixedNpcSteamCheck?(Poker3D::Net::SteamRoom::mixedLoopbackTest()&&Poker3D::Net::SteamRoom::mixedLiveRouterTest()):Poker3D::Net::SteamRoom::loopbackTest([](auto& room,auto& sockets,const auto& links){return Poker3D::CasinoRoom::checkCardTableLoopback(room,sockets,links)&&Poker3D::RecoveryQuiz::checkRecoveryV006Loopback(room,sockets,links)&&Poker3D::RecoveryQuiz::checkJointQuizGateLoopback(room,sockets,links);}));
             SteamAPI_Shutdown();
             if(!ready) throw std::runtime_error("Could not initialize Spacewar networking.");
             if(!loopback) throw std::runtime_error(mixedNpcSteamCheck?"Mixed NPC Steam loopback failed.":"Three-guest local Steam pose or seat test failed.");
@@ -1843,6 +1848,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
         namespace RI=Poker3D::RecoveryImpossible;
         namespace RIW=RI::Wire;
         RI::LiveRoom impossibleRoom;
+        RQW::SessionGate recoverySessions;
+        bool recoveryProvisionAttempted=false;
+        const auto provisionRecoveryHost=[&]{if(!recoveryProvisionAttempted){recoveryProvisionAttempted=true;recoveryAuthority=RQ::Authority(RQ::loadHostBank());
+            std::cout<<(recoveryAuthority.available()?"Recovery V006 host provision ready.\n":"Recovery V006 host provision unavailable; quiz disabled.\n");}};
         const auto recoveryClock=[] {return static_cast<RQ::Tick>(std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now().time_since_epoch()).count());};
         struct SoloBlackjackStation {
             Poker3D::BlackjackTableUi ui;
@@ -3625,15 +3634,15 @@ int runRoom(int argc, char** argv,unsigned resets) {
             auto funds=hostTable.cashierState(peer);if(!funds)return {};
             return RI::Balance{funds->money,funds->chips,clear?0:1,clear,clear,false};
         };
-        const auto recoveryHost=[&](unsigned peer,RQW::Intent intent)->std::optional<RQW::OwnView> {
+        const auto recoveryHost=[&](unsigned peer,RQW::Intent intent,bool polling=false)->std::optional<RQW::OwnView> {
             if(!steamRoom||!steamRoom->isHost()||peer>=Poker3D::Net::capacity||!steamRoom->peerReady(peer))return {};
             const auto id=steamRoom->authenticatedPeer(peer);if(!id)return {};
-            if(recoveryIdentity[peer]&&recoveryIdentity[peer]!=id)recoveryAuthority.disconnect(recoveryIdentity[peer]);
+            if(recoveryIdentity[peer]&&recoveryIdentity[peer]!=id)recoverySessions.disconnect(peer,recoveryAuthority);
             recoveryIdentity[peer]=id;syncOnlineSeats();const auto funds=recoveryBalance(peer);
             const bool clear=funds.clear&&!impossibleRoom.active(id);
             RQ::Balance b{funds.money,funds.chips,clear?0:1,clear};
-            const auto v=RQW::apply(recoveryAuthority,id,intent,b,recoveryClock(),[&](int credit){return clear&&hostTable.creditRecovery(peer,credit);});
-            return RQW::decodeView(RQW::encode(peer,v));
+            if(polling){(void)recoveryAuthority.status(id,b,recoveryClock());return {};}
+            return recoverySessions.dispatch(recoveryAuthority,peer,id,intent,b,recoveryClock(),[&](int credit,bool chips){return clear&&(chips?hostTable.creditRecoveryChips(peer,credit):hostTable.creditRecovery(peer,credit));});
         };
         const auto impossibleHost=[&](unsigned peer,RIW::Request request)->std::optional<RIW::OwnView>{
             if(!steamRoom||!steamRoom->isHost()||peer>=Poker3D::Net::capacity||!steamRoom->peerReady(peer))return{};
@@ -3746,9 +3755,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(!steamRoom || !steamRoom->isHost()) return;
             syncOnlineSeats();impossibleRoom.expire();
             for(unsigned peer=0;peer<recoveryIdentity.size();++peer)if(recoveryIdentity[peer]&&recoveryAuthority.active(recoveryIdentity[peer])){
-                if(!steamRoom->peerReady(peer)){recoveryAuthority.disconnect(recoveryIdentity[peer]);continue;}
+                if(!steamRoom->peerReady(peer)){recoverySessions.disconnect(peer,recoveryAuthority);recoveryIdentity[peer]=0;continue;}
                 // Losing the desk or opening any game invalidates the outstanding attempt, even without a new quiz packet.
-                (void)recoveryHost(peer,RQW::Intent{RQW::Action::Open});
+                (void)recoveryHost(peer,RQW::Intent{RQW::Action::Open},true);
             }
             onlineWallet=hostTable.cashierState(0);
             for(unsigned table=0;table<tableCount;++table) {
@@ -3971,7 +3980,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(patronAvatar)patronAvatar->hideAll();
             if(baccaratPatronAvatar)baccaratPatronAvatar->hideAll();
             if(blackjackPatronAvatar)blackjackPatronAvatar->hideAll();
-            recoveryAuthority=RQ::Authority{};recoveryIdentity={};impossibleRoom.reset();
+            recoveryAuthority=RQ::Authority{};recoverySessions=RQW::SessionGate{};recoveryProvisionAttempted=false;recoveryIdentity={};impossibleRoom.reset();
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
             recoveryUi.reset();impossibleUi.resetConnection();RQ::draw(recoveryQuizHud,recoveryUi,Poker3D::HudViewport(native),false);impossibleUi.draw(impossibleHud,Poker3D::HudViewport(native),RI::Clock::now());
 #endif
@@ -4270,6 +4279,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             }
             #endif
             // Private Steam playtests fund fresh participants without touching solo balances.
+            if(room.isHost())provisionRecoveryHost();
             onlineItems.begin(room.isHost(),100);
             if(room.isHost()&&room.mixedEnabled()&&patronEnabled()){
                 onlinePatronLife=std::make_unique<ONL::Authority>(*hostTable.mixedAuthority(),*onlineItems.hostNpcInventory(),onlineItems.hostNpcEpoch());
@@ -4336,7 +4346,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             room.setSeatsChanged(syncOnlineSeats);
             room.setPeerDeparture([&](unsigned peer) {
                 impossibleRoom.depart(peer);
-                if(peer<recoveryIdentity.size()&&recoveryIdentity[peer]){recoveryAuthority.disconnect(recoveryIdentity[peer]);recoveryIdentity[peer]=0;}
+                if(peer<recoveryIdentity.size()&&recoveryIdentity[peer]){recoverySessions.disconnect(peer,recoveryAuthority);recoveryIdentity[peer]=0;}
                 if(bubbleHost)(void)bubbleHost->departResetSession(peer,bubbleHost->generation(peer));
                 bubbleSent.at(peer).clear();
 #ifdef POKER3D_SCREEN_HUD
@@ -4373,7 +4383,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         return;
                     }
                     if(const auto recovery=RQW::decodeIntent(packet)){
-                        if(auto reply=recoveryHost(peer,*recovery))steamRoom->sendTableState(peer,RQW::encode(peer,reply->view()));
+                        if(auto reply=recoveryHost(peer,*recovery))steamRoom->sendTableState(peer,RQW::encodeOwnFor(peer,*reply));
                         return;
                     }
 #ifdef POKER3D_SCREEN_HUD
@@ -4440,7 +4450,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     }
                     if(auto view=RQW::decodeView(packet)){
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
-                        if(steamRoom&&view->recipient==steamRoom->slot())recoveryUi.receive(std::move(*view),recoveryClock());
+                        if(steamRoom&&view->recipient==steamRoom->slot())recoveryUi.receive(std::move(*view),recoveryClock(),steamRoom->slot());
 #endif
                         return;
                     }
@@ -9770,7 +9780,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             impossibleUi.draw(impossibleHud,rv,RI::Clock::now());
             if(recoveryAimed&&onlineCashier&&!recoveryUi.capture()&&!impossibleUi.capture())roomHud.set("impossible.hint","U: IMPOSSIBLE",Caldera::Engine::HudAnchor::BottomLeft,24.f,-183.f);else roomHud.remove("impossible.hint");
             const auto recoveryResult=recoveryUi.update({recoveryAtDesk&&!impossibleUi.capture(),recoveryFocused,recoveryOpenEdge,raw(GLFW_KEY_ESCAPE),raw(GLFW_KEY_G),glfwGetInputMode(native,GLFW_CURSOR)==GLFW_CURSOR_NORMAL,recoveryNeutral,leftDown,
-                {raw(GLFW_KEY_1),raw(GLFW_KEY_2),raw(GLFW_KEY_3),raw(GLFW_KEY_4)},rh,recoveryClock(),recoveryEligible&&recoveryOpenNeutral&&!impossibleUi.capture(),raw(GLFW_KEY_N),raw(GLFW_KEY_LEFT),raw(GLFW_KEY_RIGHT)});
+                {raw(GLFW_KEY_1),raw(GLFW_KEY_2),raw(GLFW_KEY_3),raw(GLFW_KEY_4)},rh,recoveryClock(),recoveryAimed&&recoveryOpenNeutral&&!impossibleUi.capture(),raw(GLFW_KEY_N),raw(GLFW_KEY_LEFT),raw(GLFW_KEY_RIGHT)});
             if(recoveryResult.capture)setGameplayCursor(*recoveryResult.capture);
             if(recoveryResult.intent){
 #ifdef POKER3D_STEAM_PLAYTEST
@@ -9780,14 +9790,18 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 }else
 #endif
                 if(soloInventory){
+                    provisionRecoveryHost();
                     const RQ::Balance b{wallet.cash(0),holdem->localStack(),recoveryAtDesk?0:1,recoveryAtDesk};
-                    auto v=RQW::apply(recoveryAuthority,1,*recoveryResult.intent,b,recoveryClock(),[&](int credit){return recoveryAtDesk&&wallet.creditRecovery(0,credit);});
-                    if(auto reply=RQW::decodeView(RQW::encode(0,v)))recoveryUi.receive(std::move(*reply),recoveryClock());
+                    if(auto reply=recoverySessions.dispatch(recoveryAuthority,0,1,*recoveryResult.intent,b,recoveryClock(),[&](int credit,bool chips){return recoveryAtDesk&&(chips?holdem->creditRecoveryChips(credit):wallet.creditRecovery(0,credit));}))recoveryUi.receive(std::move(*reply),recoveryClock(),0);
                 }
             }
             rulesCapture|=recoveryResult.consume;rulesOpen|=recoveryUi.open();boothWasOpen|=recoveryResult.consume;
             if(recoveryResult.consume){walk.velocity={};zoomInput.cancel();}
+#if defined(POKER3D_RECOVERY_V006_RUNTIME)
+            if(recoveryAimed&&!recoveryUi.capture()&&!impossibleUi.capture())roomHud.set("recovery.hint",recoveryEligible?"E: BROKE? LOST? / Notes":"E: Study notes",Caldera::Engine::HudAnchor::BottomLeft,24.f,-145.f);else roomHud.remove("recovery.hint");
+#else
             if(recoveryEligible&&!recoveryUi.capture())roomHud.set("recovery.hint","E: BROKE? LOST?",Caldera::Engine::HudAnchor::BottomLeft,24.f,-145.f);else roomHud.remove("recovery.hint");
+#endif // isolated Recovery V006
             RQ::draw(recoveryQuizHud,recoveryUi,rv,recoveryAtDesk||recoveryUi.capture());
 #endif
             const bool cashierEligibleBase=!rulesCapture && !blackjackWalletReserved && !crapsBusy && !crapsCapture && !tableLab && !rouletteWalletBusy && (cashierSmoke || (inside && !doorOwnsE && (soloInventory || onlineCashier) && !seated && !menuBlocks &&

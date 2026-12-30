@@ -236,6 +236,13 @@ public:
         // Caller verifies current station, other-game escrow and authoritative quiz score.
         return recoveryStanding(peer)&&bankroll_.cashier.creditRecovery(peer,amount);
     }
+    bool creditRecoveryChips(unsigned peer,int amount,bool impossible=false) {
+        if(!recoveryStanding(peer)||(impossible?amount!=5000:(amount<=0||amount>1000)))return false;
+        const int current=bankroll_.chips[peer];
+        if(current<0||std::int64_t(current)+amount>sharedChipLimit)return false;
+        std::array<std::optional<int>,capacity> next{};next[peer]=current+amount;
+        return commitRouletteBalances(next);
+    }
     ExchangeResult submitCashier(int peer,CashierRequest request,bool reachedCounter) {
         if(!validPeer(peer)) return ExchangeResult::InvalidRequest;
         bool anyActive=false;
