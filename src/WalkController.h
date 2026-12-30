@@ -8,6 +8,7 @@
 #include "CrapsPreview.h"
 #include "PinballPlacement.h"
 #include "BubblePreview.h"
+#include "BubbleMultiPlacement.h"
 #include <cmath>
 #include <algorithm>
 #include <optional>
@@ -28,6 +29,7 @@ struct WalkController {
     bool pinballPreview=false;
     bool bubblePreview=false;
     bool pinballOnline=false;
+    bool bubbleMultiPreview=false;
 
     bool usable(glm::vec3 p) const {
         constexpr float radius = PlayerColliderDebug::controllerRadius;
@@ -47,6 +49,8 @@ struct WalkController {
         if(grandStations && ServiceQueues::blocksAtFloor(p,0.f,radius)) return false;
         if(!clearJukeboxes(p)) return false;
         }
+        if(bubbleMultiPreview && p.y<1.50f && (BubbleMultiPlacement::blocksFeet(BubbleMultiMachine::Id::Crown,true,{p.x,0.f,p.z})||
+           BubbleMultiPlacement::blocksFeet(BubbleMultiMachine::Id::Personal,true,{p.x,0.f,p.z})))return false;
         if(ChairCollisions::blocks(chairs,p) || (pinballOnline?PinballPlacement::blocksOnlineWalk(pinballPreview,p):PinballPlacement::blocksWalk(pinballPreview,p)) || (p.y<1.50f && (CrapsPreview::blocksFeet(crapsPreview,{p.x,0.f,p.z})||BubblePreview::blocksFeet(bubblePreview,{p.x,0.f,p.z})))) return false;
         // Match the table's capsule silhouette. This is controller-only
         // clearance, not a general rigid body or chair collider.

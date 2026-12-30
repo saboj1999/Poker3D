@@ -44,6 +44,10 @@
 #include "CrapsSoloHud.h"
 #include "BubbleSoloStation.h"
 #include "BubbleSoloVisual.h"
+#include "BubbleMultiRuntimeVisual.h"
+#include "BubbleMultiRuntimeStation.h"
+#include "BubbleMultiSeatPose.h"
+#include "BubbleMultiRuntimeHud.h"
 #ifdef POKER3D_STEAM_PLAYTEST
 #include "BubbleRoomClient.h"
 #include "BubbleRoomWire.h"
@@ -313,7 +317,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
     const bool slotNativeSmoke=mode=="--slot-native-smoke-test";
     const bool crapsSoloSmoke=mode=="--craps-solo-smoke-test";
     const bool bubbleNativeSmoke=mode=="--bubble-craps-native-smoke-test";
-    const bool bubbleMode=bubbleNativeSmoke||mode=="--bubble-craps-solo";
+    const bool bubbleMultiMode=mode=="--bubble-multi-solo"; // private opt-in only; never Steam
+#if !defined(POKER3D_SCREEN_HUD) || !defined(POKER3D_SCREEN_SPRITES)
+    if(bubbleMultiMode){std::cerr<<"Bubble multi preview requires matching sprite HUD SDK.\n";return 2;}
+#endif
+    const bool bubbleMode=bubbleNativeSmoke||mode=="--bubble-craps-solo"||bubbleMultiMode;
     // Online builds may install the exact optional cabinet; no solo station is created for a Steam room.
     const bool bubbleOnline=steamEnabled&&casinoTravel&&!bubbleMode&&Poker3D::BubblePreview::available();
     const bool sealedShelfSmoke=mode=="--sealed-backbar-hidden-test";
@@ -349,8 +357,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
     const unsigned pinballLayoutCount=pinballNativeSmoke&&!pinballFourSmoke&&!pinballSteamSmoke?1u:pinballCount;
     const auto cabinetOrigin=[](unsigned cabinet){return Poker3D::PinballPlacement::onlineOrigins.at(cabinet);};
 #endif
-    bool bubblePreview=false;
+    bool bubblePreview=false,bubbleMultiPreview=false;
     std::optional<Poker3D::BubbleSoloVisual::Visual> bubbleVisual;
+    std::optional<Poker3D::BubbleMultiRuntimeVisual::Visual> bubbleMultiVisual;
     const auto stationBlocksCamera=[&](glm::vec3 eye,float radius){
         if(tableLab) return false;
         for(unsigned i=0;i<stationProps.size();++i)
@@ -359,6 +368,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
         if(casinoInterior && Poker3D::ServiceQueues::blocksCamera(eye,radius)) return true;
         for(const auto& station:jukeboxStations)
             if(JukeStations::blocksCamera(station,eye,radius)) return true;
+        if(bubbleMultiPreview)for(auto id:Poker3D::BubbleMultiRuntimeVisual::newIds)
+            if(Poker3D::BubbleMultiPlacement::blocksCamera(id,true,eye,radius))return true;
         return Craps::blocksCamera(crapsPreview,eye,radius) || Poker3D::PinballPlacement::blocksOnlineCamera(pinballPreview,eye,radius) || Poker3D::BubblePreview::blocksCamera(bubblePreview,eye,radius);
     };
     const bool twoPokerTables=!pokerLab && (twoTableTest || rouletteSecondSmoke || casinoInterior);
@@ -700,6 +711,13 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     auto proxy=engine->addObject(propProxyMesh);proxy.setPosition(center);addStaticBox(proxy,center,half);
                 });
                 bubblePreview=true;
+                if(bubbleMultiMode){
+                    bubbleMultiVisual.emplace();
+                    bubbleMultiVisual->load(*engine,[&](glm::vec3 center,glm::vec3 half){
+                        auto proxy=engine->addObject(propProxyMesh);proxy.setPosition(center);addStaticBox(proxy,center,half);
+                    });
+                    bubbleMultiPreview=true;
+                }
                 std::cout<<"Bubble Craps v007 cabinet loaded; electronic dice and guard fallback.\n";
 #else
                 throw std::runtime_error("Bubble solo requires matching screen HUD SDK.");
@@ -1434,6 +1452,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         walk.pinballPreview=pinballPreview;
         walk.pinballOnline=pinballPreview&&(!pinballNativeSmoke||pinballFourSmoke);
         walk.bubblePreview=bubblePreview;
+        walk.bubbleMultiPreview=bubbleMultiPreview;
         namespace InteriorStairs=Poker3D::CasinoInteriorStairs;
         const bool interiorStairs=casinoInterior && !tableLab;
         if(interiorStairs) walk.roomSupport=InteriorStairs::support;
@@ -1472,6 +1491,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
         }
         Poker3D::NeutralHud roomHud(*engine);
         Poker3D::BlackjackButtons::KeyboardFence bjKeyFence;
+#ifdef POKER3D_SCREEN_HUD
+        if(bubbleMultiMode&&!roomHud.rulesPointerReady())throw std::runtime_error("Bubble multi requires a loaded sprite HUD atlas");
+#endif
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
         Poker3D::NeutralHud tableRulesHud(*engine);
         Poker3D::NeutralHud recoveryQuizHud(*engine);
@@ -1588,12 +1610,25 @@ int runRoom(int argc, char** argv,unsigned resets) {
         const auto* crapsFlag=std::getenv("POKER3D_ENABLE_CRAPS_SOLO");
         std::unique_ptr<Poker3D::CrapsSolo::Station<Poker3D::HoldemPlay>> crapsSolo;
         std::unique_ptr<Poker3D::BubbleSolo::Station<Poker3D::HoldemPlay>> bubbleSolo;
+        std::unique_ptr<Poker3D::BubbleMultiRuntimeStation::Station<Poker3D::HoldemPlay>> bubbleMulti;
+        std::optional<Poker3D::BubbleMultiFocus::View> bubbleMultiRendered;
+#ifdef POKER3D_SCREEN_HUD
+        Poker3D::BubbleMultiRuntimeHud::Cache bubbleMultiHudCache;
+        std::optional<Poker3D::BubbleMultiRuntimeHud::Layout> bubbleMultiHudPending,bubbleMultiHudRendered;
+#endif
+        std::optional<Caldera::Core::Camera> bubbleMultiSavedCamera;
+        std::optional<bool> bubbleMultiSavedThird;
+        std::optional<float> bubbleMultiSavedYaw;
+        Poker3D::BubbleMultiRuntimeStation::CaptureFence bubbleMultiReleaseFence;
         bool bubbleClickWas=false;
         std::optional<bool> bubblePreviousThirdPerson;
 #ifdef POKER3D_SCREEN_HUD
         if(bubbleMode && bubblePreview && holdem && !netMode && !titleLaunch && !holdemTogether)
             bubbleSolo=std::make_unique<Poker3D::BubbleSolo::Station<Poker3D::HoldemPlay>>(*holdem);
 #endif
+        if(bubbleMultiMode&&bubbleMultiPreview&&holdem&&!netMode&&!titleLaunch&&!holdemTogether)
+            bubbleMulti=std::make_unique<Poker3D::BubbleMultiRuntimeStation::Station<Poker3D::HoldemPlay>>(*holdem);
+        if(bubbleMultiMode&&!bubbleMulti)throw std::runtime_error("Bubble multi private preview unavailable");
         if(bubbleMode&&!bubbleSolo)throw std::runtime_error("Isolated Bubble solo preview unavailable");
 #ifdef POKER3D_SCREEN_HUD
         if(bubbleNativeSmoke) {
@@ -1636,9 +1671,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
 
 #ifdef POKER3D_SCREEN_HUD
-        if((crapsSoloSmoke || (crapsFlag && std::string_view(crapsFlag)=="1" && mode=="--casino-interior")) &&
+        if((bubbleMultiMode || crapsSoloSmoke || (crapsFlag && std::string_view(crapsFlag)=="1" && mode=="--casino-interior")) &&
            crapsPreview && holdem && !holdemTogether)
             crapsSolo=std::make_unique<Poker3D::CrapsSolo::Station<Poker3D::HoldemPlay>>(*holdem);
+        if(bubbleMultiMode&&!crapsSolo)throw std::runtime_error("Traditional Craps assets required for four-table private preview");
 #endif
         std::array<std::uint32_t,6> crapsDiceMeshes{};
         std::array<std::optional<Caldera::Engine::CalderaObject>,2> crapsDiceObjects;
@@ -4349,7 +4385,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const auto rulesSeat=[&]() -> std::optional<TR::Seat> {
                 if(recoveryUi.capture() || !inRoom || frameLimit || menus.active() || death.active() || inventory.active() ||
                    cashier.active() || prizeBooth.active() || jukebox.active() || doorTravel.busy() || pinballSavedCamera.has_value() ||
-                   (bubbleSolo && bubbleSolo->active()) || !tableRulesHud.rulesPointerReady())return {};
+                   (bubbleSolo && bubbleSolo->active()) || (bubbleMulti && (bubbleMulti->active()||bubbleMultiReleaseFence.pending())) || !tableRulesHud.rulesPointerReady())return {};
                 if(crapsSolo && crapsSolo->active() && crapsSolo->stand())return TR::Seat{TR::Game::Craps,0,*crapsSolo->stand()};
                 if(chessOwn && !chessPending)return TR::Seat{TR::Game::Chess,0,unsigned(*chessOwn)};
 #ifdef POKER3D_STEAM_PLAYTEST
@@ -4418,11 +4454,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const bool sharedCrapsRules=false;
             const auto drawRules=[]{};
 #endif
-            const auto gameplayKey=[&](int key){return rulesCapture?GLFW_RELEASE:glfwGetKey(native,key);};
+            const auto gameplayKey=[&](int key){return (rulesCapture||(bubbleMulti&&(bubbleMulti->active()||bubbleMultiReleaseFence.pending())))?GLFW_RELEASE:glfwGetKey(native,key);};
             constexpr std::array bjActionKeys{GLFW_KEY_D,GLFW_KEY_H,GLFW_KEY_S,GLFW_KEY_P,GLFW_KEY_UP,GLFW_KEY_DOWN,GLFW_KEY_END};
             const bool bjKeyNeutral=std::none_of(bjActionKeys.begin(),bjActionKeys.end(),[&](int k){return glfwGetKey(native,k)==GLFW_PRESS;});
             const bool bjKeyReady=bjKeyFence.update(glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE&&!rulesCapture&&!inventory.active()&&!menus.active(),bjKeyNeutral);
-            const auto gameplayMouse=[&](int button){return rulesCapture?GLFW_RELEASE:glfwGetMouseButton(native,button);};
+            const auto gameplayMouse=[&](int button){return (rulesCapture||(bubbleMulti&&(bubbleMulti->active()||bubbleMultiReleaseFence.pending())))?GLFW_RELEASE:glfwGetMouseButton(native,button);};
 #ifdef POKER3D_STEAM_PLAYTEST
             const bool nextHandPressed=nextHandKey.poll(glfwGetKey(native,GLFW_KEY_N)==GLFW_PRESS,
                 glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE && !rulesCapture);
@@ -4431,7 +4467,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const bool escapeEdge=escape && !wasEsc;
             wasEsc=escape;
             bool menuBlocks=false;
-            bool crapsBusy=false,crapsCapture=false,bubbleViewCapture=false; // neutral without optional HUD activation
+            bool crapsBusy=false,crapsCapture=false,bubbleViewCapture=false,bubbleMultiCapture=false; // neutral without optional HUD activation
             bool boothWasOpen=rulesCapture ||
 #ifdef POKER3D_SCREEN_HUD
                 pinballSavedCamera.has_value() ||
@@ -4440,7 +4476,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 (cardTableRoom && (cardWasSeated || localCardPending || cardSeatFor(localSlot))) ||
                 (bubbleOnline&&bubbleControls.capture(bubbleState)) ||
 #endif
-                (crapsSolo && crapsSolo->active()) || (bubbleSolo && bubbleSolo->active()) ||
+                (crapsSolo && crapsSolo->active()) || (bubbleSolo && bubbleSolo->active()) || (bubbleMulti && (bubbleMulti->active()||bubbleMultiReleaseFence.pending())) ||
                 slotOwnSeat().has_value() || slotClaimPending.has_value() || slotLeavePending.has_value() ||
                 chessOwn.has_value() || chessPending || cashier.active() || prizeBooth.active() || jukebox.active() || inventory.active() || rouletteMenu || (rouletteSeat>=0 && rouletteBlend>.001f) || blackjackSolo[blackjackTable].ui.seated || soloBaccaratActive();
 #ifdef POKER3D_SCREEN_HUD
@@ -5570,7 +5606,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     if(Poker3D::CrapsStandLayout::near(crapsPreview,i,feet)) {near=i;break;}
                 const auto aim=Craps::origin+glm::vec3(0.f,Craps::felt,0.f)-walk.eye;
                 const bool aimed=glm::length(aim)>.001f && glm::dot(camera.forward,glm::normalize(aim))>.35f;
-                const bool permitted=!pinballOwnsModal && inside && !death.active() && !doorOwnsE && !doorLocksMovement &&
+                const bool permitted=(!bubbleMultiMode || ((!bubbleSolo || !bubbleSolo->busy())&&(!bubbleMulti||!bubbleMulti->busy()))) && !pinballOwnsModal && inside && !death.active() && !doorOwnsE && !doorLocksMovement &&
                     (!rulesCapture || (sharedCrapsRules&&crapsSolo->active())) && !menuBlocks && !inventory.active() && !cashier.active() && !prizeBooth.active() &&
                     !jukebox.active() && !seated && !pendingSeat && !rouletteWalletBusy && !ownPokerEscrow &&
                     !otherCardEscrow && rouletteSeat<0 && !blackjackSolo[blackjackTable].ui.seated &&
@@ -5638,7 +5674,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 for(unsigned i=0;i<4;++i)if(BP::near(bubblePreview,i,feet)){near=i;break;}
                 const auto aim=BP::origin+glm::vec3(0,.9f,0)-walk.eye;
                 const bool aimed=glm::length(aim)>.001f&&glm::dot(camera.forward,glm::normalize(aim))>.35f;
-                const bool permitted=!pinballOwnsModal&&!rulesCapture&&inside&&!death.active()&&!doorOwnsE&&!doorLocksMovement&&!menuBlocks&&
+                const bool permitted=(!bubbleMultiMode || ((!crapsSolo||!crapsSolo->busy())&&(!bubbleMulti||!bubbleMulti->busy()))) && !pinballOwnsModal&&!rulesCapture&&inside&&!death.active()&&!doorOwnsE&&!doorLocksMovement&&!menuBlocks&&
                     !inventory.active()&&!cashier.active()&&!prizeBooth.active()&&!jukebox.active()&&!seated&&
                     !pendingSeat&&!rouletteWalletBusy&&!ownPokerEscrow&&!otherCardEscrow&&rouletteSeat<0&&
                     !blackjackSolo[blackjackTable].ui.seated&&!soloBaccaratActive()&&!chessOwn&&!chessPending&&
@@ -5664,11 +5700,87 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(wasActive&&!bubbleSolo->active()&&bubblePreviousThirdPerson){thirdPerson=*bubblePreviousThirdPerson;bubblePreviousThirdPerson.reset();}
                 crapsBusy|=bubbleSolo->busy();crapsCapture|=wasActive||bubbleSolo->consumeEnter();boothWasOpen|=crapsCapture;
                 bubbleVisual->update(bubbleSolo->view());
-                Poker3D::CrapsSoloHud::draw(roomHud,bubbleSolo->active(),permitted&&near&&aimed,crapsBusy,bubbleSolo->text());
-                roomHud.set("craps.prompt",!bubbleSolo->active()&&permitted&&near&&aimed?"E: Play Bubble Craps | Rules at table":std::string{},
-                    Caldera::Engine::HudAnchor::Center,0.f,130.f);
-                roomHud.set("craps.away",!bubbleSolo->active()&&crapsBusy?"Bubble pending | Return to table":std::string{},
-                    Caldera::Engine::HudAnchor::TopLeft,24.f,104.f);
+                if(!bubbleMultiMode||bubbleSolo->active()||bubbleSolo->busy()||(permitted&&near&&aimed)){
+                    Poker3D::CrapsSoloHud::draw(roomHud,bubbleSolo->active(),permitted&&near&&aimed,crapsBusy,bubbleSolo->text());
+                    roomHud.set("craps.prompt",!bubbleSolo->active()&&permitted&&near&&aimed?"E: Play Bubble Craps | Rules at table":std::string{},
+                        Caldera::Engine::HudAnchor::Center,0.f,130.f);
+                    roomHud.set("craps.away",!bubbleSolo->active()&&crapsBusy?"Bubble pending | Return to table":std::string{},
+                        Caldera::Engine::HudAnchor::TopLeft,24.f,104.f);
+                }
+            }
+            if(bubbleMulti&&bubbleMultiVisual){
+                namespace BM=Poker3D::BubbleMultiRuntimeStation;
+                namespace MF=Poker3D::BubbleMultiFocus;
+                const auto feet=walk.eye-glm::vec3(0,1.464f,0);
+                const auto near=BM::near(bubbleMultiPreview,feet);
+                const bool aimed=near&&Poker3D::BubbleMultiPlacement::aimed(near->machine,true,near->station,feet,camera.forward);
+                const bool permitted=(!bubbleMultiHudRendered||bubbleMultiHudRendered->valid)&&
+                    (!bubbleMultiReleaseFence.pending()||bubbleMulti->active())&&!crapsBusy&&!crapsCapture&&!pinballOwnsModal&&!rulesCapture&&inside&&!death.active()&&!doorOwnsE&&!doorLocksMovement&&!menuBlocks&&
+                    !inventory.active()&&!cashier.active()&&!prizeBooth.active()&&!jukebox.active()&&!seated&&
+                    !pendingSeat&&!rouletteWalletBusy&&!ownPokerEscrow&&!otherCardEscrow&&rouletteSeat<0&&
+                    !blackjackSolo[blackjackTable].ui.seated&&!soloBaccaratActive()&&!chessOwn&&!chessPending&&
+                    !slotOwnSeat()&&!slotClaimPending&&!slotLeavePending&&jump.canSit();
+                const bool focused=glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE;
+                const Poker3D::HudViewport vp(native);const auto ratio=Poker3D::PlayView::aspect(vp.width,vp.height);
+                const MF::View relaxed{Poker3D::PlayView::basis(camera),camera.fov,ratio};
+                const auto inputView=bubbleMultiRendered.value_or(relaxed);
+                glm::vec2 ndc{2,2}; // invalid until exact drawn focus + actual HUD layout
+                auto modalAction=BM::ModalAction::None;
+                if(vp.hasPointer()&&bubbleMultiRendered&&bubbleMultiHudRendered&&bubbleMultiHudRendered->matches(vp.width,vp.height)&&bubbleMultiRendered->ratio==ratio){
+                    double mx=0,my=0;glfwGetCursorPos(native,&mx,&my);const auto p=vp.toFramebuffer(mx,my);
+                    modalAction=bubbleMultiHudRendered->modal(p.x,p.y);
+                    if(!bubbleMultiHudRendered->blocks(p.x,p.y))ndc={2.f*p.x/vp.width-1.f,1.f-2.f*p.y/vp.height};
+                }
+                const bool wasActive=bubbleMulti->active();
+                const auto clock=static_cast<Poker3D::BubbleSolo::Tick>(std::max<std::int64_t>(0,std::chrono::duration_cast<std::chrono::milliseconds>(now.time_since_epoch()).count()));
+                const auto rawKey=[&](int key){return glfwGetKey(native,key)==GLFW_PRESS;};
+                bubbleMulti->update({{rawKey(GLFW_KEY_E),rawKey(GLFW_KEY_ESCAPE),rawKey(GLFW_KEY_UP),rawKey(GLFW_KEY_DOWN),
+                    rawKey(GLFW_KEY_P),rawKey(GLFW_KEY_O),rawKey(GLFW_KEY_BACKSPACE),rawKey(GLFW_KEY_ENTER),
+                    rawKey(GLFW_KEY_LEFT),rawKey(GLFW_KEY_RIGHT),rawKey(GLFW_KEY_B),rawKey(GLFW_KEY_X),rawKey(GLFW_KEY_R)},
+                    focused,permitted,glfwGetMouseButton(native,GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS,ndc,modalAction},
+                    clock,feet,camera.forward,inputView,bubbleMultiPreview,[&](auto){
+                        std::uniform_int_distribution<unsigned> die(1,6);
+                        return Poker3D::CrapsRound::Dice{static_cast<std::uint8_t>(die(*crapsRandom)),static_cast<std::uint8_t>(die(*crapsRandom))};
+                    });
+                if(!wasActive&&bubbleMulti->active()){
+                    bubbleMultiSavedCamera=camera;bubbleMultiSavedThird=thirdPerson;bubbleMultiSavedYaw=hostYaw;thirdPerson=false;setGameplayCursor(false);zoomInput.cancel();walk.velocity={};
+                }
+                if(wasActive&&!bubbleMulti->active()){
+                    if(bubbleMultiSavedCamera)camera=*bubbleMultiSavedCamera;
+                    if(bubbleMultiSavedThird)thirdPerson=*bubbleMultiSavedThird;
+                    if(bubbleMultiSavedYaw)hostYaw=*bubbleMultiSavedYaw;
+                    bubbleMultiSavedYaw.reset();bubbleMultiSavedCamera.reset();bubbleMultiSavedThird.reset();bubbleMultiRendered.reset();bubbleMultiHudRendered.reset();bubbleMultiHudPending.reset();bubbleMulti->takeRestored();
+                    if(focused&&!menuBlocks&&!inventory.active())setGameplayCursor(true);
+                    walk.velocity={};zoomInput.cancel();
+                }
+                const bool releasePending=bubbleMultiReleaseFence.pending();
+                // Fence every relevant gameplay shortcut, not just the machine's
+                // 13 controls, and suppress pointer edges until release.
+                bool rawHeld=glfwGetMouseButton(native,GLFW_MOUSE_BUTTON_LEFT)==GLFW_PRESS||
+                    glfwGetMouseButton(native,GLFW_MOUSE_BUTTON_RIGHT)==GLFW_PRESS;
+                for(int k=GLFW_KEY_A;k<=GLFW_KEY_Z;++k)rawHeld|=rawKey(k);
+                for(int k=GLFW_KEY_0;k<=GLFW_KEY_9;++k)rawHeld|=rawKey(k);
+                for(int k=GLFW_KEY_F1;k<=GLFW_KEY_F12;++k)rawHeld|=rawKey(k);
+                for(int k:{GLFW_KEY_SPACE,GLFW_KEY_ENTER,GLFW_KEY_ESCAPE,GLFW_KEY_BACKSPACE,GLFW_KEY_UP,GLFW_KEY_DOWN,GLFW_KEY_LEFT,GLFW_KEY_RIGHT,
+                    GLFW_KEY_LEFT_ALT,GLFW_KEY_RIGHT_ALT,GLFW_KEY_LEFT_SHIFT,GLFW_KEY_RIGHT_SHIFT,GLFW_KEY_LEFT_CONTROL,GLFW_KEY_RIGHT_CONTROL})rawHeld|=rawKey(k);
+                bubbleMultiCapture=bubbleMultiReleaseFence.update(wasActive||bubbleMulti->consumeEnter(),focused,rawHeld);
+                if(releasePending&&!bubbleMultiReleaseFence.pending()&&focused&&!menuBlocks&&!inventory.active())setGameplayCursor(true);
+                bubbleViewCapture|=bubbleMultiCapture;crapsBusy|=bubbleMulti->busy();crapsCapture|=bubbleMultiCapture;boothWasOpen|=bubbleMultiCapture;
+                for(auto id:Poker3D::BubbleMultiRuntimeVisual::newIds)bubbleMultiVisual->update(id,*bubbleMulti->publicView(id));
+                if(bubbleMulti->active()){
+                    for(const auto* k:{"craps.status","craps.selection","craps.controls","craps.prompt","craps.away"})roomHud.remove(k);
+                    if(auto focus=bubbleMulti->view(ratio)){
+                        bubbleMultiHudPending=bubbleMultiHudCache.get(*bubbleMulti,*focus,vp.width,vp.height,roomHud.usesDecoTypography());
+                        Poker3D::BubbleMultiRuntimeHud::draw(roomHud,*bubbleMultiHudPending);
+                    }
+                }else{
+                    bubbleMultiHudPending.reset();Poker3D::BubbleMultiRuntimeHud::clear(roomHud);
+                    if(bubbleMulti->busy()||(permitted&&near&&aimed)){
+                        Poker3D::CrapsSoloHud::draw(roomHud,false,permitted&&near&&aimed,bubbleMulti->busy(),{});
+                        roomHud.set("craps.prompt",permitted&&near&&aimed?(near->machine==BM::Id::Crown?"E: Crown Bubble":"E: Personal Bubble"):"",Caldera::Engine::HudAnchor::Center,0.f,130.f);
+                        roomHud.set("craps.away",bubbleMulti->busy()?"Bubble pending | Return to its machine":"",Caldera::Engine::HudAnchor::TopLeft,24.f,104.f);
+                    }
+                }
             }
 #ifdef POKER3D_STEAM_PLAYTEST
             if(bubbleOnline&&bubbleVisual&&steamRoom&&inRoom){
@@ -8892,7 +9004,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const bool interactEdge=!crapsCapture && cashierE&&!cashierEWas;
             cashierEWas=cashierE;
             const bool inventoryAllowed=!crapsCapture && !menuBlocks && !cashierHeld && !prizeHeld && !jukeboxHeld;
-            const auto inventoryFrame=tickInventory(inventoryAllowed,true,{},inside && seated);
+            const auto inventoryFrame=tickInventory(inventoryAllowed,!bubbleMultiCapture,{},inside && seated);
+            if(bubbleMultiCapture)inventory.suspendInput(native);
             menuBlocks |= cashierHeld || prizeHeld || jukeboxHeld || inventoryFrame.consumeGameplay;
             constexpr float baseFov=Caldera::Engine::Engine::defaultViewFieldOfView;
             const auto gameplayZoomFov=[&](bool cardView) {
@@ -8971,7 +9084,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             }
 #endif
             if(crossedDoor) {} // already drained inputs and advanced the engine this frame
-            else if(rulesCapture || doorLocksMovement || cashierHeld || prizeHeld || jukeboxHeld || inventoryFrame.consumeGameplay) engine->update(false);
+            else if(bubbleMultiCapture || rulesCapture || doorLocksMovement || cashierHeld || prizeHeld || jukeboxHeld || inventoryFrame.consumeGameplay) engine->update(false);
             else if (!menuBlocks) engine->update(); // Menus own gameplay input, not the remote simulation.
             else { walk.velocity=glm::vec3(0.f); if(soloInventory || onlineInventory) engine->update(false); }
 #ifdef POKER3D_STEAM_PLAYTEST
@@ -8988,9 +9101,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 onlineItems.stepDuckImpacts(*steamRoom,worldItems,targets,Poker3D::SoloWorldItems::half,onlineItemCue,halfWidth,halfDepth,walk.secondTable);
             }
 #endif
-            advanceSoloSeatItems(inventoryFrame,!menuBlocks&&!rulesCapture,walk.eye,seated);
-            const auto pressed = [native,menuBlocks,&gameplayKey](int key) {
-                return !menuBlocks && glfwGetWindowAttrib(native,GLFW_FOCUSED) &&
+            advanceSoloSeatItems(inventoryFrame,!bubbleMultiCapture&&!menuBlocks&&!rulesCapture,walk.eye,seated);
+            const auto pressed = [native,menuBlocks,bubbleMultiCapture,&gameplayKey](int key) {
+                return !bubbleMultiCapture && !menuBlocks && glfwGetWindowAttrib(native,GLFW_FOCUSED) &&
                        gameplayKey(key) == GLFW_PRESS ? 1.f : 0.f;
             };
 #ifdef POKER3D_FELT_NORMAL
@@ -9256,7 +9369,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 paceGameplay(now);
                 continue;
             }
-            const bool viewPressed = bubbleSolo ? bubbleViewFence.allow(bubbleViewCapture,
+            const bool viewPressed = (bubbleSolo||bubbleMulti) ? bubbleViewFence.allow(bubbleViewCapture,
                 glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE,glfwGetKey(native,GLFW_KEY_V)==GLFW_PRESS)
                 && pressed(GLFW_KEY_V)!=0.f : pressed(GLFW_KEY_V)!=0.f;
             if (viewPressed && !wasView && !bubbleViewCapture) thirdPerson = !thirdPerson;
@@ -9384,7 +9497,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const bool sprintRequested=pressed(GLFW_KEY_LEFT_SHIFT) || pressed(GLFW_KEY_RIGHT_SHIFT);
             const bool fast=vitals.step(simDt,sprintRequested,forwardInput!=0.f || lateralInput!=0.f,
                 !menuBlocks && !seated && !doorLocksMovement && !ctrl && crouched==0.f,!airborne);
-            if (!seated && !doorLocksMovement) walk.step(simDt,camera.yaw,forwardInput,lateralInput,(ctrl || crouched>.02f) ? Poker3D::Crouch::speed : CasinoLayout::movementSpeed(casinoInterior,fast),
+            if (!bubbleMultiCapture && !seated && !doorLocksMovement) walk.step(simDt,camera.yaw,forwardInput,lateralInput,(ctrl || crouched>.02f) ? Poker3D::Crouch::speed : CasinoLayout::movementSpeed(casinoInterior,fast),
                                    airborne || (jump.phase() == JumpPhase::Land && priorPhase == JumpPhase::Fall));
             else walk.velocity = glm::vec3(0.f);
 #ifdef POKER3D_STEAM_PLAYTEST
@@ -9430,6 +9543,14 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const float worldFootHeight=(outdoor || (interiorStairs && !seated))
                 ? std::max(0.f,walk.eye.y-Door::eyeHeight) : 0.f;
             const glm::vec3 root(walk.eye.x,worldFootHeight+jump.height(),walk.eye.z);
+            // Opt-in offline only. Keep the actual approach eye unchanged for
+            // authenticated input/clear egress but render the real local Sit
+            // avatar at the measured chair, not Idle behind its backrest.
+            const auto bubbleMultiSeatPose=bubbleMulti&&bubbleMulti->seat()?
+                Poker3D::BubbleMultiSeatPose::visual(*bubbleMulti->seat()):std::nullopt;
+            const auto avatarRoot=bubbleMultiSeatPose?bubbleMultiSeatPose->root:root;
+            const auto avatarYaw=bubbleMultiSeatPose?bubbleMultiSeatPose->yaw:hostYaw;
+            const auto avatarMotion=bubbleMultiSeatPose?Poker3D::Motion::Sit:motion;
             bool cardViewBlocksZoom=false;
 #ifdef POKER3D_STEAM_PLAYTEST
             if(steamRoom) {
@@ -9516,14 +9637,16 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         != Poker3D::Net::EquippedVisual::Empty);
 #endif
             avatars.setItemHeld(localSlot,localItemHeld);
-            avatars.advance(simDt,crapsReplayFence.allow(crapsCapture,glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE,glfwGetKey(native,GLFW_KEY_R)==GLFW_PRESS) && pressed(GLFW_KEY_R)!=0.f,root,hostYaw,motion,jump.progress(),
-                            groundSpeed,localSlot,displayPoses,crouched,gaze,eyeZoom);
+            avatars.advance(simDt,crapsReplayFence.allow(crapsCapture,glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE,glfwGetKey(native,GLFW_KEY_R)==GLFW_PRESS) && pressed(GLFW_KEY_R)!=0.f,avatarRoot,avatarYaw,avatarMotion,bubbleMultiSeatPose?0.f:jump.progress(),
+                            bubbleMultiSeatPose?0.f:groundSpeed,localSlot,displayPoses,bubbleMultiSeatPose?0.f:crouched,gaze,eyeZoom);
             drawPlayerColliders(physicsDebug);
             // Follow the gameplay jump height immediately, but damp the
             // skeletal bob relative to the root so the camera doesn't lurch.
-            auto desiredOffset = avatars.hostEyePivot()-root;
+            auto desiredOffset = avatars.hostEyePivot()-avatarRoot;
             if (thirdPerson && !seated) desiredOffset = {0,1.464f-Poker3D::Crouch::drop*crouched,0};
-            cameraOffset = glm::mix(cameraOffset,desiredOffset,1.f-std::exp(-15.f*glm::clamp(simDt,0.f,.05f)));
+            // Focus temporarily uses its exact independent projection. Do not
+            // blend the saved walking camera offset toward seated skeleton.
+            if(!bubbleMultiSeatPose)cameraOffset = glm::mix(cameraOffset,desiredOffset,1.f-std::exp(-15.f*glm::clamp(simDt,0.f,.05f)));
             const auto target = root+cameraOffset;
             if(crouchSmoke) {
                 if(frames==12 && cameraOffset.y>1.42f) crouchChecks|=1;
@@ -9671,7 +9794,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 camera.updateVectors();
                 if(frames==4 && !showWaypoints) waypointChecks|=2u;
             }
-            drawWaypoints=showWaypoints && casinoInterior && !tableLab && inside && !seated && !menuBlocks &&
+            drawWaypoints=!bubbleMultiCapture && showWaypoints && casinoInterior && !tableLab && inside && !seated && !menuBlocks &&
                 !inventory.active() && !cashier.active() && !prizeBooth.active() && !jukebox.active() &&
                 hudWidth>0 && hudHeight>0;
             namespace Way=Poker3D::TableWaypoints;
@@ -9791,13 +9914,17 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #ifdef POKER3D_SCREEN_HUD
             refreshActiveGames();
 #endif
-            if(rulesOpen || menuBlocks || inventory.statsVisible())clearTrackerArt();
+            if(rulesOpen || menuBlocks || inventory.statsVisible() || bubbleMultiCapture)clearTrackerArt();
+#ifdef POKER3D_SCREEN_HUD
+            if(bubbleMultiCapture)for(const auto* key:activeGameKeys)for(unsigned p=0;p<4;++p)
+                roomHud.remove(std::string(key)+(p?".continuation"+std::to_string(p):""));
+#endif
             roomHud.draw(hudWidth,hudHeight,!rulesOpen && !menuBlocks && !inventory.statsVisible(),drawWaypoints);
                 drawRules();
 #ifdef POKER3D_SCREEN_HUD
             // Independent spectator hook on the existing walking render path:
             // no dependency on the separate Scout floating-label UI.
-            if(casinoInterior && inside && !seated && rouletteSeat<0 && !menuBlocks &&
+            if(!bubbleMultiCapture && casinoInterior && inside && !seated && rouletteSeat<0 && !menuBlocks &&
                !inventory.active() && !cashier.active() && !prizeBooth.active() && !jukebox.active() && !tableLab && !assetPreview && walk.eye.y<2.3f &&
                hudViewport.valid() && glfwGetWindowAttrib(native,GLFW_FOCUSED)) {
                 auto projection=glm::perspective(glm::radians(renderedFov),float(hudWidth)/hudHeight,.1f,500.f);
@@ -9837,8 +9964,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(const auto context=pokerContext())pokerResultOverlay.drawPokerResult(Poker3D::HudViewport(native),*context,seated&&!menuBlocks&&!inventory.active()&&!rulesOpen);
             else pokerResultOverlay.clear();
             if(!thirdPerson) avatars.maskLocalBodyInFirstPerson();
-            drawHeldInventory(soloInventory || onlineInventory);
-            if(soloInventory) tickPainting(!rulesCapture && !menuBlocks && glfwGetWindowAttrib(native,GLFW_FOCUSED),dt);
+            drawHeldInventory(!bubbleMultiCapture&&(soloInventory || onlineInventory));
+            if(soloInventory) tickPainting(!bubbleMultiCapture && !rulesCapture && !menuBlocks && glfwGetWindowAttrib(native,GLFW_FOCUSED),dt);
 #ifdef POKER3D_STEAM_PLAYTEST
             drawRemoteHeldItems(steamRoom ? displayPoses : nullptr);
             if(steamRoom && onlineView) {
@@ -9883,7 +10010,17 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 } else drawWithGameplayZoom(targetPeek>0.f ? baseFov : renderedFov);
             } else
 #endif
-            drawWithGameplayZoom(renderedFov);
+            if(bubbleMulti&&bubbleMulti->active()){
+                const auto focus=bubbleMulti->view(Poker3D::PlayView::aspect(hudWidth,hudHeight));
+                if(focus){
+                    camera.position=focus->basis.eye;camera.yaw=glm::degrees(std::atan2(focus->basis.forward.z,focus->basis.forward.x));
+                    camera.pitch=glm::degrees(std::asin(focus->basis.forward.y));camera.fov=focus->lens;camera.updateVectors();
+                    drawWithGameplayZoom(focus->lens);if(hudWidth>0&&hudHeight>0)bubbleMultiRendered=*focus;else bubbleMultiRendered.reset();
+#ifdef POKER3D_SCREEN_HUD
+                    bubbleMultiHudRendered=bubbleMultiHudPending;
+#endif
+                }else {bubbleMultiRendered.reset();drawWithGameplayZoom(renderedFov);}
+            }else drawWithGameplayZoom(renderedFov);
             if (++frames == 1) std::cout << "Poker3D first draw completed.\n" << std::flush;
             if (frameLimit && frames >= frameLimit) break;
             paceGameplay(now);
