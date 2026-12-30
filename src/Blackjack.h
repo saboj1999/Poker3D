@@ -43,7 +43,7 @@ public:
     Card dealerCard(int i) const {return i>=0 && i<dealerCardCount()?dealer_.cards[i]:Card{};}
     int dealerTotal() const {return phase_==Phase::Result?dealer_.score().value:0;}
     int net() const {return net_;}
-    static constexpr int minBet=2, maxBet=500;
+    static constexpr int minBet=2, maxBet=1000;
     // Preserve whole chip payouts by checking the highest currently legal
     // return before spending. Do not use the hidden shoe to decide admission.
     static constexpr int maxInitialStake(int wallet) {

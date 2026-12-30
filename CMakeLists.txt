@@ -8,7 +8,7 @@ endif()
 # Use this exact install; never silently pick an engine checkout or other SDK.
 set(Caldera_DIR "${POKER3D_CALDERA_SDK}/lib/cmake/Caldera")
 find_package(Caldera CONFIG REQUIRED PATHS "${Caldera_DIR}" NO_DEFAULT_PATH)
-add_executable(Poker3D src/main.cpp)
+add_executable(Poker3D src/main.cpp src/ArcadeHighScores.cpp)
 # The displayed version is the built project version, not a guessed playtest filename.
 target_compile_definitions(Poker3D PRIVATE POKER3D_BUILD_VERSION="${PROJECT_VERSION}")
 target_link_libraries(Poker3D PRIVATE Caldera::EngineSDK)

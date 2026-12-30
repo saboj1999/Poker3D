@@ -584,4 +584,5 @@ int main() {
     assert(!host.fromPeer(link,world,2,bad,4.5f,4.f,7,booth,ch));
     b.begin(false); checkBoxes(b,{});
     std::cout<<"PASS: host and replica pickup bounds match aim and clear when picked up or reset; private 25 cells, reward once, hotbar-first purchase and pickup, drag move/swap, one squeak, same ID, one winner, bootstrap retry; bounded public remote equipped visual clears on unequip, throw, disconnect; pose intent ignores equipment; collision-bounded standing shove and seated zero displacement; host swept duck strikes replicate once to connected targets, reject forged and stale/replayed hits.\n";
+    return 0;
 }

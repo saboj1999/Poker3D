@@ -31,8 +31,8 @@ int main(int argc,char**argv){
  BlackjackTableUi click;click.seated=true;click.clock.seated(0,click.round);int money=1000;
  assert(!click.act(money,1,true,B::Action::Raise,true)&&click.wager==50);
  assert(!click.act(money,1,true,B::Action::Preset200,true)&&click.wager==200&&money==1000);assert(!click.act(money,1,true,B::Action::Preset500,true)&&click.wager==500&&money==1000);
- assert(click.act(money,1,true,B::Action::Deal,true)&&money==500&&click.clock.pending()==500);
- assert(!click.act(money,2,true,B::Action::Deal,true)&&money==500);
+ assert(!click.act(money,1,true,B::Action::Preset1000,true)&&click.wager==1000&&money==1000);assert(click.act(money,1,true,B::Action::Deal,true)&&money==0&&click.clock.pending()==1000);
+ assert(!click.act(money,2,true,B::Action::Deal,true)&&money==0);
  BlackjackTableUi broke;broke.seated=true;broke.clock.seated(0,broke.round);int nine=9;
  assert(!broke.act(nine,1,true,B::Action::Preset10,true)&&broke.wager==0&&nine==9);
  assert(!broke.act(nine,1,true,B::Action::Deal,true)&&nine==9&&!broke.clock.pending());
@@ -43,7 +43,7 @@ int main(int argc,char**argv){
  for(auto [w,h]:{std::pair{1920,1080},std::pair{1280,720},std::pair{720,960},std::pair{640,480},std::pair{1292,515},std::pair{2560,1080},std::pair{800,600},std::pair{1024,768}}){
   for(unsigned phase=0;phase<7;++phase){
    Caldera::Engine::Engine e;NeutralHud hud(e),rulesHud(e),buttons(e);B::PresetArt art(e);LocalWallet local;WalletHud wallet(hud,local);
-   BlackjackTableUi x;x.seated=true;x.wager=phase==1?500:10;x.clock.seated(0,x.round);
+   BlackjackTableUi x;x.seated=true;x.wager=phase==1?1000:10;x.clock.seated(0,x.round);
    int balance=phase==5?199:phase==6?9:1000;
    if(phase>=2&&phase<5){auto cards=BlackjackRound::shuffled(17);auto cursor=cards.begin();for(auto c:std::initializer_list<Card>{{5,0},{10,0},{phase==2?5u:6u,1},{6,2},{2,0}}){auto f=std::find(cursor,cards.end(),c);assert(f!=cards.end());std::iter_swap(cursor++,f);}assert(x.round.start(10,balance,cards));if(phase==4)assert(x.round.act(BlackjackRound::Move::Hit,balance));}
    B::State state=x.buttonState(balance,true);if(phase>=2&&phase<5)assert(state.playing&&state.legal==(phase==2?15u:phase==3?7u:3u));
@@ -51,7 +51,7 @@ int main(int argc,char**argv){
    GLFWwindow win{w,h};HudViewport vp(&win);TableRules::Controller ctrl;TableRules::Input input{};input.seat=TableRules::Seat{TableRules::Game::Blackjack,0,0};input.focus=true;input.neutral=true;ctrl.update(input);TableRules::draw(rulesHud,ctrl,vp,true);
    auto layout=B::Layout::make(state,w,h,buttons.usesDecoTypography(),TableRules::Layout::make(w,h,rulesHud.usesDecoTypography(),TableRules::Game::Blackjack,0).open,art.ready());assert(layout.visible);
    for(unsigned n=0;n<layout.count;++n){auto& b=layout.buttons[n];assert(b.box.x>=0&&b.box.y>=0&&b.box.x+b.box.w<=w&&b.box.y+b.box.h<=h);auto hit=layout.hit(b.box.x+b.box.w*.5f,b.box.y+b.box.h*.5f);assert(bool(hit)==b.enabled);if(hit)assert(*hit==b.action);}
-   B::draw(buttons,layout,w,h);art.draw(layout);if(state.betting){for(unsigned n=0;n<7;++n){auto& b=layout.buttons[n];assert(b.amount==BlackjackStake::presets[n]);auto hit=layout.hit(b.iconBox.x+b.iconBox.w*.5f,b.iconBox.y+b.iconBox.h*.5f);assert(bool(hit)==b.enabled);unsigned expected=b.amount>=200&&b.amount<=400?unsigned(b.amount/100):1;unsigned drawn=0;for(auto&[key,sp]:e.s.sprites)if(key.starts_with("bj.preset.icon."+std::to_string(n)+".")){++drawn;const auto icon=RouletteSelector::icons[b.amount==10?2:b.amount==50?4:b.amount==500?6:5];assert(sp.tex==e.textures.at(icon));}assert(drawn==expected);}}
+   B::draw(buttons,layout,w,h);art.draw(layout);if(state.betting){for(unsigned n=0;n<BlackjackStake::presets.size();++n){auto& b=layout.buttons[n];assert(b.amount==BlackjackStake::presets[n]);auto hit=layout.hit(b.iconBox.x+b.iconBox.w*.5f,b.iconBox.y+b.iconBox.h*.5f);assert(bool(hit)==b.enabled);unsigned expected=b.amount>=200&&b.amount<=400?unsigned(b.amount/100):1;unsigned drawn=0;for(auto&[key,sp]:e.s.sprites)if(key.starts_with("bj.preset.icon."+std::to_string(n)+".")){++drawn;const auto icon=RouletteSelector::icons[b.amount==10?2:b.amount==50?4:b.amount==500?6:b.amount==1000?7:5];assert(sp.tex==e.textures.at(icon));}assert(drawn==expected);}}
    std::map<std::string,Rect> groups;std::vector<Caldera::Engine::Sprite> glyphs;
    for(auto&[key,sp]:e.s.sprites){auto group=(key.starts_with("bj.preset.icon.")||key.starts_with("bj.preset.label."))?key.substr(0,key.rfind('.')):key.substr(0,key.find(".styled."));auto&g=groups[group];g.l=std::min(g.l,sp.x);g.t=std::min(g.t,sp.y);g.r=std::max(g.r,sp.x+sp.w);g.b=std::max(g.b,sp.y+sp.h);assert(sp.x>=-.05f&&sp.y>=-.05f&&sp.x+sp.w<=w+.05f&&sp.y+sp.h<=h+.05f);if(sp.tex==e.textures.at(DecoHudArt::glyphAtlas)){glyphs.push_back(sp);if(key.starts_with("bj.button")||key.starts_with("bj.preset.label."))minGlyph=std::min(minGlyph,sp.h);}}
    for(auto&[a,g]:groups)for(auto&[b,r]:groups)if(a!=b&&g.overlaps(r)){std::cerr<<w<<" "<<h<<" overlap "<<a<<" "<<b<<"\n";assert(false);}
@@ -60,5 +60,5 @@ int main(int argc,char**argv){
    B::draw(buttons,B::Layout{},w,h);art.draw(B::Layout{});for(auto&[key,sp]:e.s.sprites)assert(!key.starts_with("bj.button")&&!key.starts_with("bj.preset.icon.")&&!key.starts_with("bj.preset.label."));++count;
   }
  }
- std::cout<<count<<" actual source button layouts; minimum button glyph "<<minGlyph<<"px; actual chip/stack textures, 7 exact hitboxes, disabled controls, focus/held click, keyboard release fencing, wallet/rules overlap, and exactly-once debit PASS\n";
+ std::cout<<count<<" actual source button layouts; minimum button glyph "<<minGlyph<<"px; actual chip/stack textures, 8 exact hitboxes, disabled controls, focus/held click, keyboard release fencing, wallet/rules overlap, and exactly-once debit PASS\n";
 }

@@ -36,6 +36,8 @@
 #include "SlotCabinetRuntimeStamp.h"
 #include "PinballPresentation.h"
 #include "PinballNativeEvents.h"
+#include "ArcadePinballSolo.h"
+#include "ArcadeScoreHud.h"
 #include "PinballCalderaPort.h"
 #if defined(POKER3D_STEAM_PLAYTEST) && defined(POKER3D_SCREEN_HUD)
 #include "PinballNativeOnline.h"
@@ -1279,13 +1281,17 @@ int runRoom(int argc, char** argv,unsigned resets) {
         unsigned rouletteZoomSmokeSteps=0;
         const auto catWireMesh=wireMesh(Poker3D::catPetHalf);
         const auto itemWireMesh=wireMesh(Poker3D::looseItemHalf);
-        const auto cashierWireMesh=wireMesh(Stations::bounds(casinoInterior,Stations::Cashier,0).half);
+        // Render the actual local OBB rather than its overlapping world AABB.
+        // Each of the five debug windows then matches the exact aiming ray box.
+        const auto cashierWireMesh=wireMesh(casinoInterior?glm::vec3(Poker3D::GroundCashier::tellerAimHalf,.36f,.16f):
+            Stations::bounds(false,Stations::Cashier,0).half);
         const auto prizeWireMesh=wireMesh(Stations::bounds(casinoInterior,Stations::Prize,0).half);
         const auto jukeboxWireMesh=wireMesh(Poker3D::Jukebox::bounds.half);
         std::array<std::array<Wire,4>,tableLayouts.size()> seatWires;
         std::array<Wire,Poker3D::SoloWorldItems::capacity> itemWires;
         Wire catWire;
-        std::array<Wire,Stations::copies> cashierWires,prizeWires;
+        std::array<Wire,Poker3D::GroundCashier::tellerCount> cashierWires;
+        std::array<Wire,Stations::copies> prizeWires;
         std::array<Wire,Poker3D::JukeboxRoom::sources> jukeboxWires;
         const auto clearWires=[&] {
             for(auto& wire:chessWires) if(wire) { wire->destroy(); wire.reset(); }
@@ -1294,8 +1300,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
             for(auto& group:newCardSeatWires) for(auto& wire:group) setWire(wire,INVALID_ID,{});
             for(auto& wire:itemWires) setWire(wire,INVALID_ID,{});
             setWire(catWire,INVALID_ID,{});
-            for(auto* wires:{&cashierWires,&prizeWires})
-                for(auto& wire:*wires) setWire(wire,INVALID_ID,{});
+            for(auto& wire:cashierWires) setWire(wire,INVALID_ID,{});
+            for(auto& wire:prizeWires) setWire(wire,INVALID_ID,{});
             for(auto& wire:jukeboxWires) setWire(wire,INVALID_ID,{});
         };
         std::cout << "F1 physics, F2 interaction bounds, F3 reserved, F5 scene collision.\n" << std::flush;
@@ -2967,6 +2973,15 @@ int runRoom(int argc, char** argv,unsigned resets) {
         Poker3D::NeutralInputRelease pinballJumpRelease;
 #ifdef POKER3D_SCREEN_HUD
         std::array<Poker3D::PinballNativeEvents::Session,pinballCount> soloPinballGames;
+        // Explicit private developer opt-in; no automated test or Steam room writes live scores.
+        const auto* arcadeScoreFlag=std::getenv("POKER3D_ENABLE_ARCADE_SCORES");
+        const bool arcadeScoresRequested=arcadeScoreFlag&&std::string_view(arcadeScoreFlag)=="1"&&pinballPreview&&!pinballNativeSmoke&&!pinballOnlineRequested&&!netMode&&!titleLaunch&&!frameLimit;
+        std::unique_ptr<Poker3D::ArcadeHighScores::SoloPinballScores> arcadeScores;
+        if(arcadeScoresRequested)try{
+            namespace AS=Poker3D::ArcadeHighScores;
+            arcadeScores=std::make_unique<AS::SoloPinballScores>(AS::defaultDataRoot(),AS::Lane::Live);
+            arcadeScores->open(AS::utcNow());arcadeScores->close();
+        }catch(const Poker3D::ArcadeHighScores::StoreError& e){std::cerr<<"Arcade scores unavailable: "<<e.what()<<"\n";}
         std::array<std::unique_ptr<Poker3D::PinballCaldera::Port>,pinballCount> soloPinballPhysics;
         auto& pinballGame=soloPinballGames[0];
         auto& pinballPhysics=soloPinballPhysics[0];
@@ -3176,7 +3191,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(pinballVisuals[cabinet])pinballVisuals[cabinet]->update(soloPinballGames[cabinet].view(),0.);
             }
             pinballFocusCabinet.reset();pinballKeysArmed=false;pinballExitRelease.suppress();
-            for(const char* key:{"pinball.score","pinball.progress","pinball.bank","pinball.event","pinball.controls","pinball.exit","pinball.prompt"})roomHud.remove(key);
+            if(arcadeScores)arcadeScores->close();
+            for(const char* key:{"pinball.score","pinball.progress","pinball.bank","pinball.event","pinball.controls","pinball.exit","pinball.prompt","pinball.highscores"})roomHud.remove(key);
             walletHud.suppress(false);
         };
 #endif
@@ -6758,8 +6774,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     pinballSavedCamera=camera;pinballFocusCabinet=cabinet;setGameplayCursor(false);
                     pinballExitRelease.suppress();
                     syncPinballCabinet(cabinet);pinballKeysArmed=false;ownsFrame=true;
+                    if(arcadeScores){arcadeScores->open(Poker3D::ArcadeHighScores::utcNow());arcadeScores->observe(cabinet,pinballGame,Poker3D::ArcadeHighScores::utcNow());}
                 }
-                roomHud.set("pinball.prompt",candidate&&!ownsFrame?"E: Play Midnight Express (free)":"",Mount::Center,0.f,130.f);
+                const auto nearBest=arcadeScores?" | "+arcadeScores->panel(cabinet).compact:arcadeScoresRequested?" | SCORES UNAVAILABLE":"";
+                roomHud.set("pinball.prompt",candidate&&!ownsFrame?"E: Play Midnight Express (free)"+nearBest:"",Mount::Center,0.f,130.f);
                 if(ownsFrame) {
                     // Pinball owns these inputs until a focused release,
                     // including a close that falls through to another modal.
@@ -6771,9 +6789,20 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     pinballJumpRelease.suppress();
                     (void)crapsReplayFence.allow(true,focus,keyDown(GLFW_KEY_R));
                 }
-                if(!focus)pinballExitRelease.suppress();
+                bool scoreInputOwned=false;
+                if(arcadeScores&&ownsFrame){
+                    Poker3D::ArcadeHighScores::ScoreKeys keys;
+                    auto pressed=[&](int key){return glfwGetKey(native,key)==GLFW_PRESS;};
+                    for(unsigned i=0;i<26;++i)keys.letters[i]=pressed(GLFW_KEY_A+int(i));
+                    keys.left=pressed(GLFW_KEY_LEFT);keys.right=pressed(GLFW_KEY_RIGHT);keys.up=pressed(GLFW_KEY_UP);keys.down=pressed(GLFW_KEY_DOWN);
+                    keys.enter=pressed(GLFW_KEY_ENTER);keys.escape=escape;keys.board=pressed(GLFW_KEY_H);keys.focus=focus&&eligible;
+                    scoreInputOwned=arcadeScores->captures(cabinet);
+                    arcadeScores->update(cabinet,pinballGame,keys,Poker3D::ArcadeHighScores::utcNow());
+                    scoreInputOwned|=arcadeScores->captures(cabinet);
+                }
+                if(!focus||scoreInputOwned)pinballExitRelease.suppress();
                 const bool exitReady=pinballExitRelease.ready(focus,rawSlotE||escape);
-                if(pinballSavedCamera && (!eligible || (wasPlaying && focus && exitReady && (escapeEdge || slotE)))) {
+                if(pinballSavedCamera && (!eligible || (wasPlaying && focus && !scoreInputOwned && exitReady && (escapeEdge || slotE)))) {
                     const bool restoreWalking=inside&&!menuBlocks&&!death.active()&&!inventory.active()&&!cashier.active()&&!prizeBooth.active()&&!jukebox.active();
                     closePinball(restoreWalking);
                     if(!restoreWalking)ownsFrame=false; // preserve the actual modal/death handler.
@@ -6786,8 +6815,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         const bool left=glfwGetKey(native,GLFW_KEY_LEFT_SHIFT)==GLFW_PRESS;
                         const bool right=glfwGetKey(native,GLFW_KEY_RIGHT_SHIFT)==GLFW_PRESS;
                         const bool restart=glfwGetKey(native,GLFW_KEY_R)==GLFW_PRESS;
-                        pinballGame.focus(focus);
-                        if(!focus){pinballKeysArmed=false;}
+                        pinballGame.focus(focus&&!scoreInputOwned);
+                        if(!focus||scoreInputOwned){pinballKeysArmed=false;}
                         else if(!pinballKeysArmed){
                             // Suppress actual held input until all four control
                             // keys have returned neutral, but tick lamp timers.
@@ -6801,12 +6830,13 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         // Port receives actuator angles, held state, normalized
                         // release and current visit/ball stamp. It alone owns
                         // physical position/velocity and sends accepted events.
-                        syncPinballCabinet(cabinet,focus?double(dt):0.);
+                        syncPinballCabinet(cabinet,focus&&!scoreInputOwned?double(dt):0.);
+                        if(arcadeScores)arcadeScores->observe(cabinet,pinballGame,Poker3D::ArcadeHighScores::utcNow());
                         const auto& v=pinballGame.view();
                         pinballVisual->update(v,focus?dt:0.f,focus);
                         using Tone=Poker3D::NeutralHud::Tone;
                         roomHud.set("pinball.score","SCORE "+std::to_string(v.score),Mount::TopLeft,24.f,24.f,Tone::Emphasis);
-                        roomHud.set("pinball.progress","BALL "+std::to_string(v.ballNumber)+"/3 | BEST "+std::to_string(v.best),
+                        roomHud.set("pinball.progress","BALL "+std::to_string(v.ballNumber)+"/3 | "+(arcadeScores?arcadeScores->panel(cabinet).compact:"BEST "+std::to_string(v.best)),
                             Mount::TopLeft,24.f,61.f);
                         roomHud.set("pinball.bank","TARGETS "+std::to_string(std::popcount(unsigned(v.targetMask)))+"/5 | LANES "+
                             std::to_string(std::popcount(unsigned(v.laneMask)))+"/3",Mount::TopLeft,24.f,97.f,Tone::Muted);
@@ -6825,8 +6855,13 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         else if(v.phase==PM::Phase::GameOver){cue="GAME OVER | R: RESTART";cueTone=Tone::Emphasis;}
                         else if(last!="LAUNCH")cue=last;
                         roomHud.set("pinball.event",std::move(cue),Mount::TopRight,-24.f,24.f,cueTone);
-                        roomHud.set("pinball.controls","L / R SHIFT: FLIPPERS",Mount::BottomLeft,24.f,-29.f);
+                        roomHud.set("pinball.controls",arcadeScores&&(v.phase==PM::Phase::Ready||v.phase==PM::Phase::GameOver)?"L/R SHIFT: FLIPPERS | H: SCORES":"L / R SHIFT: FLIPPERS",Mount::BottomLeft,24.f,-29.f);
                         roomHud.set("pinball.exit","E / ESC: LEAVE",Mount::BottomRight,-24.f,-29.f,Tone::Muted);
+                        if(arcadeScores){const auto scores=arcadeScores->panel(cabinet);const Poker3D::HudViewport av(native);
+                            if(scores.capture){for(const char* k:{"pinball.score","pinball.progress","pinball.bank","pinball.event","pinball.controls","pinball.exit"})roomHud.remove(k);}
+                            else if(!scores.text.empty()&&v.phase==PM::Phase::GameOver)roomHud.set("pinball.event",scores.text+" | R: RESTART",Mount::TopRight,-24.f,24.f,Tone::Emphasis);
+                            Poker3D::ArcadeHighScores::drawScorePanel(roomHud,scores,av.width,av.height);
+                        }
                         walletHud.suppress(true);
                     }
                     pokerResultOverlay.clear();hideActiveGames();
@@ -9898,11 +9933,13 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 for(const auto& layout:liveLayouts)
                     for(unsigned stool=0;stool<seats.size();++stool)
                         setWire(seatWires[layout.id][stool],seatWireMesh,layout.seat(stool).center());
-                for(unsigned i=0;i<Stations::count(casinoInterior);++i) {
-                    const bool show=soloInventory||onlineInventory;
-                    setWire(cashierWires[i],cashierWireMesh,show?std::optional{Stations::bounds(casinoInterior,Stations::Cashier,i).center}:std::nullopt);
-                    setWire(prizeWires[i],prizeWireMesh,show?std::optional{Stations::bounds(casinoInterior,Stations::Prize,i).center}:std::nullopt);
+                const bool showStationBounds=soloInventory||onlineInventory;
+                for(unsigned i=0;i<Stations::count(casinoInterior,Stations::Cashier);++i){
+                    setWire(cashierWires[i],cashierWireMesh,showStationBounds?std::optional{Stations::bounds(casinoInterior,Stations::Cashier,i).center}:std::nullopt);
+                    if(casinoInterior&&cashierWires[i])cashierWires[i]->setRotation({0.f,Poker3D::GroundCashier::yaw,0.f});
                 }
+                for(unsigned i=0;i<Stations::count(casinoInterior,Stations::Prize);++i)
+                    setWire(prizeWires[i],prizeWireMesh,showStationBounds?std::optional{Stations::bounds(casinoInterior,Stations::Prize,i).center}:std::nullopt);
                 for(unsigned i=0;i<jukeboxStations.size();++i) {
                     const auto half=Poker3D::Jukebox::bounds.half;
                     const auto b=JukeStations::bounds(jukeboxStations[i]);

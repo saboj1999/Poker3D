@@ -222,7 +222,17 @@ class OnlineItemRoom {
             publishEffect(room,token,slot,E::RespawnDenied,cue);
             return;
         }
-        if(lives_[slot].active()) return;
+        // A Buy can race a doorway crossing or downed state after the guest opened the booth.
+        // Acknowledge an authenticated, fresh request even when no trade is permitted.
+        // Otherwise the guest's outstanding purchase never clears.
+        const auto denyPurchase=[&] {
+            if(r.operation!=O::Buy) return;
+            peer.purchase=authority_->purchase(peer.player,{r.sequence,boothSku(r.from)},
+                ticketAccounts_.at(peer.player).tickets,false);
+            peer.purchaseSequence=r.sequence;
+            ++peer.inventory;
+        };
+        if(lives_[slot].active()) {denyPurchase();return;}
         const auto player=peer.player;
         const auto matches=[&](unsigned cell,auto id,auto revision) {
             const auto c=describe(player,cell);
@@ -232,7 +242,7 @@ class OnlineItemRoom {
         const auto pose=room.poses()[slot];
         const bool outside=pose.scene==Net::PoseScene::Exterior;
         if(outside && r.operation!=O::Select && r.operation!=O::Move && r.operation!=O::Pickup &&
-           r.operation!=O::Throw && r.operation!=O::Use) return;
+           r.operation!=O::Throw && r.operation!=O::Use) {denyPurchase();return;}
         const glm::vec3 hand{pose.x,pose.y+1.12f,pose.z};
         const auto prizeHere=[&] {
             if(!pose.active||std::abs(pose.y)>=.35f||room.seatFor(slot)<Net::capacity ||
