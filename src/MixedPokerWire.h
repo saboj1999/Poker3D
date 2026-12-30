@@ -9,11 +9,11 @@ namespace Poker3D::MixedPoker::Wire {
 // No ordinary room can negotiate it or accept these packets.
 inline constexpr std::string_view magic="NPFF";
 inline bool family(std::string_view s){return s.size()>=3&&s.substr(0,3)=="NPF";}
-inline std::string hello(bool slots=Net::slotFeatureEnabled()){
-    std::string out(magic);out+='H';out.push_back(slots?1:0);return out;
+inline std::string hello(bool slots=Net::slotFeatureEnabled(),bool arcade=Net::arcadeFeatureEnabled()){
+    std::string out(magic);out+='H';out.push_back(Net::roomFeatureBits(slots,arcade));return out;
 }
-inline bool decodeHello(std::string_view s,bool slots=Net::slotFeatureEnabled()){
-    return s==hello(slots);
+inline bool decodeHello(std::string_view s,bool slots=Net::slotFeatureEnabled(),bool arcade=Net::arcadeFeatureEnabled()){
+    return s==hello(slots,arcade);
 }
 struct Assignment {unsigned peer{};std::uint32_t generation{};};
 inline std::string assignment(Assignment a){

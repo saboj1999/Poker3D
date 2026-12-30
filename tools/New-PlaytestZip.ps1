@@ -119,6 +119,19 @@ $required += @($prizeVisuals | ForEach-Object { $_.Replace('/','\') })
 
 # Prize detail is texture-only, but both old art and an incomplete overlay must
 # fail the exact current release packaging check before any shipping copy.
+# Only exact approved arcade resources, never the unique per-session files or browser profile.
+$arcadeBinary = [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe'))).Contains('POKER3D_CASINO_NEON_DISPATCH_V002')
+if ($arcadeBinary) {
+    $arcadeRows = @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'CasinoArcadeV002Runtime.json') -Raw | ConvertFrom-Json)
+    if ($arcadeRows.Count -ne 13) { throw 'Incomplete Neon Dispatch arcade manifest' }
+    foreach ($row in $arcadeRows) {
+        if ($row.path -cnotmatch '^assets/arcade/(bridge/Bridge\.cjs|cartridge/(cartridge\.json|src/(game\.js|host\.js|screen\.css|screen\.html))|arcade-audio/(start|pickup|delivery|jam|hit|clear|game-over)\.wav)$') { throw 'Unexpected arcade asset' }
+        $f = Get-Item -LiteralPath (Join-Path $release $row.path) -ErrorAction Stop
+        if ($f.LinkType -or $f.Length -ne $row.bytes -or (Get-FileHash -LiteralPath $f.FullName).Hash.ToLowerInvariant() -cne $row.sha256) { throw "Arcade asset mismatch: $($row.path)" }
+    }
+    $playtestRuntimeNames += @($arcadeRows.path)
+    $required += @($arcadeRows | ForEach-Object { $_.path.Replace('/','\') })
+}
 $prizeDetailManifest = Join-Path $PSScriptRoot 'PrizeDetailV007RuntimeAssets.json'
 if ((Get-FileHash -LiteralPath $prizeDetailManifest -Algorithm SHA256).Hash.ToLowerInvariant() -cne '47cfc5565a938b96066e71cdbfb4eea76482db1d18a37f7be7e22cb2013b14a3') {
     throw 'Prize detail manifest differs from approved texture catalogue.'

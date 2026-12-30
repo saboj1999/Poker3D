@@ -313,6 +313,26 @@ public:
         client->joinDeadline=std::chrono::steady_clock::now()+std::chrono::seconds(5);
         return client;
     }
+    static bool arcadeAdmissionLoopbackTest() {
+        for(bool mixed:{false,true}){
+            SteamRoom host;host.hosting=true;host.localSlot=0;host.mixedProtocol_=mixed;
+            host.sockets=SteamNetworkingSockets();if(!host.sockets)return false;
+            host.group=host.sockets->CreatePollGroup();if(!host.group)return false;
+            struct Guests{ISteamNetworkingSockets* sockets;std::array<HSteamNetConnection,3> h{};
+                ~Guests(){for(auto handle:h)if(handle)sockets->CloseConnection(handle,0,nullptr,false);}} guests{host.sockets};
+            for(unsigned i=1;i<=2;++i){
+                auto& guest=guests.h[i];if(!host.sockets->CreateSocketPair(&host.peers[i],&guest,false,nullptr,nullptr)||
+                    !host.sockets->SetConnectionPollGroup(host.peers[i],host.group))return false;
+                const bool arcade=i==1?arcadeFeatureEnabled():!arcadeFeatureEnabled();
+                const auto packet=mixed?MixedPoker::Wire::hello(slotFeatureEnabled(),arcade):hello(slotFeatureEnabled(),arcade);
+                if(!host.send(guest,packet,k_nSteamNetworkingSend_ReliableNoNagle))return false;
+            }
+            for(unsigned i=0;i<100&&(!host.ready[1]||host.peers[2]);++i){host.tick(.05f,{});std::this_thread::sleep_for(std::chrono::milliseconds(5));}
+            if(!host.ready[1]||host.ready[2]||host.peers[2])return false;
+        }
+        std::cout<<"Arcade geometry hello: actual Steam ordinary and mixed matching peer admitted; mismatching peer refused.\n";
+        return true;
+    }
     using LoopbackCards=bool(*)(SteamRoom&, ISteamNetworkingSockets&, const std::array<HSteamNetConnection,capacity>&);
     static bool loopbackTest(LoopbackCards checkCards=nullptr) {
         SteamRoom host;

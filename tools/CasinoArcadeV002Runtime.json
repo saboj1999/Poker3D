@@ -1,0 +1,67 @@
+[
+  {
+    "path": "assets/arcade/arcade-audio/clear.wav",
+    "bytes": 20684,
+    "sha256": "c07d2157bbae7318b07539a1ee74dbcd88b192cfbf0674091d61e6fcc27300dd"
+  },
+  {
+    "path": "assets/arcade/arcade-audio/delivery.wav",
+    "bytes": 12524,
+    "sha256": "f4f2682ee41cddda9ad7cc80f89c21ac240a5d95f70b28a6a436b61237f06be7"
+  },
+  {
+    "path": "assets/arcade/arcade-audio/game-over.wav",
+    "bytes": 19724,
+    "sha256": "b205624fa70eece94778775a33f34a1cd4ee14f578d276c7935205e41c1365db"
+  },
+  {
+    "path": "assets/arcade/arcade-audio/hit.wav",
+    "bytes": 11084,
+    "sha256": "e0ca982cb1f037768dfbcaef1a81ddf205e7943596d3a53975aad893b6f618d4"
+  },
+  {
+    "path": "assets/arcade/arcade-audio/jam.wav",
+    "bytes": 17324,
+    "sha256": "a86caef7fe6addeecc268a3b830dbd66d39112ea5f3be24f3e7002833fa0c9de"
+  },
+  {
+    "path": "assets/arcade/arcade-audio/pickup.wav",
+    "bytes": 6764,
+    "sha256": "76efa8bced36273c111e737f24398b3818d89310905e9e84b45541d1da5cd873"
+  },
+  {
+    "path": "assets/arcade/arcade-audio/start.wav",
+    "bytes": 9644,
+    "sha256": "5756693ed3d2ec138cd476fdc73c4bf5da205504c640f115d32b9c07df275bd4"
+  },
+  {
+    "path": "assets/arcade/bridge/Bridge.cjs",
+    "bytes": 13528,
+    "sha256": "e0e3a039af3fcc92f0e5b6ea0427d67d531207354a9387db29f1f8e142003b52"
+  },
+  {
+    "path": "assets/arcade/cartridge/cartridge.json",
+    "bytes": 364,
+    "sha256": "b648de6a26529830df6d97812b103d1ede8c29b521abcab57e44f85c189d1409"
+  },
+  {
+    "path": "assets/arcade/cartridge/src/game.js",
+    "bytes": 9910,
+    "sha256": "167e88d6dccecbbdc2e258e95f89d64f201b9c07931124918274d13c5f9a8e10"
+  },
+  {
+    "path": "assets/arcade/cartridge/src/host.js",
+    "bytes": 10549,
+    "sha256": "1fe7d020e134846c812b594a53d94c368c0b4e422fd6bc435f2f54acb9d1f189"
+  },
+  {
+    "path": "assets/arcade/cartridge/src/screen.css",
+    "bytes": 1513,
+    "sha256": "ddf1825369ebbbfc8da11239771961a204d63b5eb4646d62b5b9747cc7a6057b"
+  },
+  {
+    "path": "assets/arcade/cartridge/src/screen.html",
+    "bytes": 1743,
+    "sha256": "baf824f1f2fb79376741871932e56c43c3f61c2f0434b8af478595c66beb9fb6"
+  }
+]

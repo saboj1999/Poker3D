@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><title>Arcade Workshop</title><style>@@CSS@@</style></head>
+<body>
+<header><div><h1 id="title">Arcade Workshop</h1><p>Offline cabinet preview</p></div><button type="button" id="crt" aria-pressed="true">CRT: On</button></header>
+<main id="cabinet" class="cabinet crt"><canvas id="screen" width="1280" height="960" tabindex="0"
+  aria-label="Arcade game canvas. Enter starts, arrows or WASD move, Space jams drones, P pauses, R resets."></canvas></main>
+<footer><div id="actions">
+<button type="button" data-action="left" aria-label="Move left">◀</button>
+<button type="button" data-action="right" aria-label="Move right">▶</button>
+<button type="button" data-action="up">Up</button><button type="button" data-action="down">Down</button><button type="button" data-action="start">Play / Jam</button><button type="button" data-action="pause">Pause</button>
+<button type="button" data-action="reset">Reset</button></div><p id="status">Starting…</p></footer>
+<script>window.addEventListener("error",event=>{const status=document.getElementById("status");if(status.textContent.startsWith("Cannot start"))return;status.setAttribute("role","alert");status.textContent="Script error: "+event.message;document.documentElement.dataset.workshopCheck="FAIL";});</script>
+<script>@@BUNDLE@@</script><script>@@HOST@@</script><script>@@GAME@@</script><script>ArcadeWorkshop.boot();</script>
+</body></html>

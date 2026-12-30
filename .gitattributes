@@ -13,3 +13,6 @@ tools/CardDecksV004RuntimeAssets.json text eol=lf
 /tools/PinballMidnightV006Assets.json text eol=lf
 /tools/PinballMidnightV006BakedAssets.json text eol=lf
 /tools/PinballV006GeometryContract.json text eol=lf
+
+# Exact editable arcade cartridge/audio pins must survive Windows checkout unchanged.
+assets/arcade/** -text whitespace=cr-at-eol

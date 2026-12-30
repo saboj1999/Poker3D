@@ -19,6 +19,9 @@ bool validStep(V start,V finish,V& result){
     w.roomSupport=S::support;
     w.grandStations=true;w.serviceFixtures=true;
     w.crapsPreview=w.pinballPreview=w.pinballOnline=w.bubblePreview=true;
+#ifdef POKER3D_CASINO_ARCADE
+    w.arcadePreview=true;
+#endif
     w.secondTable=P::CasinoGameplayLayout::pokerOrigins[1];
     if(!w.supportedStep(finish+eyeOffset))return false;
     result=w.eye-eyeOffset;

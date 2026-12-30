@@ -2,6 +2,9 @@
 #include <Caldera/Engine/Caldera.h>
 #include "WalkController.h"
 #include "DebugFly.h"
+#ifdef POKER3D_CASINO_ARCADE
+#include "CasinoArcadeCabinet.h"
+#endif
 #include "NpcNavigation.h"
 #include "MixedPatronRoaming.h"
 #ifdef POKER3D_STEAM_PLAYTEST
@@ -288,7 +291,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
     const bool casinoTravelSmoke=sceneCollisionSmoke || mode=="--casino-travel-smoke-test";
     const bool netMode = mode=="--host" || mode=="--join";
     const bool mixedNpcSteamCheck=mode=="--mixed-npc-steam-check";
-    const bool steamCheck = mode=="--steam-check"||mixedNpcSteamCheck;
+    const bool arcadeSteamCheck=mode=="--arcade-steam-check";
+    const bool steamCheck = mode=="--steam-check"||mixedNpcSteamCheck||arcadeSteamCheck;
     const auto* mixedNpcFlag=std::getenv("POKER3D_ENABLE_NPC_POKER");
     const bool mixedNpcRequested=!steamCheck&&mixedNpcFlag&&std::string_view(mixedNpcFlag)=="1";
 #ifdef POKER3D_STEAM_PLAYTEST
@@ -362,6 +366,16 @@ int runRoom(int argc, char** argv,unsigned resets) {
     const auto cabinetOrigin=[](unsigned cabinet){return Poker3D::PinballPlacement::onlineOrigins.at(cabinet);};
 #endif
     bool bubblePreview=false;
+    bool arcadePreview=false;
+#ifdef POKER3D_CASINO_ARCADE
+    std::optional<Poker3D::CasinoArcade::Cabinet> arcadeCabinet;
+    #ifdef POKER3D_STEAM_PLAYTEST
+    const bool arcadeOnline=Poker3D::Net::arcadeFeatureEnabled()&&casinoTravel&&!offlineTitle&&(titleLaunch||netMode);
+#else
+    constexpr bool arcadeOnline=false;
+#endif
+    const bool arcadeRequested=arcadeOnline||(casinoInterior&&!tableLab&&!netMode&&(!titleLaunch||offlineTitle)&&!interiorPhoto);
+#endif
     std::optional<Poker3D::BubbleSoloVisual::Visual> bubbleVisual;
     const auto stationBlocksCamera=[&](glm::vec3 eye,float radius){
         if(tableLab) return false;
@@ -371,7 +385,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         if(casinoInterior && Poker3D::ServiceQueues::blocksCamera(eye,radius)) return true;
         for(const auto& station:jukeboxStations)
             if(JukeStations::blocksCamera(station,eye,radius)) return true;
-        return Craps::blocksCamera(crapsPreview,eye,radius) || Poker3D::PinballPlacement::blocksOnlineCamera(pinballPreview,eye,radius) || Poker3D::BubblePreview::blocksCamera(bubblePreview,eye,radius);
+        return Poker3D::CasinoArcade::blocksCamera(arcadePreview,eye,radius) || Craps::blocksCamera(crapsPreview,eye,radius) || Poker3D::PinballPlacement::blocksOnlineCamera(pinballPreview,eye,radius) || Poker3D::BubblePreview::blocksCamera(bubblePreview,eye,radius);
     };
     const bool twoPokerTables=!pokerLab && (twoTableTest || rouletteSecondSmoke || casinoInterior);
     auto tableLayouts=Poker3D::pokerTableLayouts;
@@ -420,11 +434,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
         if(steamCheck) {
             if(argc!=2 || !SteamAPI_Init()) throw std::runtime_error("Steam sign-in or the private 480 app configuration is unavailable.");
             const bool ready=SteamUser() && SteamUtils() && SteamUtils()->GetAppID()==480 && SteamNetworkingSockets();
-            const bool loopback=ready && (mixedNpcSteamCheck?(Poker3D::Net::SteamRoom::mixedLoopbackTest()&&Poker3D::Net::SteamRoom::mixedLiveRouterTest()):Poker3D::Net::SteamRoom::loopbackTest(Poker3D::CasinoRoom::checkCardTableLoopback));
+            const bool loopback=ready && (arcadeSteamCheck?Poker3D::Net::SteamRoom::arcadeAdmissionLoopbackTest():mixedNpcSteamCheck?(Poker3D::Net::SteamRoom::mixedLoopbackTest()&&Poker3D::Net::SteamRoom::mixedLiveRouterTest()):Poker3D::Net::SteamRoom::loopbackTest(Poker3D::CasinoRoom::checkCardTableLoopback));
             SteamAPI_Shutdown();
             if(!ready) throw std::runtime_error("Could not initialize Spacewar networking.");
             if(!loopback) throw std::runtime_error(mixedNpcSteamCheck?"Mixed NPC Steam loopback failed.":"Three-guest local Steam pose or seat test failed.");
-            if(mixedNpcSteamCheck)return 0;
+            if(mixedNpcSteamCheck||arcadeSteamCheck)return 0;
             std::cout << "Steam App ID 480 initialized; three local Steam guests received four player poses, contested seating, an authoritative multiplayer cat, and two complete poker hands.\n";
             return 0;
         }
@@ -769,6 +783,18 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 }
                 pinballPreview=true;
                 std::cout<<"POKER3D_PINBALL_MIDNIGHT_V006 local free-play visual and native Caldera board ready.\n";
+            }
+#endif
+#ifdef POKER3D_CASINO_ARCADE
+            if(arcadeRequested&&!frameLimit) {
+                arcadeCabinet.emplace();
+                if(!arcadeCabinet->attach(*engine))throw std::runtime_error("Native Neon Dispatch display attachment failed");
+                namespace CA=Poker3D::CasinoArcade;
+                const auto center=CA::origin+(CA::low+CA::high)*.5f;
+                auto proxy=engine->addObject(propProxyMesh);proxy.setPosition(center);
+                addStaticBox(proxy,center,(CA::high-CA::low)*.5f);
+                arcadePreview=true;
+                std::cout<<"POKER3D_CASINO_NEON_DISPATCH_V002 native curved 1280x960 screen.\n";
             }
 #endif
             constexpr const char* glassPath="assets/models/pint-glass/pint-shaker-wh.glb";
@@ -1448,6 +1474,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         walk.pinballPreview=pinballPreview;
         walk.pinballOnline=pinballPreview&&(!pinballNativeSmoke||pinballFourSmoke);
         walk.bubblePreview=bubblePreview;
+        walk.arcadePreview=arcadePreview;
         namespace InteriorStairs=Poker3D::CasinoInteriorStairs;
         const bool interiorStairs=casinoInterior && !tableLab;
         if(interiorStairs) walk.roomSupport=InteriorStairs::support;
@@ -3827,8 +3854,19 @@ int runRoom(int argc, char** argv,unsigned resets) {
             vitals={};death={};respawning.reset();respawnClear=true;
             deathHud.input(native,false,false);deathHud.draw(native,death);
         };
+#ifdef POKER3D_CASINO_ARCADE
+        std::optional<decltype(camera)> arcadeSaved;
+        workshop::KeyFence arcadeKeys;
+        bool arcadeNeutralFence=false,arcadeFocused=false;
+        Poker3D::NeutralHud arcadeHud(*engine);
+#endif
         const auto toTitle = [&](const std::string& notice = {}) {
             clearWheelFoley();
+#ifdef POKER3D_CASINO_ARCADE
+            if(arcadeCabinet)arcadeCabinet->leave();
+            arcadeSaved.reset();arcadeNeutralFence=arcadeFocused=false;
+            arcadeHud.remove("arcade.controls");
+#endif
 #ifdef POKER3D_STEAM_PLAYTEST
             if(pinballOnlineRequested)clearOnlinePinball();
 #endif
@@ -4075,6 +4113,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
             room.setPoseAdmission([&, authority=&room](unsigned slot,Poker3D::Net::Pose prior,Poker3D::Net::Pose next) {
                 if(onlineItems.down(slot)) return false;
                 if(!casinoTravel) return next.scene==Poker3D::Net::PoseScene::Legacy;
+                if(next.scene==Poker3D::Net::PoseScene::Interior){
+                    const auto dest=Arrival::coordinates(next);
+                    if(Poker3D::CasinoArcade::blocksWalk(arcadePreview,dest)||
+                       (prior.active&&prior.scene==Poker3D::Net::PoseScene::Interior&&
+                        Poker3D::CasinoArcade::blocksSweep(arcadePreview,Arrival::coordinates(prior),dest)))return false;
+                }
                 if(next.scene!=Poker3D::Net::PoseScene::Interior || next.y>.8f)
                     return Arrival::admitPose(slot,prior,next);
                 const auto tag=authority->seatTagFor(slot);
@@ -4665,6 +4709,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         Poker3D::DebugFly::Session<decltype(camera)> debugFly;
 #ifdef POKER3D_SCREEN_HUD
         Poker3D::NeutralHud debugFlyHud(*engine);
+
 #endif
         bool manualReset=false;
         bool resetReleased=false;
@@ -4819,6 +4864,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     return game&&(game->active()||(!game->table().paid()&&
                     std::any_of(game->table().stakes().begin(),game->table().stakes().end(),[](int n){return n>0;})));});
 #endif
+            #ifdef POKER3D_CASINO_ARCADE
+            const bool arcadeUnoccupied=flyUnoccupied;
+            flyUnoccupied=flyUnoccupied&&!arcadeSaved&&!arcadeNeutralFence;
+#endif
             const auto flyAccess=Poker3D::DebugFly::Access{flyOffline,flyInterior,jump.canSit(),flyUnoccupied,
                 flyFocused&&glfwGetInputMode(native,GLFW_CURSOR)==GLFW_CURSOR_DISABLED};
             const bool flyingBefore=debugFly.active();
@@ -4855,9 +4904,70 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 engine->draw();++frames;paceGameplay(now);continue;
             }
             debugFlyHud.remove("debug.fly");
+#ifdef POKER3D_CASINO_ARCADE
+            if(arcadeCabinet&&!arcadeOnline) {
+                namespace CA=Poker3D::CasinoArcade;
+                const bool focus=flyFocused;
+                const auto raw=flyDown;
+                const auto feet=walk.eye-glm::vec3(0,1.464f,0);
+                const bool eligible=flyOffline&&flyInterior&&arcadeUnoccupied&&jump.canSit();
+                const bool near=eligible&&CA::approach(true,feet,camera.forward);
+                if(flyInterior)arcadeCabinet->start(); // one hidden trusted cartridge, idle while not playing
+                arcadeCabinet->poll(arcadeSaved.has_value()&&focus);
+                if(!focus || (focus&&!arcadeFocused)) arcadeKeys.rebase(raw);
+                arcadeFocused=focus;
+                const bool e=arcadeKeys.edge(GLFW_KEY_E,raw(GLFW_KEY_E));
+                const bool esc=arcadeKeys.edge(GLFW_KEY_ESCAPE,raw(GLFW_KEY_ESCAPE));
+                const bool enter=arcadeKeys.edge(GLFW_KEY_ENTER,raw(GLFW_KEY_ENTER));
+                bool started=false;
+                if(!arcadeSaved&&!arcadeNeutralFence&&near&&focus&&arcadeCabinet->ready()&&(e||enter)) {
+                    arcadeSaved=camera;walk.velocity={};zoomInput.cancel();footsteps.reset();
+                    setGameplayCursor(false);arcadeKeys.rebase(raw);started=true;
+                }
+                if(arcadeSaved&&(!eligible||arcadeCabinet->failed()||(focus&&esc))) {
+                    arcadeCabinet->leave();camera=*arcadeSaved;arcadeSaved.reset();
+                    walk.velocity={};setGameplayCursor(true);arcadeKeys.rebase(raw);arcadeNeutralFence=true;
+                }
+                roomHud.set("arcade.prompt",near&&!arcadeSaved?(arcadeCabinet->ready()?"E / ENTER: Neon Dispatch (free)":arcadeCabinet->failed()?"Arcade unavailable - Node.js / browser required":"Arcade starting..."):"",Caldera::Engine::HudAnchor::Center,0.f,130.f);
+                if(arcadeSaved||arcadeNeutralFence) {
+                    const bool playing=arcadeSaved.has_value();
+                    inventory.suspendInput(native);vitalsHud.clear();
+#if defined(POKER3D_SCREEN_SPRITES)
+                    if(playerMapView)playerMapView->clear();
+#endif
+                    if(playing) {
+                        camera.position=CA::view;const auto f=glm::normalize(CA::screen-camera.position);
+                        camera.yaw=glm::degrees(std::atan2(f.z,f.x));camera.pitch=glm::degrees(std::asin(f.y));camera.updateVectors();
+                        const auto held=[&](int k){return focus&&arcadeKeys.held(k,raw(k));};
+                        const auto edge=[&](int k){return focus&&arcadeKeys.edge(k,raw(k));};
+                        const auto bits=uint8_t((started||enter?1:0)|(edge(GLFW_KEY_R)?2:0)|(edge(GLFW_KEY_P)?4:0)|(edge(GLFW_KEY_SPACE)?8:0));
+                        arcadeCabinet->input(focus,held(GLFW_KEY_LEFT)||held(GLFW_KEY_A),held(GLFW_KEY_RIGHT)||held(GLFW_KEY_D),bits,
+                            held(GLFW_KEY_UP)||held(GLFW_KEY_W),held(GLFW_KEY_DOWN)||held(GLFW_KEY_S));
+                    } else if(focus) {
+                        bool neutral=true;for(int k=GLFW_KEY_SPACE;k<=GLFW_KEY_LAST;++k)if(raw(k)){neutral=false;break;}
+                        for(int b=GLFW_MOUSE_BUTTON_1;b<=GLFW_MOUSE_BUTTON_LAST;++b)if(glfwGetMouseButton(native,b)==GLFW_PRESS)neutral=false;
+                        if(neutral)arcadeNeutralFence=false; // still consume this frame
+                    }
+                    walk.velocity={};zoomInput.cancel();engine->update(false);
+                    if(playing)avatars.maskLocalBodyInFirstPerson();
+                    const Poker3D::HudViewport vp(native);roomHud.draw(vp.width,vp.height,false);
+                    arcadeHud.set("arcade.controls",playing?(focus?"NEON DISPATCH | WASD / Arrows | Space Jam | P Pause | R Reset | Esc Leave":"PAUSED | Focus to resume"):"Release arcade controls",Caldera::Engine::HudAnchor::TopLeft,24.f,84.f);
+                    arcadeHud.draw(vp.width,vp.height,true);
+                    if(playing)engine->drawWithViewFieldOfView(CA::fitFov(vp.width,vp.height));else engine->draw();
+                    ++frames;paceGameplay(now);continue;
+                }
+                arcadeHud.remove("arcade.controls");
+                const Poker3D::HudViewport vp(native);arcadeHud.draw(vp.width,vp.height,false);
+            }
+#endif
+#endif
+#ifdef POKER3D_CASINO_ARCADE
+            const bool arcadeCaptures=arcadeOnline&&(arcadeSaved||arcadeNeutralFence);
+#else
+            constexpr bool arcadeCaptures=false;
 #endif
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
-            const bool recoveryOpenEdge=recoveryKey.poll(glfwGetKey(native,GLFW_KEY_E)==GLFW_PRESS,glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE);
+            const bool recoveryOpenEdge=recoveryKey.poll(glfwGetKey(native,GLFW_KEY_E)==GLFW_PRESS,!arcadeCaptures&&glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE);
             roomHud.remove("recovery.hint"); // never leave the old desk prompt on an early branch
 #endif
             // Rules owns local input only; existing game clocks, authority,
@@ -4870,7 +4980,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
             namespace TR=Poker3D::TableRules;
             const auto rulesSeat=[&]() -> std::optional<TR::Seat> {
-                if(recoveryUi.capture() || !inRoom || frameLimit || menus.active() || death.active() || inventory.active() ||
+                if(arcadeCaptures || recoveryUi.capture() || !inRoom || frameLimit || menus.active() || death.active() || inventory.active() ||
                    cashier.active() || prizeBooth.active() || jukebox.active() || doorTravel.busy() || pinballSavedCamera.has_value() ||
                    (bubbleSolo && bubbleSolo->active()) || !tableRulesHud.rulesPointerReady())return {};
                 if(crapsSolo && crapsSolo->active() && crapsSolo->stand())return TR::Seat{TR::Game::Craps,0,*crapsSolo->stand()};
@@ -4941,21 +5051,22 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const bool sharedCrapsRules=false;
             const auto drawRules=[]{};
 #endif
-            const auto gameplayKey=[&](int key){return rulesCapture?GLFW_RELEASE:glfwGetKey(native,key);};
+
+            const auto gameplayKey=[&](int key){return (rulesCapture||arcadeCaptures)?GLFW_RELEASE:glfwGetKey(native,key);};
             constexpr std::array bjActionKeys{GLFW_KEY_D,GLFW_KEY_H,GLFW_KEY_S,GLFW_KEY_P,GLFW_KEY_UP,GLFW_KEY_DOWN,GLFW_KEY_END};
             const bool bjKeyNeutral=std::none_of(bjActionKeys.begin(),bjActionKeys.end(),[&](int k){return glfwGetKey(native,k)==GLFW_PRESS;});
             const bool bjKeyReady=bjKeyFence.update(glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE&&!rulesCapture&&!inventory.active()&&!menus.active(),bjKeyNeutral);
-            const auto gameplayMouse=[&](int button){return rulesCapture?GLFW_RELEASE:glfwGetMouseButton(native,button);};
+            const auto gameplayMouse=[&](int button){return (rulesCapture||arcadeCaptures)?GLFW_RELEASE:glfwGetMouseButton(native,button);};
 #ifdef POKER3D_STEAM_PLAYTEST
             const bool nextHandPressed=nextHandKey.poll(glfwGetKey(native,GLFW_KEY_N)==GLFW_PRESS,
-                glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE && !rulesCapture);
+                glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE && !rulesCapture && !arcadeCaptures);
 #endif
             const bool escape=cardGuestSmoke ? frames%24==16 : gameplayKey(GLFW_KEY_ESCAPE)==GLFW_PRESS;
             const bool escapeEdge=escape && !wasEsc;
             wasEsc=escape;
             bool menuBlocks=false;
             bool crapsBusy=false,crapsCapture=false,bubbleViewCapture=false; // neutral without optional HUD activation
-            bool boothWasOpen=rulesCapture ||
+            bool boothWasOpen=rulesCapture || arcadeCaptures ||
 #ifdef POKER3D_SCREEN_HUD
                 pinballSavedCamera.has_value() ||
 #endif
@@ -6077,7 +6188,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 }
                 return gameplayKey(key)==GLFW_PRESS;
             };
-            const bool pinballOwnsModal=
+            const bool pinballOwnsModal=arcadeCaptures ||
 #ifdef POKER3D_SCREEN_HUD
                 pinballSavedCamera.has_value();
 #else
@@ -6206,7 +6317,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 const bool aimed=glm::length(aim)>.001f&&glm::dot(camera.forward,glm::normalize(aim))>.35f;
                 const bool focused=glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE;
                 const bool engaged=bubbleState&&bubbleState->stand!=BR::noStand;
-                const bool allowed=focused&&!rulesCapture&&!menuBlocks&&inside&&!death.active()&&
+                const bool allowed=focused&&!arcadeCaptures&&!rulesCapture&&!menuBlocks&&inside&&!death.active()&&
                     !doorOwnsE&&!doorLocksMovement&&!inventory.active()&&!cashier.active()&&!prizeBooth.active()&&
                     !jukebox.active()&&!seated&&!pendingSeat&&!slotOwnSeat()&&!localCardPending&&
                     !(cardTableRoom&&cardTableRoom->seated(localSlot))&&rouletteSeat<0&&!chessOwn&&!chessPending;
@@ -6290,7 +6401,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     states[cabinet]=state;views[cabinet]=visual;
                 }
                 const bool focus=glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE;
-                const bool free=inside && !rulesCapture && !menuBlocks && !doorOwnsE && !doorLocksMovement &&
+                const bool free=inside && !arcadeCaptures && !rulesCapture && !menuBlocks && !doorOwnsE && !doorLocksMovement &&
                     !seated && !pendingSeat && !localCardPending && !death.active() && !inventory.active() &&
                     !cashier.active() && !prizeBooth.active() && !jukebox.active() &&
                     !slotOwnSeat() && !slotClaimPending && !slotLeavePending && !crapsCapture &&
@@ -6411,6 +6522,98 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     ++frames;if(frameLimit && frames>=frameLimit)break;
                     paceGameplay(now);continue;
                 }
+            }
+#endif
+
+#if defined(POKER3D_CASINO_ARCADE) && defined(POKER3D_STEAM_PLAYTEST) && defined(POKER3D_SCREEN_HUD)
+            // Online geometry is negotiated in the reciprocal room hello.
+            // Arcade is locally presented free play; it does not claim a seat or wallet.
+            // All preceding shared authority services run normally. This branch owns
+            // exactly one transport tick, like the established online pinball modal.
+            if(arcadeOnline&&arcadeCabinet&&steamRoom&&inRoom) {
+                namespace CA=Poker3D::CasinoArcade;
+                const bool focus=glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE;
+                const auto raw=[&](int k){return glfwGetKey(native,k)==GLFW_PRESS;};
+                const bool free=inside&&!rulesCapture&&!menuBlocks&&!doorOwnsE&&!doorLocksMovement&&
+                    !seated&&!pendingSeat&&!localCardPending&&!(cardTableRoom&&cardTableRoom->seated(localSlot))&&!death.active()&&!inventory.active()&&
+                    !cashier.active()&&!prizeBooth.active()&&!jukebox.active()&&!pinballSavedCamera&&
+                    !slotOwnSeat()&&!slotClaimPending&&!slotLeavePending&&!crapsCapture&&!slotStakeBlocked&&
+                    rouletteSeat<0&&!chessOwn&&!chessPending&&jump.canSit()&&!onlineItems.down(localSlot);
+                const bool near=free&&!arcadeSaved&&!arcadeNeutralFence&&CA::approach(true,slotFeet,camera.forward);
+                if(inside)arcadeCabinet->start();
+                arcadeCabinet->poll(arcadeSaved.has_value()&&focus);
+                if(!focus||(focus&&!arcadeFocused))arcadeKeys.rebase(raw);
+                arcadeFocused=focus;
+                const bool e=arcadeKeys.edge(GLFW_KEY_E,raw(GLFW_KEY_E));
+                const bool esc=arcadeKeys.edge(GLFW_KEY_ESCAPE,raw(GLFW_KEY_ESCAPE));
+                const bool enter=arcadeKeys.edge(GLFW_KEY_ENTER,raw(GLFW_KEY_ENTER));
+                bool started=false;
+                if(near&&focus&&arcadeCabinet->ready()&&(e||enter)){
+                    arcadeSaved=camera;walk.velocity={};zoomInput.cancel();footsteps.reset();
+                    setGameplayCursor(false);arcadeKeys.rebase(raw);started=true;
+                }
+                if(arcadeSaved&&(!free||arcadeCabinet->failed()||(focus&&esc))){
+                    arcadeCabinet->leave();camera=*arcadeSaved;arcadeSaved.reset();
+                    walk.velocity={};arcadeKeys.rebase(raw);arcadeNeutralFence=true;
+                    if(free)setGameplayCursor(true);
+                }
+                roomHud.set("arcade.prompt",near&&!arcadeSaved?(arcadeCabinet->ready()?"E / ENTER: Neon Dispatch (local free play)":arcadeCabinet->failed()?"Arcade unavailable - Node.js / browser required":"Arcade starting..."):"",Caldera::Engine::HudAnchor::Center,0.f,130.f);
+                // Forced death/room transition belongs to the regular game immediately;
+                // gameplay keys were already masked for this frame. Never republish a
+                // standing idle pose when the authoritative actor is down.
+                if(!free&&!arcadeSaved){
+                    arcadeHud.remove("arcade.controls");
+                    if(focus&&arcadeNeutralFence){
+                        bool neutral=true;for(int k=GLFW_KEY_SPACE;k<=GLFW_KEY_LAST;++k)if(raw(k)){neutral=false;break;}
+                        for(int b=GLFW_MOUSE_BUTTON_1;b<=GLFW_MOUSE_BUTTON_LAST;++b)if(glfwGetMouseButton(native,b)==GLFW_PRESS)neutral=false;
+                        if(neutral)arcadeNeutralFence=false;
+                    }
+                }
+                else if(arcadeSaved||arcadeNeutralFence){
+                    const bool playing=arcadeSaved.has_value();
+                    inventory.suspendInput(native);vitalsHud.clear();
+#ifdef POKER3D_SCREEN_SPRITES
+                    if(playerMapView)playerMapView->clear();
+#endif
+                    if(playing){
+                        camera.position=CA::view;const auto f=glm::normalize(CA::screen-camera.position);
+                        camera.yaw=glm::degrees(std::atan2(f.z,f.x));camera.pitch=glm::degrees(std::asin(f.y));camera.updateVectors();
+                        const auto held=[&](int k){return focus&&arcadeKeys.held(k,raw(k));};
+                        const auto edge=[&](int k){return focus&&arcadeKeys.edge(k,raw(k));};
+                        const auto bits=uint8_t((started||enter?1:0)|(edge(GLFW_KEY_R)?2:0)|(edge(GLFW_KEY_P)?4:0)|(edge(GLFW_KEY_SPACE)?8:0));
+                        arcadeCabinet->input(focus,held(GLFW_KEY_LEFT)||held(GLFW_KEY_A),held(GLFW_KEY_RIGHT)||held(GLFW_KEY_D),bits,
+                            held(GLFW_KEY_UP)||held(GLFW_KEY_W),held(GLFW_KEY_DOWN)||held(GLFW_KEY_S));
+                    }else if(focus){
+                        bool neutral=true;for(int k=GLFW_KEY_SPACE;k<=GLFW_KEY_LAST;++k)if(raw(k)){neutral=false;break;}
+                        for(int b=GLFW_MOUSE_BUTTON_1;b<=GLFW_MOUSE_BUTTON_LAST;++b)if(glfwGetMouseButton(native,b)==GLFW_PRESS)neutral=false;
+                        if(neutral)arcadeNeutralFence=false;
+                    }
+                    for(const char* k:{"room.cashier","room.prize","room.jukebox","room.cat-pet","inventory.pickup","casino.cards.prompt","chess.prompt","roulette.prompt","slots.prompt"})roomHud.remove(k);
+                    pokerResultOverlay.clear();hideActiveGames();
+                    wasSeat=rouletteWasE=cashierEWas=chessEWas=blackjackEWas=raw(GLFW_KEY_E);
+#ifdef POKER3D_SCREEN_SPRITES
+                    baccaratWasE=raw(GLFW_KEY_E);
+#endif
+                    cardEWas=raw(GLFW_KEY_E);
+                    steamRoom->tick(std::clamp(dt,0.f,.1f),{slotFeet.x,slotFeet.y,slotFeet.z,hostYaw,0.f,
+                        static_cast<std::uint8_t>(Poker3D::Motion::Idle),true,{},{},{},Poker3D::Net::PoseScene::Interior},
+                        [&](unsigned peer){return onlineItems.publicEquipped(*steamRoom,peer);});
+                    if(steamRoom->lostHost()){toTitle("The host left or the connection was lost.");continue;}
+                    if(steamRoom->isHost()){syncOnlineSeats();updatePokerAutoStart();}
+                    publishTable();serviceSeatedItems(Poker3D::InventoryMenu::Result{},false,slotFeet);
+                    if(prepareNetworkCat())tickNetworkCat(false);
+                    walk.velocity={};zoomInput.cancel();engine->update(false);
+                    auto peers=steamRoom->poses();for(auto& peer:peers)if(peer.scene!=Poker3D::Net::PoseScene::Interior)peer.active=false;
+                    drawRemoteHeldItems(&peers);avatars.advance(std::clamp(dt,0.f,.05f),false,slotFeet,hostYaw,Poker3D::Motion::Idle,0.f,0.f,localSlot,&peers);
+                    if(playing)avatars.maskLocalBodyInFirstPerson();
+                    const Poker3D::HudViewport vp(native);roomHud.draw(vp.width,vp.height,false);
+                    arcadeHud.set("arcade.controls",playing?(focus?"NEON DISPATCH (LOCAL) | WASD / Arrows | Space Jam | P Pause | R Reset | Esc Leave":"PAUSED | Focus to resume"):"Release arcade controls",Caldera::Engine::HudAnchor::TopLeft,24.f,84.f);
+                    arcadeHud.draw(vp.width,vp.height,true);
+                    if(playing)engine->drawWithViewFieldOfView(CA::fitFov(vp.width,vp.height));else engine->draw();
+                    ++frames;if(frameLimit&&frames>=frameLimit)break;paceGameplay(now);continue;
+                }
+                arcadeHud.remove("arcade.controls");
+                const Poker3D::HudViewport vp(native);arcadeHud.draw(vp.width,vp.height,false);
             }
 #endif
 
@@ -10681,6 +10884,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
             std::cout<<"Baccarat solo PASS: both authored tables, independent bets, away payouts and result draw.\n";
         }
         for(auto& game:baccaratSolo) if(game) game->shutdown();
+#endif
+#ifdef POKER3D_CASINO_ARCADE
+        if(arcadeCabinet)arcadeCabinet->release(*engine);
 #endif
         engine->destroy();
         window.destroy();

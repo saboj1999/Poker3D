@@ -155,8 +155,17 @@ inline bool slotFeatureEnabled() {
     static const bool enabled=[] {const char* env=std::getenv("POKER3D_ENABLE_SLOTS");return env&&std::string_view(env)=="1";}();
     return enabled;
 }
-inline std::string hello(bool slots=slotFeatureEnabled()) {auto s=begin(Msg::Hello);s.push_back(slots?1:0);return s;}
-inline bool decodeHello(std::string_view s,bool slots=slotFeatureEnabled()) {return type(s,Msg::Hello)&&s.size()==1&&static_cast<std::uint8_t>(s[0])==(slots?1u:0u);}
+inline bool arcadeFeatureEnabled() {
+#ifdef POKER3D_CASINO_ARCADE
+    static const bool enabled=[] {const char* env=std::getenv("POKER3D_ENABLE_ONLINE_ARCADE");return env&&std::string_view(env)=="1";}();
+    return enabled;
+#else
+    return false;
+#endif
+}
+inline std::uint8_t roomFeatureBits(bool slots,bool arcade) {return static_cast<std::uint8_t>((slots?1u:0u)|(arcade?2u:0u));}
+inline std::string hello(bool slots=slotFeatureEnabled(),bool arcade=arcadeFeatureEnabled()) {auto s=begin(Msg::Hello);s.push_back(roomFeatureBits(slots,arcade));return s;}
+inline bool decodeHello(std::string_view s,bool slots=slotFeatureEnabled(),bool arcade=arcadeFeatureEnabled()) {return type(s,Msg::Hello)&&s.size()==1&&static_cast<std::uint8_t>(s[0])==roomFeatureBits(slots,arcade);}
 inline bool otherProtocol(std::string_view s) {
     if(s.size()<5||s.substr(0,3)!=magic.substr(0,3))return false;
     if(s[3]!=magic[3])return true;
