@@ -318,19 +318,21 @@ public:
             SteamRoom host;host.hosting=true;host.localSlot=0;host.mixedProtocol_=mixed;
             host.sockets=SteamNetworkingSockets();if(!host.sockets)return false;
             host.group=host.sockets->CreatePollGroup();if(!host.group)return false;
-            struct Guests{ISteamNetworkingSockets* sockets;std::array<HSteamNetConnection,3> h{};
+            struct Guests{ISteamNetworkingSockets* sockets;std::array<HSteamNetConnection,4> h{};
                 ~Guests(){for(auto handle:h)if(handle)sockets->CloseConnection(handle,0,nullptr,false);}} guests{host.sockets};
-            for(unsigned i=1;i<=2;++i){
+            for(unsigned i=1;i<=3;++i){
                 auto& guest=guests.h[i];if(!host.sockets->CreateSocketPair(&host.peers[i],&guest,false,nullptr,nullptr)||
                     !host.sockets->SetConnectionPollGroup(host.peers[i],host.group))return false;
-                const bool arcade=i==1?arcadeFeatureEnabled():!arcadeFeatureEnabled();
-                const auto packet=mixed?MixedPoker::Wire::hello(slotFeatureEnabled(),arcade):hello(slotFeatureEnabled(),arcade);
+                const bool arcade=i==2?!arcadeFeatureEnabled():arcadeFeatureEnabled();
+                auto packet=mixed?MixedPoker::Wire::hello(slotFeatureEnabled(),arcade):hello(slotFeatureEnabled(),arcade);
+                // Prior protocol with otherwise exact feature bits must be refused.
+                if(i==3)packet[3]=mixed?'F':char(0x3E);
                 if(!host.send(guest,packet,k_nSteamNetworkingSend_ReliableNoNagle))return false;
             }
-            for(unsigned i=0;i<100&&(!host.ready[1]||host.peers[2]);++i){host.tick(.05f,{});std::this_thread::sleep_for(std::chrono::milliseconds(5));}
-            if(!host.ready[1]||host.ready[2]||host.peers[2])return false;
+            for(unsigned i=0;i<100&&(!host.ready[1]||host.peers[2]||host.peers[3]);++i){host.tick(.05f,{});std::this_thread::sleep_for(std::chrono::milliseconds(5));}
+            if(!host.ready[1]||host.ready[2]||host.peers[2]||host.ready[3]||host.peers[3])return false;
         }
-        std::cout<<"Arcade geometry hello: actual Steam ordinary and mixed matching peer admitted; mismatching peer refused.\n";
+        std::cout<<"Arcade geometry hello: actual Steam ordinary and mixed matching peer admitted; feature-mismatched and prior-protocol peers refused.\n";
         return true;
     }
     using LoopbackCards=bool(*)(SteamRoom&, ISteamNetworkingSockets&, const std::array<HSteamNetConnection,capacity>&);
