@@ -1873,20 +1873,43 @@ int runRoom(int argc, char** argv,unsigned resets) {
         // Generic actor-scoped receiver for authority-issued health state.
         // Human event producers remain unchanged; patrons use stable IDs
         // rather than Steam player slots or render indices.
-        const auto receiveActorHealth=[&](const Poker3D::ActorHealth::Event& event,Death::Cause cause=Death::Cause::Other) {
-            namespace AH=Poker3D::ActorHealth;
-            return AH::dispatch(event,[&](const AH::Event& local){
+        namespace AW=Poker3D::ActorWorld;
+        namespace AH=Poker3D::ActorHealth;
+        AW::Registry actorRegistry;
+        std::uint64_t localActorLife=1,localActorHealthRevision=0;
+        const auto refreshActorRegistry=[&](bool seated=false,float crouchAmount=0.f) {
+            actorRegistry.clear();
+            const auto feet=walk.eye-glm::vec3(0,Door::eyeHeight,0);
+            const auto scene=!casinoInterior?AW::Scene::Practice:
+                casinoTravel && doorTravel.scene()==Entrance::Scene::Exterior?AW::Scene::Exterior:AW::Scene::Interior;
+            const auto guide=Poker3D::PlayerColliderDebug::sample(!death.active(),feet,crouchAmount,seated,true);
+            if(!actorRegistry.add({{AH::Domain::LocalPlayer,1,localActorLife},1,localActorHealthRevision,
+                                  AW::Authority::LocalRoom,scene,feet,guide,!death.active()}))return false;
+            return !holdem || holdem->practicePatrons().registerActors(actorRegistry);
+        };
+        const auto receiveActorHealth=[&](const AH::Event& event,Death::Cause cause=Death::Cause::Other) {
+            const auto receive=[&](const AH::Event& accepted) {
+                return AH::dispatch(accepted,[&](const AH::Event& local){
                 vitals.syncHealth(local.health);
+                localActorHealthRevision=local.revision;
                 if(local.health==0.f && death.begin(local.revision,cause)) {
                     respawnClear=true;return AH::Result::Died;
                 }
                 return AH::Result::Updated;
             },[&](const AH::Event& patron){
                 return holdem && !netMode ? holdem->receivePatronHealth(patron):AH::Result::Rejected;
-            });
+                });
+            };
+            // Do not reinterpret legacy Steam peer slot/revision semantics.
+            // Only the real offline actor roster uses current-life registry routing.
+            if(netMode || titleLaunch || !holdem || !holdem->practicePatrons().enabled()) {
+                return event.actor.domain==AH::Domain::LocalPlayer?receive(event):AH::Result::Rejected;
+            }
+            if(!refreshActorRegistry())return AH::Result::Rejected;
+            return actorRegistry.route(event,receive);
         };
         const auto observeHealth=[&](unsigned hp,std::uint64_t revision,Death::Cause cause) {
-            receiveActorHealth({{Poker3D::ActorHealth::Domain::LocalPlayer,1,0},revision,static_cast<float>(hp)},cause);
+            receiveActorHealth({{AH::Domain::LocalPlayer,1,localActorLife},revision,static_cast<float>(hp)},cause);
         };
         Poker3D::PartyEffects partyFx(*engine);
         std::size_t fxSceneBefore=0;
@@ -4191,6 +4214,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             // Explicit transport grant is consumed once at the frame boundary.
             // Existing reservations remain in their table authorities; the
             // avatar is placed back in the public aisle, not another chair.
+            ++localActorLife;localActorHealthRevision=0;
             vitals.respawn();partyToys.restoreHealth(0);
             avatars.clearFloorFall(localSlot);
             avatars.resetHeldPresentationAfterRespawn(localSlot);
@@ -9387,6 +9411,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     npcLifeEdges[3]=loot;
                 }
                 holdem->tick(step,pressed,seated && !menuBlocks && !rulesCapture,seated,!rouletteWalletBusy && !otherCardEscrow && !crapsBusy);
+                if(holdem->practicePatrons().enabled())refreshActorRegistry(seated);
                 if(cat) {
                     auto& npc=cat->behavior;
                     // Test actual chip landings near the table-facing side of the cat.

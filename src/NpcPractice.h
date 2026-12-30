@@ -2,6 +2,7 @@
 #include "PokerTableLayout.h"
 #include "Holdem.h"
 #include "ActorHealth.h"
+#include "ActorWorldRegistry.h"
 #include "PrizeSession.h"
 #include "InteractionBounds.h"
 #include "NpcActivities.h"
@@ -184,6 +185,16 @@ public:
     }
     bool enabled()const{return enabled_;}
     const auto& patrons()const{return people_;}
+    bool registerActors(ActorWorld::Registry& registry)const {
+        if(!enabled_)return true;
+        for(const auto& p:people_) {
+            const auto guide=PlayerColliderDebug::sample(p.alive(),p.feet,0.f,p.seated(),false);
+            if(!registry.add({{ActorHealth::Domain::PracticePatron,p.id.value,p.generation},
+                              p.id.value,p.healthRevision,ActorWorld::Authority::LocalRoom,
+                              ActorWorld::Scene::Interior,p.feet,guide,p.alive()}))return false;
+        }
+        return true;
+    }
     const Patron* find(Id id)const{
         for(const auto& p:people_)if(p.id==id)return &p;
         return nullptr;

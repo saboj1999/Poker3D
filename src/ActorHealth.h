@@ -12,7 +12,7 @@ struct Event {Address actor;std::uint64_t revision{};float health{};};
 enum class Result { Rejected, Updated, Died };
 inline bool valid(const Event& e) noexcept {
     if(!e.revision||!std::isfinite(e.health)||e.health<0.f||e.health>PlayerVitals::maximum)return false;
-    if(e.actor.domain==Domain::LocalPlayer)return e.actor.id==1 && e.actor.generation==0;
+    if(e.actor.domain==Domain::LocalPlayer)return e.actor.id==1 && e.actor.generation!=0;
     if(e.actor.domain==Domain::PracticePatron)return e.actor.id!=0 && e.actor.generation!=0;
     return false;
 }
