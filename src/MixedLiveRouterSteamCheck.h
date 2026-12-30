@@ -200,10 +200,9 @@ inline bool SteamRoom::mixedLiveRouterTest(){
     // Same admitted sockets and ledger, actual CasinoRoom::SteamBinding,
     // ordinary card messages plus the NPF5-only independent seat marker.
     namespace CR=CasinoRoom;namespace CW=CasinoTableWire;
-    // Release the physical poker stools before claiming another game, just
-    // as the actual app requires. Shared ledger rejects debits while held.
-    if(!host.releaseSeat()||!guests[1].room->releaseSeat()||
-       !pump([&]{return host.seatTagFor(0)==TableSeatWire::noSeat&&host.seatTagFor(1)==TableSeatWire::noSeat;}))return fail(__LINE__);
+    // The roaming fixture has already released both poker stools above.
+    // Confirm that cross-game claims start without a held poker seat.
+    if(host.seatTagFor(0)!=TableSeatWire::noSeat||host.seatTagFor(1)!=TableSeatWire::noSeat)return fail(__LINE__);
     CR::Time nowMs=100;
     const auto permit=[&](unsigned p,CW::Key,unsigned chair){return chair<4&&host.seatTagFor(p)==TableSeatWire::noSeat;};
     const auto scene=[](unsigned){return true;};
