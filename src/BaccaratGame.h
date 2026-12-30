@@ -296,6 +296,7 @@ public:
     void leave(GLFWwindow* w) {seat_=-1;suspendPanel(w);}
     template<class Wallet> void advance(std::int64_t now,Wallet&& wallet) {
         const Stage previous=table_.stage();
+        if(active()&&previous==Stage::Result)table_.visualResult(now,cardsReady());
         table_.advance(now,wallet,[&]{
             feedback_.clear();return shoe_.next();
         });
@@ -365,7 +366,7 @@ public:
         refreshVisuals();
         controls_.begin(vp);
         badge(top({-366,-419,232,48}),"Baccarat",true);
-        badge(top({-118,-419,236,48}),resultPresentationPending()?"Chips settling":"Chips "+std::to_string(balance+beforeWager-table_.wagered()));
+        badge(top({-118,-419,236,48}),"Chips "+std::to_string(balance+beforeWager-table_.wagered()));
         badge(top({130,-419,236,48}),!mayWager?"Earlier wager settling":table_.stage()==Stage::Betting?"Bets close in "+std::to_string(table_.seconds(now))+"s":
              table_.stage()==Stage::Result?(cardsReady()?(table_.paid()?"Result | "+std::to_string(table_.resultSeconds(now))+"s":"Result pending"):"Dealing cards"):"Place a bet");
         if(table_.stage()==Stage::Result&&!cardsReady()){

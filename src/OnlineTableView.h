@@ -5,6 +5,7 @@
 #include "BetChips.h"
 #include "TurnCue.h"
 #include "PokerPhase2.h"
+#include "PokerRunoutStage.h"
 #include "SeatTriggers.h"
 #include <GLFW/glfw3.h>
 #ifdef POKER3D_SCREEN_HUD
@@ -86,7 +87,9 @@ private:
     HoldemTable table_;
     std::array<glm::vec3,4> anchors_{};
     NeutralHud& hud_;
-    std::optional<Snapshot> snapshot_;
+    std::optional<Snapshot> snapshot_,confirmedCards_;
+    PokerPresentation::RunoutStage runout_;
+    std::array<ChipLook,4> peerLooks_=ChipLooks::houseLooks;
     std::array<std::string,4> participantNames_{"Player 1","Player 2","Player 3","Player 4"};
     std::optional<NextHand::Status> nextHand_;
     std::optional<OnlineVisual::Table> drawn_;
@@ -117,7 +120,7 @@ private:
         if(!presentationFocused_ || !snapshot_) return;
         const auto& s=*snapshot_;
         const bool complete=s.street==Street::Complete;
-        const bool ownTurn=OnlineVisual::acting(s);
+        const bool ownTurn=OnlineVisual::acting(s) && table_.cardsReady() && !runout_.running();
         int paid=0;
         std::string winners;
         for(unsigned i=0;i<s.players.size();++i)if(s.players[i].payout>0){
@@ -125,7 +128,7 @@ private:
             if(!winners.empty())winners+=" / ";
             winners+=participantNames_[i]+" paid "+std::to_string(s.players[i].payout);
         }
-        const std::string turn=ownTurn?"Action: You":OnlineVisual::stool(s.actor)?"Action: "+participantNames_[s.actor]:s.countdownSeconds?"Starts in "+std::to_string(s.countdownSeconds)+"s":"Waiting for players";
+        const std::string turn=(!table_.cardsReady() || runout_.running())?"Revealing cards":ownTurn?"Action: You":OnlineVisual::stool(s.actor)?"Action: "+participantNames_[s.actor]:s.countdownSeconds?"Starts in "+std::to_string(s.countdownSeconds)+"s":"Waiting for players";
         setPokerTableStatus(hud_,"online",tableSeated_,complete,OnlineVisual::streetName(s.street),complete?paid:s.pot,
                             turn,ownTurn,std::move(winners));
         std::vector<PokerHudItem> actions;
@@ -186,7 +189,7 @@ public:
         tossReplay_={};
         payoutEdge_={};
         if(chips_) chips_->clear();
-        snapshot_.reset();participantNames_={"Player 1","Player 2","Player 3","Player 4"};
+        snapshot_.reset();confirmedCards_.reset();runout_.clear();participantNames_={"Player 1","Player 2","Player 3","Player 4"};
         nextHand_.reset();
         drawn_.reset();
         raiseTo_=0;
@@ -195,6 +198,11 @@ public:
     }
 
     void apply(const Snapshot& s,const std::array<ChipLook,4>& peerLooks=ChipLooks::houseLooks) {
+        peerLooks_=peerLooks;
+        if(!runout_.accept(s))return;
+        applyPresented(*runout_.hud(),*runout_.visual(),peerLooks_);
+    }
+    void applyPresented(const Snapshot& s,const Snapshot& visual,const std::array<ChipLook,4>& peerLooks) {
         std::array<ChipLook,4> newLooks=ChipLooks::houseLooks;
         for(unsigned peer=0;peer<peerLooks.size();++peer)
             if(OnlineVisual::stool(s.players[peer].stool)) newLooks[s.players[peer].stool]=ChipLooks::atTable(peerLooks[peer],layout_.chipZone);
@@ -226,8 +234,7 @@ public:
                 chips_.emplace(engine_,layout_);
             if(chips_) chips_->award(anchors_,amounts,s.showdown,chipLooks_);
         }
-        if(turnNotice_.observe(OnlineVisual::acting(s),static_cast<int>(s.street))) emit("turn");
-        const auto projection=OnlineVisual::project(s);
+        const auto projection=OnlineVisual::project(visual);
         if(changedLooks || !drawn_ || projection!=*drawn_ || (snapshot_ && s.handId>snapshot_->handId)) {
             if(snapshot_ && s.handId>snapshot_->handId) table_.beginVisualHand();
             Holdem scene;
@@ -267,6 +274,11 @@ public:
             refreshHud();
         }
         table_.tick(dt);
+        const bool cardsReady=table_.cardsReady();
+        if(cardsReady && snapshot_)confirmedCards_=snapshot_;
+        if(runout_.tick(dt,cardsReady))applyPresented(*runout_.hud(),*runout_.visual(),peerLooks_);
+        if(snapshot_ && turnNotice_.observe(OnlineVisual::acting(*snapshot_) && table_.cardsReady() && !runout_.running(),static_cast<int>(snapshot_->street)))emit("turn");
+        refreshHud();
         if(chips_) chips_->update(dt,contactsAudible);
         // Track edges even when paused or out of turn; held keys won't bet on resume.
         const auto edge=[&](unsigned i,int k) {
@@ -277,7 +289,7 @@ public:
         };
         const bool check=edge(0,GLFW_KEY_C),fold=edge(1,GLFW_KEY_F),raise=edge(2,GLFW_KEY_R);
         const bool all=edge(3,GLFW_KEY_A),up=edge(4,GLFW_KEY_UP),down=edge(5,GLFW_KEY_DOWN);
-        if(!controlsEnabled || !snapshot_ || !OnlineVisual::acting(*snapshot_)) return {};
+        if(!controlsEnabled || !snapshot_ || !OnlineVisual::acting(*snapshot_) || !table_.cardsReady() || runout_.running()) return {};
         const auto& s=*snapshot_;
         if(s.canRaise && up!=down) {
             const int low=std::clamp(s.minRaiseTo,0,std::max(0,s.raiseToMax));
@@ -296,18 +308,34 @@ public:
         if(nextHand_==state)return;
         nextHand_=state;refreshHud();
     }
-    bool isLocalTurn() const { return snapshot_ && OnlineVisual::acting(*snapshot_); }
+    bool isLocalTurn() const { return snapshot_ && OnlineVisual::acting(*snapshot_) && table_.cardsReady() && !runout_.running(); }
+    std::optional<Snapshot> takeSkippedReceipt(){return runout_.takeSkippedReceipt();}
+    bool resultReady(std::uint32_t hand)const{return snapshot_ && snapshot_->handId==hand && snapshot_->street==Street::Complete && table_.cardsReady() && !runout_.running();}
+    Snapshot presentationFor(const Snapshot& raw) const {
+        if(snapshot_ && snapshot_->handId==raw.handId && table_.cardsReady() &&
+           (snapshot_->revision==raw.revision || (raw.street==Street::Complete && runout_.raw() && runout_.raw()->street==Street::Complete)))return *snapshot_;
+        // New packet or unreadable visual: never present unflipped cards or a
+        // known result before this recipient has actually rendered the phase.
+        Snapshot out=snapshot_ && snapshot_->handId==raw.handId ? *snapshot_ : raw;
+        if(out.street==Street::Complete)out.street=Street::River;
+        out.showdown=false;out.actor=-1;out.toCall=out.minRaiseTo=out.raiseToMax=0;out.canRaise=false;out.countdownSeconds=0;
+        out.board={};out.boardCount=0;out.ownHole={};
+        if(confirmedCards_ && confirmedCards_->handId==raw.handId){out.board=confirmedCards_->board;out.boardCount=confirmedCards_->boardCount;out.ownHole=confirmedCards_->ownHole;}
+        for(auto& p:out.players){p.payout=0;p.revealed={};}
+        out.pot=std::accumulate(out.committedByStool.begin(),out.committedByStool.end(),0);
+        return out;
+    }
     bool showTurnNotice() const { return presentationFocused_ && turnNotice_.visible(); }
     std::optional<int> localStack() const {
         if(!snapshot_ || !OnlineVisual::stool(snapshot_->recipient)) return {};
         return snapshot_->players[snapshot_->recipient].stack;
     }
     bool hasOwnCards() const {
-        if(!snapshot_ || !OnlineVisual::stool(snapshot_->recipient)) return false;
+        if(!snapshot_ || !table_.cardsReady() || !OnlineVisual::stool(snapshot_->recipient)) return false;
         const auto& p=snapshot_->players[snapshot_->recipient];
         return OnlineVisual::stool(p.stool) && p.inHand && !p.folded && OnlineVisual::pair(snapshot_->ownHole);
     }
-    bool hasBoardCards() const { return snapshot_ && snapshot_->boardCount>0; }
+    bool hasBoardCards() const { return snapshot_ && table_.cardsReady() && snapshot_->boardCount>0; }
     glm::vec3 ownCardsPoint() const {
         if(snapshot_ && OnlineVisual::stool(snapshot_->recipient)) {
             const int stool=snapshot_->players[snapshot_->recipient].stool;

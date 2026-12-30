@@ -1,4 +1,5 @@
 #pragma once
+#include "CasualTimingPolicy.h"
 #include "PokerWire.h"
 #include <array>
 #include <chrono>
@@ -14,7 +15,7 @@ namespace Poker3D::NextHand {
 inline constexpr auto requestMsg=static_cast<Net::Msg>(34);
 inline constexpr auto statusMsg=static_cast<Net::Msg>(35);
 inline constexpr unsigned tableLimit=2;
-inline constexpr auto resultDwell=std::chrono::seconds(3);
+inline constexpr auto resultDwell=std::chrono::seconds(CasualTiming::pokerVoteReadableSeconds);
 struct Request {
     unsigned table{}; std::uint32_t hand{},epoch{};
     bool operator==(const Request&) const = default;

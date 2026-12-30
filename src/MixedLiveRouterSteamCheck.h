@@ -421,6 +421,8 @@ inline bool SteamRoom::mixedLiveRouterTest(){
     if(!cardsGuest2.request(bjKey,CW::Action::Leave)||
        !cardPump([&]{return !cardsHost.seat(2)&&!CW::chairFor(*cardsGuest2.view(bjKey),2);}))return fail(__LINE__);
     nowMs+=CR::cardBettingMs;
+    if(!cardPump([&]{return cardsHost.view(bjKey)->phase==CW::Phase::Playing&&cardsHost.view(bjKey)->turnSlot==CW::noTurn&&!cardsHost.view(bjKey)->legalMask;}))return fail(__LINE__);
+    nowMs+=CR::blackjackRevealLeadMs;
     if(!cardPump([&]{return cardsHost.view(bjKey)->turnSlot==0&&cardsGuest2.view(bjKey)->phase==CW::Phase::Playing;}))return fail(__LINE__);
     if(cardsHost.view(bjKey)->revealedDealerTail.size||cardsGuest2.view(bjKey)->revealedDealerTail.size||
        cardsLate.view(bjKey)->turn||cardsLate.view(bjKey)->legalMask||

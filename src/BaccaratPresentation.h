@@ -1,5 +1,6 @@
 #pragma once
 #include "BaccaratRules.h"
+#include "CasinoTableWire.h"
 #include "CardTableLook.h"
 #include "PlayView.h"
 #include <optional>

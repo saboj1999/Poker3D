@@ -16,20 +16,20 @@ int main(){
     const auto next=[&]{++deals;return deck;};
     int wallet=1000;BlackjackRound hand;BlackjackSoloClock play;
     play.seated(0,hand);
-    assert(play.seconds(1)==5 && play.open());
-    assert(!play.tick(5000,wallet,hand,next).dealt && !play.open() && deals==0); // Empty window.
-    assert(play.accept(5200,10,wallet,hand) && wallet==990 && play.pending()==10);
-    assert(!play.accept(5201,10,wallet,hand));
-    play.left(6000);
-    assert(!play.tick(10199,wallet,hand,next).dealt);
-    assert(play.tick(10200,wallet,hand,next).dealt && deals==1 &&
+    assert(play.seconds(1)==15 && play.open());
+    assert(!play.tick(15000,wallet,hand,next).dealt && !play.open() && deals==0); // Empty window.
+    assert(play.accept(15200,10,wallet,hand) && wallet==990 && play.pending()==10);
+    assert(!play.accept(15201,10,wallet,hand));
+    play.left(16000);
+    assert(!play.tick(30199,wallet,hand,next).dealt);
+    assert(play.tick(30200,wallet,hand,next).dealt && deals==1 &&
            hand.phase()==BlackjackRound::Phase::Playing && play.pending()==0 && wallet==990);
     assert(hand.dealerCardCount()==1 && hand.dealerCard(1).rank==0);
-    play.seated(26000,hand);
-    assert(!play.tick(35999,wallet,hand,next).settled);
-    play.left(37000);
-    assert(!play.tick(66999,wallet,hand,next).settled);
-    assert(play.tick(67000,wallet,hand,next).settled && hand.phase()==BlackjackRound::Phase::Result);
+    play.seated(36000,hand);
+    assert(!play.tick(45999,wallet,hand,next).settled);
+    play.left(47000);
+    assert(!play.tick(76999,wallet,hand,next).settled);
+    assert(play.tick(77000,wallet,hand,next).settled && hand.phase()==BlackjackRound::Phase::Result);
     const int settled=wallet;
     assert(!play.tick(80000,wallet,hand,next).settled && wallet==settled && deals==1);
     using namespace Poker3D::Baccarat;
@@ -42,5 +42,5 @@ int main(){
     assert(t.bet(Choice::Banker,20,6000,w) && t.seconds(6001)==5);
     t.advance(11000,w,bank);t.advance(11001,w,bank);
     assert(t.paid() && t.returned()==39 && bWallet==119 && bDeals==1);
-    std::cout<<"Solo casino timing PASS: fresh five-second windows, empty expiry, one accepted debit, masked deal, rejoin before 30s, exactly-once away Stand and payout.\n";
+    std::cout<<"Solo casino timing PASS: fresh fifteen-second blackjack windows, empty expiry, one accepted debit, masked deal, rejoin before 30s, exactly-once away Stand and payout.\n";
 }

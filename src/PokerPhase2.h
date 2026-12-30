@@ -142,7 +142,7 @@ public:
     // are committed; this operation can never deal or advance the hand.
     void armFullRoomCooldown(Clock::time_point now) {
         if(!fullRoomCountdown_ && canStart(0)) {
-            deadline_=now+std::chrono::seconds(fullRoomDelaySeconds);
+            deadline_=now+std::chrono::seconds(game_.street==Street::Complete?resultDelay():fullRoomDelaySeconds);
             fullRoomCountdown_=true;
         }
     }
@@ -151,13 +151,13 @@ public:
         if(!fullRoomCountdown_) {
             if(!canStart(0)) {cancelCountdown(); return false;}
             if(everyoneSeated) armFullRoomCooldown(now);
-            else if(!deadline_) deadline_=now+std::chrono::seconds(startDelaySeconds);
+            else if(!deadline_) deadline_=now+std::chrono::seconds(game_.street==Street::Complete?resultDelay():startDelaySeconds);
         }
         // Keep the short deadline even if someone leaves. At zero, deal only
         // if there are still enough eligible players in their seats.
         refreshVoteRoster();
         if(game_.street==Street::Complete && !completionObserved_) completionObserved_=now;
-        voteOpen_=completionObserved_ && now>=*completionObserved_+NextHand::resultDwell &&
+        voteOpen_=completionObserved_ && now>=*completionObserved_+std::chrono::seconds(CasualTiming::pokerVoteSeconds(game_.showdown,completionBoardCount_)) &&
                   canStart(0) && voteCount()>=2 && voteEpoch_!=(std::numeric_limits<std::uint32_t>::max)();
         const bool unanimous=voteOpen_ && readyCount()==voteCount();
         if(now>=*deadline_ || unanimous) {
@@ -182,7 +182,7 @@ public:
         }
         if(!game_.startHand(seed)) return false;
         deadline_.reset(); fullRoomCountdown_=false; countdownSeconds_=0;
-        completionObserved_.reset(); invalidateVote(); voteRoster_.fill(-1);
+        completionObserved_.reset(); completionBoardCount_=0; invalidateVote(); voteRoster_.fill(-1);
         ++handId_;
         sound_=TableSound::None; soundRevision_=0;
         const int dealer=game_.dealer;
@@ -231,7 +231,9 @@ public:
            a.revision!=revision_ || revision_==maxRevision || !validAction(a)) return false;
         const bool facingBet=std::any_of(game_.players.begin(),game_.players.end(),
                                          [](const auto& p){return p.bet>0;});
+        const auto priorBoard=game_.boardCount;
         if(!game_.act(handSeat_[authenticatedPeer],a.action,a.raiseTo)) return false;
+        if(game_.street==Street::Complete)completionBoardCount_=priorBoard;
         recordBalances(); bump();
         sound_=tableSound(a.action,facingBet); soundRevision_=revision_;
         return true;
@@ -335,6 +337,8 @@ private:
     std::optional<Clock::time_point> deadline_;
     bool fullRoomCountdown_{};
     std::optional<Clock::time_point> completionObserved_;
+    unsigned completionBoardCount_{};
+    unsigned resultDelay()const{return CasualTiming::pokerResultSeconds(game_.showdown,completionBoardCount_);}
     std::array<int,capacity> voteRoster_{-1,-1,-1,-1};
     std::array<bool,capacity> ready_{};
     std::uint32_t voteEpoch_=1;
@@ -407,7 +411,12 @@ private:
             stools_[p]=-1;
             if(!shared_&&!chipPort_) ledger().resetPeer(static_cast<unsigned>(p),0);
         }
-        if(changed && game_.forceFold(folds)) recordBalances();
+        const auto priorBoard=game_.boardCount;
+        const bool wasActive=active();
+        if(changed && game_.forceFold(folds)) {
+            if(wasActive&&game_.street==Street::Complete)completionBoardCount_=priorBoard;
+            recordBalances();
+        }
         return changed;
     }
 };

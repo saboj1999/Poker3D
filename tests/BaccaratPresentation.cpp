@@ -8,7 +8,7 @@ using namespace Poker3D;
 namespace V=PlayView;namespace P=BaccaratPresentation;namespace B=Baccarat;namespace C=CardMotion;
 struct Camera {glm::vec3 position{},forward{},right{},up{};float yaw{},pitch{};};
 int main(){
- static_assert(B::Rules{}.bettingMs==15000&&B::Rules{}.resultMs==12000&&B::Rules{}.chipStep==20);
+ static_assert(B::Rules{}.bettingMs==15000&&B::Rules{}.resultMs==9000&&B::Rules{}.chipStep==20);
  for(unsigned i=0;i<P::amounts.size();++i){const auto v=P::amounts[i];assert(v==20*(i+1));assert(B::credit({0,0,int(v)},B::Choice::Banker)==39*(i+1));}
  unsigned frames=0,picks=0;float minFill=100.f;
  for(unsigned seat=0;seat<4;++seat)for(float ratio:{2.38889f,16.f/9,4.f/3,1.f,.75f,.5625f,.5f}){
@@ -59,7 +59,7 @@ int main(){
   assert(normal.settled()&&!slow.settled());
   double t=1.;while(!slow.settled()&&t<5.){slow.tick(.01f);t+=.01;for(unsigned i=1;i<count;++i)if(slow.sample(i).card.surface==C::Surface::Face)assert(slow.sample(i-1).card.surface==C::Surface::Face);}
   assert(slow.settled()&&t<4.0&&t>2.4);for(unsigned i=0;i<count;++i)assert(slow.sample(i).card.face==i+1);
-  assert(B::Rules{}.resultMs/1000.0-t>8.0);
+  assert(B::Rules{}.resultMs/1000.0-t>5.0);
  }
  int cash=1000,hostCash=1000,deals=0,hostDeals=0;
  B::Table solo;B::HostRound host;
@@ -71,7 +71,19 @@ int main(){
  solo.advance(14999,wallet,draw);host.advance(14999,hw,hostDraw);assert(!deals&&!hostDeals&&cash==960&&hostCash==960);
  solo.advance(15000,wallet,draw);host.advance(15000,hw,hostDraw);assert(deals==1&&hostDeals==1&&cash==1038&&hostCash==1038);
  assert(!solo.bet(B::Choice::Player,20,15001,wallet)&&!host.bet(0,{1,1},B::Choice::Player,20,15001,hw));
- solo.advance(26999,wallet,draw);host.advance(26999,hw,hostDraw);assert(solo.stage()==B::Stage::Result&&host.stage()==B::Stage::Result);
- solo.advance(27000,wallet,draw);host.advance(27000,hw,hostDraw);assert(solo.stage()==B::Stage::Waiting&&host.stage()==B::Stage::Waiting&&cash==1038&&hostCash==1038);
- std::cout<<frames<<" focus bounds, "<<picks<<" actual physical bet picks, min full-table fit utilization "<<minFill<<"; 4/5/6 exact sequential deals, 15s/12s solo+host receipt parity PASS\n";
+ solo.advance(23999,wallet,draw);host.advance(23999,hw,hostDraw);assert(solo.stage()==B::Stage::Result&&host.stage()==B::Stage::Result);
+ solo.advance(24000,wallet,draw);host.advance(24000,hw,hostDraw);assert(solo.stage()==B::Stage::Waiting&&host.stage()==B::Stage::Waiting&&cash==1038&&hostCash==1038);
+ // Solo renderer may settle late; only actual readable start owns five seconds.
+ B::Table delayed;int delayedCash=1000,delayedDeals=0;
+ auto lateWallet=[&](std::int64_t d){delayedCash+=int(d);return true;};
+ auto lateDraw=[&]{++delayedDeals;return deal();};
+ assert(delayed.bet(B::Choice::Banker,40,0,lateWallet));
+ delayed.advance(15000,lateWallet,lateDraw);assert(delayedCash==1038);
+ delayed.visualResult(26000,false);delayed.advance(26000,lateWallet,lateDraw);
+ assert(delayed.stage()==B::Stage::Result&&delayedCash==1038&&delayedDeals==1);
+ delayed.visualResult(28000,true);assert(delayed.resultSeconds(28000)==5);
+ delayed.visualResult(30000,true);assert(delayed.resultSeconds(30000)==3);
+ delayed.advance(32999,lateWallet,lateDraw);assert(delayed.stage()==B::Stage::Result);
+ delayed.advance(33000,lateWallet,lateDraw);assert(delayed.stage()==B::Stage::Waiting&&delayedCash==1038&&delayedDeals==1);
+ std::cout<<frames<<" focus bounds, "<<picks<<" actual physical bet picks, min full-table fit utilization "<<minFill<<"; 4/5/6 exact sequential deals, 15s/9s solo+host receipt parity PASS\n";
 }
