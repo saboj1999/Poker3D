@@ -4,7 +4,7 @@
 using namespace Poker3D;
 namespace M=MixedPoker;namespace W=MixedPoker::Wire;
 int main(){
-    assert(W::decodeHello(W::hello(false),false));assert(!W::decodeHello("NPF8H"+std::string(1,0),false));
+    assert(W::decodeHello(W::hello(false),false));assert(!W::decodeHello("NPF8H"+std::string(1,0),false)&&!W::decodeHello("NPFAH"+std::string(1,0),false)&&!W::decodeHello("NPFBH"+std::string(1,0),false)&&!W::decodeHello("NPFCH"+std::string(1,0),false)&&!W::decodeHello("NPF9H"+std::string(1,0),false));
     assert(!W::decodeHello(W::hello(true),false)&&!W::decodeHello(Net::hello(false),false)&&!W::decodeHello("NPF2H"+std::string(1,0),false)&&!W::decodeHello("NPF3H"+std::string(1,0),false)&&!W::decodeHello("NPF4H"+std::string(1,0),false)&&!W::decodeHello("NPF5H"+std::string(1,0),false)&&!W::decodeHello("NPF6H"+std::string(1,0),false)&&!W::decodeHello("NPF7H"+std::string(1,0),false));
     W::Assignment a;const auto assignment=W::assignment({2,7});
     assert(W::decodeAssignment(assignment,a)&&a.peer==2&&a.generation==7);
@@ -41,12 +41,12 @@ int main(){
     assert(lifeOut.who==npc&&lifeOut.room==77&&lifeOut.revision==5&&!lifeOut.alive&&lifeOut.feet==life.feet);
     for(unsigned n=0;n<lifeBytes.size();++n)assert(!W::decodeLife(std::string_view(lifeBytes).substr(0,n),lifeOut));
     auto forged=lifeBytes;forged.back()=2;assert(!W::decodeLife(forged,lifeOut));
-    life.who=M::Identity::npc(102,1);assert(W::encodeLife(life).empty());
+    life.who=M::Identity::npc(102,1);assert(W::decodeLife(W::encodeLife(life),lifeOut)&&lifeOut.who.id==102);life.who=M::Identity::npc(103,1);assert(W::encodeLife(life).empty());
     OnlineNpcLife::LootOffer offer{77,5,npc,{PrizeSession::Region::Hotbar,0},90,1,PrizeKind(0)},offerOut;
     const auto offerBytes=W::encodeLootOffer(offer);assert(offerBytes.size()==49&&W::decodeLootOffer(offerBytes,offerOut)&&offerOut.item==90);
     W::LootRequest req{7,{1,npc,offer.at,90,1,77}},reqOut;
     const auto reqBytes=W::encodeLootRequest(req);assert(reqBytes.size()==48&&W::decodeLootRequest(reqBytes,reqOut)&&reqOut.intent.item==90);
     for(unsigned n=0;n<reqBytes.size();++n)assert(!W::decodeLootRequest(std::string_view(reqBytes).substr(0,n),reqOut));
     auto invalidReq=reqBytes;invalidReq[22]=4;assert(!W::decodeLootRequest(invalidReq,reqOut));
-    std::cout<<"NPFA wire: exact handshake/assignment/intent lengths, generation, invalid intent, wallet recipient/replay, distinct physical/dealt seat and queued leave PASS\n";
+    std::cout<<"NPFD wire: exact handshake/assignment/intent lengths, generation, invalid intent, wallet recipient/replay, distinct physical/dealt seat and queued leave PASS\n";
 }

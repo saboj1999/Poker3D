@@ -5,9 +5,9 @@
 #include <span>
 namespace Poker3D::MixedPoker::Wire {
 // Deliberately separate from P3D magic. SteamRoom only dispatches this
-// version after reciprocal NPFB admission in the explicit experiment.
+// version after reciprocal NPFD admission in the explicit experiment.
 // No ordinary room can negotiate it or accept these packets.
-inline constexpr std::string_view magic="NPFB";
+inline constexpr std::string_view magic="NPFD";
 inline bool family(std::string_view s){return s.size()>=3&&s.substr(0,3)=="NPF";}
 inline std::string hello(bool slots=Net::slotFeatureEnabled()){
     std::string out(magic);out+='H';out.push_back(slots?1:0);return out;
@@ -21,7 +21,7 @@ inline std::string assignment(Assignment a){
     std::string out(magic);out+='A';Phase2::Detail::byte(out,a.peer);Phase2::Detail::num(out,a.generation);return out;
 }
 inline bool decodeAssignment(std::string_view s,Assignment& out){
-    if(s.size()!=10||s.substr(0,5)!="NPFBA")return false;
+    if(s.size()!=10||s.substr(0,5)!="NPFDA")return false;
     Phase2::Detail::Reader r{s.substr(5)};Assignment a{r.byte(),r.num()};
     if(a.peer==0||a.peer>=Net::capacity||!a.generation)return false;
     out=a;return true;
@@ -49,7 +49,7 @@ inline std::string encodeIntent(const Intent& i){
     Phase2::Detail::num(out,static_cast<unsigned>(i.action.raiseTo));return out;
 }
 inline bool decodeIntent(std::string_view s,Intent& out){
-    if(s.size()!=24||s.substr(0,5)!="NPFBI")return false;
+    if(s.size()!=24||s.substr(0,5)!="NPFDI")return false;
     Phase2::Detail::Reader r{s.substr(5)};Intent i;i.generation=r.num();i.sequence=r.num();
     i.kind=static_cast<IntentKind>(r.byte());i.stool=r.byte();i.action.revision=r.num();
     i.action.action=static_cast<Action>(r.byte());i.action.raiseTo=r.chips();
@@ -120,7 +120,7 @@ inline bool decodeView(std::string_view bytes,View& out){
     constexpr unsigned ids=1+2*Phase2::capacity;
     constexpr unsigned pokerBytes=5+113;
     constexpr unsigned extra=Phase2::capacity+1;
-    if(bytes.size()!=5+ids*9+extra+pokerBytes||bytes.substr(0,5)!="NPFBV")return false;
+    if(bytes.size()!=5+ids*9+extra+pokerBytes||bytes.substr(0,5)!="NPFDV")return false;
     Phase2::Detail::Reader r{bytes.substr(5,ids*9+extra)};
     View v;v.viewer=takeId(r);
     for(auto& id:v.participants)id=takeId(r);
@@ -137,7 +137,7 @@ inline std::string encodeWallet(const WalletFrame& w){
     std::string out(magic);out+='W';putId(out,w.recipient);Phase2::Detail::num(out,w.sequence);out+=state;return out;
 }
 inline bool decodeWallet(std::string_view s,WalletFrame& out){
-    if(s.size()<18||s.substr(0,5)!="NPFBW")return false;
+    if(s.size()<18||s.substr(0,5)!="NPFDW")return false;
     Phase2::Detail::Reader r{s.substr(5,13)};WalletFrame w;w.recipient=takeId(r);w.sequence=r.num();
     const auto state=CashierWire::decodeState(s.substr(18));
     if(w.recipient.kind!=Kind::Human||!w.recipient||!w.sequence||!state||state->recipient!=w.recipient.id)return false;
@@ -171,40 +171,41 @@ inline void lifeNum(std::string& out,std::uint64_t n){
 inline std::uint64_t takeLifeNum(Phase2::Detail::Reader& r){
     const auto low=r.num(),high=r.num();return std::uint64_t(low)|(std::uint64_t(high)<<32);
 }
+inline bool lifeActorId(unsigned id){return id==101||id==102||(id>=104&&id<=110);}
 inline std::string encodeLife(const OnlineNpcLife::PublicState& life){
-    if(!OnlineNpcLife::valid(life)||life.who.id!=101)return {};
+    if(!OnlineNpcLife::valid(life)||!lifeActorId(life.who.id))return {};
     std::string out(magic);out+='L';lifeNum(out,life.room);lifeNum(out,life.revision);putId(out,life.who);
     Phase2::Detail::num(out,std::bit_cast<std::uint32_t>(life.health));
     for(unsigned i=0;i<3;++i)Phase2::Detail::num(out,std::bit_cast<std::uint32_t>(life.feet[i]));
     Phase2::Detail::byte(out,life.alive);return out;
 }
 inline bool decodeLife(std::string_view bytes,OnlineNpcLife::PublicState& out){
-    if(bytes.size()!=47||bytes.substr(0,5)!="NPFBL")return false;
+    if(bytes.size()!=47||bytes.substr(0,5)!="NPFDL")return false;
     Phase2::Detail::Reader r{bytes.substr(5)};OnlineNpcLife::PublicState life;
     life.room=takeLifeNum(r);life.revision=takeLifeNum(r);life.who=takeId(r);
     life.health=std::bit_cast<float>(r.num());for(unsigned i=0;i<3;++i)life.feet[i]=std::bit_cast<float>(r.num());
     const auto alive=r.byte();if(alive>1)return false;life.alive=alive!=0;
-    if(!r.ok||!OnlineNpcLife::valid(life)||life.who.id!=101)return false;
+    if(!r.ok||!OnlineNpcLife::valid(life)||!lifeActorId(life.who.id))return false;
     out=life;return true;
 }
 inline std::string encodeLootOffer(const OnlineNpcLife::LootOffer& offer){
-    if(!OnlineNpcLife::valid(offer)||offer.corpse.id!=101)return {};
+    if(!OnlineNpcLife::valid(offer)||!lifeActorId(offer.corpse.id))return {};
     std::string out(magic);out+='O';lifeNum(out,offer.room);lifeNum(out,offer.revision);putId(out,offer.corpse);
     Phase2::Detail::byte(out,unsigned(offer.at.region));Phase2::Detail::byte(out,unsigned(offer.at.index));
     lifeNum(out,offer.item);lifeNum(out,offer.itemRevision);Phase2::Detail::byte(out,unsigned(offer.kind));return out;
 }
 inline bool decodeLootOffer(std::string_view bytes,OnlineNpcLife::LootOffer& out){
-    if(bytes.size()!=49||bytes.substr(0,5)!="NPFBO")return false;
+    if(bytes.size()!=49||bytes.substr(0,5)!="NPFDO")return false;
     Phase2::Detail::Reader r{bytes.substr(5)};OnlineNpcLife::LootOffer o;
     o.room=takeLifeNum(r);o.revision=takeLifeNum(r);o.corpse=takeId(r);
     const auto region=r.byte();if(region>1)return false;o.at.region=static_cast<PrizeSession::Region>(region);
     o.at.index=r.byte();o.item=takeLifeNum(r);o.itemRevision=takeLifeNum(r);o.kind=static_cast<PrizeKind>(r.byte());
-    if(!r.ok||!OnlineNpcLife::valid(o)||o.corpse.id!=101)return false;out=o;return true;
+    if(!r.ok||!OnlineNpcLife::valid(o)||!lifeActorId(o.corpse.id))return false;out=o;return true;
 }
 struct LootRequest {std::uint32_t generation{};OnlineNpcLife::LootIntent intent{};};
 inline bool validLootRequest(const LootRequest& request){
     const auto& i=request.intent;
-    return request.generation&&i.sequence&&i.room&&i.corpse.kind==Kind::Npc&&i.corpse&&i.corpse.id==101&&i.item&&i.itemRevision&&
+    return request.generation&&i.sequence&&i.room&&i.corpse.kind==Kind::Npc&&i.corpse&&lifeActorId(i.corpse.id)&&i.item&&i.itemRevision&&
         ((i.at.region==PrizeSession::Region::Hotbar&&i.at.index<PrizeSession::slotCount)||
          (i.at.region==PrizeSession::Region::Backpack&&i.at.index<PrizeSession::backpackCount));
 }
@@ -216,7 +217,7 @@ inline std::string encodeLootRequest(const LootRequest& request){
     lifeNum(out,i.item);lifeNum(out,i.itemRevision);lifeNum(out,i.room);return out;
 }
 inline bool decodeLootRequest(std::string_view bytes,LootRequest& out){
-    if(bytes.size()!=48||bytes.substr(0,5)!="NPFBQ")return false;
+    if(bytes.size()!=48||bytes.substr(0,5)!="NPFDQ")return false;
     Phase2::Detail::Reader r{bytes.substr(5)};LootRequest request;
     request.generation=r.num();auto& i=request.intent;i.sequence=r.num();i.corpse=takeId(r);
     const auto region=r.byte();if(region>1)return false;i.at.region=static_cast<PrizeSession::Region>(region);
@@ -229,7 +230,7 @@ inline std::string encodeRoster(RosterFrame f){
     std::string out(magic);out+='R';putId(out,f.npc);return out;
 }
 inline bool decodeRoster(std::string_view bytes,RosterFrame& out){
-    if(bytes.size()!=14||bytes.substr(0,5)!="NPFBR")return false;
+    if(bytes.size()!=14||bytes.substr(0,5)!="NPFDR")return false;
     Phase2::Detail::Reader r{bytes.substr(5)};RosterFrame f{takeId(r)};
     if(!r.ok||f.npc.kind!=Kind::Npc||!f.npc)return false;
     out=f;return true;
@@ -257,21 +258,21 @@ inline std::string encodePoseFrame(const PoseFrame& f){
     Net::appendPose(out,f.pose);return out;
 }
 inline bool decodePoseFrame(std::string_view bytes,PoseFrame& out){
-    if(bytes.size()!=5+9+4+2+Net::poseBytes||bytes.substr(0,5)!="NPFBP")return false;
+    if(bytes.size()!=5+9+4+2+Net::poseBytes||bytes.substr(0,5)!="NPFDP")return false;
     Phase2::Detail::Reader r{bytes.substr(5)};PoseFrame f;
     f.npc=takeId(r);f.sequence=r.num();f.table=r.byte();f.stool=r.byte();
     if(!Net::takePose(r.s,f.pose)||!validPoseFrame(f))return false;
     out=f;return true;
 }
-// NPF11 (NPFB) extended roaming-only visual channel. Existing seated actor
+// NPFD extended roaming-only visual channel. Existing seated actor
 // authority remains separate; guests cannot submit these as intentions.
 inline bool roamingId(unsigned id){return id==102||(id>=104&&id<=110);}
 inline std::string encodeRoamer(const PoseFrame& f){
-    if(!roamingId(f.npc.id)||f.npc.generation!=1||!((f.table==2&&f.stool==4&&f.pose.motion<=1)||(f.table==baccaratSeatTable&&f.stool==2&&f.pose.motion==Net::seatedPoseMotion)))return {};
-    auto b=encodePoseFrame(f);if(!b.empty())b[4]='Q';return b;
+    if(!roamingId(f.npc.id)||!((f.table==2&&f.stool==4&&f.pose.motion<=1)||(f.table==baccaratSeatTable&&f.stool==2&&f.pose.motion==Net::seatedPoseMotion)))return {};
+    auto b=encodePoseFrame(f);if(!b.empty())b[4]='U';return b;
 }
 inline bool decodeRoamer(std::string_view b,PoseFrame& f){
-    if(b.size()!=5+9+4+2+Net::poseBytes||b.substr(0,4)!=magic||b[4]!='Q')return false;
+    if(b.size()!=5+9+4+2+Net::poseBytes||b.substr(0,4)!=magic||b[4]!='U')return false;
     std::string p(b);p[4]='P';return decodePoseFrame(p,f)&&!encodeRoamer(f).empty();
 }
 struct BaccaratSeatOwner {Identity who{};std::uint32_t revision{};};
@@ -280,7 +281,7 @@ inline std::string encodeBaccaratSeatOwner(BaccaratSeatOwner f){
     std::string out(magic);out+='Y';putId(out,f.who);Phase2::Detail::num(out,f.revision);return out;
 }
 inline bool decodeBaccaratSeatOwner(std::string_view bytes,BaccaratSeatOwner& out){
-    if(bytes.size()!=18||bytes.substr(0,5)!="NPFBY")return false;
+    if(bytes.size()!=18||bytes.substr(0,5)!="NPFDY")return false;
     Phase2::Detail::Reader r{bytes.substr(5)};BaccaratSeatOwner f{takeId(r),r.num()};
     if(!r.ok||encodeBaccaratSeatOwner(f).empty())return false;out=f;return true;
 }

@@ -3296,7 +3296,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
         MixedWire::BaccaratSeatOwner populationSeatOwner{};
         std::array<NP::LiveRoam::PeerCursor,Poker3D::Net::capacity> populationCursors;
         std::array<std::unique_ptr<Poker3D::AvatarPreview>,8> populationAvatars;
-        const auto clearPopulation=[&]{livePopulation={};remotePopulation.clear();populationCursors={};populationSeatOwner={};
+        std::array<std::optional<Mixed::Identity>,8> populationVisualLife;
+        std::array<bool,8> populationVisualDead{};
+        bool populationDevWas=false;
+        const auto clearPopulation=[&]{livePopulation={};remotePopulation.clear();populationCursors={};populationSeatOwner={};populationVisualLife={};populationVisualDead={};populationDevWas=false;
             for(auto& avatar:populationAvatars)if(avatar)avatar->hideAll();};
         auto patronWalk=walk;
         std::uint32_t patronPoseSequence=0;
@@ -3334,12 +3337,37 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     patronPoseSequence=0;patronSendAt=0;
                 }
             }
-            if(steamRoom&&steamRoom->isHost()&&steamRoom->mixedEnabled())livePopulation.tick(dt);
+            if(steamRoom&&steamRoom->isHost()&&steamRoom->mixedEnabled()){
+                const bool trigger=patronLifeDev&&inside&&glfwGetWindowAttrib(native,GLFW_FOCUSED)&&
+                    glfwGetKey(native,GLFW_KEY_LEFT_CONTROL)==GLFW_PRESS&&glfwGetKey(native,GLFW_KEY_LEFT_SHIFT)==GLFW_PRESS&&
+                    glfwGetKey(native,GLFW_KEY_5)==GLFW_PRESS;
+                if(trigger&&!populationDevWas){
+                    for(const auto& life:livePopulation.states())if(life.alive){
+                        if(onlineItems.receiveResolvedActorHealth({onlineItems.hostNpcEpoch(),
+                            {ONL::address(life.who),livePopulation.nextHealthRevision(life.who),0.f}})==AH::Result::Died)break;
+                    }
+                }
+                populationDevWas=trigger;
+                livePopulation.tick(dt,[&](glm::vec3 spawn){
+                    for(unsigned peer=0;peer<Poker3D::Net::capacity;++peer)if(steamRoom->peerReady(peer)){
+                        const auto& p=steamRoom->poses()[peer];
+                        if(p.active&&p.scene==Poker3D::Net::PoseScene::Interior&&glm::distance(spawn,glm::vec3(p.x,p.y,p.z))<.8f)return true;
+                    }
+                    return patronEnabled()&&glm::distance(spawn,patronFeet())<.8f;
+                });
+            }
             if(inside&&steamRoom&&steamRoom->mixedEnabled()&&localSlot<Poker3D::Net::capacity){
                 const auto& viewer=steamRoom->poses()[localSlot];
                 std::vector<MixedWire::PoseFrame> frames;
                 if(steamRoom->isHost())frames=livePopulation.all();
                 else for(const auto& [id,frame]:remotePopulation.all()){(void)id;frames.push_back(frame);}
+                std::vector<ONL::PublicState> lives;
+                if(steamRoom->isHost())lives=livePopulation.states();
+                else for(const auto& [id,replica]:remotePopulation.lives()){(void)id;if(replica.view())lives.push_back(*replica.view());}
+                for(const auto& life:lives)if(!life.alive){
+                    Poker3D::Net::Pose p{life.feet.x,life.feet.y,life.feet.z,0,0,0,true};p.scene=Poker3D::Net::PoseScene::Interior;
+                    frames.push_back({life.who,1,p,2,4});
+                }
                 std::array<bool,8> shown{};
                 for(const auto& frame:frames){const auto& p=frame.pose;
                     const auto it=std::find(NP::roamingIds.begin(),NP::roamingIds.end(),frame.npc.id);
@@ -3351,10 +3379,18 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     const auto index=std::size_t(it-NP::roamingIds.begin());
                     auto& avatar=populationAvatars[index];
                     if(!avatar)avatar=std::make_unique<Poker3D::AvatarPreview>(*engine,eyeModel,stoolModel,true,unsigned(index%3)+1,&avatars);
+                    const auto life=std::find_if(lives.begin(),lives.end(),[&](const auto& value){return value.who==frame.npc;});
+                    if(life==lives.end())continue;
+                    if(populationVisualLife[index]!=life->who){avatar->clearFloorFall(0);populationVisualLife[index]=life->who;populationVisualDead[index]=false;}
+                    if(!life->alive&&!populationVisualDead[index]){
+                        queueSpecificAvatarFall(*avatar,0,life->feet,false,patronWalk);populationVisualDead[index]=true;
+                    }
                     avatar->advance(std::clamp(dt,0.f,.05f),false,{p.x,p.y,p.z},p.yaw,static_cast<Poker3D::Motion>(p.motion),p.phase,0.f);shown[index]=true;
                 }
-                for(std::size_t i=0;i<shown.size();++i)if(!shown[i]&&populationAvatars[i])populationAvatars[i]->hideAll();
-            } else for(auto& avatar:populationAvatars)if(avatar)avatar->hideAll();
+                for(std::size_t i=0;i<shown.size();++i)if(!shown[i]&&populationAvatars[i]){
+                    populationAvatars[i]->hideAll();populationVisualLife[i].reset();populationVisualDead[i]=false;
+                }
+            } else {for(auto& avatar:populationAvatars)if(avatar)avatar->hideAll();populationVisualLife={};populationVisualDead={};}
             if(blackjackPatronAvatar) {
                 const auto state=cardTableRoom?cardTableRoom->view(CW::npcBlackjackKey):std::optional<CW::State>{};
                 const auto anchor=cardTableAnchor(CW::npcBlackjackKey,CW::npcBlackjackChair);
@@ -3652,8 +3688,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     steamRoom->sendMixedState(peer,MixedWire::encodeLootOffer(onlinePatronLife->offer()));
                     if(life.alive){steamRoom->sendMixedState(peer,MixedWire::encodeRoster({life.who}));steamRoom->sendMixedState(peer,packet);}
                     const auto& viewer=steamRoom->poses()[peer];
-                    for(const auto& frame:livePopulation.collect({viewer.x,viewer.y,viewer.z},float(netClock())/1000.f,populationCursors[peer]))
-                        steamRoom->sendMixedState(peer,MixedWire::encodeRoamer(frame));
+                    for(const auto& update:livePopulation.collectUpdates({viewer.x,viewer.y,viewer.z},float(netClock())/1000.f,populationCursors[peer])){
+                        steamRoom->sendMixedState(peer,MixedWire::encodeLife(update.life));
+                        if(!update.life.alive)steamRoom->sendMixedState(peer,MixedWire::encodeLootOffer(update.offer));
+                        if(update.pose)steamRoom->sendMixedState(peer,MixedWire::encodeRoamer(*update.pose));
+                    }
                 }
             }
         };
@@ -3860,10 +3899,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
 #endif
         const auto acceptPatronLoot=[&](unsigned peer,std::uint32_t generation,const ONL::LootIntent& request){
-            if(!onlinePatronLife||!steamRoom||!steamRoom->isHost()||!steamRoom->peerReady(peer)||
+            if(!steamRoom||!steamRoom->isHost()||!steamRoom->peerReady(peer)||
                steamRoom->mixedGeneration(peer)!=generation)return false;
-            const auto accepted=onlinePatronLife->loot(Mixed::Identity::human(peer,generation),request,
-                [&](Mixed::Identity human)->std::optional<ONL::HumanContext>{
+            const auto resolve=[&](Mixed::Identity human)->std::optional<ONL::HumanContext>{
                     const auto& pose=steamRoom->poses()[human.id];
                     if(!pose.active||pose.scene!=Poker3D::Net::PoseScene::Interior||pose.motion==Poker3D::Net::seatedPoseMotion||
                        steamRoom->seatTagFor(human.id)<Poker3D::TableSeatWire::noSeat||
@@ -3873,10 +3911,13 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     const auto owner=onlineItems.hostNpcLootOwner(*steamRoom,human.id);
                     if(!owner)return {};
                     return ONL::HumanContext{*owner,{pose.x,pose.y,pose.z}};
-                },[&](glm::vec3 person,glm::vec3 corpse){
+                };const auto clear=[&](glm::vec3 person,glm::vec3 corpse){
                     return Poker3D::BallPickup::clear(person+glm::vec3(0,1.2f,0),corpse+glm::vec3(0,.2f,0),
                         Poker3D::Net::PoseScene::Interior,itemVisibilityBoxes);
-                });
+                };
+            const auto human=Mixed::Identity::human(peer,generation);
+            const bool accepted=request.corpse.id==101&&onlinePatronLife?onlinePatronLife->loot(human,request,resolve,clear):
+                livePopulation.loot(human,request,resolve,clear);
             if(accepted){onlineItems.hostNpcLootChanged(peer);patronSendAt=0;}
             return accepted;
         };
@@ -3917,8 +3958,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(!patronAvatar)patronAvatar=std::make_unique<Poker3D::AvatarPreview>(*engine,eyeModel,stoolModel,true,2,&avatars);
                 patronAvatar->hideAll();
                 room.setMixedHandlers({},[&](std::string_view packet){
-                    Mixed::View view;MixedWire::PoseFrame pose;MixedWire::RosterFrame roster;ONL::PublicState life;ONL::LootOffer offer;
-                    if(remotePopulation.receive(packet))return;
+                    Mixed::View view;MixedWire::PoseFrame pose;MixedWire::RosterFrame roster;ONL::PublicState life;ONL::LootOffer offer;MixedWire::BaccaratSeatOwner seatOwner;
+                    if(MixedWire::decodeBaccaratSeatOwner(packet,seatOwner)||(MixedWire::decodeLife(packet,life)&&NP::roamingId(life.who.id))||
+                       (MixedWire::decodeLootOffer(packet,offer)&&NP::roamingId(offer.corpse.id))||
+                       MixedWire::decodeRoamer(packet,pose)){remotePopulation.receive(packet);return;}
                     if(MixedWire::decodeLootOffer(packet,offer)){
                         if(guestPatronLife&&guestPatronLife->view()&&guestPatronLife->view()->room==offer.room&&
                            guestPatronLife->view()->who==offer.corpse&&guestPatronLife->view()->revision==offer.revision)
@@ -4088,12 +4131,15 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     return Poker3D::RoomActors::Entry{*actor,pose,{}};
                 });
                 onlineItems.setResolvedPatronHealth([&](const AH::Event& result){
+                    if(result.actor.id!=101)return livePopulation.health(result);
                     if(!onlinePatronLife)return AH::Result::Rejected;
                     const auto accepted=onlinePatronLife->health(result);
                     if(accepted==AH::Result::Died&&migratingPatron&&!migratingPatron->suspend())
                         throw std::runtime_error("NPC venue life suspension rejected");
                     return accepted;
                 });
+                if(livePopulation.size()&&!livePopulation.attachLife(*onlineItems.hostNpcInventory(),onlineItems.hostNpcEpoch()))throw std::runtime_error("NPC extra life admission failed");
+                onlineItems.setAdditionalPatronActors([&]{return livePopulation.actorEntries();});
             }
             onlineItems.setRespawnPlacement([&,authority=&room](unsigned peer)->std::optional<Poker3D::Net::Pose> {
                 const auto spawn=Death::selectBar(casinoInterior,peer,[&](const auto& p) {
@@ -9451,12 +9497,23 @@ int runRoom(int argc, char** argv,unsigned resets) {
                             std::string(Poker3D::RoomItemWire::sku(hit->kind)),
                             Caldera::Engine::HudAnchor::Center,0.f,75.f);
                     } else if(!seated&&inside&&!death.active()&&patronAvatar&&steamRoom->mixedEnabled()){
-                        const auto offer=steamRoom->isHost()&&onlinePatronLife?std::optional<ONL::LootOffer>(onlinePatronLife->offer()):guestPatronLoot;
-                        const auto torso=patronAvatar->floorFallTorso(0);
+                        auto offer=steamRoom->isHost()&&onlinePatronLife?std::optional<ONL::LootOffer>(onlinePatronLife->offer()):guestPatronLoot;
+                        auto torso=patronAvatar->floorFallTorso(0);
                         const auto feet=walk.eye-glm::vec3(0,Door::eyeHeight,0);
-                        if(offer&&offer->item&&torso&&glm::distance(feet,*torso)<1.25f&&
-                           Poker3D::InteractionBounds{*torso,{.34f,.22f,.34f}}.hit(camera.position,camera.forward,3.f)&&
-                           Poker3D::BallPickup::clear(camera.position,*torso,currentItemScene(),itemVisibilityBoxes)){
+                        const auto aimed=[&](const std::optional<ONL::LootOffer>& token,const std::optional<glm::vec3>& center){
+                            return token&&token->item&&center&&glm::distance(feet,*center)<1.25f&&
+                                Poker3D::InteractionBounds{*center,{.34f,.22f,.34f}}.hit(camera.position,camera.forward,3.f)&&
+                                Poker3D::BallPickup::clear(camera.position,*center,currentItemScene(),itemVisibilityBoxes);
+                        };
+                        if(!aimed(offer,torso))for(unsigned i=0;i<populationAvatars.size();++i){
+                            if(!populationAvatars[i]||!populationVisualLife[i]||!populationVisualDead[i])continue;
+                            std::optional<ONL::LootOffer> next;
+                            if(steamRoom->isHost())next=livePopulation.offer(*populationVisualLife[i]);
+                            else if(auto found=remotePopulation.offers().find(populationVisualLife[i]->id);found!=remotePopulation.offers().end())next=found->second;
+                            const auto center=populationAvatars[i]->floorFallTorso(0);
+                            if(aimed(next,center)){offer=next;torso=center;break;}
+                        }
+                        if(aimed(offer,torso)){
                             pickupPrompt=true;
                             const auto* def=Poker3D::PrizeCatalog::get(offer->kind);
                             auto text=std::string("E: Loot ")+(def?std::string(def->sku):"Item");

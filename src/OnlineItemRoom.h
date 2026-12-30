@@ -33,6 +33,12 @@ class OnlineItemRoom {
     std::optional<PrizeSession> authority_;
     ResolvedActorHealth::Receiver resolvedHealth_;
     std::function<std::optional<RoomActors::Entry>()> patronActor_;
+    std::function<std::vector<RoomActors::Entry>()> extraPatronActors_;
+    void appendPatrons(RoomActors::Collection& actors)const{
+        if(patronActor_)if(const auto patron=patronActor_())actors.add(*patron);
+        if(extraPatronActors_)for(const auto& extra:extraPatronActors_())
+            if(extra.actor.address.domain==ActorHealth::Domain::RoomPatron&&!extra.legacyPeer)actors.add(extra);
+    }
     std::uint64_t nextActorGeneration_{};
     std::array<Death::Life,Net::capacity> lives_{};
     std::function<std::optional<Net::Pose>(unsigned)> respawnPlacement_;
@@ -425,7 +431,7 @@ public:
             epoch_=static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
             if(!epoch_) epoch_=1;
         }
-        resolvedHealth_.begin(epoch_);patronActor_={};nextActorGeneration_=0;
+        resolvedHealth_.begin(epoch_);patronActor_={};extraPatronActors_={};nextActorGeneration_=0;
     }
     void departed(unsigned slot) {
         if(slot>=peers_.size() || !authority_) return;
@@ -453,6 +459,9 @@ public:
     void setPatronActor(std::function<std::optional<RoomActors::Entry>()> provider){
         if(authority_)patronActor_=std::move(provider);
     }
+    void setAdditionalPatronActors(std::function<std::vector<RoomActors::Entry>()> provider){
+        if(authority_)extraPatronActors_=std::move(provider);
+    }
     template<class Room> RoomActors::Collection collectRoomActors(Room& room){
         RoomActors::Collection actors;if(!authority_)return actors;
         for(unsigned slot=0;slot<peers_.size();++slot)if(bind(room,slot)){
@@ -464,7 +473,7 @@ public:
                         peer.healthRevision,ActorWorld::Authority::LocalRoom,scene,feet,
                         PlayerColliderDebug::sample(alive,feet,0.f,p.motion==Net::seatedPoseMotion,slot==0),alive},p,slot});
         }
-        if(patronActor_)if(const auto patron=patronActor_())actors.add(*patron);
+        appendPatrons(actors);
         return actors;
     }
     void setResolvedPatronHealth(std::function<ActorHealth::Result(const ActorHealth::Event&)> receive){
@@ -473,9 +482,8 @@ public:
     // Only an already-authoritative room producer may call this adapter.
     // Network guest intents never enter this health result receiver.
     ActorHealth::Result receiveResolvedActorHealth(const ResolvedActorHealth::ResultEvent& result){
-        if(!authority_||result.health.actor.domain!=ActorHealth::Domain::RoomPatron||!patronActor_)return ActorHealth::Result::Rejected;
-        RoomActors::Collection actors;const auto patron=patronActor_();
-        if(!patron||!actors.add(*patron))return ActorHealth::Result::Rejected;
+        if(!authority_||result.health.actor.domain!=ActorHealth::Domain::RoomPatron)return ActorHealth::Result::Rejected;
+        RoomActors::Collection actors;appendPatrons(actors);
         return actors.route(result.health,[&](const ActorHealth::Event& current){
             return resolvedHealth_.receive({result.room,current},[](const ActorHealth::Event&){return ActorHealth::Result::Rejected;});
         });
