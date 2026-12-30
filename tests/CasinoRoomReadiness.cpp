@@ -7,6 +7,8 @@ namespace CR=CasinoRoom;
 namespace CW=CasinoTableWire;
 using A=CW::Action;
 using Phase=CW::Phase;
+static_assert(Baccarat::Rules{}.bettingMs==15000 && Baccarat::Rules{}.resultMs==9000);
+static_assert(CR::cardBettingMs==15000 && CR::blackjackTurnMs==45000 && CR::resultMs==8000 && CR::blackjackRevealLeadMs==3000);
 int main(){
     Phase2::RoomPokerTables ledger(2);Phase2::RoomPokerTables::SeatMap seats{};
     ledger.sync({true,true,true,true},seats);
@@ -64,8 +66,17 @@ int main(){
     assert(copy(first,1,b0).ownReturns[0]==40 && copy(first,2,b0).ownReturns[0]==0);
     first.update(t+1,bac,bj);assert(balance(1)==base-20);
     send(second,3,k1,A::Claim,1);send(second,3,k1,A::Bet,0,10);
-    assert(copy(second,3,k1).ms==5000 && balance(3)==Phase2::initialStack-10);
-    t+=5000;second.update(t,bac,bj);
+    assert(copy(second,3,k1).ms==15000 && balance(3)==Phase2::initialStack-10);
+    t+=15000;second.update(t,bac,bj);
+    auto lead=copy(second,3,k1);
+    assert(lead.phase==Phase::Playing && lead.ms==0 && lead.turnSlot==CW::noTurn && !lead.turn && !lead.legalMask && lead.dealerUp && !lead.revealedDealerTail.size);
+    // A correctly authenticated but guessed initial token must not bypass presentation.
+    auto fabricated=request(second,3,k1,A::Leave);fabricated.action=A::Hit;fabricated.turn=1;
+    assert(CW::valid(fabricated));assert(second.consume(3,fabricated,t,allow)!=CW::Result::Accepted);
+    assert(balance(3)==Phase2::initialStack-10 && !copy(second,3,k1).turn);
+    t+=CR::blackjackRevealLeadMs-1;second.update(t,bac,bj);
+    assert(copy(second,3,k1).ms==0);
+    ++t;second.update(t,bac,bj);
     auto dealt=copy(second,3,k1);
     assert(dealt.turnSlot==3 && dealt.legalMask&4 && dealt.dealerUp && !dealt.revealedDealerTail.size);
     assert(!copy(second,1,k1).revealedDealerTail.size);
@@ -79,6 +90,19 @@ int main(){
     const int settled=balance(3);
     assert(settled==Phase2::initialStack-10+int(paid.ownReturns[0]) && balance(2)==Phase2::initialStack);
     second.update(t+1,bac,bj);assert(balance(3)==settled);
+    // Current seated decision has the full forty-five-second host deadline.
+    assert(paid.ms==8000);
+    t+=7999;second.update(t,bac,bj);assert(copy(second,2,k1).phase==Phase::Resolved&&copy(second,2,k1).ms==1000);
+    ++t;second.update(t,bac,bj);assert(copy(second,2,k1).phase==Phase::Waiting);
+    send(second,2,k1,A::Bet,0,10);
+    t+=14999;second.update(t,bac,bj);assert(copy(second,2,k1).phase==Phase::Betting&&copy(second,2,k1).ms==1000);
+    ++t;second.update(t,bac,bj);
+    assert(copy(second,2,k1).phase==Phase::Playing&&copy(second,2,k1).ms==0);
+    t+=CR::blackjackRevealLeadMs+500;second.update(t,bac,bj); // late tick still grants full clock
+    assert(copy(second,2,k1).phase==Phase::Playing&&copy(second,2,k1).ms==45000);
+    t+=44999;second.update(t,bac,bj);assert(copy(second,2,k1).phase==Phase::Playing&&copy(second,2,k1).ms==1000);
+    ++t;second.update(t,bac,bj);assert(copy(second,2,k1).phase==Phase::Resolved&&copy(second,2,k1).ms==8000);
+
     namespace R=RouletteRound; namespace W=RouletteWire;
     R::Table wheel; W::HostGate chair;
     auto wallet=R::Wallet{static_cast<unsigned>(balance(0)),0};
@@ -111,5 +135,5 @@ int main(){
     send(first,0,k0,A::Bet,0,10);
     assert(first.occupancy(0) && copy(first,0,k0).ownStakes[0]==10 && balance(0)==prior+165);
     std::cout<<"Seat vs spend PASS: authoritative Baccarat and Blackjack claim during roulette escrow; no second debit/replay; real 00 payout; fresh Blackjack bet unlocks in same chair.\n";
-    std::cout<<"Casino card room receipt PASS: two tables, Baccarat 15s and Blackjack 5s, three wagers, wrong/replayed intent, private ledger, chair replacement, masked dealer and 30s away settlement.\n";
+    std::cout<<"Casino card room receipt PASS: Baccarat 15s wager / 9s result, Blackjack 15s wager / 3s reveal / 45s turn / 8s result, private ledger and 30s away settlement.\n";
 }

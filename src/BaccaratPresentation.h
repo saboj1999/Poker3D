@@ -1,10 +1,16 @@
 #pragma once
 #include "BaccaratRules.h"
+#include "CasinoTableWire.h"
 #include "CardTableLook.h"
 #include "PlayView.h"
 #include <optional>
 
 namespace Poker3D::BaccaratPresentation {
+inline bool hideWallet(const CasinoTableWire::State& s,bool cardsReady) {
+    return s.key.game==CasinoTableWire::Game::Baccarat && bool(s.ownSeat) &&
+        (s.ownStakes[0]||s.ownStakes[1]||s.ownStakes[2]) &&
+        (s.phase!=CasinoTableWire::Phase::Resolved||!cardsReady);
+}
 // Regular 20-chip increments are intentional: the unchanged 5% Banker
 // commission is exact in whole chips. Preserve the original 200 selector cap.
 inline constexpr auto amounts=[] {

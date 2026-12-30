@@ -23,7 +23,8 @@ public:
             rising_[i]=down&&!held_[i];held_[i]=down;
         }
     }
-    bool act(int& chips,std::int64_t now,bool mayWager=true,std::optional<BlackjackButtons::Action> click={},bool clickOnly=false) {
+    bool act(int& chips,std::int64_t now,bool mayWager=true,std::optional<BlackjackButtons::Action> click={},bool clickOnly=false,bool cardsReady=true) {
+        if(!cardsReady && round.phase()!=Round::Phase::Ready)return false;
         constexpr std::array actions{BlackjackButtons::Action::Raise,BlackjackButtons::Action::Lower,BlackjackButtons::Action::Max,BlackjackButtons::Action::Deal,BlackjackButtons::Action::Hit,BlackjackButtons::Action::Stand,BlackjackButtons::Action::Double,BlackjackButtons::Action::Split};
         const auto edge=[&](Input k){const auto i=static_cast<unsigned>(k);return click?*click==actions[i]:!clickOnly&&rising_[i];};
         if(round.phase()!=Round::Phase::Playing) {
@@ -44,13 +45,14 @@ public:
         }
         return false;
     }
-    BlackjackButtons::State buttonState(int chips,bool mayWager=true)const {
+    BlackjackButtons::State buttonState(int chips,bool mayWager=true,bool cardsReady=true)const {
+        if(!cardsReady && round.phase()!=Round::Phase::Ready)return {};
         const bool playing=round.phase()==Round::Phase::Playing; unsigned legal=0;
         constexpr std::array moves{Round::Move::Hit,Round::Move::Stand,Round::Move::Double,Round::Move::Split};
         for(unsigned i=0;i<moves.size();++i)if(playing&&(i<2||mayWager)&&round.legal(moves[i],chips))legal|=1u<<i;
         return {playing,!playing&&!clock.pending()&&mayWager,legal,BlackjackStake::clamp(wager,chips),Round::maxInitialStake(chips),playing?(std::uint64_t(round.handCount())<<16)|(std::uint64_t(round.active())<<8)|unsigned(round.hand(round.active()).size):0};
     }
-    void hud(NeutralHud& h,bool prompt,int chips,bool engaged=false,std::int64_t now=0,bool mayWager=true,bool buttons=false) const {
+    void hud(NeutralHud& h,bool prompt,int chips,bool engaged=false,std::int64_t now=0,bool mayWager=true,bool buttons=false,bool cardsReady=true) const {
         h.set("blackjack.prompt",prompt?"E: Blackjack":"",HudAnchor::Center,0.f,55.f);
 #ifdef POKER3D_SCREEN_HUD
         namespace Hud=BlackjackHud;
@@ -62,20 +64,20 @@ public:
         std::vector<NeutralHud::PanelItem> status,controls,utilities;
         std::int64_t stake=0,returned=0;
         for(int i=0;i<round.handCount();++i){stake+=round.hand(i).stake;returned+=round.hand(i).returned;}
-        status.push_back(Hud::line(result?Hud::settlement(stake,returned,round.handCount()>1):playing?
+        status.push_back(Hud::line(!cardsReady && (playing||result)?"Revealing cards":result?Hud::settlement(stake,returned,round.handCount()>1):playing?
             (round.handCount()>1?"Your turn | Hand "+std::to_string(round.active()+1):"Your turn"):clock.pending()?"Bet "+std::to_string(clock.pending())+
             " accepted | Deal in "+std::to_string(clock.seconds(now))+"s":
             noStake?(chips>=BlackjackStake::defaultBet?"Chip balance limit":"Minimum preset 10"):
             clock.open()?"Bets close in "+std::to_string(clock.seconds(now))+"s":"Set your stake",
             {},Tone::Emphasis,1.25f));
         if(!mayWager) status.push_back(Hud::line("Earlier wager settling",{},Tone::Muted));
-        if(round.dealerCardCount()) {
+        if(cardsReady && round.dealerCardCount()) {
             const std::string dealer=result?Hud::dealerResult(round.dealerTotal(),round.dealerCardCount()):
                 Hud::dealerUp(round.dealerCard(0));
             status.push_back(Hud::line(dealer));
             if(!result)status.push_back(Hud::line("Hole card hidden",{},Tone::Muted));
         }
-        for(int i=0;i<round.handCount();++i) {
+        for(int i=0;cardsReady && i<round.handCount();++i) {
             const auto& hand=round.hand(i);
             const auto score=hand.score();
             auto row=(round.handCount()>1?"Hand "+std::to_string(i+1):"You")+" "+std::to_string(score.value);
@@ -86,7 +88,9 @@ public:
             status.push_back(Hud::line(row,{},playing && i==round.active()?Tone::Emphasis:Tone::Normal));
         }
         { // Gameplay controls are available in either camera view.
-            if(playing) {
+            if(!cardsReady && (playing||result)) {
+                controls.push_back(Hud::line("Waiting for cards",{},Tone::Muted));
+            } else if(playing) {
                 constexpr std::array moves{Round::Move::Hit,Round::Move::Stand,Round::Move::Double,Round::Move::Split};
                 unsigned legal=0;
                 for(unsigned i=0;i<moves.size();++i)if((i<2 || mayWager) && round.legal(moves[i],chips))legal|=1u<<i;
@@ -105,7 +109,7 @@ public:
         h.setPanel("blackjack.controls",Hud::controls(std::move(controls)));
         h.setPanel("blackjack.utilities",Hud::utilities(std::move(utilities)));
 #else
-        (void)chips;(void)engaged;(void)now;(void)mayWager;(void)buttons;
+        (void)chips;(void)engaged;(void)now;(void)mayWager;(void)buttons;(void)cardsReady;
 #endif
     }
 private:

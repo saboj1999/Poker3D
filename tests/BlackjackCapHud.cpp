@@ -44,5 +44,20 @@ int main(int argc,char**argv){
   if(n=="normal")assert(controls.find("Deal|Bet10")!=std::string::npos);
   if(argc>1)for(auto&[key,s]:e.s.sprites){std::string tex;for(auto&[x,id]:e.textures)if(id==s.tex)tex=x;std::cout<<n<<','<<key<<','<<tex<<','<<s.x<<','<<s.y<<','<<s.w<<','<<s.h<<','<<s.u<<','<<s.v<<','<<s.u1<<','<<s.v1<<'\n';}
  }
+ // Real source-generated pending display: no card score or settlement, and no hidden action.
+ {Caldera::Engine::Engine e;NeutralHud hud(e);BlackjackTableUi ui;ui.seated=true;int chips=100;
+  assert(ui.round.start(10,chips,rig));const auto prior=chips;
+  ui.poll([](int key){return key==GLFW_KEY_S;});assert(!ui.act(chips,0,true,{},false,false)&&chips==prior);
+  ui.hud(hud,false,chips,true,0,true,false,false);hud.draw(640,480);
+  auto status=glyphs(e,"blackjack.status.styled."),controls=glyphs(e,"blackjack.controls.styled.");
+  assert(status.find("Revealingcards")!=std::string::npos&&status.find("Dealer")==std::string::npos);
+  assert(controls.find("Waitingforcards")!=std::string::npos&&controls.find("Hit")==std::string::npos);
+  ui.poll([](int key){return key==GLFW_KEY_S;});assert(!ui.act(chips,0,true,{},false,true)); // held input never replays
+  ui.poll([](int){return false;});ui.poll([](int key){return key==GLFW_KEY_S;});assert(ui.act(chips,0,true,{},false,true));
+  assert(ui.round.phase()==BlackjackRound::Phase::Result);
+  ui.hud(hud,false,chips,true,0,true,false,false);hud.draw(640,480);status=glyphs(e,"blackjack.status.styled.");
+  assert(status.find("Revealingcards")!=std::string::npos&&status.find("returned")==std::string::npos);
+  ui.hud(hud,false,chips,true,0,true,false,true);hud.draw(640,480);status=glyphs(e,"blackjack.status.styled.");
+  assert(status.find("returned")!=std::string::npos);}
  std::cerr<<"Blackjack cap HUD PASS: feasible stake downselect, blocked at cap, extra action hidden and normal stake unchanged\n";
 }

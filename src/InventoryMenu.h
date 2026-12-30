@@ -62,7 +62,9 @@ public:
     struct Result {bool consumeGameplay{}; ItemAction primaryAction=ItemAction::None;};
     struct FixtureInput {bool inventory{},escape{},left{};};
     explicit InventoryMenu(Caldera::Engine::Engine& engine):panel_(engine),bar_(engine),skin_(engine),reference_(engine),compactStats_(engine,"inventory.poker-stats.") {}
-    void setStats(InventoryVitals stats,InventoryBalances balances) { stats_=stats; balances_=balances; }
+    void setStats(InventoryVitals stats,InventoryBalances balances,bool hideGameBalances=false) {
+        stats_=stats;balances_=balances.forPresentation(hideGameBalances);
+    }
     void setPokerContext(bool seated,std::optional<PokerResultUi::Context> context){
         pokerSeated_=seated;poker_=PokerResultUi::inventoryContext(seated,std::move(context));
     }

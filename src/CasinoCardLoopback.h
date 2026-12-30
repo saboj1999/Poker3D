@@ -73,14 +73,18 @@ inline bool checkCardTableLoopback(Net::SteamRoom& room, ISteamNetworkingSockets
        chips(1)!=Phase2::initialStack-20 || !send(1,baccaratKey,CW::Action::Leave) || host.occupancy(1) ||
        !send(2,blackjackKey,CW::Action::Claim,0) || !send(2,blackjackKey,CW::Action::Bet,0,10)) return false;
     time+=15001; host.update(time,baccarat,blackjack);
+    time+=blackjackRevealLeadMs;host.update(time,baccarat,blackjack);
     if(chips(1)!=Phase2::initialStack+20 || !mirror(1,baccaratKey) ||
        clients[1].view(baccaratKey)->ownReturns[0]!=40 ||
        !send(2,blackjackKey,CW::Action::Split) || !mirror(2,blackjackKey) ||
-       clients[2].view(blackjackKey)->activeHand!=0 ||
+       clients[2].view(blackjackKey)->turn ||
        clients[2].view(blackjackKey)->revealedDealerTail.size || !mirror(3,blackjackKey) ||
-       clients[3].view(blackjackKey)->activeHand!=CW::noActiveHand ||
-       !send(2,blackjackKey,CW::Action::StandHand) || !mirror(2,blackjackKey) ||
-       clients[2].view(blackjackKey)->activeHand!=1 ||
+       clients[3].view(blackjackKey)->activeHand!=CW::noActiveHand) return false;
+    time+=blackjackRevealLeadMs;host.update(time,baccarat,blackjack);
+    if(!mirror(2,blackjackKey) || clients[2].view(blackjackKey)->activeHand!=0 ||
+       !send(2,blackjackKey,CW::Action::StandHand)) return false;
+    time+=blackjackRevealLeadMs;host.update(time,baccarat,blackjack);
+    if(!mirror(2,blackjackKey) || clients[2].view(blackjackKey)->activeHand!=1 ||
        !send(2,blackjackKey,CW::Action::StandHand) || !mirror(2,blackjackKey) ||
        clients[2].view(blackjackKey)->phase!=CW::Phase::Resolved ||
        !clients[2].view(blackjackKey)->revealedDealerTail.size) return false;

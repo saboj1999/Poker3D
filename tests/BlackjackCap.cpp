@@ -51,14 +51,16 @@ int main(){
   assert(send(CW::Action::Claim)==CW::Result::Accepted);
   assert((send(CW::Action::Bet,10)==CW::Result::Accepted)==expectedBet);
   if(!expectedBet){assert(balance()==start&&!copy().ownStakes[0]);return;}
-  assert(balance()==start-10);t+=5000;host.update(t,[]{return Baccarat::Deal{};},[&]{return deck;});
+  assert(balance()==start-10);t+=15000;host.update(t,[]{return Baccarat::Deal{};},[&]{return deck;});
   auto s=copy();
   if(s.phase==CW::Phase::Resolved){assert(balance()==cap&&s.ownReturns[0]==25);assert(!CashierWire::encodeState(*ledger.cashierState(0)).empty());return;}
-  assert(s.legalMask==expectedMask);
+  assert(!s.turn && !s.legalMask && !s.ms);
+  const auto grant=[&]{t+=CR::blackjackRevealLeadMs;host.update(t,[]{return Baccarat::Deal{};},[&]{return deck;});};
+  grant();s=copy();assert(s.legalMask==expectedMask);
   auto before=balance();
   if(tryDouble){bool want=expectedMask&4;assert((send(CW::Action::Double)==CW::Result::Accepted)==want);if(!want)assert(balance()==before);}
   if(trySplit){bool want=expectedMask&8;assert((send(CW::Action::Split)==CW::Result::Accepted)==want);if(!want)assert(balance()==before);}
-  while(copy().phase==CW::Phase::Playing){assert(send(CW::Action::StandHand)==CW::Result::Accepted);}
+  while(copy().phase==CW::Phase::Playing){if(!copy().turn)grant();assert(send(CW::Action::StandHand)==CW::Result::Accepted);}
   assert(balance()<=cap&&!CashierWire::encodeState(*ledger.cashierState(0)).empty());
  };
  hostCase(cap-5,natural,false,0,false,false);

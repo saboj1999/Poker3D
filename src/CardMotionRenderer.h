@@ -40,7 +40,7 @@ public:
         track_.observe(stamp,targets,shoe,discard);
     }
     void tick(float dt){track_.tick(dt);}
-    bool settled()const{return track_.settled();}
+    bool settled() const{return track_.settled();}
     template<class Mesh,class World>
     void draw(Caldera::Engine::Engine& e,const Mesh& mesh,const World& world) {
         for(std::size_t i=0;i<N;++i){

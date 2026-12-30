@@ -68,14 +68,14 @@ int main(){
 
     const auto acting=table.snapshot(1);
     check(table.submit(acting.actor,{acting.revision,Action::Fold,0})&&!table.active(),"heads-up fold didn't settle");
-    check(!table.updateAutoStart(restarted+16s,4822)&&table.snapshot(3).countdownSeconds==15,"next hand didn't schedule");
+    check(!table.updateAutoStart(restarted+16s,4822)&&table.snapshot(3).countdownSeconds==5,"next hand didn't schedule");
     check(table.peerDisconnected(2)&&!table.snapshot(3).countdownSeconds,"disconnect didn't cancel next timer");
     check(!table.updateAutoStart(restarted+40s,4822)&&table.snapshot(3).handId==1,"deal with one guest after disconnect");
     const std::array<bool,capacity> replacement{true,true,false,true};
     table.sync(replacement,{-1,0,-1,1});
-    check(!table.updateAutoStart(restarted+41s,4822)&&table.snapshot(3).countdownSeconds==15,
+    check(!table.updateAutoStart(restarted+41s,4822)&&table.snapshot(3).countdownSeconds==5,
           "replacement did not restart clock");
-    check(table.updateAutoStart(restarted+56s,4822)&&table.snapshot(3).handId==2,"replacement hand failed");
+    check(table.updateAutoStart(restarted+46s,4822)&&table.snapshot(3).handId==2,"replacement hand failed");
     check(table.peerDisconnected(1)&&!table.active(),"active disconnect didn't retain existing force-fold");
     std::cout<<"Poker auto-start: two funded guests with host standing, exactly 15s, same-frame cancel/reseat, late spectator, one deal, next hand/disconnect and independent table PASS\n";
 }

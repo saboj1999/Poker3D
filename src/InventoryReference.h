@@ -9,6 +9,14 @@ namespace Poker3D {
 struct InventoryBalances {
     std::optional<int> money, chips;
     std::optional<unsigned> tickets;
+    bool presentationHidden=false;
+    // No inventory item or ledger operation receives this masked copy.
+    InventoryBalances forPresentation(bool hide)const {
+        auto visible=*this;
+        visible.presentationHidden=hide;
+        if(hide){visible.chips.reset();visible.tickets.reset();}
+        return visible;
+    }
 };
 struct InventoryVitals {
     int health=100, stamina=100;
@@ -180,7 +188,7 @@ public:
             const float y=18.f+33.f*static_cast<float>(i);
             stamp(deco_,18,y,18,18,DecoHudArt::uv(icons[i]));
             label(names[i],49,y+1,18,1);
-            label(number(amounts[i]),264,y-1,23,i==1?2:0,true);
+            label(i>0&&balances.presentationHidden?"Hidden":number(amounts[i]),264,y-1,23,i==1?2:0,true);
         }
         fill(5,17,111,250,2);
         for(unsigned i=0;i<2;++i) {
@@ -293,7 +301,7 @@ public:
             const float y=312.f+i*36.f;
             stamp(deco_,25,y-2,19,19,DecoHudArt::uv(symbols[i]));
             label(names[i],55,y,20,1);
-            label(number(amounts[i]),359,y-2,23,0,true);
+            label(i>0&&balances.presentationHidden?"Hidden":number(amounts[i]),359,y-2,23,0,true);
         }
         }
         ox_=Layout::rightPanelX(vp);

@@ -19,7 +19,7 @@ class HoldemTable {
     std::array<unsigned,52> faces{};
     std::array<unsigned,3> marker{};
     std::vector<Caldera::Engine::CalderaObject> objects;
-    CardMotionRenderer<13> cardMotion_;
+    CardMotionRenderer<13,CardMotion::CasualTiming> cardMotion_;
     std::uint64_t visualHand_=1,visualRevision_=0;
     void drawCards(){
         cardMotion_.draw(engine,[&](CardMotion::Surface side,std::uint8_t face){
@@ -94,6 +94,7 @@ public:
     void beginVisualHand(bool solo=false){if(solo && visualRevision_==0) project({});++visualHand_;}
     void clearCardMotion(){cardMotion_.clear();}
     void tick(float dt) {cardMotion_.tick(dt);drawCards();}
+    bool cardsReady() const{return cardMotion_.settled();}
     static constexpr std::array<float,4> seatYaws{.36f,.12f,-.12f,-.36f};
     void setChipLooks(const std::array<ChipLook,4>& looks) {chipLooks_=looks;}
     void refreshBankroll(const Holdem& game) {

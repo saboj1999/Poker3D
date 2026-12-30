@@ -2,6 +2,7 @@
 #include "BlackjackCardLayout.h"
 #include "CardMotion.h"
 #include "CasinoTableWire.h"
+#include "BlackjackPresentationGate.h"
 #include "TableProps.h"
 #include <glm/gtc/matrix_transform.hpp>
 #include <optional>
@@ -28,8 +29,9 @@ class BlackjackCardVisuals {
     std::uint32_t atlas_=INVALID_ID,back_=INVALID_ID,faceUpBase_=INVALID_ID;
     CardDecks::Deck deck_=CardDecks::Deck::Legacy;
     std::array<std::array<Layer,2>,108> layers_{};
-    CardMotion::Track<108> motion_;
+    CardMotion::Track<108,CardMotion::CasualTiming> motion_;
     std::uint64_t round_=1,revision_=0;
+    std::optional<CasinoTableWire::State> onlineCards_;
     std::array<bool,4> splitBefore_{};
     static MotionPose anchor(Pose p) {return {p.x,p.y,p.z,std::atan2(-p.rightZ,p.rightX)};}
     static constexpr MotionPose shoe{.65f,.808f,-.29f,0};
@@ -99,6 +101,8 @@ class BlackjackCardVisuals {
         if(layer.back) layer.back->setModelMatrix(matrix);
     }
 public:
+    bool settled() const{return revision_ && motion_.settled();}
+    bool onlineReady(const CasinoTableWire::State& s)const{return onlineCards_ && BlackjackPresentation::sameCards(*onlineCards_,s) && settled();}
     void setDeck(CardDecks::Deck deck) {
         if(back_!=INVALID_ID && deck!=deck_) throw std::logic_error("Cannot change a loaded blackjack deck");
         deck_=deck;
@@ -106,7 +110,7 @@ public:
     void clear() {
         if(!revision_) return;
         for(auto& perCard:layers_) for(auto& layer:perCard) if(layer.top || layer.back) layer.reset();
-        motion_.clear();round_=1;revision_=0;splitBefore_={};
+        motion_.clear();round_=1;revision_=0;splitBefore_={};onlineCards_.reset();
     }
     void sync(Caldera::Engine::Engine& e,glm::vec3 origin,unsigned seat,const BlackjackRound& round,
               bool accepted,bool newRound,float dt) {
@@ -177,7 +181,7 @@ public:
                         set(97+i,s.revealedDealerTail.value[i],dealer(i+1),16+i);
             }
             motion_.observe({s.round,s.revision},next,shoe,discard);
-            round_=s.round;revision_=s.revision;
+            round_=s.round;revision_=s.revision;onlineCards_=s;
         }
         show(e,origin,dt);
     }

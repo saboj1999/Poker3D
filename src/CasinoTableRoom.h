@@ -1,4 +1,5 @@
 #pragma once
+#include "CasualTimingPolicy.h"
 #include "BaccaratHostRound.h"
 #include "BlackjackHostTable.h"
 #include "CasinoTableWire.h"
@@ -15,7 +16,9 @@ using Time=std::int64_t;
 using BJ=BlackjackHostTable;
 inline constexpr CG::Key baccaratKey{CG::Game::Baccarat,0},blackjackKey{CG::Game::Blackjack,0};
 inline constexpr unsigned chairs=4;
-inline constexpr Time cardBettingMs=5000,blackjackTurnMs=20000,blackjackAwayMs=30000,resultMs=5000;
+inline constexpr Time cardBettingMs=CasualTiming::cardBettingMs,blackjackTurnMs=CasualTiming::blackjackTurnMs,
+    blackjackAwayMs=CasualTiming::blackjackAwayMs,resultMs=CasualTiming::blackjackResultMs;
+inline constexpr Time blackjackRevealLeadMs=CasualTiming::blackjackRevealLeadMs; // room grant follows bounded card presentation
 inline constexpr unsigned gameIndex(CG::Key k) {return k.game==CG::Game::Baccarat?0u:k.game==CG::Game::Blackjack?1u:2u;}
 inline constexpr unsigned replicaIndex(CG::Key k) {return k.valid()?2u*k.table+gameIndex(k):4u;}
 inline constexpr std::array<CG::Key,2> keys{baccaratKey,blackjackKey};
@@ -82,6 +85,7 @@ class Host {
     Baccarat::HostRound bac_{}; // Baccarat uses its own 15s betting / 12s result; Blackjack unchanged.
     BJ blackjack_;
     Time blackjackDeadline_{};
+    std::optional<Time> blackjackGrantAt_;
     Serial blackjackTimerTurn_{};
     static constexpr BJ::Key bjKey(unsigned peer,CG::SeatToken t) {
         return {peer,t.peerGeneration,t.seatGeneration};
@@ -146,9 +150,10 @@ class Host {
             if(!blackjackDeadline_ && betsAtBlackjack())blackjackDeadline_=after(now,cardBettingMs);
         } else if(next==BJ::Phase::Playing && (prior!=next || blackjackTimerTurn_!=blackjack_.turn())) {
             blackjackTimerTurn_=blackjack_.turn();
-            blackjackDeadline_=after(now,blackjackTurnMs);
-        } else if(next==BJ::Phase::Result && prior!=next) blackjackDeadline_=after(now,resultMs);
-        else if(next==BJ::Phase::Settling)blackjackDeadline_=0;
+            blackjackGrantAt_=after(now,blackjackRevealLeadMs);
+            blackjackDeadline_=0;
+        } else if(next==BJ::Phase::Result && prior!=next) { blackjackGrantAt_.reset();blackjackDeadline_=after(now,resultMs); }
+        else if(next==BJ::Phase::Settling){blackjackGrantAt_.reset();blackjackDeadline_=0;}
     }
     bool anyPhysicalSeat(CG::Key key) const {
         return std::any_of(rows_.begin(),rows_.end(),[&](const auto& row){return row.seat && row.seat->key==key;});
@@ -250,8 +255,9 @@ public:
                         blackjack_.timeoutHand(st.key.table,st.round,blackjack_.turn(),bjAdjust());
                         updateBlackjackClock(prior,now);
                     }
-                    if(blackjack_.phase()==BJ::Phase::Playing && blackjack_.actorSlot()==authenticatedSlot)
-                        blackjackDeadline_=after(now,blackjackTurnMs);
+                    if(blackjack_.phase()==BJ::Phase::Playing && blackjack_.actorSlot()==authenticatedSlot) {
+                        blackjackGrantAt_=after(now,blackjackRevealLeadMs);blackjackDeadline_=0;
+                    }
                 }
                 peer.awaySince.reset();
                 if(firstPhysical && blackjack_.phase()==BJ::Phase::Betting && !blackjackDeadline_ && !betsAtBlackjack())
@@ -288,7 +294,7 @@ public:
                 return blackjack_.wager(st.key.table,st.round,*peer.blackjackAccount,x.chips,
                     wallet_.read(authenticatedSlot,st.seat.peerGeneration).value_or(-1),bjAdjust())==BJ::Reject::None;
             }
-            if(!peer.blackjackAccount || (blackjackDeadline_ && now>=blackjackDeadline_))return false;
+            if(!peer.blackjackAccount || blackjackGrantAt_ || !blackjackDeadline_ || now>=blackjackDeadline_)return false;
             const auto who=*peer.blackjackAccount;
             BJ::Move move{};
             switch(x.action) {
@@ -315,6 +321,12 @@ public:
         } else if(old==BJ::Phase::Playing) {
             if(const auto due=awayDeadline()) {
                 if(now>=*due) blackjack_.timeoutHand(blackjackKey_.table,blackjack_.round(),blackjack_.turn(),bjAdjust());
+            } else if(blackjackGrantAt_) {
+                if(now>=*blackjackGrantAt_) {
+                    blackjackGrantAt_.reset();
+                    // A late host tick still gives the entire decision window.
+                    blackjackDeadline_=after(now,blackjackTurnMs);
+                }
             } else if(blackjackDeadline_ && now>=blackjackDeadline_) {
                 blackjack_.timeout(blackjackKey_.table,blackjack_.round(),blackjack_.turn(),bjAdjust());
             }
@@ -381,7 +393,7 @@ public:
             const auto actor=blackjack_.actorSlot();
             // A room player can still own a hand while physically away.
             // Never associate that turn with a new occupant of their old stool.
-            s.turnSlot=playing && actor<rows_.size() && rows_[actor].seat &&
+            s.turnSlot=playing && !blackjackGrantAt_ && blackjackDeadline_ && actor<rows_.size() && rows_[actor].seat &&
                 rows_[actor].seat->key==blackjackKey_ ? static_cast<std::uint8_t>(actor):CW::noTurn;
             if(playing && s.turnSlot==to && ownChair<chairs && s.ownSeat) {
                 s.turn=v.turn;s.activeHand=static_cast<std::uint8_t>(v.seats[ownChair].activeHand);

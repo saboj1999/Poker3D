@@ -13,7 +13,7 @@ int main(){
   BlackjackRound hand;BlackjackSoloClock clock;int balance=cap-15;LocalWallet cashier;
   clock.seated(0,hand);assert(clock.accept(1,10,balance,hand)&&clock.walletBusy(hand));clock.left(2);
   assert(cashier.exchange(0,{1,ExchangeDirection::BuyChips,15},balance,!clock.walletBusy(hand),0)==ExchangeResult::Unavailable);
-  assert(balance==cap-25&&clock.tick(5000,balance,hand,[&]{return natural;}).dealt&&balance==cap&&!clock.walletBusy(hand));
+  assert(balance==cap-25&&clock.tick(15000,balance,hand,[&]{return natural;}).dealt&&balance==cap&&!clock.walletBusy(hand));
   assert(cashier.exchange(0,{2,ExchangeDirection::SellChips,20},balance,!clock.walletBusy(hand),0)==ExchangeResult::Applied&&balance==cap-20);
  }
  Phase2::RoomPokerTables ledger;ledger.sync({true,false,false,false},Phase2::RoomPokerTables::SeatMap{});
@@ -35,7 +35,7 @@ int main(){
  auto blocked=request(bac1,CW::Action::Bet,20);assert(send(blocked)==CW::Result::RuleRejected&&balance()==cap-25&&!copy(bac1).ownStakes[0]);
  assert(act(bac1,CW::Action::Leave)==CW::Result::Accepted&&act(bj1,CW::Action::Claim)==CW::Result::Accepted);
  auto blockedBJ=request(bj1,CW::Action::Bet,10);assert(send(blockedBJ)==CW::Result::RuleRejected&&balance()==cap-25);
- t+=5000;first.update(t,deal,[&]{return natural;});
+ t+=15000;first.update(t,deal,[&]{return natural;});
  assert(balance()==cap&&!first.blackjackWalletBusy(0)&&!CashierWire::encodeState(*ledger.cashierState(0)).empty());
  assert(send(blockedBJ)!=CW::Result::Accepted&&send(blocked)!=CW::Result::Accepted);
  assert(ledger.submitCashier(0,{2,ExchangeDirection::SellChips,100},!first.blackjackWalletBusy(0)&&!second.blackjackWalletBusy(0))==ExchangeResult::Applied);
@@ -47,7 +47,7 @@ int main(){
  assert(act(bac1,CW::Action::Bet,20)==CW::Result::Accepted); // multiple permitted
  assert(act(bac1,CW::Action::Leave)==CW::Result::Accepted&&act(bj0,CW::Action::Claim)==CW::Result::Accepted);
  auto prior=request(bj0,CW::Action::Bet,10);assert(send(prior)==CW::Result::RuleRejected);
- t+=5000;second.update(t,deal,[&]{return natural;});
+ t+=15000;second.update(t,deal,[&]{return natural;});
  assert(send(prior)!=CW::Result::Accepted); // stale rejected sequence never reactivates
  first.update(t,deal,[&]{return natural;}); // keep old result timing
  assert(!CR::cardBetBlockedByBlackjack(authorities,0,bj0));
