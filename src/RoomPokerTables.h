@@ -18,6 +18,7 @@ private:
     std::array<bool,capacity> connected_{};
     SeatMap physical_{};
     unsigned count_;
+    NpcWallet::Registry npcWallets_;
     std::unique_ptr<MixedPoker::Authority> mixed_;
     std::array<std::uint32_t,capacity> generation_{};
     std::optional<Clock::time_point> npcActionAt_;
@@ -48,7 +49,7 @@ public:
     RoomPokerTables(const RoomPokerTables&)=delete;
     RoomPokerTables& operator=(const RoomPokerTables&)=delete;
     void reset() {
-        mixed_.reset();generation_={};npcActionAt_.reset();
+        mixed_.reset();npcWallets_.reset();generation_={};npcActionAt_.reset();
         bankroll_={}; connected_={}; physical_={};
         for(auto& table:tables_) table=HostTable(bankroll_);
     }
@@ -57,11 +58,13 @@ public:
     bool enableMixed(PokerTableLayout layout){
         if(mixed_||layout.id!=mixedTable||count_<=mixedTable||active()||active(mixedTable)||
            std::any_of(connected_.begin(),connected_.end(),[](bool v){return v;}))return false;
-        auto trial=std::make_unique<MixedPoker::Authority>(bankroll_,layout);
+        auto trial=std::make_unique<MixedPoker::Authority>(bankroll_,layout,&npcWallets_);
         const auto npc=MixedPoker::Identity::npc(101,1);
         if(!trial->enrollNpc(npc,initialStack))return false;
         mixed_=std::move(trial);return true;
     }
+    NpcWallet::Registry& npcWallets(){return npcWallets_;}
+    const NpcWallet::Registry& npcWallets()const{return npcWallets_;}
     bool mixedEnabled(unsigned table)const{return mixedAt(table);}
     bool mixedHumanPresent()const{return mixed_&&mixed_->npcHumanPresent();}
     bool mixedNpcLive(MixedPoker::Identity npc)const{return mixed_&&mixed_->npcIdentity()==npc&&mixed_->npcLifeActive();}

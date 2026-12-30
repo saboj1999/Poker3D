@@ -86,6 +86,13 @@ class Host {
         Serial lastSequence{};
     } patron_;
     std::function<WalletResult(Baccarat::NpcOwner,std::int64_t)> patronWallet_;
+    NpcWallet::Registry& npcAccounts_;
+    bool sharedPatronWallet_{};
+    std::optional<NpcWallet::Lease> patronLease_;
+    static NpcWallet::Key patronKey(Baccarat::NpcOwner owner){
+        if(owner.generation>UINT32_MAX)return {};
+        return {owner.id,static_cast<std::uint32_t>(owner.generation)};
+    }
     BJ blackjack_;
     Time blackjackDeadline_{};
     Serial blackjackTimerTurn_{};
@@ -172,29 +179,51 @@ class Host {
 public:
     explicit Host(Phase2::RoomPokerTables& ledger,std::uint16_t table=0):wallet_(ledger,peers_),
         baccaratKey_{CG::Game::Baccarat,table},blackjackKey_{CG::Game::Blackjack,table},
-        gates_{CG::IntentGate(baccaratKey_),CG::IntentGate(blackjackKey_)},blackjack_(table) {}
+        gates_{CG::IntentGate(baccaratKey_),CG::IntentGate(blackjackKey_)},npcAccounts_(ledger.npcWallets()),blackjack_(table) {}
     void setDebitAllowed(std::function<bool(unsigned)> fn) {wallet_.setDebitAllowed(std::move(fn));}
     // Server-only adapter: callers use independent actor registry and ledger.
     // Not wired to human packet admission. Wire occupant mapping must be extended
     // before enabling in a live room.
     bool configureBaccaratPatron(Baccarat::NpcOwner owner,
             std::function<WalletResult(Baccarat::NpcOwner,std::int64_t)> wallet) {
-        if(!owner || !wallet || patron_.chair || bac_.npcBusy(patron_.owner) ||
+        if(!owner || !wallet || patron_.chair || patronLease_ || bac_.npcBusy(patron_.owner) ||
            (patron_.owner && (patron_.owner.id!=owner.id || owner.generation<=patron_.owner.generation)))return false;
-        patron_={owner,{},0};patronWallet_=std::move(wallet);return true;
+        patron_={owner,{},0};patronWallet_=std::move(wallet);sharedPatronWallet_=false;patronLease_.reset();return true;
+    }
+    // Shared actor account adapter. Existing round still owns actual escrow,
+    // debit/refund/settlement and replay checks. Missing/expired lease returns
+    // Retry, never a silent retired payout into a different actor.
+    bool configureSharedBaccaratPatron(Baccarat::NpcOwner owner,int initialChips){
+        const auto key=patronKey(owner);
+        if(baccaratKey_.table!=1||!key||patron_.chair||bac_.npcBusy(patron_.owner)||patronLease_||
+           (patron_.owner&&(patron_.owner.id!=owner.id||owner.generation<=patron_.owner.generation)))return false;
+        if(!npcAccounts_.ensure(key,initialChips))return false;
+        if(!configureBaccaratPatron(owner,[this](Baccarat::NpcOwner who,std::int64_t delta){
+            if(who!=patron_.owner||!patronLease_||patronLease_->actor!=patronKey(who)||
+               !npcAccounts_.adjust(*patronLease_,delta))return WalletResult::Retry;
+            return WalletResult::Applied;
+        }))return false;
+        sharedPatronWallet_=true;return true;
+    }
+    std::optional<int> sharedBaccaratPatronBalance(Baccarat::NpcOwner owner)const{
+        return sharedPatronWallet_&&owner==patron_.owner?npcAccounts_.balance(patronKey(owner)):std::nullopt;
     }
     bool canClaimBaccaratPatron(Baccarat::NpcOwner owner,unsigned chair) const {
         return owner && owner==patron_.owner && patronWallet_ && !patron_.chair &&
-               chair<chairs && chairFree(baccaratKey_,chair);
+               chair<chairs && chairFree(baccaratKey_,chair) && (!sharedPatronWallet_||npcAccounts_.available(patronKey(owner)));
     }
     bool claimBaccaratPatron(Baccarat::NpcOwner owner,unsigned chair,Time now,bool permitted) {
-        if(!owner || owner!=patron_.owner || !patronWallet_ || patron_.chair ||
-           now<0 || chair>=chairs || !permitted || !chairFree(baccaratKey_,chair))return false;
+        if(now<0||!permitted||!canClaimBaccaratPatron(owner,chair))return false;
+        if(sharedPatronWallet_){patronLease_=npcAccounts_.acquire(patronKey(owner),NpcWallet::Venue::Baccarat2);if(!patronLease_)return false;}
         if(!anyPhysicalSeat(baccaratKey_))bac_.openEmpty(now);
         patron_.chair=chair;return true;
     }
     bool standBaccaratPatron(Baccarat::NpcOwner owner) {
         if(!owner||owner!=patron_.owner||!patron_.chair)return false;
+        if(sharedPatronWallet_){
+            if(bac_.npcBusy(owner)||!patronLease_||!npcAccounts_.release(*patronLease_))return false;
+            patronLease_.reset();
+        }
         patron_.chair.reset();return true;
     }
     bool betBaccaratPatron(Baccarat::NpcOwner owner,Serial round,Serial sequence,

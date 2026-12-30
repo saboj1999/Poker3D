@@ -29,7 +29,6 @@ private:
     Baccarat::Shoe bacShoe_;
     static constexpr Baccarat::NpcOwner patron_{102,1};
     static constexpr int patronInitialChips=1000;
-    int patronChips_=patronInitialChips;
     Serial patronSequence_{},patronWagerRound_{};
     bool patronEnabled_{};
     std::mt19937 bjRandom_{std::random_device{}()};
@@ -59,15 +58,11 @@ public:
     // Fixed seated trial. Explicit mixed capability is the only activation path.
     bool enableBaccaratPatron() {
         if(!transport_.isHost()||!transport_.mixedEnabled()||patronEnabled_)return false;
-        if(!second_.configureBaccaratPatron(patron_,[this](auto owner,std::int64_t delta){
-            if(owner!=patron_)return WalletResult::Retired;
-            if(delta < -std::int64_t(patronChips_)||delta>INT_MAX-std::int64_t(patronChips_))return WalletResult::Retry;
-            patronChips_+=static_cast<int>(delta);return WalletResult::Applied;
-        })||!second_.claimBaccaratPatron(patron_,CW::npcBaccaratChair,now_(),true))return false;
+        if(!second_.configureSharedBaccaratPatron(patron_,patronInitialChips)||!second_.claimBaccaratPatron(patron_,CW::npcBaccaratChair,now_(),true))return false;
         patronEnabled_=true;return true;
     }
     bool baccaratPatronEnabled()const{return patronEnabled_;}
-    int baccaratPatronBalance()const{return patronChips_;}
+    int baccaratPatronBalance()const{return second_.sharedBaccaratPatronBalance(patron_).value_or(0);}
     Baccarat::Stakes baccaratPatronStakes()const{return second_.baccaratPatronStakes(patron_);}
     // The owning app must detach (or destroy binding) before replacing room.
     ~SteamBinding() {transport_.setCasinoTableHandlers({},{});}
@@ -149,7 +144,7 @@ public:
         }
         // One independent patron stake per human-funded shared round. The
         // policy uses round parity, never unrevealed shoe/card information.
-        if(patronEnabled_&&second_.baccaratHumanWagered()&&patronChips_>=20&&
+        if(patronEnabled_&&second_.baccaratHumanWagered()&&baccaratPatronBalance()>=20&&
            second_.baccaratRound()!=patronWagerRound_) {
             const auto r=second_.baccaratRound();
             if(second_.betBaccaratPatron(patron_,r,++patronSequence_,

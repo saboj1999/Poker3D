@@ -1,6 +1,7 @@
 #pragma once
 #include "NpcPractice.h"
 #include "PokerPhase2.h"
+#include "NpcWalletRegistry.h"
 
 namespace Poker3D::MixedPoker {
 // This is a table-authority adapter, not an authenticated network endpoint.
@@ -59,7 +60,16 @@ class Authority {
     std::uint32_t lastNpcGeneration_{};
     std::array<Identity,Phase2::capacity> dealt_{};
     std::uint32_t publishedResult_{};
-    int npcChips_{},unused_{};
+    NpcWallet::Registry localNpcWallet_;
+    NpcWallet::Registry& npcWallet_;
+    std::optional<NpcWallet::Lease> npcLease_;
+    int unused_{};
+    static NpcWallet::Key walletKey(Identity who){return {who.id,who.generation};}
+    bool releaseNpcLease(){
+        if(!npcLease_)return true;
+        if(!npcWallet_.release(*npcLease_))return false;
+        npcLease_.reset();return true;
+    }
     Phase2::HostTable table_;
     int find(Identity who)const{
         if(!who)return -1;
@@ -69,7 +79,7 @@ class Authority {
     int& stack(int i) {
         const auto who=bindings_.at(i).who;
         if(who.kind==Kind::Human)return humans_.chips.at(who.id);
-        if(who.kind==Kind::Npc&&who==npc_)return npcChips_;
+        if(who.kind==Kind::Npc&&who==npc_&&npcLease_)if(auto* balance=npcWallet_.pokerPort(*npcLease_))return *balance;
         return unused_;
     }
     bool live(Identity who)const{
@@ -150,8 +160,8 @@ class Authority {
         });
     }
 public:
-    explicit Authority(Phase2::RoomBankroll& humans,PokerTableLayout layout)
-        :humans_(humans),layout_(layout),table_(Phase2::HostTable::ChipPort([this](int i)->int&{return stack(i);})){}
+    explicit Authority(Phase2::RoomBankroll& humans,PokerTableLayout layout,NpcWallet::Registry* shared=nullptr)
+        :humans_(humans),layout_(layout),npcWallet_(shared?*shared:localNpcWallet_),table_(Phase2::HostTable::ChipPort([this](int i)->int&{return stack(i);})){}
     Authority(const Authority&)=delete;
     Authority& operator=(const Authority&)=delete;
     // Transport invokes this after authentication; no client chooses a
@@ -171,7 +181,8 @@ public:
     }
     bool enrollNpc(Identity who,int initialChips) {
         if(npc_||who.kind!=Kind::Npc||!who||who.generation<=lastNpcGeneration_||initialChips<0||initialChips>Phase2::maxChips/2)return false;
-        npc_=who;npcLifeActive_=true;lastNpcGeneration_=who.generation;npcChips_=initialChips;return true;
+        if(!npcWallet_.ensure(walletKey(who),initialChips))return false;
+        npc_=who;npcLifeActive_=true;lastNpcGeneration_=who.generation;return true;
     }
     Identity npcIdentity()const{return npc_;}
     bool npcLifeActive()const{return npcLifeActive_;}
@@ -193,6 +204,7 @@ public:
         if(state.handId && state.handId!=publishedResult_)return false;
         const int i=find(prior);
         if(i>=0 && bindings_[i].connected)return false;
+        if(!releaseNpcLease()||!npcWallet_.renew(walletKey(prior),walletKey(next)))return false;
         if(i>=0)bindings_[i]={};
         npc_=next;npcLifeActive_=true;lastNpcGeneration_=next.generation;
         sync();return true; // existing NPC bankroll never reset
@@ -232,7 +244,8 @@ public:
         const auto i=find(who);return who==npc_&&i>=0&&bindings_[i].connected?bindings_[i].stool:-1;
     }
     bool permitsNpcSeat(Identity who,int stool)const{
-        if(who!=npc_||!live(who)||!Phase2::validPeer(stool)||table_.active())return false;
+        if(who!=npc_||!live(who)||!Phase2::validPeer(stool)||table_.active()||
+           !npcWallet_.available(walletKey(who))||npcBalance()>Phase2::maxChips/2)return false;
         int i=find(who);
         if(i<0)i=available(who);
         if(i<0||!table_.permitsSeatClaim(i,stool))return false;
@@ -241,17 +254,23 @@ public:
         return true;
     }
     bool claimNpc(Identity who,int stool,glm::vec3 feet){
-        return permitsNpcSeat(who,stool)&&layout_.acceptsClaim(unsigned(stool),feet)&&claim(who,stool);
+        if(!permitsNpcSeat(who,stool)||!layout_.acceptsClaim(unsigned(stool),feet))return false;
+        npcLease_=npcWallet_.acquire(walletKey(who),NpcWallet::Venue::Poker2);
+        if(!npcLease_)return false;
+        if(claim(who,stool))return true;
+        releaseNpcLease();return false;
     }
     bool standNpc(Identity who) {
         const int i=find(who);
         return who==npc_&&live(who)&&i>=0&&!table_.active()&&!table_.participates(i)&&
-            (!table_.snapshot(-1).handId||table_.snapshot(-1).handId==publishedResult_)&&depart(who);
+            (!table_.snapshot(-1).handId||table_.snapshot(-1).handId==publishedResult_)&&npcLease_&&npcWallet_.owns(*npcLease_)&&
+            depart(who)&&releaseNpcLease();
     }
     bool retireNpc(Identity who) {
         const int i=find(who);
         if(who!=npc_||!who||(i>=0&&table_.participates(i)))return false;
-        depart(who);npc_={};npcLifeActive_=false;return true;
+        if(npcLease_&&(table_.active()||(table_.snapshot(-1).handId&&table_.snapshot(-1).handId!=publishedResult_)))return false;
+        depart(who);if(!releaseNpcLease())return false;npc_={};npcLifeActive_=false;return true;
     }
     bool begin(std::uint32_t seed){
         if(!realSeated()||!table_.start(0,seed))return false;
@@ -341,7 +360,7 @@ public:
         view.handParticipants=dealt_;view.poker=table_.snapshot(find(who));
         return view;
     }
-    int npcBalance()const{return npcChips_;}
+    int npcBalance()const{return npcWallet_.balance(walletKey(npc_)).value_or(0);}
     const Holdem& completedGame()const{return table_.completedGame();}
 };
 }
