@@ -95,5 +95,3 @@ int main() {
    <<" explicit crossing segments="<<crossingSamples<<" valid clear-route segments="
    <<validRoutes<<"/"<<routeSamples<<"\n";
 }
-
-
