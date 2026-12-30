@@ -4,14 +4,14 @@
 #include <cmath>
 #include <optional>
 namespace Poker3D::PinballPlacement {
-// Keep the original solo free-play anchor and orientation. Online cabinet ids are stable.
+// Solo free-play shares cabinet 0. Online cabinet ids and +Z orientation are stable.
 // Conservative enclosing dimensions include moving plunger, no glass or
 // speculative floor grid. Disabled path is identical to current release.
-inline constexpr glm::vec3 origin{-6.60f,0.f,-3.00f};
+inline constexpr glm::vec3 origin{35.f,0.f,-5.20f};
 inline constexpr glm::vec3 low{-.425f,0.f,-.735f},high{.425f,1.70f,.79f};
 inline constexpr std::array<glm::vec3,4> onlineOrigins{{
-    // The west pair sits 1.5 m back from the solo row to clear the prize queue.
-    origin, {-8.70f,0.f,-4.50f}, {-10.80f,0.f,-4.50f}, {-4.50f,0.f,-3.f}
+    // Two wall-side pairs preserve public approaches without clustering four identical machines.
+    origin, {37.10f,0.f,-5.20f}, {-33.40f,0.f,-21.35f}, {-31.30f,0.f,-21.35f}
 }};
 inline constexpr glm::vec3 standAt(glm::vec3 o){return o+glm::vec3(0,0,1.27f);}
 inline constexpr auto stand=standAt(origin);

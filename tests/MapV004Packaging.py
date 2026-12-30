@@ -12,7 +12,7 @@ assert found==set(pins) and all(p not in (src/"tools/PlaytestRuntimeAssets.ps1")
 assert "$playtestRuntimeNames += $mapExpected" in pre and "$required +=" in pre
 assert "Get-FileHash" in pre and "ComputeHash" in post and "$entry.Count -ne 1" in post
 assert "if ($IncludeSlotsV007)" in pack and pack.index("if ($IncludeSlotsV007)")<pack.index("# Map v004 runtime art")
-assert "POKER3D_MAP_V004" in (src/"src/main.cpp").read_text()
+assert "POKER3D_MAP_V005_LAYOUT338" in (src/"src/main.cpp").read_text()
 with tempfile.TemporaryDirectory() as temp:
  root=pathlib.Path(temp);(root/"Poker3D.exe").write_bytes(b"baseline");(root/"caldera.toml").touch()
  try:installer.install(root,overlay,True);assert False

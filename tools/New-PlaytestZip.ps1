@@ -323,20 +323,20 @@ if ($IncludeChipLooksV003High) {
 # included in a baseline ZIP. No broad texture wildcard.
 if ($MapV004) {
     $mapExpected = @(
-        'assets/textures/hud-map-ground-v004.png'
-        'assets/textures/hud-map-reserve-v004.png'
+        'assets/textures/hud-map-ground-v005.png'
+        'assets/textures/hud-map-reserve-v005.png'
         'assets/textures/hud-map-exterior-v004.png'
         'assets/textures/hud-map-plaza-v004.png'
         'assets/textures/hud-map-marker-v004.png'
-        'assets/textures/hud-map-ground-slots-v004.png'
-        'assets/textures/hud-map-reserve-slots-v004.png'
+        'assets/textures/hud-map-ground-slots-v005.png'
+        'assets/textures/hud-map-reserve-slots-v005.png'
     )
     $mapManifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'map-v004/RuntimeAssets.json') -Raw | ConvertFrom-Json
     $mapAssets = @($mapManifest.required_assets.PSObject.Properties)
     $mapSeen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
     if ($mapAssets.Count -ne $mapExpected.Count) { throw 'Map v004 manifest must contain exactly seven PNGs.' }
     $mapExe = Join-Path $release 'Poker3D.exe'
-    if (-not ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($mapExe)).Contains('POKER3D_MAP_V004'))) {
+    if (-not ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($mapExe)).Contains('POKER3D_MAP_V005_LAYOUT338'))) {
         throw 'Map v004 requires a matching source-built sprite-enabled Poker3D executable.'
     }
     foreach ($asset in $mapAssets) {

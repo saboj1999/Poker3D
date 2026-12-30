@@ -1,12 +1,12 @@
 {
-  "base": "535e53b62ec34ba8a10146d1fd6626a0fbee829f",
+  "base": "98e807a916a61ce4db6ce97077b4c2cf943ebf8f",
   "required_assets": {
     "assets/textures/hud-map-exterior-v004.png": "eb8fc9b8cf19346786fa86455e09a719d3a47495f92642e0db5d4f9fabfbda17",
-    "assets/textures/hud-map-ground-slots-v004.png": "388494bed97c798b437cdd97aa17b8c41b41da1261f14ef2efbb66876f26b476",
-    "assets/textures/hud-map-ground-v004.png": "9656a08bea23bf106c4a55b20eb172280ce3b5e958ee77f84daf494e6a29b4bb",
+    "assets/textures/hud-map-ground-slots-v005.png": "dac841b970f126c4e13aba62098dd15d31ed1e847f2aa4142aa2e52dae11746d",
+    "assets/textures/hud-map-ground-v005.png": "2abf3bbadffa1bf762db55580f02a65532ed80b26345ab280a06639fe16a67f7",
     "assets/textures/hud-map-marker-v004.png": "fabf5668628583653095cc0d0c2db2399c497b38fbe6fcdd7830ddf4170ebec7",
     "assets/textures/hud-map-plaza-v004.png": "7633ca9c0571b21f87c28051ade6ba3917da120de969e7113cb02afa82aabd9a",
-    "assets/textures/hud-map-reserve-slots-v004.png": "6ab4ff639084be9b5f4665ea811e0cbdd88d82a61c514324d1f84b038fa3b897",
-    "assets/textures/hud-map-reserve-v004.png": "f15c337db9154f721bd13a635e8357f0145ad154e5de5398d4fffd7df54533c1"
+    "assets/textures/hud-map-reserve-slots-v005.png": "c7a6baf7a6a5b389fcd9d1a79111735cf379a356cfebb12100f2478e68e87776",
+    "assets/textures/hud-map-reserve-v005.png": "1e42b457620776f9cb122f1d888d2281808c84d5ec7983be2b44c074c80f4550"
   }
 }
