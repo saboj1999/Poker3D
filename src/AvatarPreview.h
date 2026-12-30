@@ -54,6 +54,19 @@ public:
 
     }
 
+    // The offline practice roster owns slots 1..3 only. Real Steam peers
+    // always keep their original player-color materials.
+    bool setPracticePatronColors(Caldera::Engine::Engine& engine) {
+        std::array<uint32_t,3> textures{};
+        for(unsigned i=0;i<textures.size();++i) {
+            textures[i]=engine.addTexture("avatar-patron-grey-"+std::to_string(i+1)+".png");
+            if(textures[i]==INVALID_ID)return false;
+        }
+        for(unsigned i=0;i<textures.size();++i)for(auto& part:players[i+1].parts)
+            part.setTexture(textures[i]);
+        return true;
+    }
+
     // These are cosmetic, per-avatar overlays. Simulation and networking own acceptance.
     void playItemThrow(unsigned slot, bool seated) { playItemClip(slot,seated ? 8 : 7); }
     // The first fully extended frame immediately after the forward swing.

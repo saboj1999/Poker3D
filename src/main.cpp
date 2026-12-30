@@ -1583,6 +1583,25 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
         std::optional<Poker3D::HoldemPlay> holdem;
         if(holdemMode) holdem.emplace(*engine,window,roomHud,seats,holdemTogether,holdemSmoke,Poker3D::TableVisualAnchor{tableLayouts[0].origin,regularV007},mode=="--casino-interior"||bubbleMode||crapsSoloSmoke||cashierSmoke||sharedLab||slotNativeSmoke||rouletteSmoke||blackjackNative||baccaratSmoke);
+        // First playable NPC slice: explicit offline casino practice. Route
+        // checks use the existing controller's stage-specific floor and props.
+        // Never enroll synthetic IDs in the Steam peer/seat/wallet arrays.
+        if(holdem && mode=="--casino-interior" && !frameLimit && !titleLaunch && !netMode) {
+            const auto clearPatronFeet=[&](glm::vec3 feet) {
+                if(std::abs(feet.y)>.01f)return false;
+                auto probe=walk;
+                probe.eye=feet+glm::vec3(0,Poker3D::PlayerColliderDebug::standingGuide,0);
+                return probe.usable(probe.eye) && probe.supportedStep(probe.eye) &&
+                    std::abs(probe.eye.y-Poker3D::PlayerColliderDebug::standingGuide)<.02f;
+            };
+            const auto routePatron=[clearPatronFeet](glm::vec3 from,glm::vec3 to) {
+                return Poker3D::NpcPractice::checkedLine(from,to,clearPatronFeet);
+            };
+            if(holdem->configurePracticePatrons(routePatron,clearPatronFeet)) {
+                if(!avatars.setPracticePatronColors(*engine))throw std::runtime_error("Missing offline patron color assets");
+                std::cout<<"Offline NPC practice: three grey patrons use validated player paths and reserved poker stools.\n";
+            } else std::cout<<"Offline NPC practice: no safe local route; retaining existing practice seats.\n";
+        }
         // Optional first playable physical table. Preview assets and genuine solo
         // wallet are mandatory, so stock Rev10 and online rooms remain unchanged.
         const auto* crapsFlag=std::getenv("POKER3D_ENABLE_CRAPS_SOLO");

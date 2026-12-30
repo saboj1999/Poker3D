@@ -23,6 +23,7 @@
 #include "SoloPrizes.h"
 #include "SoloExternalPokerWallet.h"
 #include "PokerPhase2.h"
+#include "NpcPractice.h"
 
 namespace Poker3D {
 class HoldemPlay {
@@ -37,11 +38,20 @@ public:
         if(waitingForFirstSeat_) {updatePeople();table.refreshBankroll(game);}
         else start();
     }
+    bool configurePracticePatrons(NpcPractice::Navigate navigate,const std::function<bool(glm::vec3)>& clear) {
+        if(together_||smoke_||game.inHand())return false;
+        if(!patrons_.configure({0,layout_.origin},std::move(navigate),clear))return false;
+        updatePeople();return true;
+    }
     void tick(float dt,const std::function<float(int)>& key,bool controlsEnabled,bool tableSeated,bool mayDeal=true) {
         if(controlsEnabled_!=controlsEnabled || tableSeated_!=tableSeated) {
             controlsEnabled_=controlsEnabled;
             tableSeated_=tableSeated;
             refreshHud();
+        }
+        if(patrons_.enabled()) {
+            patrons_.tick(dt,tableSeated,game.inHand());updatePeople();
+            if(!tableSeated&&waitingForPatrons_) {waitingForPatrons_=false;refreshHud();}
         }
         const std::array<ChipLook,4> wanted{soloPrizes_.chipLooks().active,ChipLooks::houseDefault,
                                              ChipLooks::houseDefault,ChipLooks::houseDefault};
@@ -60,7 +70,11 @@ public:
         const bool up=edge(GLFW_KEY_UP,lastUp), down=edge(GLFW_KEY_DOWN,lastDown), next=edge(GLFW_KEY_N,lastNext);
         if(turnNotice_.observe(localActing(),static_cast<int>(game.street)) && !smoke_) playLocalTurnCue();
         if(!game.inHand()) {
-            if(mayDeal && controlsEnabled && pause<=0.f && (next || (waitingForFirstSeat_ && tableSeated))) {
+            if(mayDeal && controlsEnabled && pause<=0.f && (next || waitingForPatrons_ || (waitingForFirstSeat_ && tableSeated))) {
+                if(!patrons_.mayDeal()) {
+                    waitingForPatrons_=true;refreshHud();return;
+                }
+                waitingForPatrons_=false;
                 start();
                 waitingForFirstSeat_=!game.inHand() && waitingForFirstSeat_;
             }
@@ -170,7 +184,8 @@ private:
     Net::Room people{};
     Holdem game;
     bool together_,smoke_,catChecked_=false;
-    bool waitingForFirstSeat_=false;
+    bool waitingForFirstSeat_=false,waitingForPatrons_=false;
+    NpcPractice::Roster patrons_;
     std::string token;
     unsigned revision=0,observedBoard=0;
     int sb=-1,bb=-1,raiseTo=0,lastPot=0,paidPot=0;
@@ -210,8 +225,13 @@ private:
             const auto world=layout_.world({p.x,0.f,p.z});
             people[i]={world.x,world.y,world.z,std::atan2(-p.x,-p.z),1.f,static_cast<std::uint8_t>(Motion::Sit),true};
         }
+        if(patrons_.enabled())for(const auto& patron:patrons_.patrons()) {
+            const auto p=patron.feet;const auto m=patron.seated()?Motion::Sit:patron.walking()?Motion::Walk:Motion::Idle;
+            people[patron.stool]={p.x,p.y,p.z,patron.yaw,patron.seated()?1.f:0.f,static_cast<std::uint8_t>(m),true};
+        }
     }
     void start() {
+        if(!patrons_.mayDeal())return;
         // A cashier cash-out must not mint a new stack on the next hand.
         if(!together_ && !smoke_) {
             if(game.players[0].stack<=0) return;
@@ -304,7 +324,7 @@ private:
 #ifdef POKER3D_SCREEN_HUD
         const bool done=complete();
         const bool ownTurn=!done && game.actor==0;
-        std::string turn=ownTurn?"Action: You":game.actor>=0?"Action: Player "+std::to_string(game.actor+1):"Ready to play";
+        std::string turn=waitingForPatrons_?"Waiting for patrons":ownTurn?"Action: You":game.actor>=0?"Action: Player "+std::to_string(game.actor+1):"Ready to play";
         std::string winners;
         if(done)for(unsigned i=0;i<4;++i)if(game.payouts[i]>0){
             if(!winners.empty())winners+=" / ";
@@ -356,20 +376,8 @@ private:
     }
 
     void bot(int i) {
-        const auto& p=game.players[i];
-        const auto a=p.hole[0], b=p.hole[1];
-        bool strong = a.rank==b.rank || (a.rank>=12 && b.rank>=12);
-        if(game.boardCount>=3) {
-            for(unsigned k=0;k<game.boardCount;++k)
-                if(game.board[k].rank==a.rank || game.board[k].rank==b.rank) strong=true;
-        }
-        const int call=game.toCall();
-        const auto luck=bots()%100;
-        if(strong && luck<25 && game.canRaise() && call<game.pot()+10) {
-            const int target=std::min(game.minRaiseTo(),p.bet+p.stack);
-            makeMove(i,Action::Raise,target);
-        } else if(call>15 && !strong && luck<59) makeMove(i,Action::Fold);
-        else makeMove(i,call ? Action::Call : Action::Check);
+        const auto choice=NpcPractice::decide(game,i,bots()%100);
+        makeMove(i,choice.action,choice.raiseTo);
     }
 
     void bridge() const {
