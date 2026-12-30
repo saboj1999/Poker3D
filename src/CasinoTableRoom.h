@@ -228,6 +228,25 @@ public:
     std::optional<int> sharedBaccaratPatronBalance(Baccarat::NpcOwner owner)const{
         return sharedPatronWallet_&&owner==patron_.owner?npcAccounts_.balance(patronKey(owner)):std::nullopt;
     }
+    // Registered actor selection is only possible when the previous physical
+    // patron and all its old escrow have released the exclusive venue lease.
+    std::optional<int> registeredBaccaratBalance(Baccarat::NpcOwner owner)const{return npcAccounts_.balance(patronKey(owner));}
+    std::optional<Baccarat::NpcOwner> seatedBaccaratPatron()const{return patron_.chair?std::optional{patron_.owner}:std::nullopt;}
+    bool canClaimRegisteredBaccarat(Baccarat::NpcOwner owner,unsigned chair)const{
+        return baccaratKey_.table==1&&owner&&chair<chairs&&!patron_.chair&&!patronLease_&&!bac_.npcBusy(patron_.owner)&&
+            npcAccounts_.available(patronKey(owner))&&chairFree(baccaratKey_,chair);
+    }
+    bool claimRegisteredBaccarat(Baccarat::NpcOwner owner,unsigned chair,Time now,bool permitted){
+        if(now<0||!permitted||!canClaimRegisteredBaccarat(owner,chair))return false;
+        if(owner!=patron_.owner||!sharedPatronWallet_){
+            patron_={owner,{},0};sharedPatronWallet_=true;
+            patronWallet_=[this](Baccarat::NpcOwner who,std::int64_t delta){
+                if(who!=patron_.owner||!patronLease_||patronLease_->actor!=patronKey(who)||!npcAccounts_.adjust(*patronLease_,delta))return WalletResult::Retry;
+                return WalletResult::Applied;
+            };
+        }
+        return claimBaccaratPatron(owner,chair,now,true);
+    }
     bool canClaimBaccaratPatron(Baccarat::NpcOwner owner,unsigned chair) const {
         return owner && owner==patron_.owner && patronWallet_ && !patron_.chair &&
                chair<chairs && chairFree(baccaratKey_,chair) && (!sharedPatronWallet_||npcAccounts_.available(patronKey(owner)));

@@ -66,12 +66,15 @@ public:
     bool prepareMigratingBaccarat(MixedPoker::Identity who){
         if(!transport_.isHost()||!transport_.mixedEnabled()||who.kind!=MixedPoker::Kind::Npc||!who)return false;
         const Baccarat::NpcOwner owner{who.id,who.generation};
-        if(!second_.configureSharedBaccaratPatron(owner,patronInitialChips))return false;
-        patron_=owner;patronEnabled_=true;patronSequence_=patronWagerRound_=0;return true;
+        if(!second_.registeredBaccaratBalance(owner))return false;
+        if(!second_.seatedBaccaratPatron()){patron_=owner;patronSequence_=patronWagerRound_=0;}
+        patronEnabled_=true;return true;
     }
     bool suspendMigratingBaccarat(MixedPoker::Identity who){
-        if(!transport_.isHost()||patron_!=Baccarat::NpcOwner{who.id,who.generation})return false;
-        patronEnabled_=false;return second_.suspendSharedBaccaratPatron(patron_);
+        if(!transport_.isHost())return false;
+        const Baccarat::NpcOwner owner{who.id,who.generation};
+        if(second_.baccaratPatronChair(owner)||second_.baccaratPatronBusy(owner))return second_.suspendSharedBaccaratPatron(owner);
+        return bool(second_.registeredBaccaratBalance(owner));
     }
     Time npcClock()const{return now_();}
     Host* migratingBaccaratAuthority(){return transport_.isHost()&&transport_.mixedEnabled()?&second_:nullptr;}
@@ -79,7 +82,7 @@ public:
     int blackjackPatronBalance()const{return second_.blackjackPatronBalance();}
     unsigned blackjackPatronActions()const{return second_.blackjackPatronActions();}
     bool baccaratPatronEnabled()const{return patronEnabled_;}
-    int baccaratPatronBalance()const{return second_.sharedBaccaratPatronBalance(patron_).value_or(0);}
+    int baccaratPatronBalance()const{return second_.registeredBaccaratBalance(patron_).value_or(0);}
     Baccarat::Stakes baccaratPatronStakes()const{return second_.baccaratPatronStakes(patron_);}
     // The owning app must detach (or destroy binding) before replacing room.
     ~SteamBinding() {transport_.setCasinoTableHandlers({},{});}
@@ -161,6 +164,7 @@ public:
         }
         // One independent patron stake per human-funded shared round. The
         // policy uses round parity, never unrevealed shoe/card information.
+        if(const auto active=second_.seatedBaccaratPatron();active){patronEnabled_=true;if(*active!=patron_){patron_=*active;patronSequence_=patronWagerRound_=0;}}
         if(patronEnabled_&&second_.baccaratPatronChair(patron_)&&second_.baccaratHumanWagered()&&baccaratPatronBalance()>=20&&
            second_.baccaratRound()!=patronWagerRound_) {
             const auto r=second_.baccaratRound();

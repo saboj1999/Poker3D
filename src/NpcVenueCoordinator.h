@@ -26,7 +26,7 @@ public:
                    CardAdmission bacAdmission,std::function<CasinoRoom::Time()> clock){
         if(!room_.mixedNpcLive(who_)||!clear||!bacAdmission||!clock||pokerStool>=4||bacChair>=4||
            !clear(pokerApproach)||!clear(bacApproach)||!layout.acceptsClaim(pokerStool,pokerApproach)||
-           !bacAdmission(bacApproach,bacChair)||!baccarat_.sharedBaccaratPatronBalance(bacOwner_))return false;
+           !bacAdmission(bacApproach,bacChair)||!baccarat_.registeredBaccaratBalance(bacOwner_))return false;
         const auto eligible=[this](auto actor){return actor==actor_&&room_.mixedNpcLive(who_);};
         auto pOffer=[this,pokerStool,pokerApproach,clear](auto)->std::optional<NpcActivities::Offer>{
             if(!clear(pokerApproach)||!room_.permitsMixedNpcSeat(who_,int(pokerStool)))return {};
@@ -39,7 +39,7 @@ public:
             [this,pokerStool,pArrival](auto actor,glm::vec3 feet){
                 return pArrival(actor,feet)&&room_.claimMixedNpc(who_,int(pokerStool),feet);}, {}}))return false;
         auto bOffer=[this,bacChair,bacApproach,clear](auto)->std::optional<NpcActivities::Offer>{
-            if(!clear(bacApproach)||!baccarat_.canClaimBaccaratPatron(bacOwner_,bacChair))return {};
+            if(!clear(bacApproach)||!baccarat_.canClaimRegisteredBaccarat(bacOwner_,bacChair))return {};
             return NpcActivities::Offer{bacApproach};
         };
         auto bArrival=[bacChair,clear,bacAdmission](auto,glm::vec3 feet){
@@ -47,7 +47,7 @@ public:
         };
         return activities_.add({baccarat,true,bOffer,eligible,bArrival,
             [this,bacChair,bArrival,clock](auto actor,glm::vec3 feet){
-                return baccarat_.claimBaccaratPatron(bacOwner_,bacChair,clock(),bArrival(actor,feet));}, {}});
+                return baccarat_.claimRegisteredBaccarat(bacOwner_,bacChair,clock(),bArrival(actor,feet));}, {}});
     }
     std::optional<NpcActivities::Start> begin(std::span<const NpcActivities::ActivityId> venues,
             std::size_t preference,glm::vec3 feet,const NpcActivities::Navigate& nav){

@@ -125,13 +125,13 @@ public:
     }
     bool sendMixedState(unsigned peer,const std::string& data){
         if(!mixedProtocol_||!peerReady(peer)||peer==0)return false;
-        MixedPoker::View view;MixedPoker::Wire::WalletFrame wallet;MixedPoker::Wire::PoseFrame pose;MixedPoker::Wire::RosterFrame roster;OnlineNpcLife::PublicState life;OnlineNpcLife::LootOffer offer;
+        MixedPoker::View view;MixedPoker::Wire::WalletFrame wallet;MixedPoker::Wire::PoseFrame pose;MixedPoker::Wire::RosterFrame roster;MixedPoker::Wire::BaccaratSeatOwner bacOwner;OnlineNpcLife::PublicState life;OnlineNpcLife::LootOffer offer;
         const auto recipient=MixedPoker::Identity::human(peer,mixedGeneration_[peer]);
         if(MixedPoker::Wire::decodeView(data,view)) {
             if(view.viewer!=recipient)return false;
         } else if(MixedPoker::Wire::decodeWallet(data,wallet)) {
             if(wallet.recipient!=recipient)return false;
-        } else if(!MixedPoker::Wire::decodePoseFrame(data,pose)&&!MixedPoker::Wire::decodeRoamer(data,pose)&&!MixedPoker::Wire::decodeRoster(data,roster)&&!MixedPoker::Wire::decodeLife(data,life)&&!MixedPoker::Wire::decodeLootOffer(data,offer))return false;
+        } else if(!MixedPoker::Wire::decodePoseFrame(data,pose)&&!MixedPoker::Wire::decodeRoamer(data,pose)&&!MixedPoker::Wire::decodeBaccaratSeatOwner(data,bacOwner)&&!MixedPoker::Wire::decodeRoster(data,roster)&&!MixedPoker::Wire::decodeLife(data,life)&&!MixedPoker::Wire::decodeLootOffer(data,offer))return false;
         return sendTableState(peer,data);
     }
     static bool mixedLoopbackTest();
@@ -872,11 +872,11 @@ private:
                             if(msg->m_nMessageNumber>receivedSeq[0]&&decodeRoom(payload,room))
                                 receivedSeq[0]=msg->m_nMessageNumber;
                             else {
-                                MixedPoker::View view;MixedPoker::Wire::WalletFrame wallet;MixedPoker::Wire::PoseFrame pose;MixedPoker::Wire::RosterFrame roster;OnlineNpcLife::PublicState life;OnlineNpcLife::LootOffer offer;
+                                MixedPoker::View view;MixedPoker::Wire::WalletFrame wallet;MixedPoker::Wire::PoseFrame pose;MixedPoker::Wire::RosterFrame roster;MixedPoker::Wire::BaccaratSeatOwner bacOwner;OnlineNpcLife::PublicState life;OnlineNpcLife::LootOffer offer;
                                 const auto who=MixedPoker::Identity::human(localSlot,mixedLocalGeneration_);
                                 const bool valid=(MixedPoker::Wire::decodeView(payload,view)&&view.viewer==who)||
                                     (MixedPoker::Wire::decodeWallet(payload,wallet)&&wallet.recipient==who)||
-                                    MixedPoker::Wire::decodePoseFrame(payload,pose)||MixedPoker::Wire::decodeRoamer(payload,pose)||MixedPoker::Wire::decodeRoster(payload,roster)||MixedPoker::Wire::decodeLife(payload,life)||MixedPoker::Wire::decodeLootOffer(payload,offer);
+                                    MixedPoker::Wire::decodePoseFrame(payload,pose)||MixedPoker::Wire::decodeRoamer(payload,pose)||MixedPoker::Wire::decodeBaccaratSeatOwner(payload,bacOwner)||MixedPoker::Wire::decodeRoster(payload,roster)||MixedPoker::Wire::decodeLife(payload,life)||MixedPoker::Wire::decodeLootOffer(payload,offer);
                                 if(valid&&mixedHostPayload_)mixedHostPayload_(payload);
                             }
                         }
