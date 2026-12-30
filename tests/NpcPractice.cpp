@@ -92,13 +92,34 @@ int main(){
     const auto item=inventory.describe(victim.id.value,first);assert(item);
     Holdem hand;assert(hand.startHand(124u));
     const int committed=hand.players[victim.stool].committed;
-    assert(!roster.observeHealth(victim.id,60.f)&&roster.find(victim.id)->vitals.health()==60.f);
-    assert(roster.observeHealth(victim.id,0.f)&&!roster.observeHealth(victim.id,0.f));
+    namespace AH=ActorHealth;
+    const auto event=[&](unsigned id,std::uint64_t generation,std::uint64_t revision,float hp) {
+        return AH::Event{{AH::Domain::PracticePatron,id,generation},revision,hp};
+    };
+    unsigned humans=0,departures=0;
+    const auto dispatch=[&](const AH::Event& e) {
+        return AH::dispatch(e,[&](const AH::Event&){++humans;return AH::Result::Updated;},
+                                 [&](const AH::Event& patron){
+                                     const auto result=receiveWithDeparture(roster,hand,inventory,patron);
+                                     departures+=result.handChanged;return result.result;
+                                 });
+    };
+    assert(dispatch({{AH::Domain::LocalPlayer,1,0},1,80.f})==AH::Result::Updated&&humans==1);
+    assert(dispatch(event(999,1,1,0))==AH::Result::Rejected);
+    assert(dispatch(event(victim.id.value,victim.generation,0,60))==AH::Result::Rejected);
+    assert(dispatch(event(victim.id.value,victim.generation+1,1,0))==AH::Result::Rejected);
+    assert(dispatch(event(victim.id.value,victim.generation,1,200))==AH::Result::Rejected);
+    assert(dispatch(event(victim.id.value,victim.generation,2,60))==AH::Result::Updated);
+    assert(roster.find(victim.id)->vitals.health()==60.f);
+    assert(dispatch(event(victim.id.value,victim.generation,1,0))==AH::Result::Rejected);
+    assert(dispatch(event(victim.id.value,victim.generation,2,0))==AH::Result::Rejected);
+    assert(dispatch(event(victim.id.value,victim.generation,3,0))==AH::Result::Died);
+    assert(dispatch(event(victim.id.value,victim.generation,4,0))==AH::Result::Rejected);
+    assert(dispatch(event(victim.id.value,victim.generation,5,100))==AH::Result::Rejected);
+    assert(humans==1);
     assert(!roster.find(victim.id)->alive()&&!roster.find(victim.id)->activity&&roster.find(victim.id)->feet==victim.approach);
     assert(roster.find(bystander.id)->alive()&&roster.find(bystander.id)->vitals.health()==100.f);
-    std::array<bool,4> leaving{};leaving[victim.stool]=true;
-    assert(hand.forceFold(leaving)&&hand.players[victim.stool].committed==committed);
-    assert(!hand.forceFold(leaving)&&hand.players[victim.stool].folded);
+    assert(departures==1&&hand.players[victim.stool].folded&&hand.players[victim.stool].committed==committed);
     assert(!roster.eligible()[victim.stool]&&roster.eligible()[bystander.stool]&&roster.mayDeal());
     // A full recipient cannot consume a source cell; a stale/remote attempt
     // cannot copy it. Successful transfer retains identity and revision.
@@ -138,6 +159,9 @@ int main(){
     assert(roster.find(victim.id)->vitals.health()==100.f&&!inventory.describe(victim.id.value,first));
     for(int i=0;i<150;++i)roster.tick(.05f,true,true);
     assert(roster.find(victim.id)->seated()&&roster.find(victim.id)->activity&&roster.find(victim.id)->activity!=victim.activity);
+    assert(dispatch(event(victim.id.value,victim.generation,100,0))==AH::Result::Rejected);
+    assert(dispatch(event(victim.id.value,victim.generation+1,1,75))==AH::Result::Updated);
+    assert(roster.find(victim.id)->vitals.health()==75.f);
     assert(!roster.loot(inventory,victim.id,victim.generation,1,corpse,first,item->id,item->revision));
     std::cout<<"NPC lifecycle: death, departure settlement, eligibility, capacity-checked one-time loot, independent survivor, same-ID respawn PASS\n";
     // A blocked path refuses setup; no synthetic participant silently seats.

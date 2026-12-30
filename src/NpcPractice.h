@@ -1,7 +1,7 @@
 #pragma once
 #include "PokerTableLayout.h"
 #include "Holdem.h"
-#include "PlayerVitals.h"
+#include "ActorHealth.h"
 #include "PrizeSession.h"
 #include "InteractionBounds.h"
 #include "NpcActivities.h"
@@ -34,7 +34,7 @@ struct Patron {
     std::size_t next{};
     bool retryDelay{};
     PlayerVitals vitals;
-    std::uint64_t generation=1;
+    std::uint64_t generation=1,healthRevision=0;
     bool alive()const{return phase!=Phase::Dead;}
 
     unsigned breaks{};
@@ -190,18 +190,22 @@ public:
     }
     // Neutral life transition: preserve identity and inventory, cancel route.
     // Seated patrons use their already validated standing approach as body origin.
-    bool observeHealth(Id id,float health) {
-        if(!enabled_ || !std::isfinite(health))return false;
-        for(auto& p:people_)if(p.id==id && p.alive()){
-            p.vitals.syncHealth(health);
-            if(p.vitals.health()>0.f)return false;
+    ActorHealth::Result receiveHealth(const ActorHealth::Event& event) {
+        using Result=ActorHealth::Result;
+        if(!enabled_ || !ActorHealth::valid(event) || event.actor.domain!=ActorHealth::Domain::PracticePatron)
+            return Result::Rejected;
+        for(auto& p:people_)if(p.id.value==event.actor.id && p.alive() &&
+                              p.generation==event.actor.generation && event.revision>p.healthRevision) {
+            p.healthRevision=event.revision;
+            p.vitals.syncHealth(event.health);
+            if(p.vitals.health()>0.f)return Result::Updated;
             if(p.seated())p.feet=p.approach;
             if(p.activity)activities_.cancel(*p.activity,actor(p));
             p.activity.reset();
             p.phase=Phase::Dead;p.timer=20.f;p.path.clear();p.next=0;p.retryDelay=false;
-            return true;
+            return Result::Died;
         }
-        return false;
+        return Result::Rejected;
     }
     std::array<bool,4> eligible()const {
         if(!enabled_)return {true,true,true,true};
@@ -268,7 +272,7 @@ public:
             if(!p.alive()) {
                 if(p.timer<=0.f) {
                     p.phase=Phase::Away;p.feet=p.away;p.yaw=p.chairYaw;p.timer=.5f;
-                    p.activity.reset();p.vitals.respawn();++p.generation;
+                    p.activity.reset();p.vitals.respawn();++p.generation;p.healthRevision=0;
                 }
                 continue;
             }
@@ -290,6 +294,18 @@ public:
         }
     }
 };
+// Same neutral lifecycle transaction used by the real solo table and CPU
+// acceptance: a rejected or nonterminal snapshot cannot fold/release twice.
+struct HealthTransition {ActorHealth::Result result;bool handChanged=false;};
+inline HealthTransition receiveWithDeparture(Roster& roster,Holdem& game,PrizeSession& inventory,
+                                              const ActorHealth::Event& event) {
+    const auto result=roster.receiveHealth(event);
+    if(result!=ActorHealth::Result::Died)return {result,false};
+    const auto* p=roster.find({static_cast<unsigned>(event.actor.id)});
+    inventory.unequip(p->id.value);
+    std::array<bool,4> leaving{};leaving[p->stool]=true;
+    return {result,game.forceFold(leaving)};
+}
 // Existing solo opponent policy, shared with future authoritative patrons.
 // It inspects only its acting stool's hole cards and the public board.
 struct Decision {Action action{};int raiseTo{};};

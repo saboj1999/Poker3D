@@ -26,6 +26,15 @@ Developer-only neutral death fixture:
   solver; a seated patron first relocates to its validated chair approach.
 - After respawn, articulated state is cleared for its existing avatar slot.
 
+The actor-scoped receiver now accepts authority-issued absolute health
+snapshots via ActorHealth::Event. Stable practice IDs and life generation
+are distinct from Steam slots; each current life accepts strictly increasing
+nonzero revisions, rejects old lives, duplicate/stale revisions, invalid
+health, unknown actors, and repeated death. The local human's existing
+health notifications use the same dispatcher and retain their original
+death-token behavior. The developer neutral fixture emits through this
+same receiver; no parallel lifecycle path exists.
+
 The current roster is offline-only, uses three reserved rendering/stool
 slots and lacks a production source of NPC health changes. Actual engine
 rigid-body joints, general online actor lifecycle, dedicated NPC loot menu,

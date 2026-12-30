@@ -1864,9 +1864,23 @@ int runRoom(int argc, char** argv,unsigned resets) {
         // Explicit local developer fixture controls; no production combat input.
         const bool npcLifeDev=std::getenv("POKER3D_NPC_LIFECYCLE_DEV") && !netMode && !titleLaunch;
         std::array<bool,4> npcLifeEdges{};
+        // Generic actor-scoped receiver for authority-issued health state.
+        // Human event producers remain unchanged; patrons use stable IDs
+        // rather than Steam player slots or render indices.
+        const auto receiveActorHealth=[&](const Poker3D::ActorHealth::Event& event,Death::Cause cause=Death::Cause::Other) {
+            namespace AH=Poker3D::ActorHealth;
+            return AH::dispatch(event,[&](const AH::Event& local){
+                vitals.syncHealth(local.health);
+                if(local.health==0.f && death.begin(local.revision,cause)) {
+                    respawnClear=true;return AH::Result::Died;
+                }
+                return AH::Result::Updated;
+            },[&](const AH::Event& patron){
+                return holdem && !netMode ? holdem->receivePatronHealth(patron):AH::Result::Rejected;
+            });
+        };
         const auto observeHealth=[&](unsigned hp,std::uint64_t revision,Death::Cause cause) {
-            vitals.syncHealth(static_cast<float>(hp));
-            if(hp==0 && death.begin(revision,cause)) respawnClear=true;
+            receiveActorHealth({{Poker3D::ActorHealth::Domain::LocalPlayer,1,0},revision,static_cast<float>(hp)},cause);
         };
         Poker3D::PartyEffects partyFx(*engine);
         std::size_t fxSceneBefore=0;
@@ -9273,7 +9287,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     const bool chord=pressed(GLFW_KEY_LEFT_CONTROL)&&pressed(GLFW_KEY_LEFT_SHIFT);
                     for(unsigned i=0;i<3;++i) {
                         const bool down=chord&&pressed(GLFW_KEY_1+static_cast<int>(i));
-                        if(down&&!npcLifeEdges[i])holdem->observePatronHealth({101+i},0.f);
+                        if(down&&!npcLifeEdges[i])if(const auto* p=holdem->practicePatrons().find({101+i}))
+                            receiveActorHealth({{Poker3D::ActorHealth::Domain::PracticePatron,p->id.value,p->generation},
+                                                p->healthRevision+1,0.f});
                         npcLifeEdges[i]=down;
                     }
                     const bool loot=chord&&pressed(GLFW_KEY_L);

@@ -49,17 +49,16 @@ public:
     void setPatronLifePresentation(std::function<void(const NpcPractice::Patron&,bool)> callback) {
         patronLifePresentation_=std::move(callback);
     }
-    bool observePatronHealth(NpcPractice::Id id,float health) {
-        if(!patrons_.observeHealth(id,health))return false;
-        const auto* p=patrons_.find(id);
-        soloPrizes_.itemAuthority().unequip(id.value);
-        std::array<bool,4> leaving{};leaving[p->stool]=true;
+    ActorHealth::Result receivePatronHealth(const ActorHealth::Event& event) {
+        const auto transition=NpcPractice::receiveWithDeparture(patrons_,game,soloPrizes_.itemAuthority(),event);
+        if(transition.result!=ActorHealth::Result::Died)return transition.result;
+        const auto* p=patrons_.find({static_cast<unsigned>(event.actor.id)});
         // Authoritative departure semantics preserve committed wagers and
         // settle through the same single payout edge as every other move.
-        if(game.forceFold(leaving))updateState();
+        if(transition.handChanged)updateState();
         updatePeople();
         if(patronLifePresentation_)patronLifePresentation_(*p,true);
-        return true;
+        return transition.result;
     }
     bool lootPatron(NpcPractice::Id id,std::uint64_t generation,glm::vec3 feet,
                     PrizeSession::Location at,PrizeSession::InstanceId item,std::uint64_t revision) {
