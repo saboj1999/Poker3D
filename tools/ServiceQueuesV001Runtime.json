@@ -14,14 +14,14 @@
       "sha256": "458c824871b34f969ed6a46608763e16112c2155db4796ba48fd017762b0d406"
     },
     {
-      "path": "assets/models/reserve-cashier-upstairs-v008/WH-reserve-cashier-upstairs-combined-v008-caldera.glb",
-      "bytes": 1940288,
-      "sha256": "11e786c399536c096003616b79e94061d84360c8c3e8d4077b70f65c93212725"
+      "path": "assets/models/reserve-cashier-upstairs-v009/WH-reserve-cashier-upstairs-combined-v009-caldera.glb",
+      "bytes": 2001372,
+      "sha256": "d5ee5aa300818421bcf0de6a7e02e322bcafac8c540784b0523db3ed6cd0cddb"
     },
     {
-      "path": "assets/models/reserve-cashier-upstairs-v008/reserve-staff-door-caldera.glb",
-      "bytes": 44132,
-      "sha256": "201add90ce1ee58a39842334fdde6943b386626510604eac95e16dd179854680"
+      "path": "assets/models/reserve-cashier-upstairs-v009/reserve-staff-door-caldera.glb",
+      "bytes": 87516,
+      "sha256": "734b6381076598c0a253d9502eb61928f4aa59c160239b611d12220ac483c813"
     },
     {
       "path": "assets/models/cashier-cage-v006/cashier-counter-caldera.glb",

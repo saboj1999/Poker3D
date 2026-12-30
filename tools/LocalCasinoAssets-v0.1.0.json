@@ -875,13 +875,13 @@
     "group": "casino"
   },
   {
-    "path": "assets/models/reserve-cashier-upstairs-v008/WH-reserve-cashier-upstairs-combined-v008-caldera.glb",
-    "sha256": "11e786c399536c096003616b79e94061d84360c8c3e8d4077b70f65c93212725",
+    "path": "assets/models/reserve-cashier-upstairs-v009/WH-reserve-cashier-upstairs-combined-v009-caldera.glb",
+    "sha256": "d5ee5aa300818421bcf0de6a7e02e322bcafac8c540784b0523db3ed6cd0cddb",
     "group": "casino"
   },
   {
-    "path": "assets/models/reserve-cashier-upstairs-v008/reserve-staff-door-caldera.glb",
-    "sha256": "201add90ce1ee58a39842334fdde6943b386626510604eac95e16dd179854680",
+    "path": "assets/models/reserve-cashier-upstairs-v009/reserve-staff-door-caldera.glb",
+    "sha256": "734b6381076598c0a253d9502eb61928f4aa59c160239b611d12220ac483c813",
     "group": "casino"
   },
   {
@@ -4842,6 +4842,26 @@
   {
     "path": "assets/textures/wh-wayfinding-v002-ddcc80528a3bf82ea8f4.png",
     "sha256": "20631b28e5bde5bd699dc86d73ad4c4a7c385cc21d4488e1415f791a11acf1b6",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-reserve-cashier-v009-edge-1k.png",
+    "sha256": "9c9a8ef255aa15ebcbdee2ee7f69960b709c7754b2712a077d50915d7d969e20",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-reserve-cashier-v009-edge-10k.png",
+    "sha256": "6d18088bee7b736abc7641c19a30a9b1b0eb29acfd46dc7fbf48b74e6d6fb2ae",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-reserve-cashier-v009-edge-5k.png",
+    "sha256": "ad1d93e541007878a8715160373005878f37173e07b04c7f8b5690c304355dad",
+    "group": "casino"
+  },
+  {
+    "path": "assets/textures/wh-reserve-cashier-v009-house-credit-face.png",
+    "sha256": "e7b82afab0eddd34dfefc10c7f0860ae347293ae700a08315699d4fb1f93e2bc",
     "group": "casino"
   }
 ]
