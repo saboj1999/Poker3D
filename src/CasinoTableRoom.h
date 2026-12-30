@@ -212,6 +212,12 @@ public:
     std::optional<unsigned> baccaratPatronChair(Baccarat::NpcOwner owner)const {
         return owner&&owner==patron_.owner?patron_.chair:std::nullopt;
     }
+    bool baccaratHumanWagered()const {
+        for(unsigned p=0;p<rows_.size();++p) {
+            if(bac_.walletBusy({p,peers_.generation(p)}))return true;
+        }
+        return false;
+    }
     Serial baccaratRound()const{return bac_.round();}
     bool baccaratPatronBusy(Baccarat::NpcOwner owner)const{return bac_.npcBusy(owner);}
     Baccarat::Stakes baccaratPatronStakes(Baccarat::NpcOwner owner)const{return bac_.npcStakes(owner);}
@@ -392,6 +398,8 @@ public:
         for(unsigned p=0;p<rows_.size();++p)if(const auto& seat=rows_[p].seat;seat && seat->key==key)
             s.occupant[seat->chair]=static_cast<std::uint8_t>(p);
         if(key==baccaratKey_) {
+            if(key==CW::npcBaccaratKey&&patron_.chair==CW::npcBaccaratChair)
+                s.occupant[CW::npcBaccaratChair]=CW::npcOccupant;
             const auto phase=bac_.stage();
             s.phase=phase==Baccarat::Stage::Result?CW::Phase::Resolved:
                 phase==Baccarat::Stage::Betting?CW::Phase::Betting:CW::Phase::Waiting;

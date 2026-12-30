@@ -147,7 +147,7 @@ public:
         return sendTableIntent(CasinoTableWire::encodeIntent(x));
     }
     bool sendCasinoTableState(unsigned slot,const CasinoTableWire::State& x) {
-        return x.recipient==slot && sendTableState(slot,CasinoTableWire::encodeState(x));
+        return x.recipient==slot && (!CasinoTableWire::hasBaccaratPatron(x)||mixedProtocol_) && sendTableState(slot,CasinoTableWire::encodeState(x));
     }
     using SlotPlayerPayload=std::function<void(unsigned,const Poker3D::Slots::Intent&)>;
     using SlotHostPayload=std::function<void(const Poker3D::Slots::State&)>;
@@ -897,7 +897,7 @@ private:
                                 if(auto msg=BubbleRoomWire::decodeStateFor(payload,localSlot);msg && bubbleHostPayload)
                                     bubbleHostPayload(*msg);
                             } else if(!CasinoTableWire::routeHost(payload,localSlot,[&](const CasinoTableWire::State& x) {
-                                if(casinoHostPayload) casinoHostPayload(x);
+                                if(casinoHostPayload&&(!CasinoTableWire::hasBaccaratPatron(x)||mixedProtocol_)) casinoHostPayload(x);
                             }) && hostPayload) hostPayload(payload);
                         }
                     }

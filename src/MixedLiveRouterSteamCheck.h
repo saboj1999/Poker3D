@@ -1,10 +1,11 @@
 #pragma once
 #include "PokerSteam.h"
 #include "RoomPokerTables.h"
+#include "CasinoTableSteamRoom.h"
 
 namespace Poker3D::Net {
 // Verified opt-in room path: real human seat/action messages and shared
-// RoomPokerTables, one NPF3 view/pose table while the other remains P3D.
+// RoomPokerTables, one NPF4 view/pose table while the other remains P3D.
 inline bool SteamRoom::mixedLiveRouterTest(){
     namespace M=MixedPoker;namespace W=M::Wire;
     using Room=Phase2::RoomPokerTables;
@@ -95,7 +96,7 @@ inline bool SteamRoom::mixedLiveRouterTest(){
     if(!pump([&]{for(unsigned p=1;p<capacity;++p)if(guests[p].room->slot()!=p)return false;return true;}))return fail(__LINE__);
     for(unsigned p=1;p<capacity;++p)guests[p].room->checkpointGuestPose(feet[p]);
     if(!pump([&]{for(unsigned p=1;p<capacity;++p)if(!host.poses()[p].active)return false;return true;}))return fail(__LINE__);
-    // Ordinary authenticated P3D seat requests in both tables under NPF3 room gate.
+    // Ordinary authenticated P3D seat requests in both tables under NPF4 room gate.
     if(!host.requestSeat(1,0)||!guests[1].room->requestSeat(1,1)||
        !guests[2].room->requestSeat(0,0)||!guests[3].room->requestSeat(0,1))return fail(__LINE__);
     if(!pump([&]{return host.seatTagFor(0)==TableSeatWire::tag(1,0)&&host.seatTagFor(1)==TableSeatWire::tag(1,1)&&
@@ -166,6 +167,45 @@ inline bool SteamRoom::mixedLiveRouterTest(){
     if(total!=5045)return fail(__LINE__);
     std::cout<<"Mixed live room router Steam PASS: both actual seat/action routes, human-only Poker 1, mixed Poker 2, "
              <<humans<<" human turns, "<<seq<<" simultaneous view/wallet/NPC pose waves, private hands, away/reseat, exact shared ledger.\n";
+    // Same admitted sockets and ledger, actual CasinoRoom::SteamBinding,
+    // ordinary card messages plus the NPF4-only independent seat marker.
+    namespace CR=CasinoRoom;namespace CW=CasinoTableWire;
+    CR::Time nowMs=100;
+    const auto permit=[](unsigned,CW::Key,unsigned chair){return chair<4;};
+    const auto scene=[](unsigned){return true;};
+    const auto clock=[&]{return nowMs;};
+    CR::SteamBinding cardsHost(host,router,permit,scene,sync,clock);
+    CR::SteamBinding cardsGuest(*guests[1].room,router,permit,scene,sync,clock);
+    CR::SteamBinding cardsLate(*guests[3].room,router,permit,scene,sync,clock);
+    if(!cardsHost.enableBaccaratPatron()||cardsGuest.enableBaccaratPatron())return fail(__LINE__);
+    constexpr auto key=CW::npcBaccaratKey;
+    const auto ready=[&](const CR::SteamBinding& b){const auto& x=b.view(key);return x&&CW::hasBaccaratPatron(*x);};
+    const auto cardPump=[&](auto pred){return pump([&]{cardsHost.update();return pred();});};
+    if(!cardPump([&]{return ready(cardsHost)&&ready(cardsGuest)&&ready(cardsLate);}))return fail(__LINE__);
+    if(CW::hasBaccaratPatron(*cardsGuest.view(CR::baccaratKey)))return fail(__LINE__);
+    if(cardsHost.request(key,CW::Action::Claim,CW::npcBaccaratChair))return fail(__LINE__);
+    if(!cardsHost.request(key,CW::Action::Claim,0)||!cardsGuest.request(key,CW::Action::Claim,1))return fail(__LINE__);
+    if(!cardPump([&]{return cardsHost.seat(1)&&CW::chairFor(*cardsGuest.view(key),1);}))return fail(__LINE__);
+    const auto beforeHost=router.cashierState(0)->chips,beforeGuest=router.cashierState(1)->chips;
+    if(!cardsHost.request(key,CW::Action::Bet,0,20)||!cardsGuest.request(key,CW::Action::Bet,1,20))return fail(__LINE__);
+    if(!cardPump([&]{return cardsHost.baccaratPatronBalance()==980&&cardsGuest.view(key)->ownStakes[1]==20;}))return fail(__LINE__);
+    if(router.cashierState(0)->chips!=beforeHost-20||router.cashierState(1)->chips!=beforeGuest-20||
+       cardsHost.baccaratPatronStakes()[Baccarat::idx(Baccarat::Choice::Banker)]!=20||
+       cardsLate.view(key)->ownStakes[0]||cardsLate.view(key)->ownStakes[1])return fail(__LINE__);
+    if(!cardsGuest.request(key,CW::Action::Leave))return fail(__LINE__);
+    if(!cardPump([&]{return !cardsHost.seat(1)&&!CW::chairFor(*cardsGuest.view(key),1);}))return fail(__LINE__);
+    nowMs+=Baccarat::Rules{}.bettingMs;
+    if(!cardPump([&]{return cardsGuest.view(key)->phase==CW::Phase::Resolved&&cardsLate.view(key)->phase==CW::Phase::Resolved;}))return fail(__LINE__);
+    const auto& resolved=*cardsGuest.view(key);
+    if(resolved.baccarat!=cardsLate.view(key)->baccarat||!CW::hasBaccaratPatron(resolved))return fail(__LINE__);
+    const auto expected=resolved.ownReturns[1];
+    if(router.cashierState(1)->chips!=beforeGuest-20+int(expected)||
+       cardsHost.baccaratPatronBalance()!=980+int(expected)||
+       router.cashierState(0)->chips!=beforeHost-20+int(cardsHost.view(key)->ownReturns[0]))return fail(__LINE__);
+    const auto paid=cardsHost.baccaratPatronBalance();
+    cardsHost.update();
+    if(cardsHost.baccaratPatronBalance()!=paid||router.cashierState(1)->chips!=beforeGuest-20+int(expected))return fail(__LINE__);
+    std::cout<<"Mixed Baccarat Steam PASS: real card router, independently reserved patron stool, host/guest wagers, spectator view without private bets, shared shoe, away human payout and separate patron ledger, exactly-once credit.\n";
     return true;
 }
 }

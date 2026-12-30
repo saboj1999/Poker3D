@@ -31,6 +31,9 @@ struct Cards {
     std::array<CardCode,12> value{};
     friend bool operator==(const Cards&,const Cards&)=default;
 };
+inline constexpr std::uint8_t npcOccupant=noTurn+1;
+inline constexpr Key npcBaccaratKey{Game::Baccarat,1};
+inline constexpr unsigned npcBaccaratChair=2;
 struct State {
     Key key{};
     Serial round{},revision{};
@@ -58,6 +61,9 @@ inline constexpr std::optional<std::uint8_t> chairFor(const State& x,unsigned sl
     if(slot>=Net::capacity) return {};
     for(std::uint8_t i=0;i<maxChairs;++i) if(x.occupant[i]==slot) return i;
     return {};
+}
+inline constexpr bool hasBaccaratPatron(const State& s) {
+    return s.key==npcBaccaratKey&&s.occupant[npcBaccaratChair]==npcOccupant;
 }
 inline constexpr bool isMove(Action a) { return a>=Action::Hit && a<=Action::Split; }
 inline constexpr bool valid(const Intent& x) {
@@ -90,7 +96,12 @@ inline constexpr bool valid(const State& x) {
         return false;
     if(x.turnSlot!=noTurn && (x.phase!=Phase::Playing || x.key.game!=Game::Blackjack)) return false;
     std::array<bool,Net::capacity> found{};
-    for(auto slot:x.occupant) {
+    for(unsigned chair=0;chair<x.occupant.size();++chair) {
+        const auto slot=x.occupant[chair];
+        if(slot==npcOccupant) {
+            if(x.key!=npcBaccaratKey||chair!=npcBaccaratChair)return false;
+            continue;
+        }
         if(slot==noTurn) continue;
         if(slot>=found.size() || found[slot]) return false;
         found[slot]=true;

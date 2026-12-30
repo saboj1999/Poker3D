@@ -36,5 +36,5 @@ int main(){
     assert(authority.standHuman(1,1));
     view=*authority.snapshotHuman(1,1);assert(view.physicalStools[1]==-1&&view.poker.players[1].inHand&&!view.viewerLeaveQueued&&!view.poker.ownHole[0].rank);
     assert(W::decodeView(W::encodeView(view),decodedView));
-    std::cout<<"NPF3 wire: exact handshake/assignment/intent lengths, generation, invalid intent, wallet recipient/replay, distinct physical/dealt seat and queued leave PASS\n";
+    std::cout<<"NPF4 wire: exact handshake/assignment/intent lengths, generation, invalid intent, wallet recipient/replay, distinct physical/dealt seat and queued leave PASS\n";
 }

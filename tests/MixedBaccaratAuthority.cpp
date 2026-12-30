@@ -97,7 +97,15 @@ int main() {
     assert(card==4&&human==1000&&patron==1160);
     tied.advance(B::Rules{}.bettingMs+1,hw,natural,nw);
     assert(card==4&&human==1000&&patron==1160);
-    std::cout<<"Shared Baccarat human host/guest plus distinct NPC, 1 deal, away settlement, commission, retry, stale identity, seat collision, human wire isolation passed\n";
+    // Fixed typed seat marker is never a human slot or valid on another table/chair.
+    CW::State marker{};marker.key=CW::npcBaccaratKey;marker.recipient=0;
+    marker.round=1;marker.revision=1;marker.ownSeat.peerGeneration=1;
+    marker.occupant[CW::npcBaccaratChair]=CW::npcOccupant;
+    assert(CW::valid(marker)&&CW::hasBaccaratPatron(marker)&&!CW::chairFor(marker,0));
+    assert(CW::decodeState(CW::encodeState(marker))==marker);
+    auto forged=marker;forged.key=CR::baccaratKey;assert(!CW::valid(forged));
+    forged=marker;forged.occupant[0]=CW::npcOccupant;assert(!CW::valid(forged));
+    forged=marker;forged.ownSeat.seatGeneration=1;assert(!CW::valid(forged));    std::cout<<"Shared Baccarat human host/guest plus distinct NPC, 1 deal, away settlement, commission, retry, stale identity, seat collision, human wire isolation passed\n";
 }
 
 
