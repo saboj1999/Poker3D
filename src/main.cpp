@@ -4054,18 +4054,25 @@ int runRoom(int argc, char** argv,unsigned resets) {
             onlineItems.begin(room.isHost(),100);
             if(room.isHost()&&room.mixedEnabled()&&patronEnabled()){
                 onlinePatronLife=std::make_unique<ONL::Authority>(*hostTable.mixedAuthority(),*onlineItems.hostNpcInventory(),onlineItems.hostNpcEpoch());
-                if(!onlinePatronLife->attach(roomPatron,UINT64_MAX-101,roamingPatron.feet()))throw std::runtime_error("NPC host life admission failed");
+                if(!onlinePatronLife->attach(roomPatron,UINT64_MAX-101,patronFeet()))throw std::runtime_error("NPC host life admission failed");
                 onlineItems.setPatronActor([&]()->std::optional<Poker3D::RoomActors::Entry>{
                     if(!onlinePatronLife)return {};
-                    const auto actor=onlinePatronLife->actorSnapshot(roamingPatron.phase()==Mixed::RoamingPatron::Phase::Seated);
+                    const auto life=onlinePatronLife->snapshot();
+                    const auto frame=patronFrame(1); // same-ID Poker/Baccarat migration, or safe local route fallback
+                    if(life.alive&&(!patronEnabled()||frame.npc!=life.who||!frame.pose.active))return {};
+                    const auto actor=onlinePatronLife->actorSnapshot(life.alive&&frame.pose.motion==Poker3D::Net::seatedPoseMotion);
                     if(!actor)return {};
-                    auto pose=roamingPatron.frame(1).pose;
+                    auto pose=frame.pose;
                     pose.x=actor->feet.x;pose.y=actor->feet.y;pose.z=actor->feet.z;pose.active=actor->alive;
                     if(!actor->alive)pose.motion=0;
                     return Poker3D::RoomActors::Entry{*actor,pose,{}};
                 });
                 onlineItems.setResolvedPatronHealth([&](const AH::Event& result){
-                    return onlinePatronLife?onlinePatronLife->health(result):AH::Result::Rejected;
+                    if(!onlinePatronLife)return AH::Result::Rejected;
+                    const auto accepted=onlinePatronLife->health(result);
+                    if(accepted==AH::Result::Died&&migratingPatron&&!migratingPatron->suspend())
+                        throw std::runtime_error("NPC venue life suspension rejected");
+                    return accepted;
                 });
             }
             onlineItems.setRespawnPlacement([&,authority=&room](unsigned peer)->std::optional<Poker3D::Net::Pose> {
