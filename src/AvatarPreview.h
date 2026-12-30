@@ -318,8 +318,8 @@ public:
             } else player.gaze={};
             if(player.requestedFloor) {
                 if(!heldSeated) player.fall.start(poses,*player.requestedFloor,
-                    {-std::sin(heading),0,-std::cos(heading)});
-                player.requestedFloor.reset();
+                    {-std::sin(heading),0,-std::cos(heading)},player.requestedSupport?&*player.requestedSupport:nullptr);
+                player.requestedFloor.reset();player.requestedSupport.reset();
             }
             if(player.fall.active()) {player.fall.advance(dt);player.fall.render(poses);}
             for (std::size_t part = 0; part < player.parts.size(); ++part)
@@ -341,8 +341,14 @@ public:
         if(slot<players.size() && std::isfinite(floor) && !players[slot].fall.active())
             players[slot].requestedFloor=floor;
     }
+    void requestFloorFall(unsigned slot,const AvatarArticulation::FloorPatch& patch) {
+        if(slot<players.size() && !players[slot].fall.active() && std::isfinite(patch.origin.y)) {
+            players[slot].requestedFloor=patch.origin.y;
+            players[slot].requestedSupport=patch;
+        }
+    }
     void clearFloorFall(unsigned slot) {
-        if(slot<players.size()) {players[slot].requestedFloor.reset();players[slot].fall.clear();}
+        if(slot<players.size()) {players[slot].requestedFloor.reset();players[slot].requestedSupport.reset();players[slot].fall.clear();}
     }
     // A respawn is a presentation discontinuity, not an inventory command.
     void resetHeldPresentationAfterRespawn(unsigned slot) {
@@ -366,7 +372,7 @@ public:
         colliderGuides_={};
         const auto hidden=glm::translate(glm::mat4(1.f),glm::vec3(0,-40,0));
         for(auto& player:players) {
-            player.requestedFloor.reset();player.fall.clear();
+            player.requestedFloor.reset();player.requestedSupport.reset();player.fall.clear();
             for(auto& part:player.parts) part.setModelMatrix(hidden);
             for(auto& eye:player.eyes) eye.setModelMatrix(hidden);
             player.visible=false;player.remoteBaseline=false;player.heldPresentationReady=false;
@@ -404,6 +410,7 @@ private:
     struct Player {
         AvatarArticulation::Solver fall;
         std::optional<float> requestedFloor;
+        std::optional<AvatarArticulation::FloorPatch> requestedSupport;
         ZoomEyes zoomEyes;
         glm::vec3 anchor{}, smoothed{},petTarget{};
         glm::mat4 heldItemSocket{1.f};

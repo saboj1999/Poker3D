@@ -43,6 +43,30 @@ int main() {
     assert(a.start(upright,0,{1,0,0}));
     for(unsigned frame=0;frame<240;++frame) a.advance(1.f/60.f);
     assert(glm::distance(a.points()[Chest],saved[Chest])>.25f);
+    // Two independent bodies, different floor elevations, bounded conservative
+    // wall / unsupported floor. Pose matrices take the translated world origin.
+    const auto patch=FloorPatch::sample({0,5.44f,0},[](glm::vec3 p){return p.x<.82f && p.z>-.90f;});
+    const auto other=FloorPatch::sample({3,0,0},[](glm::vec3){return true;});
+    Pose upper,lower;
+    for(auto& m:upper)m=glm::translate(glm::mat4(1),{0,5.44f,0});
+    for(auto& m:lower)m=glm::translate(glm::mat4(1),{3,0,0});
+    Solver left,right;
+    assert(left.start(upper,5.44f,{0,0,-1},&patch));
+    assert(right.start(lower,0,{0,0,-1},&other));
+    for(unsigned frame=0;frame<240;++frame){
+        left.advance(1.f/60);right.advance(1.f/60);
+        for(unsigned i=0;i<pointCount;++i){
+            assert(patch.contains(left.points()[i]) && other.contains(right.points()[i]));
+            assert(left.points()[i].y>=5.44f+rest[i].radius-.0001f);
+        }
+    }
+    assert(left.lengthError()<.08f && right.lengthError()<.04f);
+    const auto survivor=right.points();left.clear();assert(!left.active()&&right.active());
+    assert(right.points()==survivor);
+    assert(left.start(lower,0,{0,0,-1},&other));
+    assert(!left.resting());
+    left.clear();
+    assert(!left.start(upper,5.44f,{0,0,-1},&other));
     std::cout<<"Neutral avatar articulation PASS: fixed-step cross-rate agreement, independent limb rotations, floor contacts, bounded length error "
         <<worst<<" m, settled and reset.\n";
 }

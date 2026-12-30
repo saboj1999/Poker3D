@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <optional>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -35,9 +36,31 @@ inline constexpr std::array<Edge,24> edges{{
     {LHip,LKnee},{LKnee,LAnkle},{RHip,RKnee},{RKnee,RAnkle},{LAnkle,LToe}
 }};
 
+// Conservative sampled support patch owned by one corpse. No external
+// callbacks are retained, so scene teardown cannot leave a dangling query.
+struct FloorPatch {
+    static constexpr int half=24, side=2*half+1;
+    static constexpr float cell=.10f;
+    glm::vec3 origin{};
+    std::array<bool,side*side> allowed{};
+    template<class Probe> static FloorPatch sample(glm::vec3 feet,Probe probe) {
+        FloorPatch p;p.origin=feet;
+        for(int z=-half;z<=half;++z)for(int x=-half;x<=half;++x)
+            p.allowed[(z+half)*side+x+half]=probe(feet+glm::vec3(x*cell,0,z*cell));
+        return p;
+    }
+    bool contains(glm::vec3 point) const noexcept {
+        const float x=(point.x-origin.x)/cell+half,z=(point.z-origin.z)/cell+half;
+        if(!std::isfinite(x)||!std::isfinite(z)||x<0||z<0||x>=side-1||z>=side-1)return false;
+        const auto i=static_cast<int>(x),j=static_cast<int>(z);
+        return allowed[j*side+i]&&allowed[j*side+i+1]&&allowed[(j+1)*side+i]&&allowed[(j+1)*side+i+1];
+    }
+};
+
 class Solver {
     using Points=std::array<glm::vec3,pointCount>;
     Pose seedPose_{};
+    std::optional<FloorPatch> support_;
     Points seed_{},now_{},prior_{};
     std::array<float,edges.size()> lengths_{};
     bool active_{},resting_{};
@@ -95,7 +118,14 @@ class Solver {
             projectDistance(RAnkle,RToe,foot,foot);
             bend(LShoulder,LElbow,LWrist,.32f);bend(RShoulder,RElbow,RWrist,.32f);
             bend(LHip,LKnee,LAnkle,.36f);bend(RHip,RKnee,RAnkle,.36f);
-            for(unsigned i=0;i<pointCount;++i) now_[i].y=std::max(now_[i].y,floor_+rest[i].radius);
+            for(unsigned i=0;i<pointCount;++i) {
+                auto& p=now_[i];
+                if(support_&&!support_->contains(p)) {
+                    const auto safe=support_->contains(prior_[i])?prior_[i]:seed_[i];
+                    p.x=safe.x;p.z=safe.z;
+                }
+                p.y=std::max(p.y,floor_+rest[i].radius);
+            }
         }
         const glm::vec2 horizontal{now_[Pelvis].x,now_[Pelvis].z};
         const auto delta=horizontal-center_;const auto distance=glm::length(delta);
@@ -104,6 +134,10 @@ class Solver {
             for(unsigned i=0;i<pointCount;++i) {
                 const glm::vec3 correction{shift.x,0,shift.y};prior_[i]+=correction;now_[i]+=correction;
             }
+        }
+        if(support_) for(unsigned i=0;i<pointCount;++i) if(!support_->contains(now_[i])) {
+            const auto safe=support_->contains(prior_[i])?prior_[i]:seed_[i];
+            now_[i].x=prior_[i].x=safe.x;now_[i].z=prior_[i].z=safe.z;
         }
         for(unsigned i=0;i<pointCount;++i) if(now_[i].y<=floor_+rest[i].radius+.0002f) {
             prior_[i].y=now_[i].y;
@@ -123,7 +157,7 @@ class Solver {
         return translate(now_[pivot])*glm::mat4(r)*translate(-seed_[pivot])*seedPose_[bone];
     }
 public:
-    void clear() noexcept {active_=resting_=false;carry_=0;age_=0;}
+    void clear() noexcept {active_=resting_=false;carry_=0;age_=0;support_.reset();}
     bool active() const noexcept {return active_;}
     bool resting() const noexcept {return resting_;}
     const Points& points() const noexcept {return now_;}
@@ -133,16 +167,17 @@ public:
             error=std::max(error,std::abs(glm::length(now_[edges[i].a]-now_[edges[i].b])-lengths_[i]));
         return error;
     }
-    bool start(const Pose& pose,float floor,glm::vec3 drift) {
+    bool start(const Pose& pose,float floor,glm::vec3 drift,const FloorPatch* support=nullptr) {
         if(active_ || !std::isfinite(floor) || !finite(drift)) return false;
         for(unsigned i=0;i<pointCount;++i) {
             seed_[i]=glm::vec3(pose[rest[i].bone]*glm::vec4(rest[i].p,1.f));
-            if(!finite(seed_[i]) || seed_[i].y<floor-.20f || seed_[i].y>floor+2.4f) return false;
+            if(!finite(seed_[i]) || seed_[i].y<floor-.20f || seed_[i].y>floor+2.4f || (support&&!support->contains(seed_[i]))) return false;
         }
         for(unsigned i=0;i<edges.size();++i) {
             const auto e=edges[i];lengths_[i]=glm::length(seed_[e.b]-seed_[e.a]);
             if(lengths_[i]<.015f || lengths_[i]>.85f) return false;
         }
+        support_=support?std::optional<FloorPatch>(*support):std::nullopt;
         seedPose_=pose;now_=seed_;center_={seed_[Pelvis].x,seed_[Pelvis].z};floor_=floor;
         drift.y=0.f;
         drift=normalized(drift,{0,0,-1})*.51f;

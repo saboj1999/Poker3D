@@ -249,7 +249,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
     const bool chessWalkSmoke=mode=="--chess-walk-hidden-test";
     const bool stationMenuSmoke=mode=="--station-pair-menu-smoke-test";
     const bool deathHudSmoke=mode=="--death-respawn-smoke-test";
-    const bool avatarFallSmoke=mode=="--avatar-articulation-smoke-test";
+    const bool avatarFallSmoke=mode=="--avatar-articulation-smoke-test" || mode=="--npc-articulation-smoke-test";
     const bool avatarSpinSmoke=mode=="--avatar-spin-smoke-test";
     const bool cashierEastSmoke=mode=="--cashier-east-smoke-test";
     const bool cashierSmoke=mode=="--cashier-smoke-test" || cashierEastSmoke;
@@ -484,6 +484,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         Poker3D::HoldZoomInput zoomInput(native);
         Poker3D::CapturedLook capturedLook(native);
         const auto setGameplayCursor = [&](bool capture) {
+            if(avatarFallSmoke) capture=false;
             if(!capture) zoomInput.cancel();
             const int mode = capture ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL;
             glfwSetInputMode(native, GLFW_CURSOR, mode);
@@ -1812,7 +1813,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         std::optional<Death::Spawn> respawning;
         bool respawnClear=true;
         std::uint64_t soloLifeRevision=0;
-        const auto avatarFloorClear=[&](glm::vec3 feet,bool seated) {
+        const auto avatarFixtureFloorClear=[&](glm::vec3 feet,bool seated) {
             // Main-floor clear zones only. Preserve the authored hit fallback
             // at furniture, walls, stairs, or while seated until CAL-135.
             if(!casinoInterior || seated || feet.y>.18f || feet.y<-.01f) return false;
@@ -1825,9 +1826,22 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 }
             return true;
         };
+        // Neutral death presentation only. Sample the same scene support used
+        // by the walk controller; do not mutate the live player's controller.
         const auto queueAvatarFall=[&](unsigned slot,glm::vec3 feet,bool seated) {
-            if(!avatarFloorClear(feet,seated)) return false;
-            avatars.requestFloorFall(slot,0.f);
+            if(!casinoInterior || seated || !std::isfinite(feet.y)) return false;
+            auto probe=walk;
+            const auto originEye=feet+glm::vec3(0,Door::eyeHeight,0);
+            probe.eye=originEye;
+            if(!probe.supportedStep(originEye)||std::abs(probe.eye.y-originEye.y)>.065f)return false;
+            feet.y=probe.eye.y-Door::eyeHeight;
+            const auto patch=Poker3D::AvatarArticulation::FloorPatch::sample(feet,[&](glm::vec3 point){
+                probe.eye=point+glm::vec3(0,Door::eyeHeight,0);
+                const auto eye=probe.eye;
+                return probe.supportedStep(eye)&&std::abs(probe.eye.y-eye.y)<=.035f;
+            });
+            if(!patch.contains(feet))return false;
+            avatars.requestFloorFall(slot,patch);
             return true;
         };
         const auto observeHealth=[&](unsigned hp,std::uint64_t revision,Death::Cause cause) {
@@ -4101,7 +4115,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 for(int x=-15;x<=23;++x) {
                     const glm::vec3 candidate(float(x),0.f,float(z));
                     const auto separation=glm::length(candidate-glm::vec3(4,0,5));
-                    if(separation<best && avatarFloorClear(candidate,false)) {best=separation;pad=candidate;}
+                    if(separation<best && avatarFixtureFloorClear(candidate,false) && avatarFixtureFloorClear(candidate+glm::vec3(0,0,1.15f),false) && avatarFixtureFloorClear(candidate+glm::vec3(0,0,-1.15f),false)) {best=separation;pad=candidate;}
                 }
             if(!pad) throw std::runtime_error("No clear Grand Hall fixture pad after checking all candidate positions");
             const auto at=*pad;
@@ -4116,6 +4130,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
             guest.y=at.y;
             guest.z=at.z-1.15f;
             guest.motion=static_cast<unsigned>(Poker3D::Motion::Walk);
+            // The same slot identities used by the offline practice roster.
+            auto& second=renderedPeers[2];
+            second=guest;second.z=at.z+1.15f;
             for(unsigned i=0;i<frameLimit;++i) {
                 if(i==8) {
                     if(queueAvatarFall(0,{4.f,0,70.f},false) || queueAvatarFall(0,at,true))
@@ -4124,11 +4141,13 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         throw std::runtime_error("Real clear-floor rig fixture did not find a safe pad");
                     // Isolate presentation from packet delivery and game events;
                     // feed a same-scene guest rig the same accepted fall request.
-                    avatars.requestFloorFall(1,0.f);
+                    if(!queueAvatarFall(1,{guest.x,guest.y,guest.z},false) ||
+                       !queueAvatarFall(2,{second.x,second.y,second.z},false))
+                        throw std::runtime_error("Neutral practice patron support patch unavailable");
                 }
                 if(i==73) guest.active=false; // same render path as despawn/scene filtering
                 if(i==78) guest.active=true; // reappears without inheriting an old fall
-                if(i==85) avatars.clearFloorFall(0);
+                if(i==85) {avatars.clearFloorFall(0);avatars.clearFloorFall(2);}
                 avatars.advance(1.f/60.f,false,at,0.f,Poker3D::Motion::Walk,0.f,1.5f,0,&renderedPeers);
                 if(i>=10 && i<85 && (!avatars.floorFallActive(0) || avatars.floorFallJointError(0)>.045f))
                     throw std::runtime_error("Articulated local rig lost continuity or began outside a clear floor pad");
@@ -4136,11 +4155,13 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     throw std::runtime_error("Articulated guest rig lost continuity");
                 if(i>=73 && avatars.floorFallActive(1))
                     throw std::runtime_error("Guest fall leaked after scene filtering or rejoin");
-                if(i>=85 && avatars.floorFallActive(0))
+                if(i>=10 && i<85 && (!avatars.floorFallActive(2) || avatars.floorFallJointError(2)>.045f))
+                    throw std::runtime_error("Independent practice patron rig lost continuity");
+                if(i>=85 && (avatars.floorFallActive(0)||avatars.floorFallActive(2)))
                     throw std::runtime_error("Local articulated avatar pose persisted after reset");
                 glfwPollEvents();engine->update(false);engine->draw();
             }
-            std::cout<<"Articulated avatar PASS: native local and guest walk-to-fall, joint continuity, "
+            std::cout<<"Articulated avatar PASS: native local and two practice-patron-slot walk-to-fall, joint continuity, "
                 <<"guest scene-filter/rejoin and local clear to authored pose; "<<frameLimit<<" hidden Vulkan draws.\n";
             engine->destroy();window.destroy();return 0;
         }
