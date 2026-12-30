@@ -170,8 +170,12 @@ inline bool SteamRoom::mixedLiveRouterTest(){
     // Same admitted sockets and ledger, actual CasinoRoom::SteamBinding,
     // ordinary card messages plus the NPF4-only independent seat marker.
     namespace CR=CasinoRoom;namespace CW=CasinoTableWire;
+    // Release the physical poker stools before claiming another game, just
+    // as the actual app requires. Shared ledger rejects debits while held.
+    if(!host.releaseSeat()||!guests[1].room->releaseSeat()||
+       !pump([&]{return host.seatTagFor(0)==TableSeatWire::noSeat&&host.seatTagFor(1)==TableSeatWire::noSeat;}))return fail(__LINE__);
     CR::Time nowMs=100;
-    const auto permit=[](unsigned,CW::Key,unsigned chair){return chair<4;};
+    const auto permit=[&](unsigned p,CW::Key,unsigned chair){return chair<4&&host.seatTagFor(p)==TableSeatWire::noSeat;};
     const auto scene=[](unsigned){return true;};
     const auto clock=[&]{return nowMs;};
     CR::SteamBinding cardsHost(host,router,permit,scene,sync,clock);
