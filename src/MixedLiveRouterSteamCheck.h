@@ -6,7 +6,7 @@
 
 namespace Poker3D::Net {
 // Verified opt-in room path: real human seat/action messages and shared
-// RoomPokerTables, one NPF5 view/pose table while the other remains P3D.
+// RoomPokerTables, one NPF6 view/pose table while the other remains P3D.
 inline bool SteamRoom::mixedLiveRouterTest(){
     namespace M=MixedPoker;namespace W=M::Wire;
     using Room=Phase2::RoomPokerTables;
@@ -28,6 +28,7 @@ inline bool SteamRoom::mixedLiveRouterTest(){
         std::optional<M::View> mixed;
         std::optional<CashierWire::State> wallet;
         W::PoseReplica pose;
+        std::optional<OnlineNpcLife::Replica> life;
         bool npcAuthorized{};
     };
     std::array<Guest,capacity> guests;
@@ -84,13 +85,18 @@ inline bool SteamRoom::mixedLiveRouterTest(){
             else if(const auto money=CashierWire::decodeState(packet);money&&money->recipient==p)g.wallet=money;
         });
         guests[p].room->setMixedHandlers({},[&,p](std::string_view packet){
-            auto& g=guests[p];M::View view;W::PoseFrame frame;W::RosterFrame roster;
-            if(W::decodeView(packet,view)){
+            auto& g=guests[p];M::View view;W::PoseFrame frame;W::RosterFrame roster;OnlineNpcLife::PublicState life;
+            if(W::decodeLife(packet,life)){
+                if(!g.life)g.life.emplace(life.room,101);
+                if(g.life->accept(life)&&!life.alive)g.pose.retire(life.who);
+            } else if(W::decodeView(packet,view)){
                 g.mixed=view;
 
             } else if(W::decodeRoster(packet,roster)){
-                if(roster.npc==patron)g.npcAuthorized=g.pose.observeRoster(roster);
+                if((!g.life&&roster.npc==patron)||(g.life&&g.life->view()&&g.life->view()->alive&&g.life->view()->who==roster.npc))
+                    g.npcAuthorized=g.pose.observeRoster(roster);
             } else if(W::decodePoseFrame(packet,frame)){
+                if(g.life&&(!g.life->view()||!g.life->view()->alive||g.life->view()->who!=frame.npc))return;
                 g.pose.observe(frame,layouts,[&](M::Identity identity,unsigned t,unsigned stool){
                     if(t!=1||!g.mixed)return false;
                     for(unsigned i=0;i<4;++i)if(g.mixed->participants[i]==identity&&g.mixed->physicalStools[i]==int(stool))return true;
@@ -102,7 +108,7 @@ inline bool SteamRoom::mixedLiveRouterTest(){
     if(!pump([&]{for(unsigned p=1;p<capacity;++p)if(guests[p].room->slot()!=p)return false;return true;}))return fail(__LINE__);
     for(unsigned p=1;p<capacity;++p)guests[p].room->checkpointGuestPose(feet[p]);
     if(!pump([&]{for(unsigned p=1;p<capacity;++p)if(!host.poses()[p].active)return false;return true;}))return fail(__LINE__);
-    // Ordinary authenticated P3D seat requests in both tables under NPF5 room gate.
+    // Ordinary authenticated P3D seat requests in both tables under NPF6 room gate.
     if(!host.requestSeat(1,0)||!guests[1].room->requestSeat(1,1)||
        !guests[2].room->requestSeat(0,0)||!guests[3].room->requestSeat(0,1))return fail(__LINE__);
     if(!pump([&]{return host.seatTagFor(0)==TableSeatWire::tag(1,0)&&host.seatTagFor(1)==TableSeatWire::tag(1,1)&&
@@ -197,8 +203,36 @@ inline bool SteamRoom::mixedLiveRouterTest(){
     std::cout<<"Mixed patron after settled hand travelled "<<travelled<<"m, verified by all guests.\n";
     std::cout<<"Mixed live room router Steam PASS: both actual seat/action routes, human-only Poker 1, mixed Poker 2, "
              <<humans<<" human turns, "<<seq<<" simultaneous view/wallet/NPC pose waves, actual off-table walk and admitted stool, private hands, away/reseat, exact shared ledger.\n";
+    // Life states travel on the same authenticated sockets, not the human
+    // pose array. Actual host adapter owns death/respawn and shared item IDs.
+    PrizeSession npcItems(3);OnlineNpcLife::Authority life(*router.mixedAuthority(),npcItems,77);
+    if(!life.attach(patron,10001,roam.patron.feet()))return fail(__LINE__);
+    const auto living=life.snapshot();const auto stalePose=roam.patron.frame(++seq);
+    const auto sendLife=[&](const OnlineNpcLife::PublicState& state){
+        for(unsigned p=1;p<capacity;++p)if(!host.sendMixedState(p,W::encodeLife(state)))return false;
+        return true;
+    };
+    const auto observedLife=[&](M::Identity who,bool alive){
+        for(unsigned p=1;p<capacity;++p)if(!guests[p].life||!guests[p].life->view()||
+           guests[p].life->view()->who!=who||guests[p].life->view()->alive!=alive)return false;
+        return true;
+    };
+    if(!sendLife(living)||!pump([&]{return observedLife(patron,true);}))return fail(__LINE__);
+    if(life.health({OnlineNpcLife::address(patron),1,0})!=ActorHealth::Result::Died||
+       router.mixedNpcLive(patron)||!sendLife(life.snapshot())||!pump([&]{return observedLife(patron,false);}))return fail(__LINE__);
+    for(unsigned p=1;p<capacity;++p)if(guests[p].pose.frame()||
+        !host.sendMixedState(p,W::encodeLife(living))||!host.sendMixedState(p,W::encodePoseFrame(stalePose)))return fail(__LINE__);
+    for(unsigned i=0;i<240&&!life.snapshot().alive;++i)life.tick(.1f,[&]{return roam.patron.respawnFeet();});
+    const auto revived=life.snapshot();
+    if(!revived.alive||revived.who!=M::Identity::npc(101,2)||!roam.patron.resume(revived.who,revived.feet)||
+       !sendLife(revived)||!pump([&]{return observedLife(revived.who,true);}))return fail(__LINE__);
+    for(unsigned p=1;p<capacity;++p)if(!host.sendMixedState(p,W::encodeRoster({revived.who}))||
+       !host.sendMixedState(p,W::encodePoseFrame(roam.patron.frame(1))))return fail(__LINE__);
+    if(!pump([&]{for(unsigned p=1;p<capacity;++p)if(!guests[p].pose.frame()||
+        guests[p].pose.frame()->npc!=revived.who)return false;return true;}))return fail(__LINE__);
+    std::cout<<"NPF6 NPC life Steam PASS: all three authenticated guests saw neutral death and fresh-generation respawn; stale old-life state/pose did not revive the patron.\n";
     // Same admitted sockets and ledger, actual CasinoRoom::SteamBinding,
-    // ordinary card messages plus the NPF5-only independent seat marker.
+    // ordinary card messages plus the NPF6-only independent seat marker.
     namespace CR=CasinoRoom;namespace CW=CasinoTableWire;
     // The roaming fixture has already released both poker stools above.
     // Confirm that cross-game claims start without a held poker seat.

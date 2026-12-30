@@ -68,6 +68,7 @@ public:
         return true;
     }
     PublicState snapshot()const{return {room_,revision_,who_,vitals_.health(),feet_,alive_};}
+    std::uint64_t nextHealthRevision()const{return healthRevision_+1;}
     bool registerActor(AW::Registry& registry,bool seated=false)const {
         if(!who_)return false;
         return registry.add({address(who_),owner_,healthRevision_,AW::Authority::LocalRoom,AW::Scene::Interior,feet_,

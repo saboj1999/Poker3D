@@ -65,6 +65,7 @@ public:
     }
     NpcWallet::Registry& npcWallets(){return npcWallets_;}
     const NpcWallet::Registry& npcWallets()const{return npcWallets_;}
+    MixedPoker::Authority* mixedAuthority(){return mixed_.get();}
     bool mixedEnabled(unsigned table)const{return mixedAt(table);}
     bool mixedHumanPresent()const{return mixed_&&mixed_->npcHumanPresent();}
     bool mixedNpcLive(MixedPoker::Identity npc)const{return mixed_&&mixed_->npcIdentity()==npc&&mixed_->npcLifeActive();}

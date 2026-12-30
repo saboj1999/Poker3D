@@ -5,7 +5,7 @@ using namespace Poker3D;
 namespace M=MixedPoker;namespace W=MixedPoker::Wire;
 int main(){
     assert(W::decodeHello(W::hello(false),false));
-    assert(!W::decodeHello(W::hello(true),false)&&!W::decodeHello(Net::hello(false),false)&&!W::decodeHello("NPF2H"+std::string(1,0),false)&&!W::decodeHello("NPF3H"+std::string(1,0),false)&&!W::decodeHello("NPF4H"+std::string(1,0),false));
+    assert(!W::decodeHello(W::hello(true),false)&&!W::decodeHello(Net::hello(false),false)&&!W::decodeHello("NPF2H"+std::string(1,0),false)&&!W::decodeHello("NPF3H"+std::string(1,0),false)&&!W::decodeHello("NPF4H"+std::string(1,0),false)&&!W::decodeHello("NPF5H"+std::string(1,0),false));
     W::Assignment a;const auto assignment=W::assignment({2,7});
     assert(W::decodeAssignment(assignment,a)&&a.peer==2&&a.generation==7);
     assert(!W::decodeAssignment(Net::assign(2),a)&&W::assignment({0,1}).empty());
@@ -36,5 +36,11 @@ int main(){
     assert(authority.standHuman(1,1));
     view=*authority.snapshotHuman(1,1);assert(view.physicalStools[1]==-1&&view.poker.players[1].inHand&&!view.viewerLeaveQueued&&!view.poker.ownHole[0].rank);
     assert(W::decodeView(W::encodeView(view),decodedView));
-    std::cout<<"NPF5 wire: exact handshake/assignment/intent lengths, generation, invalid intent, wallet recipient/replay, distinct physical/dealt seat and queued leave PASS\n";
+    OnlineNpcLife::PublicState life{77,5,npc,0.f,{1,0,2},false},lifeOut;
+    const auto lifeBytes=W::encodeLife(life);assert(lifeBytes.size()==47&&W::decodeLife(lifeBytes,lifeOut));
+    assert(lifeOut.who==npc&&lifeOut.room==77&&lifeOut.revision==5&&!lifeOut.alive&&lifeOut.feet==life.feet);
+    for(unsigned n=0;n<lifeBytes.size();++n)assert(!W::decodeLife(std::string_view(lifeBytes).substr(0,n),lifeOut));
+    auto forged=lifeBytes;forged.back()=2;assert(!W::decodeLife(forged,lifeOut));
+    life.who=M::Identity::npc(102,1);assert(W::encodeLife(life).empty());
+    std::cout<<"NPF6 wire: exact handshake/assignment/intent lengths, generation, invalid intent, wallet recipient/replay, distinct physical/dealt seat and queued leave PASS\n";
 }

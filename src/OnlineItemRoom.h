@@ -424,6 +424,8 @@ public:
         account.tickets+=std::min((std::numeric_limits<int>::max)()-account.tickets,win?3:1);
         ++p.inventory;
     }
+    PrizeSession* hostNpcInventory(){return authority_?&*authority_:nullptr;}
+    std::uint64_t hostNpcEpoch()const{return authority_?epoch_:0;}
     const auto& inventory() const {return *this;}
     auto& itemAuthority() {return *this;}
     static constexpr const auto& prizes=PrizeCatalog::defs;

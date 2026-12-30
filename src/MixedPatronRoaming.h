@@ -91,6 +91,16 @@ public:
             longRest_=longRest;
         return enabled_;
     }
+    std::optional<glm::vec3> neutralDeathFeet()const{
+        if(!enabled_)return {};
+        const auto p=phase_==Phase::Seated?approach_:feet_;
+        return clear_(p)?std::optional<glm::vec3>(p):std::nullopt;
+    }
+    std::optional<glm::vec3> respawnFeet()const{return clear_&&clear_(shortRest_)?std::optional<glm::vec3>(shortRest_):std::nullopt;}
+    bool resume(Identity who,glm::vec3 feet){
+        if(who.kind!=Kind::Npc||who.id!=id_.id||who.generation<=id_.generation||!clear_||!clear_(feet))return false;
+        id_=who;feet_=feet;enabled_=true;stool_=-1;idle(1.f);return true;
+    }
     bool enabled()const{return enabled_;}
     glm::vec3 feet()const{return feet_;}
     Phase phase()const{return phase_;}

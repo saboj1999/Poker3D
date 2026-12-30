@@ -1848,9 +1848,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
         // Neutral death presentation only. Sample the same scene support used
         // by the walk controller; do not mutate the live player's controller.
-        const auto queueAvatarFall=[&](unsigned slot,glm::vec3 feet,bool seated) {
+        const auto queueSpecificAvatarFall=[&](Poker3D::AvatarPreview& avatar,unsigned slot,glm::vec3 feet,bool seated,const Poker3D::WalkController& controller) {
             if(!casinoInterior || seated || !std::isfinite(feet.y)) return false;
-            auto probe=walk;
+            auto probe=controller;
             const auto originEye=feet+glm::vec3(0,Door::eyeHeight,0);
             probe.eye=originEye;
             if(!probe.supportedStep(originEye)||std::abs(probe.eye.y-originEye.y)>.065f)return false;
@@ -1861,9 +1861,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 return probe.supportedStep(eye)&&std::abs(probe.eye.y-eye.y)<=.035f;
             });
             if(!patch.contains(feet))return false;
-            avatars.requestFloorFall(slot,patch);
+            avatar.requestFloorFall(slot,patch);
             return true;
         };
+        const auto queueAvatarFall=[&](unsigned slot,glm::vec3 feet,bool seated){return queueSpecificAvatarFall(avatars,slot,feet,seated,walk);};
         if(holdem)holdem->setPatronLifePresentation([&](const Poker3D::NpcPractice::Patron& p,bool dead){
             if(dead)queueAvatarFall(p.stool,p.feet,false);
             else avatars.clearFloorFall(p.stool);
@@ -3268,6 +3269,13 @@ int runRoom(int argc, char** argv,unsigned resets) {
         namespace MixedWire=Poker3D::MixedPoker::Wire;
         constexpr unsigned npcPokerTable=1;
         const auto roomPatron=Mixed::Identity::npc(101,1);
+        namespace ONL=Poker3D::OnlineNpcLife;
+        std::unique_ptr<ONL::Authority> onlinePatronLife;
+        std::optional<ONL::Replica> guestPatronLife;
+        std::optional<Mixed::Identity> displayedPatronLife;
+        bool displayedPatronDead=false,patronDevWas=false;
+        const auto* patronDevFlag=std::getenv("POKER3D_NPC_LIFECYCLE_DEV");
+        const bool patronLifeDev=patronDevFlag&&std::string_view(patronDevFlag)=="1";
         std::optional<Mixed::View> onlineMixedView;
         MixedWire::PoseReplica mixedPatronPose;
         Mixed::RoamingPatron roamingPatron;
@@ -3277,7 +3285,31 @@ int runRoom(int argc, char** argv,unsigned resets) {
         std::unique_ptr<Poker3D::AvatarPreview> patronAvatar,baccaratPatronAvatar;
         const auto patronPose=[&] {return roamingPatron.frame(1).pose;};
         const auto updatePatronAvatar=[&](bool inside,float dt) {
-            if(steamRoom&&steamRoom->isHost()&&hostTable.mixedEnabled(npcPokerTable))roamingPatron.tick(dt,hostTable);
+            if(steamRoom&&steamRoom->isHost()&&onlinePatronLife){
+                const auto before=onlinePatronLife->snapshot();
+                const bool trigger=patronLifeDev&&inside&&glfwGetWindowAttrib(native,GLFW_FOCUSED)&&
+                    glfwGetKey(native,GLFW_KEY_LEFT_CONTROL)==GLFW_PRESS&&glfwGetKey(native,GLFW_KEY_LEFT_SHIFT)==GLFW_PRESS&&
+                    glfwGetKey(native,GLFW_KEY_4)==GLFW_PRESS;
+                if(trigger&&!patronDevWas&&before.alive)if(const auto feet=roamingPatron.neutralDeathFeet()){
+                    onlinePatronLife->setFeet(before.who,*feet);
+                    onlinePatronLife->health({ONL::address(before.who),onlinePatronLife->nextHealthRevision(),0.f});
+                }
+                patronDevWas=trigger;
+                if(onlinePatronLife->snapshot().alive){
+                    roamingPatron.tick(dt,hostTable);onlinePatronLife->setFeet(onlinePatronLife->snapshot().who,roamingPatron.feet());
+                } else if(onlinePatronLife->tick(dt,[&]()->std::optional<glm::vec3>{
+                    const auto spawn=roamingPatron.respawnFeet();if(!spawn)return {};
+                    for(unsigned peer=0;peer<Poker3D::Net::capacity;++peer)if(steamRoom->peerReady(peer)){
+                        const auto& p=steamRoom->poses()[peer];
+                        if(p.active&&p.scene==Poker3D::Net::PoseScene::Interior&&glm::distance(*spawn,glm::vec3(p.x,p.y,p.z))<.8f)return {};
+                    }
+                    return spawn;
+                })){
+                    const auto state=onlinePatronLife->snapshot();
+                    if(!roamingPatron.resume(state.who,state.feet))throw std::runtime_error("NPC respawn path rejected");
+                    patronPoseSequence=0;patronSendAt=0;
+                }
+            }
             if(baccaratPatronAvatar) {
                 const auto state=cardTableRoom?cardTableRoom->view(CW::npcBaccaratKey):std::optional<CW::State>{};
                 const auto anchor=cardTableAnchor(CW::npcBaccaratKey,CW::npcBaccaratChair);
@@ -3289,11 +3321,21 @@ int runRoom(int argc, char** argv,unsigned resets) {
             }
             if(!patronAvatar)return;
             std::optional<Poker3D::Net::Pose> pose;
+            std::optional<ONL::PublicState> life;
             if(inside&&steamRoom&&steamRoom->mixedEnabled()){
-                if(steamRoom->isHost()&&hostTable.mixedEnabled(npcPokerTable)&&roamingPatron.enabled())pose=patronPose();
-                else if(mixedPatronPose.frame())pose=mixedPatronPose.frame()->pose;
+                if(steamRoom->isHost()&&onlinePatronLife)life=onlinePatronLife->snapshot();
+                else if(guestPatronLife&&guestPatronLife->view())life=*guestPatronLife->view();
+                if(life&&!life->alive) {
+                    pose=Poker3D::Net::Pose{life->feet.x,life->feet.y,life->feet.z,0,0,0,true};
+                } else if(life&&steamRoom->isHost()&&roamingPatron.enabled())pose=patronPose();
+                else if(life&&mixedPatronPose.frame()&&mixedPatronPose.frame()->npc==life->who)pose=mixedPatronPose.frame()->pose;
             }
-            if(!pose){patronAvatar->hideAll();return;}
+            if(!pose){patronAvatar->hideAll();displayedPatronLife.reset();displayedPatronDead=false;return;}
+            if(displayedPatronLife!=life->who){patronAvatar->clearFloorFall(0);displayedPatronLife=life->who;displayedPatronDead=false;}
+            if(!life->alive&&!displayedPatronDead){
+                queueSpecificAvatarFall(*patronAvatar,0,life->feet,false,patronWalk);
+                displayedPatronDead=true;
+            }
             patronAvatar->advance(std::clamp(dt,0.f,.05f),false,{pose->x,pose->y,pose->z},pose->yaw,
                 static_cast<Poker3D::Motion>(pose->motion),pose->phase,0.f);
         };
@@ -3550,14 +3592,14 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         sentNextHand[table][i]=vote;
                 }
             }
-            if(hostTable.mixedEnabled(npcPokerTable)&&roamingPatron.enabled()&&netClock()>=patronSendAt) {
+            if(hostTable.mixedEnabled(npcPokerTable)&&onlinePatronLife&&netClock()>=patronSendAt) {
                 patronSendAt=netClock()+100;
-                const auto frame=roamingPatron.frame(++patronPoseSequence);
-                const auto packet=MixedWire::encodePoseFrame(frame);
+                const auto life=onlinePatronLife->snapshot();
+                const auto packet=life.alive?MixedWire::encodePoseFrame(roamingPatron.frame(++patronPoseSequence)):std::string{};
                 for(unsigned peer=1;peer<Poker3D::Net::capacity;++peer)
                     if(steamRoom->peerReady(peer)){
-                    steamRoom->sendMixedState(peer,MixedWire::encodeRoster({roomPatron}));
-                    steamRoom->sendMixedState(peer,packet);
+                    steamRoom->sendMixedState(peer,MixedWire::encodeLife(life));
+                    if(life.alive){steamRoom->sendMixedState(peer,MixedWire::encodeRoster({life.who}));steamRoom->sendMixedState(peer,packet);}
                 }
             }
         };
@@ -3704,6 +3746,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             for(auto& view:onlineViews) if(view) view->clear();
             onlineView=nullptr; onlineSnapshots={}; onlineNextHand={}; sentNextHand={}; renderedRevision={}; sentRevisions={}; sentCountdown={};
             focusedTable=occupiedTable=0; rewardedHand={}; roomReward=0; onlineWallet.reset(); sentWallet={};
+            onlinePatronLife.reset();guestPatronLife.reset();displayedPatronLife.reset();displayedPatronDead=false;patronDevWas=false;
             hostTable.reset();onlineMixedView.reset();mixedPatronPose={};roamingPatron=Mixed::RoamingPatron{};patronPoseSequence=0;patronSendAt=0;
             if(patronAvatar)patronAvatar->hideAll();
             if(baccaratPatronAvatar)baccaratPatronAvatar->hideAll();
@@ -3762,15 +3805,16 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
 #endif
         const auto setRoomPolicy = [&](Poker3D::Net::SteamRoom& room) {
+            onlinePatronLife.reset();guestPatronLife.reset();displayedPatronLife.reset();displayedPatronDead=false;patronDevWas=false;
             onlineMixedView.reset();mixedPatronPose={};roamingPatron=Mixed::RoamingPatron{};patronPoseSequence=0;patronSendAt=0;
             if(room.mixedEnabled()) {
                 if(!casinoInterior||tableCount<=npcPokerTable)throw std::runtime_error("NPC trial needs casino Poker 2.");
                 if(room.isHost()&&!hostTable.enableMixed(tableLayouts[npcPokerTable]))
                     throw std::runtime_error("NPC test table could not acquire the room authority.");
+                patronWalk=walk;patronWalk.roomTravel=nullptr;
+                patronWalk.roomNavigation=CasinoLayout::permitsFeet;
+                patronWalk.roomSupport=InteriorStairs::support;
                 if(room.isHost()){
-                    patronWalk=walk;patronWalk.roomTravel=nullptr;
-                    patronWalk.roomNavigation=CasinoLayout::permitsFeet;
-                    patronWalk.roomSupport=InteriorStairs::support;
                     const auto clear=[&](glm::vec3 feet){return Poker3D::NpcNavigation::clear(patronWalk,feet);};
                     const auto step=[&](glm::vec3 a,glm::vec3 b){return Poker3D::NpcNavigation::segment(patronWalk,a,b);};
                     Poker3D::NpcPractice::Navigate route=[step](glm::vec3 a,glm::vec3 b)->std::optional<Poker3D::NpcPractice::Path>{
@@ -3789,16 +3833,20 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(!patronAvatar)patronAvatar=std::make_unique<Poker3D::AvatarPreview>(*engine,eyeModel,stoolModel,true,2,&avatars);
                 patronAvatar->hideAll();
                 room.setMixedHandlers({},[&](std::string_view packet){
-                    Mixed::View view;MixedWire::PoseFrame pose;MixedWire::RosterFrame roster;
-                    if(MixedWire::decodeView(packet,view)){
+                    Mixed::View view;MixedWire::PoseFrame pose;MixedWire::RosterFrame roster;ONL::PublicState life;
+                    if(MixedWire::decodeLife(packet,life)){
+                        if(!guestPatronLife)guestPatronLife.emplace(life.room,101);
+                        if(guestPatronLife->accept(life)&&!life.alive)mixedPatronPose.retire(life.who);
+                    } else if(MixedWire::decodeView(packet,view)){
                         if(onlineMixedView&&(view.poker.revision<onlineMixedView->poker.revision||
                             (view.poker.revision==onlineMixedView->poker.revision&&
                              view.poker.countdownSeconds==onlineMixedView->poker.countdownSeconds)))return;
                         onlineMixedView=view;onlineSnapshots[npcPokerTable]=view.poker;
 
                     } else if(MixedWire::decodeRoster(packet,roster)) {
-                        if(roster.npc==roomPatron)mixedPatronPose.observeRoster(roster);
+                        if(guestPatronLife&&guestPatronLife->view()&&guestPatronLife->view()->alive&&guestPatronLife->view()->who==roster.npc)mixedPatronPose.observeRoster(roster);
                     } else if(MixedWire::decodePoseFrame(packet,pose)) {
+                        if(!guestPatronLife||!guestPatronLife->view()||!guestPatronLife->view()->alive||guestPatronLife->view()->who!=pose.npc)return;
                         mixedPatronPose.observe(pose,tableLayouts,[&](Mixed::Identity who,unsigned table,unsigned stool){
                             if(table!=npcPokerTable||!onlineMixedView)return false;
                             for(unsigned i=0;i<onlineMixedView->participants.size();++i)
@@ -3910,6 +3958,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
             #endif
             // Private Steam playtests fund fresh participants without touching solo balances.
             onlineItems.begin(room.isHost(),100);
+            if(room.isHost()&&room.mixedEnabled()&&roamingPatron.enabled()){
+                onlinePatronLife=std::make_unique<ONL::Authority>(*hostTable.mixedAuthority(),*onlineItems.hostNpcInventory(),onlineItems.hostNpcEpoch());
+                if(!onlinePatronLife->attach(roomPatron,UINT64_MAX-101,roamingPatron.feet()))throw std::runtime_error("NPC host life admission failed");
+            }
             onlineItems.setRespawnPlacement([&,authority=&room](unsigned peer)->std::optional<Poker3D::Net::Pose> {
                 const auto spawn=Death::selectBar(casinoInterior,peer,[&](const auto& p) {
                     return walk.usable(p+glm::vec3(0,Door::eyeHeight,0));
