@@ -23,8 +23,8 @@ class MigratingPatron {
     glm::vec3 feet_{},rest_{},pApproach_{},bApproach_{},bAnchor_{},approach_{};
     NpcPractice::Path path_;
     std::size_t next_{};
-    float yaw_{},animation_{},timer_=1.f;
-    bool enabled_{},sawRound_{};
+    float yaw_{},animation_{},timer_=1.f,idleAtTable_{};unsigned rounds_{};
+    bool enabled_{},sawRound_{},wasBusy_{},hasVisited_{};
     Identity id_{};
     Phase phase_=Phase::Idle;
     unsigned preferred_=0,venue_=0;
@@ -110,18 +110,26 @@ public:
         if(phase_==Phase::Seated){
             const bool busy=venue_==NpcVenue::Coordinator::poker?room_.active(1):
                 binding_.migratingBaccaratAuthority()->baccaratPatronBusy({id_.id,id_.generation});
-            if(busy){sawRound_=true;return;}
-            if((sawRound_||timer_<=0.f)&&clear_(approach_)&&coordinator_->finish(*ticket_)){
+            if(busy){sawRound_=wasBusy_=true;idleAtTable_=0.f;return;}
+            if(wasBusy_){wasBusy_=false;++rounds_;}idleAtTable_+=dt;
+            bool company=false;
+            if(venue_==NpcVenue::Coordinator::poker)company=room_.mixedAuthority()&&room_.mixedAuthority()->npcHumanPresent();
+            else for(unsigned peer=0;peer<Net::capacity;++peer)if(auto seat=binding_.seat(peer);seat&&seat->key==CasinoTableWire::npcBaccaratKey){company=true;break;}
+            const bool leave=company?(rounds_>=3||idleAtTable_>=45.f):idleAtTable_>=(sawRound_?8.f:30.f);
+            if(leave&&clear_(approach_)&&coordinator_->finish(*ticket_)){
                 // Existing sit/stand transition moves only to the approved
                 // egress; all travel between tables remains incremental.
                 feet_=approach_;preferred_=venue_==NpcVenue::Coordinator::poker?1:0;
-                sawRound_=false;idle(1.f);
+                sawRound_=false;hasVisited_=true;idle(1.f);
             }
             return;
         }
         if(phase_==Phase::Idle&&timer_<=0.f){
             constexpr std::array<NpcActivities::ActivityId,2> venues{NpcVenue::Coordinator::poker,NpcVenue::Coordinator::baccarat};
-            auto plan=coordinator_->begin(venues,preferred_,feet_,[this](auto a,auto b){return route(a,b);});
+            bool pokerCompany=room_.mixedAuthority()&&room_.mixedAuthority()->npcHumanPresent(),bacCompany=false;
+            for(unsigned peer=0;peer<Net::capacity;++peer)if(auto seat=binding_.seat(peer);seat&&seat->key==CasinoTableWire::npcBaccaratKey){bacCompany=true;break;}
+            const auto choice=!hasVisited_&&pokerCompany!=bacCompany?(pokerCompany?0u:1u):preferred_;
+            auto plan=coordinator_->begin(venues,choice,feet_,[this](auto a,auto b){return route(a,b);});
             if(!plan){timer_=2.f;return;}
             ticket_=plan->ticket;venue_=ticket_->activity;path_=std::move(plan->path);next_=0;
             approach_=venue_==NpcVenue::Coordinator::poker?pApproach_:bApproach_;phase_=Phase::Approaching;
@@ -140,7 +148,7 @@ public:
         if(coordinator_->arrive(*ticket_,feet_)!=NpcActivities::Result::Accepted){cancelRoute();return;}
         feet_=venue_==NpcVenue::Coordinator::poker?poker_.seat(pChair_).anchor:bAnchor_;
         const auto towards=(venue_==NpcVenue::Coordinator::poker?poker_.origin:bacOrigin_)-feet_;
-        yaw_=std::atan2(towards.x,towards.z);phase_=Phase::Seated;timer_=15.f;sawRound_=false;
+        yaw_=std::atan2(towards.x,towards.z);phase_=Phase::Seated;timer_=30.f;sawRound_=wasBusy_=false;rounds_=0;idleAtTable_=0.f;
     }
     Wire::PoseFrame frame(std::uint32_t seq)const{
         const bool seated=phase_==Phase::Seated,walking=phase_==Phase::Approaching;

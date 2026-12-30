@@ -321,12 +321,21 @@ inline HealthTransition receiveWithDeparture(Roster& roster,Holdem& game,PrizeSe
 // It inspects only its acting stool's hole cards and the public board.
 struct Decision {Action action{};int raiseTo{};};
 inline Decision decide(const Holdem& game,int stool,unsigned luck) {
-    const auto& p=game.players[stool];
-    const auto a=p.hole[0],b=p.hole[1];
+    if(stool<0||stool>=Holdem::seatCount||game.actor!=stool)return {Action::Check,0};
+    const auto& p=game.players[stool];const auto a=p.hole[0],b=p.hole[1];
     bool strong=a.rank==b.rank||(a.rank>=12&&b.rank>=12);
-    for(unsigned k=0;k<game.boardCount;++k)
-        if(game.board[k].rank==a.rank||game.board[k].rank==b.rank)strong=true;
-    const int call=game.toCall();
+    for(unsigned k=0;k<game.boardCount;++k)if(game.board[k].rank==a.rank||game.board[k].rank==b.rank)strong=true;
+    // Only the actor's own two cards and the already revealed board are
+    // inspected. Recognize made two-pair/straights/flushes rather than treating
+    // every nonpair as weak. Do not infer an advantage from a board-only hand.
+    if(game.boardCount>=3&&game.boardCount<=5){
+        std::array<Card,7> visible{a,b};for(unsigned k=0;k<game.boardCount;++k)visible[k+2]=game.board[k];
+        const auto own=Holdem::rankVisible(visible,game.boardCount+2);
+        const unsigned category=own.score>>20;
+        std::uint32_t common=0;if(game.boardCount==5){std::array<Card,7> shared{};std::copy(game.board.begin(),game.board.end(),shared.begin());common=Holdem::rankVisible(shared,5).score;}
+        if(category>=2&&own.score>common&&(own.used&3))strong=true;
+    }
+    luck%=100;const int call=game.toCall();
     if(strong&&luck<25&&game.canRaise()&&call<game.pot()+10)
         return {Action::Raise,std::min(game.minRaiseTo(),p.bet+p.stack)};
     if(call>15&&!strong&&luck<59)return {Action::Fold,0};

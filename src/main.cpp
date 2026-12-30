@@ -3580,6 +3580,13 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         if(p.active&&p.scene==Poker3D::Net::PoseScene::Interior&&glm::distance(spawn,glm::vec3(p.x,p.y,p.z))<.8f)return true;
                     }
                     return patronEnabled()&&glm::distance(spawn,patronFeet())<.8f;
+                },[&](glm::vec3 feet)->std::optional<glm::vec3>{
+                    std::optional<glm::vec3> nearest;float distance=2.f;
+                    for(unsigned peer=0;peer<Poker3D::Net::capacity;++peer)if(steamRoom->peerReady(peer)){
+                        const auto& pose=steamRoom->poses()[peer];const glm::vec3 p{pose.x,pose.y,pose.z};
+                        if(!pose.active||pose.scene!=Poker3D::Net::PoseScene::Interior||onlineItems.down(peer)||std::abs(p.y-feet.y)>.35f)continue;
+                        const float d=glm::distance(p,feet);if(d<distance){distance=d;nearest=p;}
+                    }return nearest;
                 });
             }
             if(inside&&steamRoom&&steamRoom->mixedEnabled()&&localSlot<Poker3D::Net::capacity){
@@ -4328,22 +4335,24 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     const auto anchor=center+Poker3D::BaccaratPresentation::seats[CW::npcBaccaratChair];
                     const auto approach=anchor+glm::normalize(anchor-center)*.59f;
                     livePopulation.enableGame({approach,anchor,center,
-                        [bac](auto who){return bac->canClaimRegisteredBaccarat({who.id,who.generation},CW::npcBaccaratChair);},
+                        [bac](auto who){return bac->registeredBaccaratBalance({who.id,who.generation}).value_or(0)>=20&&bac->canClaimRegisteredBaccarat({who.id,who.generation},CW::npcBaccaratChair);},
                         [&,bac,approach](auto who,glm::vec3 feet){return patronClear(feet)&&glm::distance(feet,approach)<=.01f&&bac->claimRegisteredBaccarat({who.id,who.generation},CW::npcBaccaratChair,netClock(),true);},
                         [bac](auto who){return bac->baccaratPatronBusy({who.id,who.generation});},
                         [bac](auto who){return bac->standBaccaratPatron({who.id,who.generation});},Mixed::Wire::baccaratSeatTable,2,
-                        [bac](auto who){return bac->suspendSharedBaccaratPatron({who.id,who.generation});},{}});
+                        [bac](auto who){return bac->suspendSharedBaccaratPatron({who.id,who.generation});},{},
+                        [&]{for(unsigned peer=0;peer<Poker3D::Net::capacity;++peer)if(auto seat=cardTableRoom->seat(peer);seat&&seat->key==CW::npcBaccaratKey)return true;return false;}});
                 }
                 if(room.mixedEnabled()&&room.isHost()&&livePopulation.size()){
                     const auto layout=tableLayouts[npcPokerTable];const auto anchor=layout.seat(2).anchor;
                     const auto approach=anchor+glm::normalize(anchor-layout.origin)*.59f;
                     livePopulation.enableGame({approach,anchor,layout.origin,
-                        [&](auto who){return hostTable.permitsMixedNpcSeat(Mixed::Identity::npc(who.id,who.generation),2);},
+                        [&](auto who){return hostTable.npcWallets().balance(who).value_or(0)>=20&&hostTable.permitsMixedNpcSeat(Mixed::Identity::npc(who.id,who.generation),2);},
                         [&,approach](auto who,glm::vec3 feet){return patronClear(feet)&&glm::distance(feet,approach)<=.01f&&hostTable.claimMixedNpc(Mixed::Identity::npc(who.id,who.generation),2,feet);},
                         [&](auto){return hostTable.active(npcPokerTable);},
                         [&](auto who){return hostTable.standMixedNpc(Mixed::Identity::npc(who.id,who.generation));},npcPokerTable,2,
                         [&](auto who){return hostTable.mixedAuthority()->suspendRegisteredNpc(Mixed::Identity::npc(who.id,who.generation));},
-                        [&](auto prior,auto next){return hostTable.mixedAuthority()->resumeRegisteredNpc(Mixed::Identity::npc(prior.id,prior.generation),Mixed::Identity::npc(next.id,next.generation));}});
+                        [&](auto prior,auto next){return hostTable.mixedAuthority()->resumeRegisteredNpc(Mixed::Identity::npc(prior.id,prior.generation),Mixed::Identity::npc(next.id,next.generation));},
+                        [&]{return hostTable.mixedAuthority()->npcHumanPresent();}});
                 }
                 if(room.mixedEnabled()&&cardTableAnchor(CW::npcBlackjackKey,CW::npcBlackjackChair)) {
                     if(room.isHost()&&!cardTableRoom->enableBlackjackPatron())

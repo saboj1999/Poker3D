@@ -586,6 +586,28 @@ inline bool SteamRoom::mixedLiveRouterTest(){
        !router.mixedAuthority()->npcLive(nextPoker)||extra.health({OnlineNpcLife::address(pokerNpc),99,0.f})!=ActorHealth::Result::Rejected||!publishPokerExtra()||
        !pump([&]{for(unsigned p=1;p<capacity;++p){const auto& all=guests[p].population.all();auto i=all.find(nextPoker.id);if(i==all.end()||i->second.npc!=nextPoker)return false;}return true;}))return fail(__LINE__);
     std::cout<<"Extra active Poker lifecycle PASS: immediate corpse and safe hand fold, exact old lease retained until published settlement, same-ID generation advance and stale lease rejected.\n";
+    // Both genuine venue authorities can now hold different extra patrons at
+    // once, with actual human company and independently committed wallets.
+    nowMs+=Baccarat::Rules{}.resultMs+15000;cardsHost.update();
+    if(!cardPump([&]{const auto& h=cardsHost.view(key);const auto& g=cardsGuest.view(key);return h&&g&&h->round==g->round;}))return fail(__LINE__);
+    if(!cardsGuest.request(key,CW::Action::Claim,0)||!cardPump([&]{return cardsHost.seat(1)&&CW::chairFor(*cardsGuest.view(key),1);}))return fail(__LINE__);
+    if(!extra.enableGame({approach,anchor,center,
+        [bac](auto who){return bac->registeredBaccaratBalance({who.id,who.generation}).value_or(0)>=20&&bac->canClaimRegisteredBaccarat({who.id,who.generation},CW::npcBaccaratChair);},
+        [&,bac,approach](auto who,glm::vec3 feet){return clear(feet)&&glm::distance(feet,approach)<=.01f&&bac->claimRegisteredBaccarat({who.id,who.generation},CW::npcBaccaratChair,nowMs,true);},
+        [bac](auto who){return bac->baccaratPatronBusy({who.id,who.generation});},[bac](auto who){return bac->standBaccaratPatron({who.id,who.generation});},W::baccaratSeatTable,2,{},{},[&]{return cardsHost.seat(1).has_value();}})||
+       !extra.enableGame({pokerApproach,pokerAnchor,layouts[1].origin,
+        [&](auto who){return router.npcWallets().balance(who).value_or(0)>=20&&router.permitsMixedNpcSeat(M::Identity::npc(who.id,who.generation),2);},
+        [&](auto who,glm::vec3 feet){return clear(feet)&&glm::distance(feet,pokerApproach)<=.01f&&router.claimMixedNpc(M::Identity::npc(who.id,who.generation),2,feet);},
+        [&](auto){return router.active(1);},[&](auto who){return router.standMixedNpc(M::Identity::npc(who.id,who.generation));},1,2,{},{},[&]{return router.mixedHumanPresent();}}))return fail(__LINE__);
+    M::Identity concurrentPoker{},concurrentBaccarat{};
+    for(unsigned tick=0;tick<3000&&(!concurrentPoker||!concurrentBaccarat);++tick){extra.tick(.1f);concurrentPoker={};concurrentBaccarat={};for(const auto& f:extra.all()){if(f.table==1)concurrentPoker=f.npc;if(f.table==W::baccaratSeatTable)concurrentBaccarat=f.npc;}}
+    if(!concurrentPoker||!concurrentBaccarat||concurrentPoker==concurrentBaccarat||router.mixedNpcStool(concurrentPoker)!=2||!bac->seatedBaccaratPatron())return fail(__LINE__);
+    const auto pc=router.npcWallets().active({concurrentPoker.id,concurrentPoker.generation}),bc=router.npcWallets().active({concurrentBaccarat.id,concurrentBaccarat.generation});
+    if(!pc||!bc||pc->venue!=NpcWallet::Venue::Poker2||bc->venue!=NpcWallet::Venue::Baccarat2||!publishExtra()||!publishPokerExtra()||!pump([&]{for(unsigned p=1;p<capacity;++p){const auto& all=guests[p].population.all();if(!all.contains(concurrentPoker.id)||!all.contains(concurrentBaccarat.id)||!guests[p].population.pokerOwner(concurrentPoker)||!guests[p].population.seatedOwner(concurrentBaccarat))return false;}return true;}))return fail(__LINE__);
+    now+=std::chrono::seconds(60);router.updateAutoStart(now,1234,{false,false,true,true});now+=std::chrono::seconds(15);router.updateAutoStart(now,1234,{false,false,true,true});
+    if(!router.active(1)||!cardsGuest.request(key,CW::Action::Bet,0,20)||!cardPump([&]{return bac->baccaratPatronBusy({concurrentBaccarat.id,concurrentBaccarat.generation});}))return fail(__LINE__);
+    extra.tick(.1f);if(!router.active(1)||!bac->baccaratPatronBusy({concurrentBaccarat.id,concurrentBaccarat.generation})||!router.npcWallets().owns(*pc)||!router.npcWallets().owns(*bc))return fail(__LINE__);
+    std::cout<<"Concurrent extra venue Steam PASS: two distinct host-routed patrons simultaneously seated/active in Poker2 and Baccarat2, independent authoritative leases, all three guests saw both.\n";
     return true;
 #else
     // Live migration acceptance requires the matching CAL-128 cache.

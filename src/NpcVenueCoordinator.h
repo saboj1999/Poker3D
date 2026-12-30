@@ -29,7 +29,7 @@ public:
            !bacAdmission(bacApproach,bacChair)||!baccarat_.registeredBaccaratBalance(bacOwner_))return false;
         const auto eligible=[this](auto actor){return actor==actor_&&room_.mixedNpcLive(who_);};
         auto pOffer=[this,pokerStool,pokerApproach,clear](auto)->std::optional<NpcActivities::Offer>{
-            if(!clear(pokerApproach)||!room_.permitsMixedNpcSeat(who_,int(pokerStool)))return {};
+            if(!clear(pokerApproach)||room_.npcWallets().balance({who_.id,who_.generation}).value_or(0)<20||!room_.permitsMixedNpcSeat(who_,int(pokerStool)))return {};
             return NpcActivities::Offer{pokerApproach};
         };
         auto pArrival=[layout,pokerStool,clear](auto,glm::vec3 feet){
@@ -39,7 +39,7 @@ public:
             [this,pokerStool,pArrival](auto actor,glm::vec3 feet){
                 return pArrival(actor,feet)&&room_.claimMixedNpc(who_,int(pokerStool),feet);}, {}}))return false;
         auto bOffer=[this,bacChair,bacApproach,clear](auto)->std::optional<NpcActivities::Offer>{
-            if(!clear(bacApproach)||!baccarat_.canClaimRegisteredBaccarat(bacOwner_,bacChair))return {};
+            if(!clear(bacApproach)||baccarat_.registeredBaccaratBalance(bacOwner_).value_or(0)<20||!baccarat_.canClaimRegisteredBaccarat(bacOwner_,bacChair))return {};
             return NpcActivities::Offer{bacApproach};
         };
         auto bArrival=[bacChair,clear,bacAdmission](auto,glm::vec3 feet){

@@ -14,7 +14,7 @@ inline bool roamingId(unsigned id){return std::find(roamingIds.begin(),roamingId
 inline unsigned configuredCount(const char* text){if(!text)return 10;unsigned count{};const auto end=text+std::char_traits<char>::length(text);
     const auto r=std::from_chars(text,end,count);return r.ec==std::errc{}&&r.ptr==end&&count>=2&&count<=10?count:10;}
 class LiveRoam {
-    struct Walker {Actor actor;glm::vec3 a{},b{};bool nextB=true,gameTarget=false,sawRound=false;PlayerVitals vitals;std::uint64_t healthRevision{},lifeRevision=1;float corpseTimer{};std::function<bool(NpcWallet::Key,NpcWallet::Key)> resumeLife;};
+    struct Walker {Actor actor;glm::vec3 a{},b{};bool nextB=true,sawRound=false,wasBusy=false;std::optional<unsigned> gameTarget,lastVenue;unsigned rounds{};float idleAtTable{},stalled{},socialCooldown{},greetFor{},animation{},gameCooldown{};PlayerVitals vitals;std::uint64_t healthRevision{},lifeRevision=1;float corpseTimer{};std::function<bool(NpcWallet::Key,NpcWallet::Key)> resumeLife;};
 public:
     struct GamePort {
         glm::vec3 approach{},anchor{},center{};
@@ -24,9 +24,13 @@ public:
         unsigned table=MixedPoker::Wire::baccaratSeatTable,stool=2;
         std::function<bool(NpcWallet::Key)> suspend;
         std::function<bool(NpcWallet::Key,NpcWallet::Key)> resume;
+        std::function<bool()> company; // actual human presence, not hidden card state
     };
 private:
-    std::vector<GamePort> games_;std::optional<GamePort> game_;std::optional<unsigned> gameActor_;std::size_t gameCursor_{},venueCursor_{};float gameRetry_=0.f;
+    std::vector<GamePort> games_;std::map<unsigned,float> venueRetry_;std::size_t gameCursor_{},venueCursor_{};
+    const GamePort* port(unsigned table)const{for(const auto& g:games_)if(g.table==table)return &g;return nullptr;}
+    const GamePort* port(const Walker& w)const{return w.gameTarget?port(*w.gameTarget):nullptr;}
+    void releasePlan(Walker& w,float retry){if(w.gameTarget){venueRetry_[*w.gameTarget]=retry;w.lastVenue=w.gameTarget;w.gameCooldown=3.f+float(w.actor.who.id%5)*.5f;}w.gameTarget.reset();w.sawRound=w.wasBusy=false;w.rounds=0;w.idleAtTable=w.stalled=0.f;}
     std::vector<Walker> walkers_;
     NpcActivities::Navigate route_;std::function<bool(glm::vec3,glm::vec3)> step_;std::function<bool(glm::vec3)> clear_;std::size_t cursor_{};
     std::function<bool(NpcWallet::Key,NpcWallet::Key)> renew_;
@@ -57,8 +61,8 @@ public:
         if(!walkers_.empty()||count>roamingIds.size()||!route||!clear||!step)return false;
         route_=std::move(route);step_=std::move(step);clear_=clear;wallets_=&accounts;
         const std::array<glm::vec3,8> centers{{origin+glm::vec3{0,0,15.3f},origin+glm::vec3{36.6f,0,-19},
-            origin+glm::vec3{-36,5.44f,-19},origin+glm::vec3{36,5.44f,-19},origin+glm::vec3{-36,0,3},
-            origin+glm::vec3{26,0,6},origin+glm::vec3{0,0,-25},origin+glm::vec3{-22,0,-16}}};
+            origin+glm::vec3{-36,5.44f,-19},origin+glm::vec3{36,5.44f,-19},CasinoGameplayLayout::cardTableOrigin(0,1)+glm::vec3{0,0,4.f},
+            origin+glm::vec3{26,0,6},origin+glm::vec3{0,0,-25},CasinoGameplayLayout::pokerOrigins[1]+glm::vec3{0,0,4.f}}};
         std::vector<Walker> next;
         for(unsigned i=0;i<count;++i)if(accounts.containsId(roamingIds[i]))return false;
         for(const auto center:centers){
@@ -86,9 +90,10 @@ public:
     bool enableGame(GamePort port){if(!port.available||!port.claim||!port.busy||!port.release||!step_||!step_(port.approach,port.approach))return false;
         if(port.table!=1&&port.table!=MixedPoker::Wire::baccaratSeatTable)return false;
         if(std::any_of(games_.begin(),games_.end(),[&](const auto& g){return g.table==port.table;}))return false;
-        games_.push_back(std::move(port));return true;}
-    bool disableGame(unsigned table){if(gameActor_)return false;const auto n=games_.size();std::erase_if(games_,[&](const auto& port){return port.table==table;});return games_.size()!=n;}
-    std::optional<unsigned> gameActor()const{return gameActor_;}
+        venueRetry_[port.table]=0.f;games_.push_back(std::move(port));return true;}
+    bool disableGame(unsigned table){if(gameActor(table))return false;const auto n=games_.size();std::erase_if(games_,[&](const auto& p){return p.table==table;});venueRetry_.erase(table);return games_.size()!=n;}
+    std::optional<unsigned> gameActor(unsigned table)const{for(const auto& w:walkers_)if(w.gameTarget==table)return w.actor.who.id;return{};}
+    std::optional<unsigned> gameActor()const{for(const auto& w:walkers_)if(w.gameTarget)return w.actor.who.id;return{};}
     void setGenerationRenewal(std::function<bool(NpcWallet::Key,NpcWallet::Key)> renew){renew_=std::move(renew);}
     bool attachLife(PrizeSession& inventory,std::uint64_t room){
         if(!room||inventory_||!wallets_)return false;
@@ -143,14 +148,13 @@ public:
             if(current.health==0.f)if(const auto lease=wallets_->active(w->actor.who)){
                 const auto table=lease->venue==NpcWallet::Venue::Poker2?1u:
                     lease->venue==NpcWallet::Venue::Baccarat2?MixedPoker::Wire::baccaratSeatTable:0u;
-                if(!table||!game_||game_->table!=table||gameActor_!=w->actor.who.id||
-                   !w->gameTarget||w->actor.phase!=Phase::Seated||!game_->suspend||
-                   !game_->suspend(w->actor.who))return R::Rejected;
-                w->resumeLife=game_->resume;
+                const auto* game=port(*w);
+                if(!table||!game||game->table!=table||w->actor.phase!=Phase::Seated||!game->suspend||!game->suspend(w->actor.who))return R::Rejected;
+                w->resumeLife=game->resume;
             }
             w->vitals.syncHealth(current.health);w->healthRevision=current.revision;++w->lifeRevision;
             if(current.health>0.f)return R::Updated;
-            auto& a=w->actor;if(w->gameTarget&&gameActor_==a.who.id){gameActor_.reset();game_.reset();gameRetry_=1.f;}w->gameTarget=w->sawRound=false;a.phase=Phase::Dead;a.goal.reset();a.route.clear();a.next=0;++a.revision;
+            auto& a=w->actor;releasePlan(*w,1.f);w->greetFor=0.f;a.phase=Phase::Dead;a.goal.reset();a.route.clear();a.next=0;++a.revision;
             w->corpseTimer=20.f;inventory_->unequip(a.inventoryOwner);return R::Died;
         });
     }
@@ -169,9 +173,12 @@ public:
         if(!inventory_->transferOwned(w->actor.inventoryOwner,person->owner,intent.at,intent.item,intent.itemRevision))return false;
         ++w->lifeRevision;return true;
     }
-    void tick(float dt,const std::function<bool(glm::vec3)>& occupied={}){if(!std::isfinite(dt)||dt<=0.f||walkers_.empty())return;dt=std::min(dt,.1f);
-        gameRetry_=std::max(0.f,gameRetry_-dt);
+    using Nearby=std::function<std::optional<glm::vec3>(glm::vec3)>;
+    void tick(float dt,const std::function<bool(glm::vec3)>& occupied={},const Nearby& nearby={}){
+        if(!std::isfinite(dt)||dt<=0.f||walkers_.empty())return;dt=std::min(dt,.1f);
+        for(auto& [table,retry]:venueRetry_){(void)table;retry=std::max(0.f,retry-dt);}
         for(auto& w:walkers_){auto& a=w.actor;
+            w.gameCooldown=std::max(0.f,w.gameCooldown-dt);w.socialCooldown=std::max(0.f,w.socialCooldown-dt);w.greetFor=std::max(0.f,w.greetFor-dt);
             if(a.phase==Phase::Dead){
                 w.corpseTimer=std::max(0.f,w.corpseTimer-dt);
                 if(w.corpseTimer<=0.f&&inventory_&&a.who.generation!=UINT32_MAX){
@@ -185,53 +192,84 @@ public:
                 }
                 continue;
             }
-            if(a.phase==Phase::Seated&&game_){
-                const bool busy=game_->busy(a.who);if(busy)w.sawRound=true;a.seatedFor+=dt;
-                if(!busy&&(w.sawRound||a.seatedFor>=15.f)&&step_(game_->approach,game_->approach)&&game_->release(a.who)){
-                    a.feet=game_->approach;a.phase=Phase::Idle;a.retry=1.f;w.gameTarget=w.sawRound=false;gameActor_.reset();game_.reset();gameRetry_=1.f;++a.revision;
+            const auto* game=port(w);
+            if(a.phase==Phase::Seated&&game){
+                const bool busy=game->busy(a.who);a.seatedFor+=dt;
+                if(busy){w.sawRound=w.wasBusy=true;w.idleAtTable=0.f;}
+                else{if(w.wasBusy){++w.rounds;w.wasBusy=false;}w.idleAtTable+=dt;}
+                const bool company=game->company&&game->company();
+                // Keep company for two to four completed hands, not one blink.
+                // An empty table is abandoned after a bounded patient dwell.
+                // A busy/settling account is never removed or moved by planning.
+                const unsigned target=2u+a.who.id%3u;
+                const bool done=company?(w.rounds>=target||w.idleAtTable>=40.f):w.idleAtTable>=(w.sawRound?8.f:25.f+float(a.who.id%5)*3.f);
+                if(!busy&&done&&step_(game->approach,game->approach)&&game->release(a.who)){
+                    a.feet=game->approach;a.phase=Phase::Idle;a.retry=2.f+float(a.who.id%4)*.7f;releasePlan(w,.8f);++a.revision;
                 }continue;
             }
-            if(a.phase!=Phase::Walking){a.retry=std::max(0.f,a.retry-dt);continue;}
-            float left=dt*1.45f;
+            if(a.phase!=Phase::Walking){
+                a.retry=std::max(0.f,a.retry-dt);
+                // Small nonverbal interaction: face a nearby real visitor and
+                // pause briefly. No fake conversation, seat or wallet request.
+                if(a.phase==Phase::Idle&&!w.gameTarget&&nearby&&w.socialCooldown<=0.f){
+                    if(auto p=nearby(a.feet);p&&glm::distance(*p,a.feet)>.15f&&glm::distance(*p,a.feet)<2.f&&std::abs(p->y-a.feet.y)<.35f){
+                        const auto d=*p-a.feet;a.yaw=std::atan2(d.x,d.z);w.greetFor=1.35f+float(a.who.id%3)*.3f;w.socialCooldown=15.f+float(a.who.id%5);++a.revision;
+                    }
+                }continue;
+            }
+            float left=dt*1.45f;bool moved=false;
             while(left>0.f&&a.next<a.route.size()){
                 const auto delta=a.route[a.next]-a.feet;const float d=glm::length(delta);const auto p=d>left?a.feet+delta*(left/d):a.route[a.next];
-                if(!step_(a.feet,p)){a.phase=Phase::Idle;a.retry=2.f;a.route.clear();if(w.gameTarget){w.gameTarget=false;gameActor_.reset();game_.reset();gameRetry_=1.f;}++a.revision;break;}
-                bool overlap=false;for(const auto& other:walkers_)if(other.actor.who!=a.who)overlap|=glm::distance(other.actor.feet,p)<.45f;
+                if(!step_(a.feet,p)){a.phase=Phase::Idle;a.retry=2.f;a.route.clear();releasePlan(w,1.f);++a.revision;break;}
+                bool overlap=false;for(const auto& other:walkers_)if(other.actor.who!=a.who&&other.actor.phase!=Phase::Dead)overlap|=glm::distance(other.actor.feet,p)<.45f;
                 if(overlap)break;
-                if(d>.001f)a.yaw=std::atan2(delta.x,delta.z);
+                if(d>.001f){a.yaw=std::atan2(delta.x,delta.z);moved=true;}
                 a.feet=p;++a.revision;if(d>left)break;left-=d;++a.next;
             }
+            if(moved)w.animation=std::fmod(w.animation+dt*1.5f,1.f);
+            if(a.phase==Phase::Walking&&a.next<a.route.size()){
+                w.stalled=moved?0.f:w.stalled+dt;
+                if(w.stalled>=3.f){a.phase=Phase::Idle;a.retry=1.f+float(a.who.id%5)*.6f;a.route.clear();if(!w.gameTarget)w.nextB=!w.nextB;releasePlan(w,.8f);++a.revision;}
+            }
             if(a.phase==Phase::Walking&&a.next==a.route.size()){
-                if(w.gameTarget&&game_&&game_->claim(a.who,a.feet)){
-                    a.phase=Phase::Seated;a.feet=game_->anchor;a.seatedFor=0.f;w.sawRound=false;
-                    const auto towards=game_->center-a.feet;a.yaw=std::atan2(towards.x,towards.z);
+                if(game&&w.gameTarget&&game->available(a.who)&&game->claim(a.who,a.feet)){
+                    a.phase=Phase::Seated;a.feet=game->anchor;a.seatedFor=0.f;w.sawRound=w.wasBusy=false;w.rounds=0;w.idleAtTable=w.stalled=0.f;
+                    const auto towards=game->center-a.feet;a.yaw=std::atan2(towards.x,towards.z);
                 }else{a.phase=Phase::Idle;a.retry=2.f+float(a.who.id%5)*.5f;
-                    if(w.gameTarget){w.gameTarget=false;gameActor_.reset();game_.reset();gameRetry_=1.f;}else w.nextB=!w.nextB;
+                    if(w.gameTarget)releasePlan(w,.8f);else w.nextB=!w.nextB;
                 }a.route.clear();++a.revision;
             }
         }
         unsigned budget=2;
-        // Rotate real candidates; never acquire a wallet/seat until arrival.
-        if(!games_.empty()&&!gameActor_&&gameRetry_<=0.f){
-            game_=games_[venueCursor_++%games_.size()];
-            for(std::size_t i=0;i<walkers_.size();++i){auto& w=walkers_[gameCursor_++%walkers_.size()];auto& a=w.actor;
-                if(a.phase!=Phase::Idle||!game_->available(a.who))continue;
-                --budget;auto p=route_(a.feet,game_->approach);
-                if(p&&!p->empty()&&p->size()<=4096&&glm::distance(p->back(),game_->approach)<=.01f){
-                    a.route=std::move(*p);a.next=0;a.phase=Phase::Walking;w.gameTarget=true;gameActor_=a.who.id;++a.revision;
-                }else gameRetry_=1.f;break;
+        // One outstanding route/seat per actual venue, not one global NPC.
+        // Prioritize occupied tables; choose a nearby eligible candidate with
+        // rotating tie order and disfavor its last venue to keep faces changing.
+        if(!games_.empty()){
+            std::vector<const GamePort*> order;for(unsigned k=0;k<games_.size();++k)order.push_back(&games_[(venueCursor_+k)%games_.size()]);
+            ++venueCursor_;std::stable_sort(order.begin(),order.end(),[](auto a,auto b){return bool(a->company&&a->company())>bool(b->company&&b->company());});
+            for(const auto* game:order){if(!budget||gameActor(game->table)||venueRetry_[game->table]>0.f)continue;
+                struct Candidate{float distance;Walker* walker;};std::vector<Candidate> candidates;
+                for(std::size_t i=0;i<walkers_.size();++i){auto& w=walkers_[(gameCursor_+i)%walkers_.size()];auto& a=w.actor;
+                    if(a.phase!=Phase::Idle||w.gameCooldown>0.f||w.greetFor>0.f||w.gameTarget||!game->available(a.who))continue;
+                    const float cost=glm::distance(a.feet,game->approach)+(w.lastVenue==game->table?15.f:0.f);
+                    candidates.push_back({cost,&w});}
+                std::stable_sort(candidates.begin(),candidates.end(),[](auto a,auto b){return a.distance<b.distance;});
+                bool planned=false;for(auto candidate:candidates){if(!budget)break;--budget;auto& w=*candidate.walker;auto& a=w.actor;
+                    auto p=route_(a.feet,game->approach);if(!p||p->empty()||p->size()>4096||glm::distance(p->back(),game->approach)>.01f){w.gameCooldown=2.f;continue;}
+                    a.route=std::move(*p);a.next=0;a.phase=Phase::Walking;w.gameTarget=game->table;w.stalled=0.f;++a.revision;++gameCursor_;planned=true;break;}
+                if(!planned)venueRetry_[game->table]=.6f;
             }
         }
         for(std::size_t i=0;i<walkers_.size()&&budget;++i){auto& w=walkers_[cursor_++%walkers_.size()];auto& a=w.actor;
-            if(a.phase!=Phase::Idle||a.retry>0.f)continue;--budget;const auto goal=w.nextB?w.b:w.a;auto p=route_(a.feet,goal);
+            if(a.phase!=Phase::Idle||a.retry>0.f||w.greetFor>0.f||w.gameTarget)continue;--budget;const auto goal=w.nextB?w.b:w.a;auto p=route_(a.feet,goal);
             if(!p||p->empty()||p->size()>4096||glm::distance(p->back(),goal)>.01f){a.retry=2.f;continue;}
-            a.route=std::move(*p);a.next=0;a.phase=Phase::Walking;++a.revision;
+            a.route=std::move(*p);a.next=0;a.phase=Phase::Walking;w.stalled=0.f;++a.revision;
         }
     }
     std::vector<MixedPoker::Wire::PoseFrame> all()const{
         std::vector<MixedPoker::Wire::PoseFrame> out;for(const auto& w:walkers_){const auto& a=w.actor;if(a.phase==Phase::Dead)continue;
-            Net::Pose pose{a.feet.x,a.feet.y,a.feet.z,a.yaw,0.f,std::uint8_t(a.phase==Phase::Seated?Net::seatedPoseMotion:a.phase==Phase::Walking?1:0),true};pose.scene=Net::PoseScene::Interior;
-            out.push_back({MixedPoker::Identity::npc(a.who.id,a.who.generation),a.revision,pose,a.phase==Phase::Seated&&game_?game_->table:2u,a.phase==Phase::Seated&&game_?game_->stool:4u});}return out;
+            Net::Pose pose{a.feet.x,a.feet.y,a.feet.z,a.yaw,a.phase==Phase::Walking?w.animation:0.f,std::uint8_t(a.phase==Phase::Seated?Net::seatedPoseMotion:a.phase==Phase::Walking?1:0),true};pose.scene=Net::PoseScene::Interior;
+            const auto* game=port(w);out.push_back({MixedPoker::Identity::npc(a.who.id,a.who.generation),a.revision,pose,a.phase==Phase::Seated&&game?game->table:2u,a.phase==Phase::Seated&&game?game->stool:4u});}return out;
     }
     struct PeerCursor{std::array<float,8> last{};std::array<std::uint32_t,8> generation{};std::array<bool,8> alive{};std::array<std::uint64_t,8> lifeRevision{};
         PeerCursor(){last.fill(-1000.f);}};

@@ -21,6 +21,8 @@ target_link_libraries(Poker3D PRIVATE Caldera::EngineSDK)
 # The Windows main thread can nest the room and multiplayer state fixtures.
 # Reserve address space without increasing the initial committed stack pages.
 if(MSVC)
+  # Large native room translation unit uses extended COFF section tables.
+  target_compile_options(Poker3D PRIVATE /bigobj)
   target_link_options(Poker3D PRIVATE "/STACK:8388608")
 endif()
 file(STRINGS "${POKER3D_CALDERA_SDK}/include/Caldera/Engine/Engine.h" POKER3D_BODY_POSITION_API REGEX "getBodyPosition[(]")
