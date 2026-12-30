@@ -1,6 +1,7 @@
 #include <bit>
 #include <Caldera/Engine/Caldera.h>
 #include "WalkController.h"
+#include "DebugFly.h"
 #include "ChessTableView.h"
 #include "ChessRoom.h"
 #include "ChessPgn.h"
@@ -4226,6 +4227,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 " HUD sprites, single revive, full vitals and bar-front placement ("<<walk.eye.x<<","<<walk.eye.z<<").\n";
             engine->destroy();window.destroy();return 0;
         }
+        Poker3D::DebugFly::Session<decltype(camera)> debugFly;
+#ifdef POKER3D_SCREEN_HUD
+        Poker3D::NeutralHud debugFlyHud(*engine);
+#endif
         bool manualReset=false;
         bool resetReleased=false;
         const auto resetGrace=std::chrono::steady_clock::now()+std::chrono::milliseconds(resets?650:0);
@@ -4352,6 +4357,70 @@ int runRoom(int argc, char** argv,unsigned resets) {
             lastFrame = now;
             capturedLook.syncMode();
             window.poll();
+#ifdef POKER3D_SCREEN_HUD
+            // A local inspection camera, never a player transform: no fly pose enters movement,
+            // physics, door/seat/item interaction, wallet logic or multiplayer replication.
+            const auto flyDown=[&](int k){return glfwGetKey(native,k)==GLFW_PRESS;};
+            const bool flyToggle=debugFly.edge(flyDown(GLFW_KEY_F3));
+            const bool flyFocused=glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE;
+            bool flyOffline=!netMode && (!titleLaunch || offlineTitle) && !tableLab && !frameLimit;
+#ifdef POKER3D_STEAM_PLAYTEST
+            flyOffline=flyOffline&&!steamRoom;
+#endif
+            const bool flyInterior=casinoInterior&&inRoom&&(!casinoTravel||doorTravel.scene()==Entrance::Scene::Interior);
+            bool flyUnoccupied=!seated&&!pendingSeat&&rouletteSeat<0&&!rouletteMenu&&!chessOwn&&!chessPending&&
+                !menus.active()&&!death.active()&&!inventory.active()&&!cashier.active()&&!prizeBooth.active()&&!jukebox.active()&&
+                !doorTravel.busy()&&!pinballSavedCamera&&!slotOwnSeat()&&!slotClaimPending&&!slotLeavePending&&
+                !(crapsSolo&&(crapsSolo->active()||crapsSolo->busy()))&&!(bubbleSolo&&(bubbleSolo->active()||bubbleSolo->busy()))&&
+                !(holdem&&holdem->handActive())&&
+                !std::any_of(blackjackSolo.begin(),blackjackSolo.end(),[](const auto& station){
+                    return station.ui.seated||station.ui.clock.walletBusy(station.ui.round);})&&
+                !std::any_of(rouletteSolo.begin(),rouletteSolo.end(),[](const auto& station){
+                    const auto phase=station.round.snapshot(0).phase;
+                    return phase==Round::Phase::Betting||phase==Round::Phase::Spinning;});
+#if defined(POKER3D_SCREEN_SPRITES)
+            flyUnoccupied=flyUnoccupied&&!playerMap.active()&&!tableRules.open()&&!recoveryUi.capture()&&
+                !std::any_of(baccaratSolo.begin(),baccaratSolo.end(),[](const auto& game){
+                    return game&&(game->active()||(!game->table().paid()&&
+                    std::any_of(game->table().stakes().begin(),game->table().stakes().end(),[](int n){return n>0;})));});
+#endif
+            const auto flyAccess=Poker3D::DebugFly::Access{flyOffline,flyInterior,jump.canSit(),flyUnoccupied,
+                flyFocused&&glfwGetInputMode(native,GLFW_CURSOR)==GLFW_CURSOR_DISABLED};
+            const bool flyingBefore=debugFly.active();
+            if(flyingBefore&&(flyToggle||flyDown(GLFW_KEY_ESCAPE)||!flyOffline||!flyInterior||!flyUnoccupied)) {
+                debugFly.end(camera);walk.velocity={};zoomInput.cancel();
+            } else if(flyToggle&&!flyingBefore&&debugFly.begin(camera,walk.eye,flyAccess)) {
+                walk.velocity={};zoomInput.cancel();footsteps.reset();
+            }
+            bool flyNeutral=true;
+            if(debugFly.fence) {
+                for(int key=GLFW_KEY_SPACE;key<=GLFW_KEY_LAST;++key) if(flyDown(key)){flyNeutral=false;break;}
+                for(int button=GLFW_MOUSE_BUTTON_1;button<=GLFW_MOUSE_BUTTON_LAST;++button)
+                    if(glfwGetMouseButton(native,button)==GLFW_PRESS){flyNeutral=false;break;}
+            }
+            const bool flyFence=debugFly.consumeFence(flyNeutral);
+            if(debugFly.active()||flyFence) {
+                const auto before=camera.position;
+                // Engine mouse-look is preserved; discard its keyboard translation and use fly controls.
+                engine->update(debugFly.active()&&flyFocused);
+                if(debugFly.active()&&flyFocused) {
+                    const auto axis=[&](int a,int b){return float(flyDown(a))-float(flyDown(b));};
+                    camera.position=Poker3D::DebugFly::advance(before,debugFly.anchor,camera.forward,camera.right,
+                        axis(GLFW_KEY_W,GLFW_KEY_S),axis(GLFW_KEY_D,GLFW_KEY_A),
+                        float(flyDown(GLFW_KEY_SPACE))-float(flyDown(GLFW_KEY_LEFT_CONTROL)||flyDown(GLFW_KEY_RIGHT_CONTROL)),
+                        flyDown(GLFW_KEY_LEFT_SHIFT)||flyDown(GLFW_KEY_RIGHT_SHIFT),dt);
+                } else camera.position=before;
+                const Poker3D::HudViewport vp(native);
+                roomHud.draw(vp.width,vp.height,false);
+                debugFlyHud.set("debug.fly",debugFly.active()?
+                    "NOCLIP FLY (OFFLINE) | F3/Esc Return | WASD | Space/Ctrl | Shift Fast":
+                    "Released fly camera - release controls",Caldera::Engine::HudAnchor::TopLeft,24.f,84.f,
+                    Poker3D::NeutralHud::Tone::Warning);
+                debugFlyHud.draw(vp.width,vp.height,true);
+                engine->draw();++frames;paceGameplay(now);continue;
+            }
+            debugFlyHud.remove("debug.fly");
+#endif
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
             const bool recoveryOpenEdge=recoveryKey.poll(glfwGetKey(native,GLFW_KEY_E)==GLFW_PRESS,glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE);
             roomHud.remove("recovery.hint"); // never leave the old desk prompt on an early branch
