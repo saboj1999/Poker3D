@@ -1,3 +1,6 @@
+#if defined(POKER3D_RECOVERY_V006_SYNTHETIC_TEST)
+#error "Synthetic Recovery V006 fixture must never be compiled into the actual game"
+#endif
 #include <bit>
 #include <Caldera/Engine/Caldera.h>
 #include "WalkController.h"
@@ -3264,7 +3267,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
             auto funds=hostTable.cashierState(peer);if(!funds)return {};
             // All committed or pending states are rejected rather than estimating escrow.
             RQ::Balance b{funds->money,funds->chips,clear?0:1,clear};
+#if defined(POKER3D_RECOVERY_V006_HOST_DATA)
+            const auto v=RQW::apply(recoveryAuthority,id,intent,b,recoveryClock(),[&](int credit,bool chips){return clear&&(chips?hostTable.creditRecoveryChips(peer,credit):hostTable.creditRecovery(peer,credit));});
+#else
             const auto v=RQW::apply(recoveryAuthority,id,intent,b,recoveryClock(),[&](int credit){return clear&&hostTable.creditRecovery(peer,credit);});
+#endif // isolated Recovery V006
             return RQW::decodeView(RQW::encode(peer,v));
         };
         const auto bubblePermit=[&](unsigned peer,unsigned stand){
@@ -8767,7 +8774,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
             auto rl=RQ::layout(rv.width,rv.height,recoveryQuizHud.usesDecoTypography(),recoveryUi.view(),recoveryUi.waiting(),recoveryUi.notesPage());int rh=-1;
             for(unsigned k=0;k<rl.boxes.size();++k)if(rv.hasPointer()&&!rl.labels[k].empty()&&rl.boxes[k].contains(rp.x,rp.y))rh=int(k);
             const auto recoveryResult=recoveryUi.update({recoveryAtDesk,recoveryFocused,recoveryOpenEdge,raw(GLFW_KEY_ESCAPE),raw(GLFW_KEY_G),glfwGetInputMode(native,GLFW_CURSOR)==GLFW_CURSOR_NORMAL,recoveryNeutral,leftDown,
+#if defined(POKER3D_RECOVERY_V006_HOST_DATA)
+                {raw(GLFW_KEY_1),raw(GLFW_KEY_2),raw(GLFW_KEY_3),raw(GLFW_KEY_4)},rh,recoveryClock(),recoveryAimed&&recoveryOpenNeutral,raw(GLFW_KEY_N),raw(GLFW_KEY_LEFT),raw(GLFW_KEY_RIGHT)});
+#else
                 {raw(GLFW_KEY_1),raw(GLFW_KEY_2),raw(GLFW_KEY_3),raw(GLFW_KEY_4)},rh,recoveryClock(),recoveryEligible&&recoveryOpenNeutral,raw(GLFW_KEY_N),raw(GLFW_KEY_LEFT),raw(GLFW_KEY_RIGHT)});
+#endif // isolated Recovery V006
             if(recoveryResult.capture)setGameplayCursor(*recoveryResult.capture);
             if(recoveryResult.intent){
 #ifdef POKER3D_STEAM_PLAYTEST
@@ -8778,13 +8789,21 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
                 if(soloInventory){
                     const RQ::Balance b{wallet.cash(0),holdem->localStack(),recoveryAtDesk?0:1,recoveryAtDesk};
+#if defined(POKER3D_RECOVERY_V006_HOST_DATA)
+                    auto v=RQW::apply(recoveryAuthority,1,*recoveryResult.intent,b,recoveryClock(),[&](int credit,bool chips){return recoveryAtDesk&&(chips?holdem->creditRecoveryChips(credit):wallet.creditRecovery(0,credit));});
+#else
                     auto v=RQW::apply(recoveryAuthority,1,*recoveryResult.intent,b,recoveryClock(),[&](int credit){return recoveryAtDesk&&wallet.creditRecovery(0,credit);});
+#endif // isolated Recovery V006
                     if(auto reply=RQW::decodeView(RQW::encode(0,v)))recoveryUi.receive(std::move(*reply),recoveryClock());
                 }
             }
             rulesCapture|=recoveryResult.consume;rulesOpen|=recoveryUi.open();boothWasOpen|=recoveryResult.consume;
             if(recoveryResult.consume){walk.velocity={};zoomInput.cancel();}
+#if defined(POKER3D_RECOVERY_V006_HOST_DATA)
+            if(recoveryAimed&&!recoveryUi.capture())roomHud.set("recovery.hint",recoveryEligible?"E: BROKE? LOST? / Notes":"E: Study notes",Caldera::Engine::HudAnchor::BottomLeft,24.f,-145.f);else roomHud.remove("recovery.hint");
+#else
             if(recoveryEligible&&!recoveryUi.capture())roomHud.set("recovery.hint","E: BROKE? LOST?",Caldera::Engine::HudAnchor::BottomLeft,24.f,-145.f);else roomHud.remove("recovery.hint");
+#endif // isolated Recovery V006
             RQ::draw(recoveryQuizHud,recoveryUi,rv,recoveryAtDesk||recoveryUi.capture());
 #endif
             const bool cashierEligibleBase=!rulesCapture && !blackjackWalletReserved && !crapsBusy && !crapsCapture && !tableLab && !rouletteWalletBusy && (cashierSmoke || (inside && !doorOwnsE && (soloInventory || onlineCashier) && !seated && !menuBlocks &&

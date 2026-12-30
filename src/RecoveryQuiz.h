@@ -1,4 +1,8 @@
 #pragma once
+#if defined(POKER3D_RECOVERY_V006_HOST_DATA) || defined(POKER3D_RECOVERY_V006_SYNTHETIC_TEST)
+#include "RecoveryQuizV006.h"
+#else
+#pragma once
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -85,3 +89,5 @@ public:
 };
 static_assert(bank.size()==150);
 }
+
+#endif // isolated Recovery V006
