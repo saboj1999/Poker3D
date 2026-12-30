@@ -29,7 +29,8 @@ int main(){
     w.arcadePreview=true;assert(!w.usable(A::origin));assert(A::blocksCamera(true,A::screen,.14f));assert(!A::blocksCamera(true,A::view,.14f));
     for(int x=-6;x<=6;++x)for(int z=22;z<=31;++z){const auto p=A::origin+glm::vec3(x*.05f,0,z*.05f);assert(clear(p));assert(A::approach(true,p,{0,0,-1}));assert(!A::approach(true,p,{0,0,1}));assert(!A::approach(false,p,{0,0,-1}));}
     assert(!A::approach(true,A::stand+glm::vec3(0,5.44f,0),{0,0,-1}));assert(!A::approach(true,A::origin,{0,0,-1}));
-    const auto a=P::standAt(P::onlineOrigins[3]),b=A::stand;for(int i=0;i<=50;++i)for(int side=-3;side<=3;++side)assert(clear(glm::mix(a,b,float(i)/50)+glm::vec3(0,0,float(side)*.05f)));
+    // Local arcade approach strip; global route connection is tested by Layout338Routes.
+    const auto a=A::stand+glm::vec3(0,0,1.5f),b=A::stand;for(int i=0;i<=50;++i)for(int side=-3;side<=3;++side)assert(clear(glm::mix(a,b,float(i)/50)+glm::vec3(0,0,float(side)*.05f)));
     assert(A::blocksSweep(true,A::origin+glm::vec3(-2,0,0),A::origin+glm::vec3(2,0,0)));
     assert(!A::blocksSweep(false,A::origin+glm::vec3(-2,0,0),A::origin+glm::vec3(2,0,0)));
     assert(!A::blocksSweep(true,A::origin+glm::vec3(-2,0,1.25f),A::origin+glm::vec3(2,0,1.25f)));
@@ -41,5 +42,5 @@ int main(){
     assert(!fence.edge(GLFW_KEY_E,false)&&!fence.held(GLFW_KEY_A,false)&&!fence.edge(GLFW_KEY_SPACE,false));
     assert(fence.edge(GLFW_KEY_E,true)&&fence.held(GLFW_KEY_A,true)&&fence.edge(GLFW_KEY_SPACE,true));
     assert(!fence.edge(GLFW_KEY_E,true)&&!fence.edge(GLFW_KEY_SPACE,true));
-    std::cout<<"Casino Arcade supported cabinet, approach and pinball aisle "<<samples<<" samples; correct lower-floor/face/disabled/camera/FOV gates PASS\n";
+    std::cout<<"Casino Arcade supported cabinet, approach and local aisle "<<samples<<" samples; correct lower-floor/face/disabled/camera/FOV gates PASS\n";
 }

@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <cmath>
 namespace Poker3D::CasinoArcade {
-// Independent upright next to the existing Grand Hall pinball row. +Z approach.
+// Independent upright in the Grand Hall. +Z approach.
 inline constexpr glm::vec3 origin{-2.35f,0.f,-3.f};
 inline constexpr glm::vec3 low{-.40f,0.f,-.37f},high{.40f,1.935f,.49f};
 inline constexpr glm::vec3 stand=origin+glm::vec3(0,0,1.25f);

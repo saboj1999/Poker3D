@@ -11605,7 +11605,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 int main(int argc,char** argv) {
     std::cout << "POKER3D_BPLUS_MAIN_BAR_V004 POKER3D_BPLUS_MAIN_BAR_END_RETURN_V007" << std::endl;
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
-    std::cout << "POKER3D_MAP_V004" << std::endl;
+    std::cout << "POKER3D_MAP_V005_LAYOUT338" << std::endl;
 #endif
     unsigned resets=0;
     for(;;) {

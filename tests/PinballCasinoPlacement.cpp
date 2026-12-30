@@ -50,14 +50,9 @@ int main() try {
     require(w.usable(P::onlineOrigins[1]),"solo must retain no second body",P::onlineOrigins[1]);
     w.pinballOnline=true;
     require(!w.usable(P::onlineOrigins[1]),"online must add second body",P::onlineOrigins[1]);
-    // Continuous public aisle (30 cm wide) around the prize queue joining all
-    // cabinet fronts. Check live four-cabinet collision, not empty-room paths.
-    const std::array<glm::vec3,5> aisle{{
-        P::standAt(P::onlineOrigins[2]),P::standAt(P::onlineOrigins[1]),
-        {-7.35f,0.f,-1.73f},P::standAt(P::onlineOrigins[0]),P::standAt(P::onlineOrigins[3])
-    }};
-    for(unsigned i=1;i<aisle.size();++i) {
-        const auto a=aisle[i-1], delta=aisle[i]-a;
+    // Continuous local aisles; separate rooms connect through Layout338Routes.
+    for(unsigned i=1;i<P::onlineOrigins.size();i+=2) {
+        const auto a=P::standAt(P::onlineOrigins[i-1]), delta=P::standAt(P::onlineOrigins[i])-a;
         const auto tangent=glm::normalize(glm::vec3{-delta.z,0,delta.x});
         const int n=static_cast<int>(std::ceil(glm::length(delta)/.05f));
         for(int k=0;k<=n;++k)for(int side=-3;side<=3;++side)

@@ -1,11 +1,11 @@
 """Install the exact seven optional map PNGs; dry-run by default."""
 import argparse,hashlib,json,pathlib,zipfile
-MARKER=b"POKER3D_MAP_V004"
+MARKER=b"POKER3D_MAP_V005_LAYOUT338"
 EXPECTED={
-    "assets/textures/hud-map-ground-v004.png","assets/textures/hud-map-reserve-v004.png",
+    "assets/textures/hud-map-ground-v005.png","assets/textures/hud-map-reserve-v005.png",
     "assets/textures/hud-map-exterior-v004.png","assets/textures/hud-map-plaza-v004.png",
-    "assets/textures/hud-map-marker-v004.png","assets/textures/hud-map-ground-slots-v004.png",
-    "assets/textures/hud-map-reserve-slots-v004.png"
+    "assets/textures/hud-map-marker-v004.png","assets/textures/hud-map-ground-slots-v005.png",
+    "assets/textures/hud-map-reserve-slots-v005.png"
 }
 def pins():
     m=json.loads(pathlib.Path(__file__).with_name("RuntimeAssets.json").read_text())["required_assets"]

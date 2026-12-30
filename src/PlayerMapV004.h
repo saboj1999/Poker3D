@@ -15,8 +15,8 @@ struct Rect {float x{},y{},w{},h{};constexpr bool contains(Point p)const{return 
 inline constexpr Rect content{64,145,1150,680};
 inline constexpr std::array<Rect,3> tabs{{{515,55,180,53},{707,55,180,53},{899,55,180,53}}};
 inline constexpr Rect closeTab{1410,55,110,53},detailTab{1290,698,230,45};
-inline constexpr std::array<const char*,4> files{{"hud-map-ground-v004.png","hud-map-reserve-v004.png","hud-map-exterior-v004.png","hud-map-plaza-v004.png"}};
-inline constexpr std::array<const char*,2> slotFiles{{"hud-map-ground-slots-v004.png","hud-map-reserve-slots-v004.png"}};
+inline constexpr std::array<const char*,4> files{{"hud-map-ground-v005.png","hud-map-reserve-v005.png","hud-map-exterior-v004.png","hud-map-plaza-v004.png"}};
+inline constexpr std::array<const char*,2> slotFiles{{"hud-map-ground-slots-v005.png","hud-map-reserve-slots-v005.png"}};
 inline bool assetsPresent(){for(auto file:files){std::error_code ec;if(!std::filesystem::is_regular_file(std::filesystem::path("assets/textures")/file,ec))return false;}for(auto file:slotFiles){std::error_code ec;if(!std::filesystem::is_regular_file(std::filesystem::path("assets/textures")/file,ec))return false;}std::error_code ec;return std::filesystem::is_regular_file("assets/textures/hud-map-marker-v004.png",ec);}
 inline constexpr std::array<const char*,4> names{{"Ground floor","Reserve","Exterior","Plaza detail"}};
 struct Layout {

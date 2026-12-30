@@ -13,7 +13,7 @@ void require(bool ok,const char* message) {
 
 int main() {
     constexpr std::array<glm::vec3,4> origins{{
-        {-6.6f,0,-3.f},{18.f,0,-23.f},{-38.f,5.44f,1.2f},{44.f,5.44f,-16.f}
+        Poker3D::PinballPlacement::origin,{18.f,0,-23.f},{-38.f,5.44f,1.2f},{44.f,5.44f,-16.f}
     }};
     P::Engine engine;
     std::array<std::unique_ptr<P::Port>,4> ports;
