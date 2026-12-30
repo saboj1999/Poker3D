@@ -20,8 +20,21 @@ inline constexpr std::array<RoomProp,6> grand{{
     logical(Cashier,GroundCashier::tellerOrigin(1)),at(Jukebox,15.f,-16.f),logical(Prize,ServiceQueues::prize.at(0,0,ServiceQueues::prizeTellers[1]))
 }};
 constexpr std::span<const RoomProp> layout(bool casino) {return casino?std::span<const RoomProp>(grand):std::span<const RoomProp>(roomProps);}
+// The original two-copy layout continues to own the prize/jukebox anchors
+// and physical legacy props. Cashier has five logical service points on the
+// same single physical cage; it does not add meshes, walls or wallets.
+inline constexpr auto cashiers=[]{
+    std::array<RoomProp,GroundCashier::tellerCount> out{};
+    for(unsigned i=0;i<out.size();++i)out[i]=logical(Cashier,GroundCashier::tellerOrigin(i));
+    return out;
+}();
 constexpr unsigned count(bool casino) {return casino?copies:1u;}
-constexpr const RoomProp& prop(bool casino,Kind kind,unsigned copy=0) {return layout(casino)[3u*copy+unsigned(kind)];}
+constexpr unsigned count(bool casino,Kind kind) {
+    return casino&&kind==Cashier?GroundCashier::tellerCount:count(casino);
+}
+constexpr const RoomProp& prop(bool casino,Kind kind,unsigned copy=0) {
+    return casino&&kind==Cashier?cashiers[copy]:layout(casino)[3u*copy+unsigned(kind)];
+}
 constexpr glm::vec3 front(bool casino,Kind kind,unsigned copy) {
     if(casino&&kind==Cashier)return ServiceQueues::main.normal;
     if(casino&&kind==Prize)return ServiceQueues::prize.normal;
@@ -45,7 +58,7 @@ constexpr InteractionBounds bounds(bool casino,Kind kind,unsigned copy) {
         const auto& f=kind==Cashier?ServiceQueues::main:ServiceQueues::prize;
         const float a=kind==Cashier?GroundCashier::frontDepth:ServiceQueues::prizeFront;
         const float b=kind==Cashier?GroundCashier::tellerOffsets[copy]:ServiceQueues::prizeTellers[copy];
-        const float w=kind==Cashier?.46f:.60f;
+        const float w=kind==Cashier?GroundCashier::tellerAimHalf:.60f;
         // Debug visualization only; exact aiming transforms the ray to local OBB.
         return {f.at(a,1.27f,b),{.16f*std::abs(f.normal.x)+w*std::abs(f.tangent.x),.36f,
             .16f*std::abs(f.normal.z)+w*std::abs(f.tangent.z)}};
@@ -57,12 +70,17 @@ inline bool near(glm::vec3 actor,glm::vec3 center,float range) {
 }
 inline std::optional<unsigned> aim(bool casino,Kind kind,glm::vec3 eye,glm::vec3 fwd,glm::vec3 actor) {
     std::optional<unsigned> best;float closest=4.5f;
-    for(unsigned i=0;i<count(casino);++i) {
+    for(unsigned i=0;i<count(casino,kind);++i) {
         auto b=bounds(casino,kind,i);
         if(!near(actor,b.center,2.25f)||!frontSide(casino,kind,i,actor))continue;
         std::optional<float> t;
-        if(casino&&kind==Cashier)t=ServiceQueues::aimedWindow(ServiceQueues::main,eye,fwd,GroundCashier::frontDepth,
-            GroundCashier::tellerOffsets[i],.46f,closest);
+        if(casino&&kind==Cashier){
+            // The camera, like the player, must approach the authored guest
+            // face; a rear/through-cage ray may not open an exchange.
+            if(ServiceQueues::main.local(eye).z<=GroundCashier::frontDepth)continue;
+            t=ServiceQueues::aimedWindow(ServiceQueues::main,eye,fwd,GroundCashier::frontDepth,
+                GroundCashier::tellerOffsets[i],GroundCashier::tellerAimHalf,closest);
+        }
         else if(casino&&kind==Prize)t=ServiceQueues::aimedWindow(ServiceQueues::prize,eye,fwd,ServiceQueues::prizeFront,
             ServiceQueues::prizeTellers[i],.60f,closest);
         else t=b.hit(eye,fwd,closest);
@@ -72,7 +90,7 @@ inline std::optional<unsigned> aim(bool casino,Kind kind,glm::vec3 eye,glm::vec3
 }
 inline glm::vec3 nearest(bool casino,Kind kind,glm::vec3 pos) {
     auto best=prop(casino,kind).center();
-    if(casino){const auto other=prop(casino,kind,1).center();if(glm::distance(glm::vec2(pos.x,pos.z),glm::vec2(other.x,other.z))<
+    for(unsigned i=1;i<count(casino,kind);++i){const auto other=prop(casino,kind,i).center();if(glm::distance(glm::vec2(pos.x,pos.z),glm::vec2(other.x,other.z))<
         glm::distance(glm::vec2(pos.x,pos.z),glm::vec2(best.x,best.z)))best=other;}
     return best;
 }
@@ -88,7 +106,7 @@ inline std::optional<DropPad> prizeDropPad(glm::vec3 boothCenter) {
 }
 inline std::optional<unsigned> reachableStation(bool casino,Kind kind,glm::vec3 actor,float extra=0.f) {
     std::optional<unsigned> best;float distance=1.e9f;
-    for(unsigned i=0;i<count(casino);++i) {
+    for(unsigned i=0;i<count(casino,kind);++i) {
         if(!frontSide(casino,kind,i,actor,extra))continue;
         const auto c=casino&&(kind==Cashier||kind==Prize)?bounds(casino,kind,i).center:prop(casino,kind,i).center();
         if(!near(actor,c,2.25f+extra))continue;const float d=glm::length(actor-c);if(d<distance){distance=d;best=i;}
