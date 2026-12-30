@@ -10,5 +10,5 @@ assert 'std::uint16_t chips' in wire
 assert 'bjCurrentState.matches(a,bjClickedState)' in s and 'state.matches(*bjClick,bjClickedState)' in s and 'bjKeyFence.update' in s
 assert 'details+=BJB::fallbackBetText(bjCanBet,blackjackOnlineWager,bjBetBlocked)' in s and 'std::uint64_t(state->round)<<16' in s
 assert 'if(!bjButtonsReady||rulesOpen){BJB::draw(bjButtonsHud,BJB::Layout{}' in s and 'bjDisplayedSeat.reset()' in s
-assert '2 to 500'  in (r/'src/TableRules.h').read_text()
+assert '2 to 1000'  in (r/'src/TableRules.h').read_text()
 print('Actual solo + online adjustable stake, confirmed-seat/pending/modal gates, exact host range/wallet validation, existing packet and rules text PASS (source witness only)')
