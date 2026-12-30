@@ -4055,6 +4055,15 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(room.isHost()&&room.mixedEnabled()&&patronEnabled()){
                 onlinePatronLife=std::make_unique<ONL::Authority>(*hostTable.mixedAuthority(),*onlineItems.hostNpcInventory(),onlineItems.hostNpcEpoch());
                 if(!onlinePatronLife->attach(roomPatron,UINT64_MAX-101,roamingPatron.feet()))throw std::runtime_error("NPC host life admission failed");
+                onlineItems.setPatronActor([&]()->std::optional<Poker3D::RoomActors::Entry>{
+                    if(!onlinePatronLife)return {};
+                    const auto actor=onlinePatronLife->actorSnapshot(roamingPatron.phase()==Mixed::RoamingPatron::Phase::Seated);
+                    if(!actor)return {};
+                    auto pose=roamingPatron.frame(1).pose;
+                    pose.x=actor->feet.x;pose.y=actor->feet.y;pose.z=actor->feet.z;pose.active=actor->alive;
+                    if(!actor->alive)pose.motion=0;
+                    return Poker3D::RoomActors::Entry{*actor,pose,{}};
+                });
                 onlineItems.setResolvedPatronHealth([&](const AH::Event& result){
                     return onlinePatronLife?onlinePatronLife->health(result):AH::Result::Rejected;
                 });

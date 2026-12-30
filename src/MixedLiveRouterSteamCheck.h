@@ -221,6 +221,11 @@ inline bool SteamRoom::mixedLiveRouterTest(){
     OnlineItemRoom hostItemAuthority;hostItemAuthority.begin(true);
     auto& npcItems=*hostItemAuthority.hostNpcInventory();
     OnlineNpcLife::Authority life(*router.mixedAuthority(),npcItems,hostItemAuthority.hostNpcEpoch());
+    hostItemAuthority.setPatronActor([&]()->std::optional<RoomActors::Entry>{
+        const auto actor=life.actorSnapshot();if(!actor)return {};
+        Pose pose{actor->feet.x,actor->feet.y,actor->feet.z,0,0,0,actor->alive};pose.scene=PoseScene::Interior;
+        return RoomActors::Entry{*actor,pose,{}};
+    });
     hostItemAuthority.setResolvedPatronHealth([&](const ActorHealth::Event& result){return life.health(result);});
     if(!life.attach(patron,10001,roam.patron.feet()))return fail(__LINE__);
     const auto living=life.snapshot();const auto stalePose=roam.patron.frame(++seq);

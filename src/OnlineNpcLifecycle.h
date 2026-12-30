@@ -100,10 +100,13 @@ public:
         }
         return result;
     }
+    std::optional<AW::Snapshot> actorSnapshot(bool seated=false)const{
+        if(!who_)return {};
+        return AW::Snapshot{address(who_),owner_,healthRevision_,AW::Authority::LocalRoom,AW::Scene::Interior,feet_,
+            PlayerColliderDebug::sample(alive_,feet_,0.f,seated,false),alive_};
+    }
     bool registerActor(AW::Registry& registry,bool seated=false)const {
-        if(!who_)return false;
-        return registry.add({address(who_),owner_,healthRevision_,AW::Authority::LocalRoom,AW::Scene::Interior,feet_,
-            PlayerColliderDebug::sample(alive_,feet_,0.f,seated,false),alive_});
+        const auto actor=actorSnapshot(seated);return actor&&registry.add(*actor);
     }
     // Host movement authority can publish an already-approved world position.
     bool setFeet(M::Identity who,glm::vec3 feet){

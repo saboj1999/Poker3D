@@ -22,10 +22,40 @@ int main(){
     auto& inventory=*hostItems.hostNpcInventory();const auto epoch=hostItems.hostNpcEpoch();
     constexpr PrizeSession::PlayerId npcOwner=10001,hostOwner=20001,guestOwner=20002;
     L::Authority life(table,inventory,epoch);
+    hostItems.setPatronActor([&]()->std::optional<RoomActors::Entry>{
+        auto actor=life.actorSnapshot();if(!actor)return {};
+        Net::Pose pose{actor->feet.x,actor->feet.y,actor->feet.z,0,0,0,actor->alive};pose.scene=Net::PoseScene::Interior;
+        return RoomActors::Entry{*actor,pose,{}};
+    });
     hostItems.setResolvedPatronHealth([&](const AH::Event& result){return life.health(result);});
     guestItems.setResolvedPatronHealth([&](const AH::Event& result){return life.health(result);});
     const auto health=[&](const AH::Event& result){return hostItems.receiveResolvedActorHealth({epoch,result});};
     assert(life.attach(patron,npcOwner,corpse)&&!life.attach(patron,npcOwner,corpse));
+    struct VirtualRoom {
+        Net::Room poses_{};
+        bool peerReady(unsigned slot)const{return slot<2;}
+        std::uint64_t authenticatedPeer(unsigned slot)const{return peerReady(slot)?20001+slot:0;}
+        const auto& poses()const{return poses_;}
+    } room;
+    for(unsigned i=0;i<2;++i){const auto at=layout.seat(i).anchor;
+        room.poses_[i]={at.x,at.y,at.z,0,0,0,true};room.poses_[i].scene=Net::PoseScene::Interior;}
+    auto actorsBefore=hostItems.collectRoomActors(room);
+    const auto* human=actorsBefore.legacy(0);const auto* npc=actorsBefore.find(L::address(patron));
+    assert(human&&npc&&!npc->legacyPeer&&npc->pose.x==corpse.x&&human->actor.address.domain==AH::Domain::RoomHuman);
+    assert(!actorsBefore.add(*npc)); // duplicate stable identity
+    RoomActors::Collection malformed;auto bad=*npc;bad.pose.x=std::numeric_limits<float>::quiet_NaN();
+    assert(!malformed.add(bad));
+    bad=*npc;bad.legacyPeer=1;assert(!malformed.add(bad)); // NPC cannot masquerade as peer slot
+    const auto guestActor=actorsBefore.legacy(1)->actor.address;
+    const auto humanAddress=human->actor.address;
+    auto stale=humanAddress;stale.generation++;
+    unsigned routed=0;
+    assert(actorsBefore.route({stale,1,50},[&](const auto&){++routed;return AH::Result::Updated;})==AH::Result::Rejected);
+    assert(actorsBefore.route({humanAddress,1,50},[&](const auto&){++routed;return AH::Result::Updated;})==AH::Result::Updated);
+    assert(actorsBefore.route({humanAddress,1,50},[&](const auto&){++routed;return AH::Result::Updated;})==AH::Result::Rejected&&routed==1);
+    RoomActors::Collection readOnly;auto remoteActor=*npc;remoteActor.actor.authority=AW::Authority::ReadOnlyReplica;
+    assert(readOnly.add(remoteActor));
+    assert(readOnly.route({L::address(patron),1,0},[&](const auto&){++routed;return AH::Result::Died;})==AH::Result::Rejected&&routed==1);
     const PrizeSession::Location first{PrizeSession::Region::Hotbar,0};
     const auto item=inventory.describe(npcOwner,first);assert(item);
     L::Replica remote(epoch,101),otherRoom(epoch+1,101);
@@ -46,6 +76,9 @@ int main(){
     assert(health(event(patron,2,0))==AH::Result::Died);
     const auto dead=life.snapshot();assert(remote.accept(dead)&&!remote.accept(wound));
     assert(!table.npcLifeActive()&&!table.claimNpc(patron,2,corpse)&&!table.tickNpc(1));
+    const auto actorsDead=hostItems.collectRoomActors(room);
+    assert(actorsDead.find(L::address(patron))&&!actorsDead.find(L::address(patron))->actor.alive&&
+           !actorsDead.find(L::address(patron))->actor.collider&&actorsDead.legacy(0)->actor.alive);
     assert(table.completedGame().players[2].folded&&table.completedGame().players[2].committed==initialCommit);
     assert(total()==5000);
     assert(health(event(patron,3,0))==AH::Result::Rejected);
@@ -67,7 +100,7 @@ int main(){
     assert(!life.loot(patron,loot,resolve,clear));
     assert(!life.loot(guest,loot,resolve,blocked));
     assert(!life.loot(guest,loot,resolve,clear)); // same sequence already rejected
-    for(unsigned i=0;i<25;++i)assert(inventory.grantItem(guestOwner,"test-cube"));
+    for(unsigned i=0;i<24;++i)assert(inventory.grantItem(guestOwner,"test-cube"));
     ++loot.sequence;assert(!life.loot(guest,loot,resolve,clear));
     assert(inventory.describe(npcOwner,first)->id==item->id);
     auto free=inventory.describe(guestOwner,first);assert(free&&inventory.remove(guestOwner,free->id));
@@ -76,6 +109,10 @@ int main(){
     assert(!inventory.describe(npcOwner,first));
     assert(inventory.describe(guestOwner,first)->id==item->id);
     assert(table.disconnectHuman(1,1)&&table.connectHuman(1,2));
+    hostItems.departed(1);
+    auto newActors=hostItems.collectRoomActors(room);
+    assert(!newActors.find(guestActor)&&newActors.legacy(1)->actor.address.generation!=guestActor.generation);
+    assert(newActors.route({guestActor,100,0},[&](const auto&){++routed;return AH::Result::Died;})==AH::Result::Rejected&&routed==1);
     constexpr auto reunited=M::Identity::human(1,2);
     assert(!life.loot(guest,loot,resolve,clear));
     loot.sequence=1;assert(!life.loot(reunited,loot,resolve,clear)); // no stale corpse item after reconnect

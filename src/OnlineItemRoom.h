@@ -6,6 +6,7 @@
 #include "PartyCover.h"
 #include "PlayerDeath.h"
 #include "ResolvedActorHealth.h"
+#include "RoomActorCollection.h"
 #include "InteractionBounds.h"
 #include "SoloDuckImpact.h"
 #include "WalkController.h"
@@ -26,11 +27,13 @@ class OnlineItemRoom {
     static constexpr auto syncMsg=static_cast<Net::Msg>(15);
     struct Peer {
         Player player{};
-        std::uint64_t command{},inventory{},sentInventory{},sentWorld{},purchaseSequence{};
+        std::uint64_t command{},inventory{},sentInventory{},sentWorld{},purchaseSequence{},actorGeneration{},healthRevision{};
         PrizeResult purchase=PrizeResult::Unavailable;
     };
     std::optional<PrizeSession> authority_;
     ResolvedActorHealth::Receiver resolvedHealth_;
+    std::function<std::optional<RoomActors::Entry>()> patronActor_;
+    std::uint64_t nextActorGeneration_{};
     std::array<Death::Life,Net::capacity> lives_{};
     std::function<std::optional<Net::Pose>(unsigned)> respawnPlacement_;
 
@@ -64,9 +67,12 @@ class OnlineItemRoom {
             std::chrono::steady_clock::now().time_since_epoch()).count());
     }
     template<class Room> PartyToys::Targets toyTargets(Room& room) {
-        PartyToys::Targets result{};
-        for(unsigned i=0;i<result.size();++i) if(bind(room,i)) {
-            const auto& p=room.poses()[i];
+        // Legacy item implementations still receive exactly their original
+        // human-slot projection. The generic catalog also contains the
+        // independent room patron; no item-specific selection is changed.
+        PartyToys::Targets result{};const auto actors=collectRoomActors(room);
+        for(unsigned i=0;i<result.size();++i)if(const auto* actor=actors.legacy(i)){
+            const auto& p=actor->pose;
             result[i]={{p.x,p.y+1.1f,p.z},p.active && p.scene!=Net::PoseScene::Exterior};
         }
         return result;
@@ -118,6 +124,7 @@ class OnlineItemRoom {
             ticketAccounts_.try_emplace(player,TicketAccount{startingTickets_});
             ++peer.inventory;
         }
+        if(!peer.actorGeneration){peer.actorGeneration=++nextActorGeneration_;peer.healthRevision=0;}
         return true;
     }
     RoomItemWire::Inventory snapshot(const Peer& peer) const {
@@ -165,14 +172,18 @@ class OnlineItemRoom {
         if(!packet.empty() && effect==E::PartyHit && actor<lives_.size()) {
             // The existing human producer has already selected this actor
             // and resolved health. Preserve its existing event and life token.
-            const auto identity=room.authenticatedPeer(actor);
-            const auto result=resolvedHealth_.receive({epoch_,{{ActorHealth::Domain::RoomHuman,identity,
-                lives_[actor].previous+1},event.stamp.revision,static_cast<float>(hp)}},[&](const ActorHealth::Event& accepted){
+            auto actors=collectRoomActors(room);
+            const auto* recipient=actors.legacy(actor);if(!recipient)return;
+            const ActorHealth::Event health{recipient->actor.address,event.stamp.revision,static_cast<float>(hp)};
+            const auto result=actors.route(health,[&](const ActorHealth::Event& current){
+                return resolvedHealth_.receive({epoch_,current},[&](const ActorHealth::Event& accepted){
                 if(accepted.health>0.f)return ActorHealth::Result::Updated;
                 const auto cause=item.kind==PrizeKind::Pistol?Death::Cause::Pistol:Death::Cause::Grenade;
                 return lives_[actor].begin(accepted.revision,cause)?ActorHealth::Result::Died:ActorHealth::Result::Rejected;
+                });
             });
             if(result==ActorHealth::Result::Rejected)return;
+            peers_[actor].healthRevision=event.stamp.revision;
         }
         if(packet.empty()) return;
         for(unsigned i=1;i<peers_.size();++i) if(room.peerReady(i)) room.sendTableState(i,packet);
@@ -196,6 +207,7 @@ class OnlineItemRoom {
                 if(pose) pose->equipped=publicEquipped(room,slot);
                 if(pose && room.hostRespawn(slot,*pose)) {
                     life.finish(token.id);
+                    peer.actorGeneration=++nextActorGeneration_;peer.healthRevision=0;
                     toys_.restoreHealth(slot);
                     publishEffect(room,token,slot,E::Respawn,cue,{},0,{pose->x,pose->y,pose->z},pose->scene);
                     return;
@@ -413,7 +425,7 @@ public:
             epoch_=static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
             if(!epoch_) epoch_=1;
         }
-        resolvedHealth_.begin(epoch_);
+        resolvedHealth_.begin(epoch_);patronActor_={};nextActorGeneration_=0;
     }
     void departed(unsigned slot) {
         if(slot>=peers_.size() || !authority_) return;
@@ -423,6 +435,7 @@ public:
         lives_[slot]={};
         authority_->resetPurchaseSequence(peer.player);
         peer.command=peer.purchaseSequence=peer.sentInventory=peer.sentWorld=0;
+        peer.actorGeneration=peer.healthRevision=0;
         peer.purchase=PrizeResult::Unavailable;
         ++peer.inventory;
     }
@@ -437,14 +450,35 @@ public:
     }
     PrizeSession* hostNpcInventory(){return authority_?&*authority_:nullptr;}
     std::uint64_t hostNpcEpoch()const{return authority_?epoch_:0;}
+    void setPatronActor(std::function<std::optional<RoomActors::Entry>()> provider){
+        if(authority_)patronActor_=std::move(provider);
+    }
+    template<class Room> RoomActors::Collection collectRoomActors(Room& room){
+        RoomActors::Collection actors;if(!authority_)return actors;
+        for(unsigned slot=0;slot<peers_.size();++slot)if(bind(room,slot)){
+            const auto& p=room.poses()[slot];const auto& peer=peers_[slot];
+            const glm::vec3 feet{p.x,p.y,p.z};const bool alive=p.active&&!lives_[slot].active();
+            const auto scene=p.scene==Net::PoseScene::Exterior?ActorWorld::Scene::Exterior:
+                p.scene==Net::PoseScene::Interior?ActorWorld::Scene::Interior:ActorWorld::Scene::Practice;
+            actors.add({{{ActorHealth::Domain::RoomHuman,peer.player,peer.actorGeneration},peer.player,
+                        peer.healthRevision,ActorWorld::Authority::LocalRoom,scene,feet,
+                        PlayerColliderDebug::sample(alive,feet,0.f,p.motion==Net::seatedPoseMotion,slot==0),alive},p,slot});
+        }
+        if(patronActor_)if(const auto patron=patronActor_())actors.add(*patron);
+        return actors;
+    }
     void setResolvedPatronHealth(std::function<ActorHealth::Result(const ActorHealth::Event&)> receive){
         if(authority_)resolvedHealth_.setPatron(std::move(receive));
     }
     // Only an already-authoritative room producer may call this adapter.
     // Network guest intents never enter this health result receiver.
     ActorHealth::Result receiveResolvedActorHealth(const ResolvedActorHealth::ResultEvent& result){
-        if(!authority_||result.health.actor.domain!=ActorHealth::Domain::RoomPatron)return ActorHealth::Result::Rejected;
-        return resolvedHealth_.receive(result,[](const ActorHealth::Event&){return ActorHealth::Result::Rejected;});
+        if(!authority_||result.health.actor.domain!=ActorHealth::Domain::RoomPatron||!patronActor_)return ActorHealth::Result::Rejected;
+        RoomActors::Collection actors;const auto patron=patronActor_();
+        if(!patron||!actors.add(*patron))return ActorHealth::Result::Rejected;
+        return actors.route(result.health,[&](const ActorHealth::Event& current){
+            return resolvedHealth_.receive({result.room,current},[](const ActorHealth::Event&){return ActorHealth::Result::Rejected;});
+        });
     }
     template<class Room> std::optional<Player> hostNpcLootOwner(Room& room,unsigned slot){
         if(!authority_||!bind(room,slot)||down(slot))return {};
