@@ -12,11 +12,12 @@ constexpr Rect close(){return {184.f,165.f,210.f,47.f};}
 constexpr Rect prizePrevious(){return {-394.f,227.f,142.f,37.f};}
 constexpr Rect prizeNext(){return {252.f,227.f,142.f,37.f};}
 constexpr Rect tile(unsigned i){return {-394.f+268.f*float(i%3),-221.f+187.f*float(i/3),252.f,175.f};}
+constexpr Rect colorVariant(unsigned i,unsigned v){return {-384.f+156.f*float(v),24.f,148.f,46.f};}
 constexpr Rect variant(unsigned i,unsigned v){const auto r=tile(i);return {r.x+12.f+78.f*float(v),r.y+135.f,72.f,30.f};}
 }
 struct GLFWwindow {};
 namespace {int button=GLFW_RELEASE,mode=GLFW_CURSOR_HIDDEN,arrow=GLFW_RELEASE;
-std::array<int,3> variants{};
+std::array<int,5> variants{};
 int left=GLFW_RELEASE,enter=GLFW_RELEASE,downKey=GLFW_RELEASE,escape=GLFW_RELEASE;
 int focus=GLFW_TRUE,w=3840,h=2160;double x=0,y=0;}
 extern "C" {
@@ -26,7 +27,7 @@ void glfwGetCursorPos(GLFWwindow*,double* a,double* b){*a=x;*b=y;}
 int glfwGetInputMode(GLFWwindow*,int){return mode;}
 void glfwSetInputMode(GLFWwindow*,int,int m){mode=m;}
 int glfwGetWindowAttrib(GLFWwindow*,int){return focus;}
-int glfwGetKey(GLFWwindow*,int k){if(k>=GLFW_KEY_1&&k<=GLFW_KEY_3)return variants[k-GLFW_KEY_1];return k==GLFW_KEY_RIGHT?arrow:k==GLFW_KEY_LEFT?left:k==GLFW_KEY_ENTER?enter:
+int glfwGetKey(GLFWwindow*,int k){if(k>=GLFW_KEY_1&&k<=GLFW_KEY_5)return variants[k-GLFW_KEY_1];return k==GLFW_KEY_RIGHT?arrow:k==GLFW_KEY_LEFT?left:k==GLFW_KEY_ENTER?enter:
     k==GLFW_KEY_DOWN?downKey:k==GLFW_KEY_ESCAPE?escape:GLFW_RELEASE;}
 int glfwGetMouseButton(GLFWwindow*,int){return button;}
 }
@@ -183,6 +184,29 @@ int main() {
     click(onlineSizes,ballRemote,Controls::buy());
     assert(ballRemote.requests==2&&ballRemote.lastSku=="bouncy-ball-medium");
     click(onlineSizes,ballRemote,Controls::close());
+
+    // Five color options use the same physical card, original stable five
+    // IDs and original three-ticket amounts. Mouse and keyboard agree.
+    SoloPrizes cushions;cushions.applyRouletteTickets(15);
+    PrizeBoothMenu colors(engine);colors.tick(&window,&cushions,true,true,true);
+    for(unsigned p=0;p<PrizeBoothProducts::cushionCard/6;++p)click(colors,cushions,Controls::prizeNext());
+    for(unsigned v=0;v<5;++v){
+      click(colors,cushions,Controls::colorVariant(PrizeBoothProducts::cushionCard%6,v));
+      auto before=cushions.tickets();click(colors,cushions,Controls::buy());assert(cushions.tickets()==before-3&&cushions.inventory().owns(SoloPrizes::localPlayer,PrizeCatalog::sku(PrizeBoothProducts::cushionVariants[v])));
+    }
+    assert(cushions.tickets()==0);click(colors,cushions,Controls::close());
+    DeferredPrizes colorRemote;colorRemote.applyRouletteTickets(100);PrizeBoothMenu colorOnline(engine);colorOnline.tick(&window,&colorRemote,true,true,true);
+    for(unsigned p=0;p<PrizeBoothProducts::cushionCard/6;++p)click(colorOnline,colorRemote,Controls::prizeNext());
+    click(colorOnline,colorRemote,Controls::tile(PrizeBoothProducts::cushionCard%6));
+    variants[4]=GLFW_PRESS;colorOnline.tick(&window,&colorRemote,true,true,false);enter=GLFW_PRESS;colorOnline.tick(&window,&colorRemote,true,true,false);
+    variants[4]=GLFW_RELEASE;colorOnline.tick(&window,&colorRemote,true,true,false);enter=GLFW_RELEASE;colorOnline.tick(&window,&colorRemote,true,true,false);
+    assert(colorRemote.requests==0);
+    click(colorOnline,colorRemote,Controls::buy());assert(colorRemote.requests==1&&colorRemote.lastSku==PrizeCatalog::sku(PrizeBoothProducts::cushionVariants[4]));
+    click(colorOnline,colorRemote,Controls::colorVariant(PrizeBoothProducts::cushionCard%6,0));assert(colorRemote.requests==1);
+    colorRemote.waiting=false;colorOnline.tick(&window,&colorRemote,true,true,false);click(colorOnline,colorRemote,Controls::buy());assert(colorRemote.requests==2&&colorRemote.lastSku==PrizeCatalog::sku(PrizeBoothProducts::cushionVariants[4]));
+    colorRemote.waiting=false;colorOnline.tick(&window,&colorRemote,true,true,false);
+    move(Controls::colorVariant(PrizeBoothProducts::cushionCard%6,2));button=GLFW_PRESS;colorOnline.tick(&window,&colorRemote,true,true,false);move(Controls::buy());button=GLFW_RELEASE;colorOnline.tick(&window,&colorRemote,true,true,false);assert(colorRemote.requests==2);
+    click(colorOnline,colorRemote,Controls::close());
 
     SoloPrizes keyboard;keyboard.applyRouletteTickets(100);
     PrizeBoothMenu keys(engine);keys.tick(&window,&keyboard,true,true,true);
