@@ -17,10 +17,15 @@ inline constexpr unsigned roomCapacity=4;
 class PeerSessions {
     std::array<Serial,roomCapacity> active_{};
     Serial last_{};
+    Serial ceiling_=std::numeric_limits<Serial>::max();
 public:
+    // Default preserves every existing table session; a private multi-machine
+    // host may assign disjoint authenticated generation namespaces.
+    explicit PeerSessions(Serial seed=0,Serial ceiling=std::numeric_limits<Serial>::max())
+        :last_(seed),ceiling_(ceiling){}
     // Called after transport authentication, once per new connection, including host slot 0.
     Serial begin(unsigned slot) {
-        if(slot>=active_.size() || active_[slot] || last_==std::numeric_limits<Serial>::max()) return 0;
+        if(slot>=active_.size() || active_[slot] || last_>=ceiling_) return 0;
         return active_[slot]=++last_;
     }
     Serial generation(unsigned slot) const { return slot<active_.size()?active_[slot]:0; }

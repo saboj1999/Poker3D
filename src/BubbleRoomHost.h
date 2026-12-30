@@ -57,6 +57,7 @@ class Host {
     CasinoTable::PeerSessions sessions_;
     std::array<Peer,seats> peers_{};
     Serial nextSeat_{};
+    Serial seatCeiling_=UINT64_MAX;
     Version version_{};
     Phase phase_=Phase::Waiting;
     Tick now_{},until_{};
@@ -92,7 +93,8 @@ class Host {
         return wallet_.commitRouletteBalances(updates);
     }
 public:
-    explicit Host(Phase2::RoomPokerTables& wallet):wallet_(wallet){}
+    explicit Host(Phase2::RoomPokerTables& wallet,Serial namespaceSeed=0,Serial namespaceCeiling=UINT64_MAX)
+      :wallet_(wallet),sessions_(namespaceSeed,namespaceCeiling),nextSeat_(namespaceSeed),seatCeiling_(namespaceCeiling){}
     Serial connect(unsigned p){
         if(sessions_.generation(p))return 0;
         const auto g=sessions_.begin(p);
@@ -127,7 +129,7 @@ public:
             if(!permit(p,x.stand)||wallet_.activeTable(p))return Status::Unavailable;
             if(x.action==Action::Claim){
                 if(peer.stand!=noStand||std::any_of(peers_.begin(),peers_.end(),[&](const Peer& q){return q.stand==x.stand;})
-                   ||nextSeat_==UINT64_MAX||!wallet_.cashierState(static_cast<int>(p)))return Status::Unavailable;
+                   ||nextSeat_>=seatCeiling_||!wallet_.cashierState(static_cast<int>(p)))return Status::Unavailable;
                 peer.stand=x.stand;peer.token={x.token.peerGeneration,++nextSeat_};++version_.revision;
                 return Status::Applied;
             }
