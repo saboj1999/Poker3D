@@ -94,6 +94,14 @@ class Host {
         return {owner.id,static_cast<std::uint32_t>(owner.generation)};
     }
     BJ blackjack_;
+    BJ::Key bjPatron_{};
+    std::optional<NpcWallet::Lease> bjPatronLease_;
+    static NpcWallet::Key bjPatronKey(BJ::Key key) {
+        return key.npc&&key.peerGeneration<=UINT32_MAX?NpcWallet::Key{key.slot,static_cast<std::uint32_t>(key.peerGeneration)}:NpcWallet::Key{};
+    }
+    Serial bjPatronRound_{};
+    unsigned bjPatronActions_{};
+    static constexpr Time bjPatronDelay=650;
     Time blackjackDeadline_{};
     Serial blackjackTimerTurn_{};
     static constexpr BJ::Key bjKey(unsigned peer,CG::SeatToken t) {
@@ -130,7 +138,11 @@ class Host {
     static constexpr Baccarat::Choice choice(unsigned wire) {
         return wire==0 ? Baccarat::Choice::Player : wire==1 ? Baccarat::Choice::Banker : Baccarat::Choice::Tie;
     }
-    auto bjAdjust() {return [this](BJ::Key owner,int d){return wallet_.blackjack(owner,d);};}
+    auto bjAdjust() {return [this](BJ::Key owner,int d){if(owner.npc){
+            if(owner!=bjPatron_||!bjPatronLease_||bjPatronLease_->actor!=bjPatronKey(owner))return false;
+            return npcAccounts_.adjust(*bjPatronLease_,d);
+        }
+        return wallet_.blackjack(owner,d);};}
     auto bacAdjust() {return [this](Baccarat::WalletOwner owner,std::int64_t d){return wallet_.baccarat(owner,d);};}
     bool removeSeat(unsigned slot,Time now) {
         auto& row=rows_[slot];
@@ -149,6 +161,13 @@ class Host {
         return released;
     }
     Serial round(CG::Key k) const {return k==baccaratKey_?bac_.round():blackjack_.round();}
+    bool humanBetsAtBlackjack()const {
+        const auto snapshot=blackjack_.snapshot();
+        const auto patronChair=blackjack_.chairFor(bjPatron_);
+        for(unsigned i=0;i<snapshot.seats.size();++i)
+            if(i!=patronChair&&snapshot.seats[i].stake)return true;
+        return false;
+    }
     bool betsAtBlackjack() const {
         for(const auto& seat:blackjack_.snapshot().seats)if(seat.stake)return true;
         return false;
@@ -159,7 +178,7 @@ class Host {
             if(!blackjackDeadline_ && betsAtBlackjack())blackjackDeadline_=after(now,cardBettingMs);
         } else if(next==BJ::Phase::Playing && (prior!=next || blackjackTimerTurn_!=blackjack_.turn())) {
             blackjackTimerTurn_=blackjack_.turn();
-            blackjackDeadline_=after(now,blackjackTurnMs);
+            blackjackDeadline_=after(now,blackjack_.actorNpc()?bjPatronDelay:blackjackTurnMs);
         } else if(next==BJ::Phase::Result && prior!=next) blackjackDeadline_=after(now,resultMs);
         else if(next==BJ::Phase::Settling)blackjackDeadline_=0;
     }
@@ -173,6 +192,7 @@ class Host {
     }
     bool chairFree(CG::Key key,unsigned chair)const {
         if(key==baccaratKey_ && patron_.chair==chair)return false;
+        if(key==blackjackKey_ && bjPatron_ && chair==CW::npcBlackjackChair)return false;
         for(const auto& row:rows_)if(row.seat && row.seat->key==key && row.seat->chair==chair)return false;
         return true;
     }
@@ -251,6 +271,26 @@ public:
     bool baccaratPatronBusy(Baccarat::NpcOwner owner)const{return bac_.npcBusy(owner);}
     Baccarat::Stakes baccaratPatronStakes(Baccarat::NpcOwner owner)const{return bac_.npcStakes(owner);}
     std::array<std::int64_t,3> baccaratPatronReturns(Baccarat::NpcOwner owner)const{return bac_.npcConfirmedReturns(owner);}
+    bool enableBlackjackPatron() {
+        if(blackjackKey_!=CW::npcBlackjackKey||bjPatron_||!chairFree(blackjackKey_,CW::npcBlackjackChair))return false;
+        const BJ::Key actor{103,1,1,true};
+        if(!npcAccounts_.ensure(bjPatronKey(actor),1000))return false;
+        const auto lease=npcAccounts_.acquire(bjPatronKey(actor),NpcWallet::Venue::Blackjack2);
+        if(!lease)return false;
+        if(blackjack_.sit(blackjackKey_.table,actor,blackjack_.freeChair(CW::npcBlackjackChair))!=BJ::Reject::None){
+            npcAccounts_.release(*lease);return false;
+        }
+        bjPatronLease_=lease;
+        bjPatron_=actor;return true;
+    }
+    int blackjackPatronBalance()const{return npcAccounts_.balance(bjPatronKey(bjPatron_)).value_or(0);}
+    bool standBlackjackPatron() {
+        if(!bjPatron_||!bjPatronLease_||!npcAccounts_.owns(*bjPatronLease_)||blackjack_.walletBusy(bjPatron_))return false;
+        if(blackjack_.leave(blackjackKey_.table,bjPatron_,bjAdjust())!=BJ::Reject::None)return false;
+        if(!npcAccounts_.release(*bjPatronLease_))return false;
+        bjPatronLease_.reset();bjPatron_={};bjPatronRound_=0;return true;
+    }
+    unsigned blackjackPatronActions()const{return bjPatronActions_;}
     Host(const Host&)=delete;
     Host& operator=(const Host&)=delete;
     Serial connect(unsigned p) {
@@ -322,7 +362,7 @@ public:
                     const auto account=bjKey(authenticatedSlot,token);
                     // A recycled slot can sit as an observer while a
                     // retired generation's record is being cleared.
-                    if(blackjack_.sit(st.key.table,account,authenticatedSlot)==BJ::Reject::None)
+                    if(blackjack_.sit(st.key.table,account,bjPatron_?blackjack_.freeChair(authenticatedSlot):authenticatedSlot)==BJ::Reject::None)
                         peer.blackjackAccount=account;
                     else if(blackjack_.phase()==BJ::Phase::Betting) {
                         gates_[game].release(authenticatedSlot,token);return Result::RuleRejected;
@@ -335,7 +375,7 @@ public:
                         updateBlackjackClock(prior,now);
                     }
                     if(blackjack_.phase()==BJ::Phase::Playing && blackjack_.actorSlot()==authenticatedSlot)
-                        blackjackDeadline_=after(now,blackjackTurnMs);
+                        blackjackDeadline_=after(now,blackjack_.actorNpc()?bjPatronDelay:blackjackTurnMs);
                 }
                 peer.awaySince.reset();
                 if(firstPhysical && blackjack_.phase()==BJ::Phase::Betting && !blackjackDeadline_ && !betsAtBlackjack())
@@ -363,7 +403,7 @@ public:
                 if(!peer.blackjackAccount) {
                     if(blackjack_.phase()!=BJ::Phase::Betting) return false;
                     const auto account=bjKey(authenticatedSlot,st.seat);
-                    if(blackjack_.sit(st.key.table,account,authenticatedSlot)!=BJ::Reject::None) return false;
+                    if(blackjack_.sit(st.key.table,account,bjPatron_?blackjack_.freeChair(authenticatedSlot):authenticatedSlot)!=BJ::Reject::None) return false;
                     peer.blackjackAccount=account;
                 }
                 if(blackjack_.phase()==BJ::Phase::Betting && blackjackDeadline_ &&
@@ -395,11 +435,37 @@ public:
             return patronWallet_?patronWallet_(owner,delta):WalletResult::Retry;
         });
         const auto old=blackjack_.phase();
+        // A disconnect can refund the last human wager before the deal.
+        // Return the patron's escrow through the same core leave/refund path
+        // rather than running a patron-only hand.
+        if(bjPatron_&&old==BJ::Phase::Betting&&!humanBetsAtBlackjack()&&blackjack_.walletBusy(bjPatron_)) {
+            const auto chair=blackjack_.chairFor(bjPatron_);
+            if(blackjack_.leave(blackjackKey_.table,bjPatron_,bjAdjust())!=BJ::Reject::None)return;
+            if(blackjack_.sit(blackjackKey_.table,bjPatron_,chair)!=BJ::Reject::None)return;
+            bjPatronRound_=0;
+        }
+        if(bjPatron_&&old==BJ::Phase::Betting&&humanBetsAtBlackjack()&&
+           bjPatronRound_!=blackjack_.round()&&now<blackjackDeadline_&&
+           blackjack_.wager(blackjackKey_.table,blackjack_.round(),bjPatron_,20,blackjackPatronBalance(),bjAdjust())==BJ::Reject::None)
+            bjPatronRound_=blackjack_.round();
         if(old==BJ::Phase::Betting && blackjackDeadline_ && now>=blackjackDeadline_) {
             if(betsAtBlackjack()) blackjack_.closeBetting(blackjackKey_.table,blackjack_.round(),deck(),bjAdjust());
             else blackjackDeadline_=0;
         } else if(old==BJ::Phase::Playing) {
-            if(const auto due=awayDeadline()) {
+            if(blackjack_.actorNpc()) {
+                if(blackjackDeadline_&&now>=blackjackDeadline_) {
+                    const auto view=blackjack_.snapshot();
+                    const auto& seat=view.seats[view.actor];
+                    const auto& hand=seat.hands[seat.activeHand];
+                    const auto legal=blackjack_.legalMask(bjPatron_,blackjackPatronBalance());
+                    const auto value=hand.score().value;
+                    const auto move=(legal&8)&&hand.cards[0].rank==8?BJ::Move::Split:
+                        (legal&4)&&value>=9&&value<=11?BJ::Move::Double:
+                        value<17?BJ::Move::Hit:BJ::Move::Stand;
+                    if(blackjack_.act(blackjackKey_.table,blackjack_.round(),blackjack_.turn(),bjPatron_,move,blackjackPatronBalance(),bjAdjust())==BJ::Reject::None)
+                        ++bjPatronActions_;
+                }
+            } else if(const auto due=awayDeadline()) {
                 if(now>=*due) blackjack_.timeoutHand(blackjackKey_.table,blackjack_.round(),blackjack_.turn(),bjAdjust());
             } else if(blackjackDeadline_ && now>=blackjackDeadline_) {
                 blackjack_.timeout(blackjackKey_.table,blackjack_.round(),blackjack_.turn(),bjAdjust());
@@ -453,11 +519,16 @@ public:
                 ownChair=blackjack_.chairFor(*own);
             for(unsigned chair=0;chair<chairs;++chair) {
                 const auto& a=v.seats[chair];
-                const auto& peer=rows_[chair];
+                if(bjPatron_&&blackjack_.chairFor(bjPatron_)==chair) {
+                    s.occupant[CW::npcBlackjackChair]=CW::npcOccupant;
+                    for(int i=0;i<a.handCount;++i)s.blackjack[CW::npcBlackjackChair][i]=blackjackHand(a.hands[static_cast<unsigned>(i)]);
+                }
+                for(const auto& peer:rows_) {
                 if(peer.blackjackAccount && peer.seat && peer.seat->key==blackjackKey_ &&
                    blackjack_.chairFor(*peer.blackjackAccount)==chair)
                     for(int i=0;i<a.handCount;++i)
                         s.blackjack[peer.seat->chair][i]=blackjackHand(a.hands[static_cast<unsigned>(i)]);
+                }
                 if(chair!=ownChair)continue;
                 if(!a.handCount)s.ownStakes[0]=static_cast<std::uint32_t>(a.stake);
                 for(int i=0;i<a.handCount;++i) {
@@ -471,6 +542,7 @@ public:
             // Never associate that turn with a new occupant of their old stool.
             s.turnSlot=playing && actor<rows_.size() && rows_[actor].seat &&
                 rows_[actor].seat->key==blackjackKey_ ? static_cast<std::uint8_t>(actor):CW::noTurn;
+            if(playing&&blackjack_.actorNpc())s.turnSlot=CW::npcOccupant;
             if(playing && s.turnSlot==to && ownChair<chairs && s.ownSeat) {
                 s.turn=v.turn;s.activeHand=static_cast<std::uint8_t>(v.seats[ownChair].activeHand);
                 s.legalMask=static_cast<std::uint8_t>(blackjack_.legalMask(*rows_[to].blackjackAccount,

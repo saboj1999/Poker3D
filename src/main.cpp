@@ -3282,7 +3282,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         auto patronWalk=walk;
         std::uint32_t patronPoseSequence=0;
         Round::ClockMs patronSendAt=0;
-        std::unique_ptr<Poker3D::AvatarPreview> patronAvatar,baccaratPatronAvatar;
+        std::unique_ptr<Poker3D::AvatarPreview> patronAvatar,baccaratPatronAvatar,blackjackPatronAvatar;
         const auto patronPose=[&] {return roamingPatron.frame(1).pose;};
         const auto updatePatronAvatar=[&](bool inside,float dt) {
             if(steamRoom&&steamRoom->isHost()&&onlinePatronLife){
@@ -3309,6 +3309,15 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     if(!roamingPatron.resume(state.who,state.feet))throw std::runtime_error("NPC respawn path rejected");
                     patronPoseSequence=0;patronSendAt=0;
                 }
+            }
+            if(blackjackPatronAvatar) {
+                const auto state=cardTableRoom?cardTableRoom->view(CW::npcBlackjackKey):std::optional<CW::State>{};
+                const auto anchor=cardTableAnchor(CW::npcBlackjackKey,CW::npcBlackjackChair);
+                if(inside&&steamRoom&&steamRoom->mixedEnabled()&&state&&CW::hasBlackjackPatron(*state)&&anchor) {
+                    const auto towards=CasinoLayout::cardTableOrigin(1,CW::npcBlackjackKey.table)-*anchor;
+                    blackjackPatronAvatar->advance(std::clamp(dt,0.f,.05f),false,*anchor,
+                        std::atan2(towards.x,towards.z),Poker3D::Motion::Sit,1.f,0.f);
+                } else blackjackPatronAvatar->hideAll();
             }
             if(baccaratPatronAvatar) {
                 const auto state=cardTableRoom?cardTableRoom->view(CW::npcBaccaratKey):std::optional<CW::State>{};
@@ -3750,6 +3759,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             hostTable.reset();onlineMixedView.reset();mixedPatronPose={};roamingPatron=Mixed::RoamingPatron{};patronPoseSequence=0;patronSendAt=0;
             if(patronAvatar)patronAvatar->hideAll();
             if(baccaratPatronAvatar)baccaratPatronAvatar->hideAll();
+            if(blackjackPatronAvatar)blackjackPatronAvatar->hideAll();
             recoveryAuthority=RQ::Authority{};recoveryIdentity={};
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
             recoveryUi.reset();RQ::draw(recoveryQuizHud,recoveryUi,Poker3D::HudViewport(native),false);
@@ -3885,6 +3895,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         throw std::runtime_error("NPC Baccarat trial could not reserve the independent stool.");
                     if(!baccaratPatronAvatar)baccaratPatronAvatar=std::make_unique<Poker3D::AvatarPreview>(*engine,eyeModel,stoolModel,true,3,&avatars);
                     baccaratPatronAvatar->hideAll();
+                }
+                if(room.mixedEnabled()&&cardTableAnchor(CW::npcBlackjackKey,CW::npcBlackjackChair)) {
+                    if(room.isHost()&&!cardTableRoom->enableBlackjackPatron())
+                        throw std::runtime_error("NPC Blackjack trial could not reserve the independent stool.");
+                    if(!blackjackPatronAvatar)blackjackPatronAvatar=std::make_unique<Poker3D::AvatarPreview>(*engine,eyeModel,stoolModel,true,1,&avatars);
+                    blackjackPatronAvatar->hideAll();
                 }
             }
             if(hasChess && casinoTravel) {
@@ -7635,14 +7651,14 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                 betStatus+=std::to_string(state->ownStakes[n]);
                             }
                             title=bj?"Blackjack":"Baccarat";
-                            if(CW::hasBaccaratPatron(*state))title+=" | NPC Patron";
+                            if(CW::hasCardPatron(*state))title+=" | NPC Patron";
                             const auto seconds=std::to_string((state->ms+999)/1000)+"s";
                             if(cardStakeBlocked) title+=" | Earlier wager settling";
                             else if(state->phase==CW::Phase::Waiting) title+=" | Ready to bet";
                             else if(state->phase==CW::Phase::Betting) title+=" | Bets close in "+seconds;
                             else if(state->phase==CW::Phase::Playing) {
                                 title+=state->turnSlot==localSlot && state->turn ? " | Your turn: " :
-                                    state->turnSlot==CW::noTurn ? " | Waiting for away player: " : " | Waiting for player: ";
+                                    state->turnSlot==CW::noTurn ? " | Waiting for away player: " : state->turnSlot==CW::npcOccupant ? " | NPC turn: " : " | Waiting for player: ";
                                 title+=seconds;
                             }
                             title+=cardOnlineEngaged?" | B: Seat view":" | B: Focus";
@@ -10279,7 +10295,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         }
 #ifdef POKER3D_STEAM_PLAYTEST
         for(auto& view:onlineViews) view.reset();
-        patronAvatar.reset();baccaratPatronAvatar.reset();
+        patronAvatar.reset();baccaratPatronAvatar.reset();blackjackPatronAvatar.reset();
         slotRoom.reset(); chessRoom.reset(); cardTableRoom.reset(); cardGuest.close(); steamRoom.reset(); fixtureCardBinding.reset(); fixtureCardHost.reset();
         if(cardOnlineSmoke && cardFixtureStep!=cardFixtureCount) throw std::runtime_error("Hidden online card app timed out.");
 #endif

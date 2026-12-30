@@ -20,8 +20,9 @@ public:
     struct Key {
         unsigned slot{};
         std::uint64_t peerGeneration{},seatGeneration{};
+        bool npc{}; // independent actor ID, not a transport slot
         bool operator==(const Key&) const=default;
-        explicit operator bool() const {return slot<capacity && peerGeneration!=0 && seatGeneration!=0;}
+        explicit operator bool() const {return (npc?slot>0:slot<capacity) && peerGeneration!=0 && seatGeneration!=0;}
     };
     enum class Phase { Betting, Playing, Settling, Result };
     enum class Reject { None, Table, Round, Phase, Seat, Turn, Action, Funds, Shoe };
@@ -45,7 +46,13 @@ public:
     std::uint64_t turn() const {return turn_;}
     Phase phase() const {return phase_;}
     unsigned actor() const {return actor_;} // physical chair
-    unsigned actorSlot() const {return actor_<capacity?chairs_[actor_].key.slot:noSeat;}
+    unsigned actorSlot() const {return actor_<capacity&&!chairs_[actor_].key.npc?chairs_[actor_].key.slot:noSeat;}
+    bool actorNpc()const{return actor_<capacity&&chairs_[actor_].key.npc;}
+    unsigned freeChair(unsigned preferred)const{
+        if(preferred<capacity&&!chairs_[preferred].key)return preferred;
+        for(unsigned i=0;i<capacity;++i)if(!chairs_[i].key)return i;
+        return noSeat;
+    }
     unsigned chairFor(Key who) const {return seatOf(who);}
     // Current generation's stake/hand is reserved until its settlement commits,
     // even when a physical chair was released.
@@ -60,7 +67,7 @@ public:
         // position. Only Betting can accept a wager, so no hand is added.
         if(!who || seat>=capacity || chairs_[seat].key || seatOf(who)!=noSeat) return Reject::Seat;
         // Old connections cannot share a transport slot with another generation.
-        for(const auto& chair:chairs_) if(chair.key && chair.key.slot==who.slot) return Reject::Seat;
+        for(const auto& chair:chairs_) if(chair.key && chair.key.npc==who.npc && chair.key.slot==who.slot) return Reject::Seat;
         chairs_[seat]=Chair{};
         chairs_[seat].key=who;
         return Reject::None;

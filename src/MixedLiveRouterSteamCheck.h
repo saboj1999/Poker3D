@@ -6,7 +6,7 @@
 
 namespace Poker3D::Net {
 // Verified opt-in room path: real human seat/action messages and shared
-// RoomPokerTables, one NPF6 view/pose table while the other remains P3D.
+// RoomPokerTables, one NPF8 view/pose table while the other remains P3D.
 inline bool SteamRoom::mixedLiveRouterTest(){
     namespace M=MixedPoker;namespace W=M::Wire;
     using Room=Phase2::RoomPokerTables;
@@ -108,7 +108,7 @@ inline bool SteamRoom::mixedLiveRouterTest(){
     if(!pump([&]{for(unsigned p=1;p<capacity;++p)if(guests[p].room->slot()!=p)return false;return true;}))return fail(__LINE__);
     for(unsigned p=1;p<capacity;++p)guests[p].room->checkpointGuestPose(feet[p]);
     if(!pump([&]{for(unsigned p=1;p<capacity;++p)if(!host.poses()[p].active)return false;return true;}))return fail(__LINE__);
-    // Ordinary authenticated P3D seat requests in both tables under NPF6 room gate.
+    // Ordinary authenticated P3D seat requests in both tables under NPF8 room gate.
     if(!host.requestSeat(1,0)||!guests[1].room->requestSeat(1,1)||
        !guests[2].room->requestSeat(0,0)||!guests[3].room->requestSeat(0,1))return fail(__LINE__);
     if(!pump([&]{return host.seatTagFor(0)==TableSeatWire::tag(1,0)&&host.seatTagFor(1)==TableSeatWire::tag(1,1)&&
@@ -230,9 +230,9 @@ inline bool SteamRoom::mixedLiveRouterTest(){
        !host.sendMixedState(p,W::encodePoseFrame(roam.patron.frame(1))))return fail(__LINE__);
     if(!pump([&]{for(unsigned p=1;p<capacity;++p)if(!guests[p].pose.frame()||
         guests[p].pose.frame()->npc!=revived.who)return false;return true;}))return fail(__LINE__);
-    std::cout<<"NPF6 NPC life Steam PASS: all three authenticated guests saw neutral death and fresh-generation respawn; stale old-life state/pose did not revive the patron.\n";
+    std::cout<<"NPF8 NPC life Steam PASS: all three authenticated guests saw neutral death and fresh-generation respawn; stale old-life state/pose did not revive the patron.\n";
     // Same admitted sockets and ledger, actual CasinoRoom::SteamBinding,
-    // ordinary card messages plus the NPF6-only independent seat marker.
+    // ordinary card messages plus the NPF8-only independent seat marker.
     namespace CR=CasinoRoom;namespace CW=CasinoTableWire;
     // The roaming fixture has already released both poker stools above.
     // Confirm that cross-game claims start without a held poker seat.
@@ -241,7 +241,13 @@ inline bool SteamRoom::mixedLiveRouterTest(){
     const auto permit=[&](unsigned p,CW::Key,unsigned chair){return chair<4&&host.seatTagFor(p)==TableSeatWire::noSeat;};
     const auto scene=[](unsigned){return true;};
     const auto clock=[&]{return nowMs;};
-    CR::SteamBinding cardsHost(host,router,permit,scene,sync,clock);
+    auto deck=BlackjackRound::shuffled(31);
+    auto next=deck.begin();
+    for(Card c:std::array<Card,13>{{{10,0},{9,0},{8,0},{6,0},{7,0},{7,1},{8,1},{10,1},{3,0},{2,0},{10,2},{9,1},{10,3}}}) {
+        const auto where=std::find(next,deck.end(),c);if(where==deck.end())return fail(__LINE__);
+        std::iter_swap(next++,where);
+    }
+    CR::SteamBinding cardsHost(host,router,permit,scene,sync,clock,[&]{return deck;});
     CR::SteamBinding cardsGuest(*guests[1].room,router,permit,scene,sync,clock);
     CR::SteamBinding cardsLate(*guests[3].room,router,permit,scene,sync,clock);
     if(!cardsHost.enableBaccaratPatron()||cardsGuest.enableBaccaratPatron())return fail(__LINE__);
@@ -273,6 +279,45 @@ inline bool SteamRoom::mixedLiveRouterTest(){
     cardsHost.update();
     if(cardsHost.baccaratPatronBalance()!=paid||router.cashierState(1)->chips!=beforeGuest-20+int(expected))return fail(__LINE__);
     std::cout<<"Mixed Baccarat Steam PASS: real card router, independently reserved patron stool, host/guest wagers, spectator view without private bets, shared shoe, away human payout and separate patron ledger, exactly-once credit.\n";
+    if(!cardsHost.request(key,CW::Action::Leave)||
+       !guests[2].room->releaseSeat()||
+       !pump([&]{return host.seatTagFor(2)==TableSeatWire::noSeat;}))return fail(__LINE__);
+    CR::SteamBinding cardsGuest2(*guests[2].room,router,permit,scene,sync,clock);
+    constexpr auto bjKey=CW::npcBlackjackKey;
+    if(!cardsHost.enableBlackjackPatron()||cardsGuest2.enableBlackjackPatron())return fail(__LINE__);
+    const auto bjReady=[&](const auto& b){const auto& x=b.view(bjKey);return x&&CW::hasBlackjackPatron(*x);};
+    // Fresh guest2 binding needs state publications; its previous sent revisions
+    // were delivered without a receiver, so refresh that fixture generation.
+    cardsHost.depart(2);
+    if(!cardPump([&]{return bjReady(cardsHost)&&bjReady(cardsGuest2)&&bjReady(cardsLate);}))return fail(__LINE__);
+    if(cardsHost.request(bjKey,CW::Action::Claim,CW::npcBlackjackChair))return fail(__LINE__);
+    if(!cardsHost.request(bjKey,CW::Action::Claim,0)||!cardsGuest2.request(bjKey,CW::Action::Claim,1))return fail(__LINE__);
+    if(!cardPump([&]{return cardsHost.seat(2)&&CW::chairFor(*cardsGuest2.view(bjKey),2);}))return fail(__LINE__);
+    const auto bjHost=router.cashierState(0)->chips,bjGuest=router.cashierState(2)->chips;
+    if(!cardsHost.request(bjKey,CW::Action::Bet,0,20)||!cardsGuest2.request(bjKey,CW::Action::Bet,0,20))return fail(__LINE__);
+    if(!cardPump([&]{return cardsHost.blackjackPatronBalance()==980&&cardsGuest2.view(bjKey)->ownStakes[0]==20;}))return fail(__LINE__);
+    if(!cardsGuest2.request(bjKey,CW::Action::Leave)||
+       !cardPump([&]{return !cardsHost.seat(2)&&!CW::chairFor(*cardsGuest2.view(bjKey),2);}))return fail(__LINE__);
+    nowMs+=CR::cardBettingMs;
+    if(!cardPump([&]{return cardsHost.view(bjKey)->turnSlot==0&&cardsGuest2.view(bjKey)->phase==CW::Phase::Playing;}))return fail(__LINE__);
+    if(cardsHost.view(bjKey)->revealedDealerTail.size||cardsGuest2.view(bjKey)->revealedDealerTail.size||
+       cardsLate.view(bjKey)->turn||cardsLate.view(bjKey)->legalMask||
+       cardsGuest2.view(bjKey)->blackjack[CW::npcBlackjackChair][0].size!=2)return fail(__LINE__);
+    if(!cardsHost.request(bjKey,CW::Action::StandHand))return fail(__LINE__);
+    nowMs+=CR::blackjackAwayMs;
+    if(!cardPump([&]{return cardsHost.view(bjKey)->turnSlot==CW::npcOccupant;}))return fail(__LINE__);
+    if(cardsGuest2.view(bjKey)->turn||cardsGuest2.view(bjKey)->legalMask)return fail(__LINE__);
+    for(unsigned step=0;step<10&&cardsHost.view(bjKey)->phase!=CW::Phase::Resolved;++step) {
+        nowMs+=1000;cardsHost.update();
+    }
+    if(!cardPump([&]{return cardsGuest2.view(bjKey)->phase==CW::Phase::Resolved&&cardsLate.view(bjKey)->phase==CW::Phase::Resolved;}))return fail(__LINE__);
+    const auto& bjDone=*cardsGuest2.view(bjKey);
+    if(cardsHost.blackjackPatronActions()!=3||cardsHost.blackjackPatronBalance()!=1080||
+       bjDone.blackjack[CW::npcBlackjackChair][0].size!=3||bjDone.blackjack[CW::npcBlackjackChair][1].size!=3||
+       bjDone.ownReturns[0]!=40||router.cashierState(0)->chips!=bjHost+20||router.cashierState(2)->chips!=bjGuest+20)return fail(__LINE__);
+    cardsHost.update();
+    if(cardsHost.blackjackPatronBalance()!=1080||router.cashierState(2)->chips!=bjGuest+20)return fail(__LINE__);
+    std::cout<<"Mixed Blackjack Steam PASS: real ledger and card router, independent typed patron/peer2 seat remap, masked dealer, away guest auto-stand payout, NPC split + double both hands, spectator view and exactly-once award.\n";
     return true;
 }
 }

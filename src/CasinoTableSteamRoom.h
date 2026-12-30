@@ -61,6 +61,9 @@ public:
         if(!second_.configureSharedBaccaratPatron(patron_,patronInitialChips)||!second_.claimBaccaratPatron(patron_,CW::npcBaccaratChair,now_(),true))return false;
         patronEnabled_=true;return true;
     }
+    bool enableBlackjackPatron(){return transport_.isHost()&&transport_.mixedEnabled()&&second_.enableBlackjackPatron();}
+    int blackjackPatronBalance()const{return second_.blackjackPatronBalance();}
+    unsigned blackjackPatronActions()const{return second_.blackjackPatronActions();}
     bool baccaratPatronEnabled()const{return patronEnabled_;}
     int baccaratPatronBalance()const{return second_.sharedBaccaratPatronBalance(patron_).value_or(0);}
     Baccarat::Stakes baccaratPatronStakes()const{return second_.baccaratPatronStakes(patron_);}

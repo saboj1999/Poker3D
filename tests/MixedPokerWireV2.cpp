@@ -42,5 +42,5 @@ int main(){
     for(unsigned n=0;n<lifeBytes.size();++n)assert(!W::decodeLife(std::string_view(lifeBytes).substr(0,n),lifeOut));
     auto forged=lifeBytes;forged.back()=2;assert(!W::decodeLife(forged,lifeOut));
     life.who=M::Identity::npc(102,1);assert(W::encodeLife(life).empty());
-    std::cout<<"NPF6 wire: exact handshake/assignment/intent lengths, generation, invalid intent, wallet recipient/replay, distinct physical/dealt seat and queued leave PASS\n";
+    std::cout<<"NPF8 wire: exact handshake/assignment/intent lengths, generation, invalid intent, wallet recipient/replay, distinct physical/dealt seat and queued leave PASS\n";
 }

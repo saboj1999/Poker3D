@@ -34,6 +34,8 @@ struct Cards {
 inline constexpr std::uint8_t npcOccupant=noTurn+1;
 inline constexpr Key npcBaccaratKey{Game::Baccarat,1};
 inline constexpr unsigned npcBaccaratChair=2;
+inline constexpr Key npcBlackjackKey{Game::Blackjack,1};
+inline constexpr unsigned npcBlackjackChair=2;
 struct State {
     Key key{};
     Serial round{},revision{};
@@ -65,6 +67,10 @@ inline constexpr std::optional<std::uint8_t> chairFor(const State& x,unsigned sl
 inline constexpr bool hasBaccaratPatron(const State& s) {
     return s.key==npcBaccaratKey&&s.occupant[npcBaccaratChair]==npcOccupant;
 }
+inline constexpr bool hasBlackjackPatron(const State& s) {
+    return s.key==npcBlackjackKey&&s.occupant[npcBlackjackChair]==npcOccupant;
+}
+inline constexpr bool hasCardPatron(const State& s){return hasBaccaratPatron(s)||hasBlackjackPatron(s);}
 inline constexpr bool isMove(Action a) { return a>=Action::Hit && a<=Action::Split; }
 inline constexpr bool valid(const Intent& x) {
     const auto& s=x.stamp;
@@ -91,7 +97,7 @@ inline constexpr bool valid(const Cards& x,unsigned cap=12) {
 inline constexpr bool valid(const State& x) {
     if(!x.key.valid() || !x.round || !x.revision || x.recipient>=Net::capacity ||
        x.phase>Phase::Resolved || !x.ownSeat.peerGeneration ||
-       x.turnSlot>noTurn || x.legalMask>blackjackLegalBits || x.dealerUp>52 ||
+       x.turnSlot>npcOccupant || x.legalMask>blackjackLegalBits || x.dealerUp>52 ||
        !valid(x.revealedDealerTail,11) || !valid(x.baccarat[0],3) || !valid(x.baccarat[1],3))
         return false;
     if(x.turnSlot!=noTurn && (x.phase!=Phase::Playing || x.key.game!=Game::Blackjack)) return false;
@@ -99,7 +105,7 @@ inline constexpr bool valid(const State& x) {
     for(unsigned chair=0;chair<x.occupant.size();++chair) {
         const auto slot=x.occupant[chair];
         if(slot==npcOccupant) {
-            if(x.key!=npcBaccaratKey||chair!=npcBaccaratChair)return false;
+            if(!((x.key==npcBaccaratKey&&chair==npcBaccaratChair)||(x.key==npcBlackjackKey&&chair==npcBlackjackChair)))return false;
             continue;
         }
         if(slot==noTurn) continue;
@@ -107,7 +113,7 @@ inline constexpr bool valid(const State& x) {
         found[slot]=true;
     }
     if(bool(x.ownSeat.seatGeneration)!=found[x.recipient] ||
-       (x.turnSlot!=noTurn && !found[x.turnSlot])) return false;
+       (x.turnSlot==npcOccupant ? !hasBlackjackPatron(x) : (x.turnSlot!=noTurn && !found[x.turnSlot]))) return false;
     const bool ownTurn=x.turnSlot==x.recipient;
     if(ownTurn ? (!x.turn || !x.ownSeat || !x.legalMask || x.activeHand>=noActiveHand) : bool(x.turn || x.legalMask || x.activeHand!=noActiveHand)) return false;
     if(x.revealedDealerTail.size && (x.phase!=Phase::Resolved || !x.dealerUp)) return false;

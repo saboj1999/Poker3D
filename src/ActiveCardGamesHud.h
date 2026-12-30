@@ -128,6 +128,7 @@ inline void casino(ActiveGamesHud& hud,ActiveGamesHud::Slot slot,const std::stri
     else if(s.phase==CW::Phase::Betting) line+="Bet "+std::to_string(stakes)+" accepted"+timing("Closes in",seconds);
     else if(s.phase==CW::Phase::Playing && blackjack) {
         if(s.turnSlot==self && s.turn) line+="Your turn"+timing("Auto-stand in",seconds);
+        else if(s.turnSlot==CW::npcOccupant) line+="NPC turn";
         else if(s.turnSlot==CW::noTurn) line+="Table away turn"+timing("Auto-stand in",seconds);
         else line+="Action: Player "+std::to_string(s.turnSlot+1)+timing("Auto-stand in",seconds);
     } else line+="Bet "+std::to_string(stakes)+" accepted";
