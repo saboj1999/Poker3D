@@ -139,7 +139,7 @@ inline bool decodeRoom(std::string_view s,Room& r) {
 }
 inline constexpr std::size_t maxRouletteStatePacket=1724;
 inline bool isExtendedTableState(std::string_view payload) {
-    return payload.size()<=maxRouletteStatePacket && type(payload,Msg::RouletteState);
+    auto probe=payload;return (payload.size()<=maxRouletteStatePacket && type(probe,Msg::RouletteState)) || (payload.size()<=912 && type(payload,static_cast<Msg>(47)));
 }
 inline std::string assign(unsigned slot) { auto s=begin(Msg::Assign); s.push_back(static_cast<char>(slot)); return s; }
 inline bool decodeAssign(std::string_view s,unsigned& slot) {

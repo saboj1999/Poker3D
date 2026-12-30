@@ -135,6 +135,7 @@ public:
         return sendTableState(peer,data);
     }
     static bool mixedLoopbackTest();
+    static bool impossibleLoopbackTest();
     static bool mixedLiveRouterTest();
     using PlayerPayload = std::function<void(unsigned,std::string_view)>;
     using HostPayload = std::function<void(std::string_view)>;
@@ -817,7 +818,7 @@ private:
         for(int j=0;j<count;++j) {
             auto* msg=received[j];
             if(msg->m_cbSize>=5 && (static_cast<std::size_t>(msg->m_cbSize)<=MaxTablePacket ||
-                (!hosting && msg->m_conn==upstream && static_cast<std::size_t>(msg->m_cbSize)<=maxRouletteStatePacket &&
+                (!hosting && msg->m_conn==upstream && static_cast<std::size_t>(msg->m_cbSize)<=std::max<std::size_t>(maxRouletteStatePacket,912u) &&
                  isExtendedTableState({static_cast<const char*>(msg->m_pData),static_cast<std::size_t>(msg->m_cbSize)})))) {
                 const std::string_view payload(static_cast<const char*>(msg->m_pData),static_cast<std::size_t>(msg->m_cbSize));
                 if(hosting) {

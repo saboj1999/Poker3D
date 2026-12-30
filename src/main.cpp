@@ -110,7 +110,9 @@
 #include "HoldemPlay.h"
 #include "WalletHud.h"
 #include "TableRulesHud.h"
+#include "ImpossibleLiveRoom.h"
 #include "RecoveryQuizUi.h"
+#include "ImpossibleNativeModal.h"
 #include "RecoveryClipboard.h"
 #include "BlackjackTableUi.h"
 #include "CardTableLook.h"
@@ -156,6 +158,7 @@
 #include "PokerSteam.h"
 #include "MixedPokerSteamCheck.h"
 #include "MixedLiveRouterSteamCheck.h"
+#include "ImpossibleSteamCheck.h"
 #include "CasinoTableSteamRoom.h"
 #include "SlotSteamBinding.h"
 #include "CasinoCardLoopback.h"
@@ -298,7 +301,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
     const bool netMode = mode=="--host" || mode=="--join";
     const bool mixedNpcSteamCheck=mode=="--mixed-npc-steam-check";
     const bool arcadeSteamCheck=mode=="--arcade-steam-check";
-    const bool steamCheck = mode=="--steam-check"||mixedNpcSteamCheck||arcadeSteamCheck;
+    const bool impossibleSteamCheck=mode=="--impossible-steam-check";
+    const bool steamCheck = mode=="--steam-check"||mixedNpcSteamCheck||arcadeSteamCheck||impossibleSteamCheck;
     const auto* mixedNpcFlag=std::getenv("POKER3D_ENABLE_NPC_POKER");
     const bool mixedNpcRequested=!steamCheck&&mixedNpcFlag&&std::string_view(mixedNpcFlag)=="1";
 #ifdef POKER3D_STEAM_PLAYTEST
@@ -447,11 +451,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
         if(steamCheck) {
             if(argc!=2 || !SteamAPI_Init()) throw std::runtime_error("Steam sign-in or the private 480 app configuration is unavailable.");
             const bool ready=SteamUser() && SteamUtils() && SteamUtils()->GetAppID()==480 && SteamNetworkingSockets();
-            const bool loopback=ready && (arcadeSteamCheck?Poker3D::Net::SteamRoom::arcadeAdmissionLoopbackTest():mixedNpcSteamCheck?(Poker3D::Net::SteamRoom::mixedLoopbackTest()&&Poker3D::Net::SteamRoom::mixedLiveRouterTest()):Poker3D::Net::SteamRoom::loopbackTest(Poker3D::CasinoRoom::checkCardTableLoopback));
+            const bool loopback=ready && (impossibleSteamCheck?Poker3D::Net::SteamRoom::impossibleLoopbackTest():arcadeSteamCheck?Poker3D::Net::SteamRoom::arcadeAdmissionLoopbackTest():mixedNpcSteamCheck?(Poker3D::Net::SteamRoom::mixedLoopbackTest()&&Poker3D::Net::SteamRoom::mixedLiveRouterTest()):Poker3D::Net::SteamRoom::loopbackTest(Poker3D::CasinoRoom::checkCardTableLoopback));
             SteamAPI_Shutdown();
             if(!ready) throw std::runtime_error("Could not initialize Spacewar networking.");
             if(!loopback) throw std::runtime_error(mixedNpcSteamCheck?"Mixed NPC Steam loopback failed.":"Three-guest local Steam pose or seat test failed.");
-            if(mixedNpcSteamCheck||arcadeSteamCheck)return 0;
+            if(mixedNpcSteamCheck||arcadeSteamCheck||impossibleSteamCheck)return 0;
             std::cout << "Steam App ID 480 initialized; three local Steam guests received four player poses, contested seating, an authoritative multiplayer cat, and two complete poker hands.\n";
             return 0;
         }
@@ -1559,6 +1563,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
         Poker3D::NeutralHud tableRulesHud(*engine);
         Poker3D::NeutralHud recoveryQuizHud(*engine);
         Poker3D::RecoveryQuiz::Controller recoveryUi;
+        Poker3D::RecoveryImpossible::NativeModal impossibleUi;
+        Poker3D::NeutralHud impossibleHud(*engine);
         Poker3D::RecoveryClipboard::OpenKey recoveryKey;
         Poker3D::TableRules::Controller tableRules;
         Poker3D::NeutralHud bjButtonsHud(*engine);
@@ -1834,6 +1840,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
         namespace RQ=Poker3D::RecoveryQuiz;
         namespace RQW=Poker3D::RecoveryQuiz::Wire;
         RQ::Authority recoveryAuthority;
+        namespace RI=Poker3D::RecoveryImpossible;
+        namespace RIW=RI::Wire;
+        RI::LiveRoom impossibleRoom;
         const auto recoveryClock=[] {return static_cast<RQ::Tick>(std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now().time_since_epoch()).count());};
         struct SoloBlackjackStation {
             Poker3D::BlackjackTableUi ui;
@@ -3597,11 +3606,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
             return RW::availableForOtherGame(rouletteNet,peer,time,skip);
         };
         std::array<RQ::Identity,Poker3D::Net::capacity> recoveryIdentity{};
-        const auto recoveryHost=[&](unsigned peer,RQW::Intent intent)->std::optional<RQW::OwnView> {
-            if(!steamRoom||!steamRoom->isHost()||peer>=Poker3D::Net::capacity||!steamRoom->peerReady(peer))return {};
-            const auto id=steamRoom->authenticatedPeer(peer);if(!id)return {};
-            if(recoveryIdentity[peer]&&recoveryIdentity[peer]!=id)recoveryAuthority.disconnect(recoveryIdentity[peer]);
-            recoveryIdentity[peer]=id;syncOnlineSeats();
+        const auto recoveryBalance=[&](unsigned peer)->RI::Balance {
+            if(!steamRoom||!steamRoom->isHost()||peer>=Poker3D::Net::capacity||!steamRoom->peerReady(peer))return{};
             const auto& pose=steamRoom->poses()[peer];
             const auto eye=peer==0?glm::vec3(walk.eye.x,1.4f,walk.eye.z):glm::vec3(pose.x,1.4f,pose.z);
             const bool floor=peer==0?jump.canSit()&&std::abs(walk.eye.y-1.464f)<.35f:pose.active&&std::abs(pose.y)<.35f&&pose.motion<=static_cast<unsigned>(Poker3D::Motion::Run);
@@ -3617,10 +3623,22 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const bool clear=floor&&insideRoom&&!pinballRecoveryBusy&&!onlineItems.down(peer)&&hostTable.recoveryStanding(peer)&&!slotHeld(peer)&&!bubbleHeld(peer)&&!bubbleReserved(peer)&&rouletteFree(peer,netClock())&&!rouletteSeated&&
                 !(cardTableRoom&&(cardTableRoom->walletBusy(peer)||cardTableRoom->seat(peer)))&&!(chessRoom&&chessRoom->seat(peer))&&recoveryClipboardReady&&Poker3D::RecoveryClipboard::publicReach(casinoInterior,eye);
             auto funds=hostTable.cashierState(peer);if(!funds)return {};
-            // All committed or pending states are rejected rather than estimating escrow.
-            RQ::Balance b{funds->money,funds->chips,clear?0:1,clear};
+            return RI::Balance{funds->money,funds->chips,clear?0:1,clear,clear,false};
+        };
+        const auto recoveryHost=[&](unsigned peer,RQW::Intent intent)->std::optional<RQW::OwnView> {
+            if(!steamRoom||!steamRoom->isHost()||peer>=Poker3D::Net::capacity||!steamRoom->peerReady(peer))return {};
+            const auto id=steamRoom->authenticatedPeer(peer);if(!id)return {};
+            if(recoveryIdentity[peer]&&recoveryIdentity[peer]!=id)recoveryAuthority.disconnect(recoveryIdentity[peer]);
+            recoveryIdentity[peer]=id;syncOnlineSeats();const auto funds=recoveryBalance(peer);
+            const bool clear=funds.clear&&!impossibleRoom.active(id);
+            RQ::Balance b{funds.money,funds.chips,clear?0:1,clear};
             const auto v=RQW::apply(recoveryAuthority,id,intent,b,recoveryClock(),[&](int credit){return clear&&hostTable.creditRecovery(peer,credit);});
             return RQW::decodeView(RQW::encode(peer,v));
+        };
+        const auto impossibleHost=[&](unsigned peer,RIW::Request request)->std::optional<RIW::OwnView>{
+            if(!steamRoom||!steamRoom->isHost()||peer>=Poker3D::Net::capacity||!steamRoom->peerReady(peer))return{};
+            const auto id=steamRoom->authenticatedPeer(peer);if(!id)return{};syncOnlineSeats();
+            return impossibleRoom.request(peer,id,std::move(request));
         };
         const auto bubblePermit=[&](unsigned peer,unsigned stand){
             if(!steamRoom||peer>=Poker3D::Net::capacity||!steamRoom->peerReady(peer)||onlineItems.down(peer)||
@@ -3726,7 +3744,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
         const auto publishTable = [&] {
             if(!steamRoom || !steamRoom->isHost()) return;
-            syncOnlineSeats();
+            syncOnlineSeats();impossibleRoom.expire();
             for(unsigned peer=0;peer<recoveryIdentity.size();++peer)if(recoveryIdentity[peer]&&recoveryAuthority.active(recoveryIdentity[peer])){
                 if(!steamRoom->peerReady(peer)){recoveryAuthority.disconnect(recoveryIdentity[peer]);continue;}
                 // Losing the desk or opening any game invalidates the outstanding attempt, even without a new quiz packet.
@@ -3953,9 +3971,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(patronAvatar)patronAvatar->hideAll();
             if(baccaratPatronAvatar)baccaratPatronAvatar->hideAll();
             if(blackjackPatronAvatar)blackjackPatronAvatar->hideAll();
-            recoveryAuthority=RQ::Authority{};recoveryIdentity={};
+            recoveryAuthority=RQ::Authority{};recoveryIdentity={};impossibleRoom.reset();
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
-            recoveryUi.reset();RQ::draw(recoveryQuizHud,recoveryUi,Poker3D::HudViewport(native),false);
+            recoveryUi.reset();impossibleUi.resetConnection();RQ::draw(recoveryQuizHud,recoveryUi,Poker3D::HudViewport(native),false);impossibleUi.draw(impossibleHud,Poker3D::HudViewport(native),RI::Clock::now());
 #endif
             onlineItems.begin(false);
             catReplica={}; onlineCatStarted=false; catBroadcast=0.f;
@@ -4031,6 +4049,16 @@ int runRoom(int argc, char** argv,unsigned resets) {
             return accepted;
         };
         const auto setRoomPolicy = [&](Poker3D::Net::SteamRoom& room) {
+            impossibleRoom.reset();
+            if(room.isHost())if(auto bank=RI::Provision::fromEnvironment()){
+                const bool ready=impossibleRoom.open(std::move(*bank),recoveryBalance,
+                   [&](unsigned peer,int amount){return RI::creditImpossible(hostTable,peer,amount);},
+                   [&](RI::Identity id){return recoveryAuthority.active(id);});
+                if(!ready)std::cerr<<"Impossible host provision unavailable.\n";
+            }
+#if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
+            impossibleUi.resetConnection();
+#endif
             onlinePatronLife.reset();guestPatronLife.reset();guestPatronLoot.reset();patronLootSequence=0;displayedPatronLife.reset();displayedPatronDead=false;patronDevWas=false;
             clearPopulation();migratingPatron.reset();patronNav={};patronClear={};patronStep={};patronHasCache=false;onlineMixedView.reset();mixedPatronPose={};roamingPatron=Mixed::RoamingPatron{};patronPoseSequence=0;patronSendAt=0;
             if(room.mixedEnabled()) {
@@ -4307,6 +4335,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             // final seat map after all incoming packets have been processed.
             room.setSeatsChanged(syncOnlineSeats);
             room.setPeerDeparture([&](unsigned peer) {
+                impossibleRoom.depart(peer);
                 if(peer<recoveryIdentity.size()&&recoveryIdentity[peer]){recoveryAuthority.disconnect(recoveryIdentity[peer]);recoveryIdentity[peer]=0;}
                 if(bubbleHost)(void)bubbleHost->departResetSession(peer,bubbleHost->generation(peer));
                 bubbleSent.at(peer).clear();
@@ -4338,6 +4367,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 });
             room.setTableHandlers(
                 [&](unsigned peer,std::string_view packet) {
+                    if(auto viewPacket=packet;Poker3D::Net::type(viewPacket,RIW::intentType)){
+                        if(auto request=RIW::decodeRequest(packet))if(auto reply=impossibleHost(peer,*request))
+                            if(reply->recipient==peer)steamRoom->sendTableState(peer,RIW::encode(peer,reply->sequence,reply->nonce,reply->view));
+                        return;
+                    }
                     if(const auto recovery=RQW::decodeIntent(packet)){
                         if(auto reply=recoveryHost(peer,*recovery))steamRoom->sendTableState(peer,RQW::encode(peer,reply->view()));
                         return;
@@ -4398,6 +4432,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     hostTable.submit(static_cast<int>(peer),action,table);
                 },
                 [&](std::string_view packet) {
+                    if(auto viewPacket=packet;Poker3D::Net::type(viewPacket,RIW::viewType)){
+#if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
+                        if(auto view=RIW::decodeView(packet);view&&steamRoom&&view->recipient==steamRoom->slot())impossibleUi.receive(*view,steamRoom->slot(),RI::Clock::now());
+#endif
+                        return;
+                    }
                     if(auto view=RQW::decodeView(packet)){
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
                         if(steamRoom&&view->recipient==steamRoom->slot())recoveryUi.receive(std::move(*view),recoveryClock());
@@ -4932,7 +4972,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     const auto phase=station.round.snapshot(0).phase;
                     return phase==Round::Phase::Betting||phase==Round::Phase::Spinning;});
 #if defined(POKER3D_SCREEN_SPRITES)
-            flyUnoccupied=flyUnoccupied&&!playerMap.active()&&!tableRules.open()&&!recoveryUi.capture()&&
+            flyUnoccupied=flyUnoccupied&&!playerMap.active()&&!tableRules.open()&&!recoveryUi.capture()&&!impossibleUi.capture()&&
                 !std::any_of(baccaratSolo.begin(),baccaratSolo.end(),[](const auto& game){
                     return game&&(game->active()||(!game->table().paid()&&
                     std::any_of(game->table().stakes().begin(),game->table().stakes().end(),[](int n){return n>0;})));});
@@ -5053,7 +5093,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
             namespace TR=Poker3D::TableRules;
             const auto rulesSeat=[&]() -> std::optional<TR::Seat> {
-                if(arcadeCaptures || recoveryUi.capture() || !inRoom || frameLimit || menus.active() || death.active() || inventory.active() ||
+                if(arcadeCaptures || recoveryUi.capture() || impossibleUi.capture() || !inRoom || frameLimit || menus.active() || death.active() || inventory.active() ||
                    cashier.active() || prizeBooth.active() || jukebox.active() || doorTravel.busy() || pinballSavedCamera.has_value() ||
                    (bubbleSolo && bubbleSolo->active()) || (bubbleMulti && (bubbleMulti->active()||bubbleMultiReleaseFence.pending())) || !tableRulesHud.rulesPointerReady())return {};
                 if(crapsSolo && crapsSolo->active() && crapsSolo->stand())return TR::Seat{TR::Game::Craps,0,*crapsSolo->stand()};
@@ -5099,7 +5139,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 rulesPointerNormal,neutralRulesInput(),rulesHit(rulesLayout.open),rulesHit(rulesLayout.prev),
                 rulesHit(rulesLayout.next),rulesHit(rulesLayout.close),
                 inRoom&&!menus.active()&&!death.active()&&!inventory.active()&&!cashier.active()&&!prizeBooth.active()&&!jukebox.active()&&!doorTravel.busy()});
-            rulesCapture=rulesResult.consume||recoveryUi.capture();rulesOpen=tableRules.open()||recoveryUi.open();
+            rulesCapture=rulesResult.consume||recoveryUi.capture()||impossibleUi.capture();rulesOpen=tableRules.open()||recoveryUi.open()||impossibleUi.open();
             bjButtonsReady=rulesFocus&&sampledRulesSeat&&sampledRulesSeat->game==TR::Game::Blackjack&&bjButtonsHud.rulesPointerReady();
             // Early title/menu/death/seat-loss paths may never call drawRules.
             if(!bjButtonsReady||rulesOpen){BJB::draw(bjButtonsHud,BJB::Layout{},rulesVp.width,rulesVp.height);bjPresetArt.draw(BJB::Layout{});bjDisplayedSeat.reset();bjDisplayedState={};bjDisplayedWidth=bjDisplayedHeight=0;}
@@ -9716,8 +9756,21 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const Poker3D::HudViewport rv(native);double rx=0,ry=0;glfwGetCursorPos(native,&rx,&ry);auto rp=rv.toFramebuffer(rx,ry);
             auto rl=RQ::layout(rv.width,rv.height,recoveryQuizHud.usesDecoTypography(),recoveryUi.view(),recoveryUi.waiting(),recoveryUi.notesPage());int rh=-1;
             for(unsigned k=0;k<rl.boxes.size();++k)if(rv.hasPointer()&&!rl.labels[k].empty()&&rl.boxes[k].contains(rp.x,rp.y))rh=int(k);
-            const auto recoveryResult=recoveryUi.update({recoveryAtDesk,recoveryFocused,recoveryOpenEdge,raw(GLFW_KEY_ESCAPE),raw(GLFW_KEY_G),glfwGetInputMode(native,GLFW_CURSOR)==GLFW_CURSOR_NORMAL,recoveryNeutral,leftDown,
-                {raw(GLFW_KEY_1),raw(GLFW_KEY_2),raw(GLFW_KEY_3),raw(GLFW_KEY_4)},rh,recoveryClock(),recoveryEligible&&recoveryOpenNeutral,raw(GLFW_KEY_N),raw(GLFW_KEY_LEFT),raw(GLFW_KEY_RIGHT)});
+            RI::NativeModal::Result impossibleResult;
+#ifdef POKER3D_STEAM_PLAYTEST
+            impossibleResult=impossibleUi.update(native,recoveryAtDesk&&onlineCashier&&steamRoom&&!recoveryUi.capture(),recoveryAimed,recoveryFocused,RI::Clock::now());
+            if(impossibleResult.capture)setGameplayCursor(*impossibleResult.capture);
+            if(impossibleResult.request&&steamRoom&&onlineCashier){
+                if(steamRoom->isHost()){if(auto v=impossibleHost(0,*impossibleResult.request))impossibleUi.receive(*v,0,RI::Clock::now());publishTable();}
+                else if(!steamRoom->sendTableIntent(RIW::encode(*impossibleResult.request))){setGameplayCursor(impossibleUi.savedCaptured());impossibleUi.sendFailed();}
+            }
+#endif
+            rulesCapture|=impossibleResult.consume;rulesOpen|=impossibleUi.open();boothWasOpen|=impossibleResult.consume;
+            if(impossibleResult.consume){walk.velocity={};zoomInput.cancel();}
+            impossibleUi.draw(impossibleHud,rv,RI::Clock::now());
+            if(recoveryAimed&&onlineCashier&&!recoveryUi.capture()&&!impossibleUi.capture())roomHud.set("impossible.hint","U: IMPOSSIBLE",Caldera::Engine::HudAnchor::BottomLeft,24.f,-183.f);else roomHud.remove("impossible.hint");
+            const auto recoveryResult=recoveryUi.update({recoveryAtDesk&&!impossibleUi.capture(),recoveryFocused,recoveryOpenEdge,raw(GLFW_KEY_ESCAPE),raw(GLFW_KEY_G),glfwGetInputMode(native,GLFW_CURSOR)==GLFW_CURSOR_NORMAL,recoveryNeutral,leftDown,
+                {raw(GLFW_KEY_1),raw(GLFW_KEY_2),raw(GLFW_KEY_3),raw(GLFW_KEY_4)},rh,recoveryClock(),recoveryEligible&&recoveryOpenNeutral&&!impossibleUi.capture(),raw(GLFW_KEY_N),raw(GLFW_KEY_LEFT),raw(GLFW_KEY_RIGHT)});
             if(recoveryResult.capture)setGameplayCursor(*recoveryResult.capture);
             if(recoveryResult.intent){
 #ifdef POKER3D_STEAM_PLAYTEST
