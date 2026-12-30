@@ -66,6 +66,11 @@ public:
         return patrons_.loot(soloPrizes_.itemAuthority(),id,generation,SoloPrizes::localPlayer,
                              feet,at,item,revision);
     }
+    // Future real services register through the solo authority, not by
+    // reaching into the roster or faking a player interaction.
+    bool registerPracticeActivity(NpcActivities::Definition definition,std::span<const unsigned> stools){
+        return patrons_.registerBreakActivity(std::move(definition),stools);
+    }
     void tick(float dt,const std::function<float(int)>& key,bool controlsEnabled,bool tableSeated,bool mayDeal=true) {
         if(controlsEnabled_!=controlsEnabled || tableSeated_!=tableSeated) {
             controlsEnabled_=controlsEnabled;

@@ -38,6 +38,14 @@ int main(){
     };
     const auto navigate=[&](glm::vec3 a,glm::vec3 b){return checkedLine(a,b,clear);};
     Roster roster;assert(roster.configure(table,navigate,clear));
+    unsigned serviceVisits=0;
+    const auto serviceTarget=roster.patrons()[1].away;
+    constexpr NpcActivities::Actor serviceActor{NpcActivities::ActorKind::Patron,102};
+    const std::array<unsigned,1> serviceStools{2};
+    auto serviceEligible=[=](auto actor){return actor==serviceActor;};
+    auto serviceArrival=[&](auto actor,glm::vec3 feet){return serviceEligible(actor)&&clear(feet)&&glm::distance(feet,serviceTarget)<.02f;};
+    assert(roster.registerBreakActivity({9000,true,[&](auto)->std::optional<NpcActivities::Offer>{return NpcActivities::Offer{serviceTarget};},
+        serviceEligible,serviceArrival,[&](auto a,glm::vec3 feet){if(!serviceArrival(a,feet))return false;++serviceVisits;return true;},{}},serviceStools));
     assert(!roster.allSeated()&&!roster.mayDeal());
     for(const auto& p:roster.patrons()){
         assert(p.id.value>=101&&p.stool>=1&&p.stool<=3);
@@ -48,14 +56,15 @@ int main(){
         roster.tick(.05f,human,hand);
         for(const auto& p:roster.patrons()){
             if(!p.seated())assert(clear(p.feet));
-            if(p.seated())assert(p.feet==p.seat);
+            if(p.seated())assert(p.feet==p.seat&&p.activity);
+            if(p.walking())assert(p.activity);
             walking|=p.walking();left|=p.phase==Phase::Leaving;
         }
         for(unsigned i=0;i<3;++i)for(unsigned j=i+1;j<3;++j)
             assert(glm::distance(roster.patrons()[i].feet,roster.patrons()[j].feet)>.39f);
     };
     for(int i=0;i<1500;++i)step(false,false);
-    assert(left&&walking);
+    assert(left&&walking&&serviceVisits>0);
     for(int i=0;i<150;++i){step(true,false);back|=roster.allSeated();}
     assert(back&&roster.allSeated()&&roster.mayDeal());
     // Same actual solo Hold'em engine; patrons can only join after physical
@@ -85,7 +94,7 @@ int main(){
     const int committed=hand.players[victim.stool].committed;
     assert(!roster.observeHealth(victim.id,60.f)&&roster.find(victim.id)->vitals.health()==60.f);
     assert(roster.observeHealth(victim.id,0.f)&&!roster.observeHealth(victim.id,0.f));
-    assert(!roster.find(victim.id)->alive()&&roster.find(victim.id)->feet==victim.approach);
+    assert(!roster.find(victim.id)->alive()&&!roster.find(victim.id)->activity&&roster.find(victim.id)->feet==victim.approach);
     assert(roster.find(bystander.id)->alive()&&roster.find(bystander.id)->vitals.health()==100.f);
     std::array<bool,4> leaving{};leaving[victim.stool]=true;
     assert(hand.forceFold(leaving)&&hand.players[victim.stool].committed==committed);
@@ -127,6 +136,8 @@ int main(){
     for(int i=0;i<420;++i)roster.tick(.05f,true,true);
     assert(roster.find(victim.id)->alive()&&roster.find(victim.id)->generation==victim.generation+1);
     assert(roster.find(victim.id)->vitals.health()==100.f&&!inventory.describe(victim.id.value,first));
+    for(int i=0;i<150;++i)roster.tick(.05f,true,true);
+    assert(roster.find(victim.id)->seated()&&roster.find(victim.id)->activity&&roster.find(victim.id)->activity!=victim.activity);
     assert(!roster.loot(inventory,victim.id,victim.generation,1,corpse,first,item->id,item->revision));
     std::cout<<"NPC lifecycle: death, departure settlement, eligibility, capacity-checked one-time loot, independent survivor, same-ID respawn PASS\n";
     // A blocked path refuses setup; no synthetic participant silently seats.

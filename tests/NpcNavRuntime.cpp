@@ -71,6 +71,14 @@ int main(int argc,char** argv){
     assert(!fallback(goal,upper));
     std::cout<<"Native SDK cache routed lobby to upper east and back; local fallback cannot cross floors. "<<raised->size()<<" waypoints.\n";
     Roster roster;assert(roster.configure(table,navigate,clear,live,goal));
+    unsigned serviceVisits=0;
+    const auto serviceTarget=roster.patrons()[1].away;
+    constexpr NpcActivities::Actor serviceActor{NpcActivities::ActorKind::Patron,102};
+    const std::array<unsigned,1> serviceStools{2};
+    auto serviceEligible=[=](auto actor){return actor==serviceActor;};
+    auto serviceArrival=[&](auto actor,glm::vec3 feet){return serviceEligible(actor)&&clear(feet)&&glm::distance(feet,serviceTarget)<.02f;};
+    assert(roster.registerBreakActivity({9000,true,[&](auto)->std::optional<NpcActivities::Offer>{return NpcActivities::Offer{serviceTarget};},
+        serviceEligible,serviceArrival,[&](auto a,glm::vec3 feet){if(!serviceArrival(a,feet))return false;++serviceVisits;return true;},{}},serviceStools));
     assert(!roster.allSeated()&&!roster.mayDeal());
     for(const auto& p:roster.patrons()){
         assert(p.id.value>=101&&p.stool>=1&&p.stool<=3);
@@ -81,7 +89,8 @@ int main(int argc,char** argv){
         roster.tick(.05f,human,hand);
         for(const auto& p:roster.patrons()){
             if(!p.seated())assert(clear(p.feet));
-            if(p.seated())assert(p.feet==p.seat);
+            if(p.seated())assert(p.feet==p.seat&&p.activity);
+            if(p.walking())assert(p.activity);
             walking|=p.walking();left|=p.phase==Phase::Leaving;
             if(p.stool==1)maxAway=std::max(maxAway,glm::distance(p.feet,p.seat));
         }
@@ -90,7 +99,7 @@ int main(int argc,char** argv){
     };
     for(int i=0;i<1500;++i)step(false,false);
     assert(maxAway>5.f);
-    assert(left&&walking);
+    assert(left&&walking&&serviceVisits>0);
     for(int i=0;i<2500;++i){step(true,false);back|=roster.allSeated();}
     assert(back&&roster.allSeated()&&roster.mayDeal());
     // Same actual solo Hold'em engine; patrons can only join after physical

@@ -4,6 +4,7 @@
 #include "PlayerVitals.h"
 #include "PrizeSession.h"
 #include "InteractionBounds.h"
+#include "NpcActivities.h"
 #include <functional>
 #include <vector>
 
@@ -11,10 +12,10 @@ namespace Poker3D::NpcPractice {
 // Local-authoritative casino patrons. IDs are independent of Steam peers;
 // the explicit adapter maps each patron to a reserved solo poker stool only.
 struct Id { unsigned value{}; bool operator==(const Id&)const=default; };
-using Path=std::vector<glm::vec3>;
+using Path=NpcActivities::Path;
 // Compatible with a future baked SDK findPath. Every waypoint is a FOOT
 // position, not a view height. No network/client simulation calls this.
-using Navigate=std::function<std::optional<Path>(glm::vec3,glm::vec3)>;
+using Navigate=NpcActivities::Navigate;
 inline std::optional<Path> checkedLine(glm::vec3 a,glm::vec3 b,
                                       const std::function<bool(glm::vec3)>& clear) {
     const float d=glm::distance(a,b);
@@ -36,6 +37,8 @@ struct Patron {
     std::uint64_t generation=1;
     bool alive()const{return phase!=Phase::Dead;}
 
+    unsigned breaks{};
+    std::optional<NpcActivities::Ticket> activity;
     bool seated()const{return phase==Phase::Waiting;}
     bool walking()const{return phase==Phase::Approaching||phase==Phase::Leaving;}
 };
@@ -50,29 +53,51 @@ class Roster {
     bool enabled_{};
     std::function<bool(glm::vec3,glm::vec3)> liveStep_;
     std::optional<glm::vec3> excursion_;
-    bool startRoute(Patron& p,glm::vec3 goal,Phase next) {
-        auto route=navigate_(p.feet,goal);
-        if(!route||route->empty()||glm::distance(route->back(),goal)>.01f)return false;
-        p.path=std::move(*route);p.next=0;p.phase=next;p.retryDelay=false;return true;
+    NpcActivities::Registry activities_;
+    std::array<std::vector<NpcActivities::ActivityId>,3> breakPlans_;
+    static NpcActivities::Actor actor(const Patron& p){return {NpcActivities::ActorKind::Patron,p.id.value};}
+    static NpcActivities::ActivityId seatActivity(unsigned stool){return 100u+stool;}
+    static NpcActivities::ActivityId breakActivity(unsigned stool){return 200u+stool;}
+    static constexpr NpcActivities::ActivityId lobbyBreak=301;
+    bool startRoute(Patron& p,Phase next) {
+        std::optional<NpcActivities::Start> started;
+        if(next==Phase::Approaching)
+            started=activities_.begin(actor(p),seatActivity(p.stool),p.feet,navigate_,true);
+        else {
+            // A stable per-patron schedule: first patron alternates a long
+            // break with a local rest; other patrons use their own local spot.
+            started=activities_.select(actor(p),breakPlans_[p.stool-1],p.breaks,p.feet,navigate_,true);
+        }
+        if(!started)return false;
+        p.activity=started->ticket;p.path=std::move(started->path);p.next=0;p.phase=next;p.retryDelay=false;
+        if(next==Phase::Leaving)++p.breaks;
+        return true;
+    }
+    void stop(Patron& p){
+        if(p.activity)activities_.cancel(*p.activity,actor(p));
+        p.activity.reset();p.phase=Phase::Away;p.timer=2.f;p.retryDelay=true;p.path.clear();p.next=0;
     }
     void move(Patron& p,float dt) {
+        if(!p.activity||!activities_.contains(*p.activity)){stop(p);return;}
         float remaining=dt*1.45f;
         while(remaining>0.f&&p.next<p.path.size()) {
             const auto dir=p.path[p.next]-p.feet;
             const float distance=glm::length(dir);
             if(distance>.001f) {
                 p.yaw=std::atan2(dir.x,dir.z);
-                if(distance>remaining) {auto next=p.feet+dir*(remaining/distance); if(liveStep_&&!liveStep_(p.feet,next)){p.phase=Phase::Away;p.timer=2.f;p.retryDelay=true;p.path.clear();p.next=0;return;} p.feet=next;return;}
+                if(distance>remaining) {auto next=p.feet+dir*(remaining/distance); if(liveStep_&&!liveStep_(p.feet,next)){stop(p);return;} p.feet=next;return;}
             }
-            if(liveStep_&&!liveStep_(p.feet,p.path[p.next])){p.phase=Phase::Away;p.timer=2.f;p.retryDelay=true;p.path.clear();p.next=0;return;}
+            if(liveStep_&&!liveStep_(p.feet,p.path[p.next])){stop(p);return;}
             p.feet=p.path[p.next++];remaining-=distance;
         }
         if(p.next!=p.path.size())return;
+        if(activities_.arrive(*p.activity,actor(p),p.feet)!=NpcActivities::Result::Accepted){stop(p);return;}
         if(p.phase==Phase::Approaching) {
             // Chair admission: only the final, approved approach within
             // existing seat reach may commit the intentionally overlapping sit pose.
             p.feet=p.seat;p.yaw=p.chairYaw;p.phase=Phase::Waiting;p.timer=18.f+4.f*float(p.stool);
         } else {
+            activities_.complete(*p.activity,actor(p));p.activity.reset();
             p.phase=Phase::Away;p.timer=6.f+3.f*float(p.stool);
         }
         p.path.clear();p.next=0;
@@ -81,7 +106,7 @@ public:
     bool configure(const PokerTableLayout& table,Navigate navigate,
                    const std::function<bool(glm::vec3)>& clear,
                    std::function<bool(glm::vec3,glm::vec3)> liveStep={},std::optional<glm::vec3> excursion={}) {
-        enabled_=false;navigate_=std::move(navigate);liveStep_=std::move(liveStep);excursion_=excursion;
+        enabled_=false;activities_.reset();for(auto& plan:breakPlans_)plan.clear();navigate_=std::move(navigate);liveStep_=std::move(liveStep);excursion_=excursion;
         for(unsigned i=0;i<people_.size();++i) {
             auto& p=people_[i];p={};p.id={101+i};p.stool=i+1;
             p.seat=table.seat(p.stool).anchor;
@@ -111,7 +136,51 @@ public:
             }
             if(!found)return false;
         }
+        // Register real local poker acceptance and break affordances. Every
+        // stool uses the existing table admission rule, not a parallel rule.
+        for(const auto& p:people_){
+            const auto a=actor(p);const auto stool=p.stool;const auto approach=p.approach;
+            auto eligible=[this,a](auto who){const auto* p=find(Id{static_cast<unsigned>(a.id)});return who==a&&p&&p->alive();};
+            auto available=[approach,clear](auto)->std::optional<NpcActivities::Offer>{
+                if(!clear(approach))return {};return NpcActivities::Offer{approach};};
+            auto seatAdmission=[table,stool,clear](auto,glm::vec3 feet){return clear(feet)&&table.acceptsClaim(stool,feet);};
+            if(!activities_.add({seatActivity(stool),true,available,eligible,seatAdmission,seatAdmission,{}}))return false;
+            const auto registerBreak=[&](NpcActivities::ActivityId id,glm::vec3 target){
+                auto offer=[target,clear](auto)->std::optional<NpcActivities::Offer>{
+                    if(!clear(target))return {};return NpcActivities::Offer{target};};
+                auto arrive=[clear](auto,glm::vec3 feet){return clear(feet);};
+                return activities_.add({id,true,offer,eligible,arrive,arrive,{}});
+            };
+            if(!registerBreak(breakActivity(stool),p.away))return false;
+            if(stool==1&&excursion_){
+                if(!registerBreak(lobbyBreak,*excursion_))return false;
+                breakPlans_[stool-1].push_back(lobbyBreak);
+            }
+            breakPlans_[stool-1].push_back(breakActivity(stool));
+        }
         enabled_=true;return true;
+    }
+    // Add a future one-shot service without modifying the route or turn
+    // controller. Adapter supplies real authority callbacks, and the activity
+    // is selected only on breaks (never during a hand).
+    bool registerBreakActivity(NpcActivities::Definition definition,std::span<const unsigned> stools){
+        if(!enabled_||stools.empty())return false;
+        std::array<bool,3> selected{};
+        for(unsigned stool:stools){
+            if(stool<1||stool>3||selected[stool-1])return false;
+            selected[stool-1]=true;
+        }
+        const auto id=definition.id;
+        if(!definition.eligible)return false;
+        auto eligible=std::move(definition.eligible);
+        definition.eligible=[this,eligible=std::move(eligible)](NpcActivities::Actor a){
+            if(a.kind!=NpcActivities::ActorKind::Patron)return false;
+            for(const auto& p:people_)if(actor(p)==a)return p.alive()&&eligible(a);
+            return false;
+        };
+        if(!activities_.add(std::move(definition)))return false;
+        for(unsigned i=0;i<selected.size();++i)if(selected[i])breakPlans_[i].push_back(id);
+        return true;
     }
     bool enabled()const{return enabled_;}
     const auto& patrons()const{return people_;}
@@ -127,6 +196,8 @@ public:
             p.vitals.syncHealth(health);
             if(p.vitals.health()>0.f)return false;
             if(p.seated())p.feet=p.approach;
+            if(p.activity)activities_.cancel(*p.activity,actor(p));
+            p.activity.reset();
             p.phase=Phase::Dead;p.timer=20.f;p.path.clear();p.next=0;p.retryDelay=false;
             return true;
         }
@@ -191,31 +262,30 @@ public:
     }
     void tick(float dt,bool humanSeated,bool handActive) {
         if(!enabled_)return;
-        dt=std::clamp(dt,0.f,.10f);
+        dt=std::clamp(dt,0.f,.10f);activities_.tick(dt);
         for(auto& p:people_) {
             p.timer=std::max(0.f,p.timer-dt);
             if(!p.alive()) {
                 if(p.timer<=0.f) {
                     p.phase=Phase::Away;p.feet=p.away;p.yaw=p.chairYaw;p.timer=.5f;
-                    p.vitals.respawn();++p.generation;
+                    p.activity.reset();p.vitals.respawn();++p.generation;
                 }
                 continue;
             }
             if(p.phase==Phase::Away&&(p.timer<=0.f||(humanSeated&&!p.retryDelay))) {
-                if(!startRoute(p,p.approach,Phase::Approaching)){p.timer=2.f;p.retryDelay=true;}
+                if(!startRoute(p,Phase::Approaching)){p.timer=2.f;p.retryDelay=true;}
             } else if(p.phase==Phase::Waiting) {
                 // A live hand retains its assigned stool even if the human
                 // stands up. Never stand mid-hand or manufacture a settlement.
                 if(humanSeated||handActive)p.timer=18.f+4.f*float(p.stool);
                 else if(p.timer<=0.f) {
                     p.feet=p.approach;
-                    const auto goal=(excursion_&&p.stool==1)?*excursion_:p.away;
-                    if(!startRoute(p,goal,Phase::Leaving)&&!startRoute(p,p.away,Phase::Leaving)) {
+                    if(!startRoute(p,Phase::Leaving)) {
                         p.feet=p.seat;p.timer=2.f;
                     }
                 }
             }
-            if(humanSeated&&p.phase==Phase::Leaving&&p.timer<=0.f) {if(!startRoute(p,p.approach,Phase::Approaching))p.timer=2.f;}
+            if(humanSeated&&p.phase==Phase::Leaving&&p.timer<=0.f) {if(!startRoute(p,Phase::Approaching))p.timer=2.f;}
             if(p.walking())move(p,dt);
         }
     }
