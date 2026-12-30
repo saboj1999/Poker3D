@@ -8,7 +8,11 @@ M=re.compile(r'\{\s*(0x[0-9a-fA-F]+|\d+)(?:ull|ULL)?\s*,\s*(0x[0-9a-fA-F]+|\d+)(
 N=re.compile(r'std::string_view\{\s*('+S+r')\s*\}\s*,?',re.S)
 domains={x:i for i,x in enumerate(('General','Math','Order','Deduction','Transform','Notes','History'))}
 def rows(path, pattern):
-    raw=path.read_text(encoding='utf-8-sig'); raw=re.sub(r'^\s*//[^\n]*','',raw,flags=re.M)
+    raw=path.read_text(encoding='utf-8-sig')
+    # Approved mask rows have inline C++ comments. Preserve every quoted
+    # literal verbatim, remove comments only outside strings, then still
+    # reject any unsupported non-comment syntax.
+    raw=re.sub(S+r'|//[^\n]*|/\*.*?\*/',lambda m:m[0] if m[0].startswith('"') else ' ',raw,flags=re.S)
     hits=list(pattern.finditer(raw)); rem=pattern.sub('',raw)
     if rem.strip(): raise ValueError('unsupported provision syntax')
     return hits
