@@ -1,0 +1,334 @@
+{
+  "base_release": "d56adcfd242104b54aecbdca6239c8b54de5f65a",
+  "queue_source_prerequisite": "2ff8c5052464f6d2f6100e88f21dd3fda0906cc2",
+  "required_baseline": [
+    {
+      "path": "assets/models/regular-prize-exchange/WH-Regular-Prize-Exchange-v004-combined-caldera.glb",
+      "bytes": 1219896,
+      "sha256": "d3780bcedfb3307c469993e439241b25dc51a5f9568eed6339aace2f4d3e3207"
+    },
+    {
+      "path": "assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb",
+      "bytes": 905476,
+      "sha256": "a90e3060cd66d32cb4bca0aaa7871a60b73d6b07169e24ed6dc4a573a322e22c"
+    }
+  ],
+  "required_assets": [
+    {
+      "path": "assets/models/prize-stock-directory/wh-prize-shelf-static-v001-caldera.glb",
+      "bytes": 1178884,
+      "sha256": "dbb14121468f5fa69a1399a7a438b14820c3466ed3522e1f113147b3c39a443b"
+    },
+    {
+      "path": "assets/models/prize-stock-directory/wh-prize-stock-directory-new-display-v001-caldera.glb",
+      "bytes": 5144,
+      "sha256": "194aef36fdbded9963b3bd7be3bcc54693f8b7c6e4f9c2965605a630b8bda21a"
+    },
+    {
+      "path": "assets/models/prize-stock-directory/wh-prize-stock-directory-tobacco-v001-caldera.glb",
+      "bytes": 5136,
+      "sha256": "01d7434dafb07bf4b036ed327b427769388636503da42cb7fad37a53b3d32e62"
+    },
+    {
+      "path": "assets/textures/prize-v005-cigarillo-natural-leaf-v005.png",
+      "bytes": 665821,
+      "sha256": "e714036f12bc6d31a66d0d88ad3abc650b61b76a283c445d3f9623ff57069361"
+    },
+    {
+      "path": "assets/textures/prize-v005-cream-tip-visual-v005.png",
+      "bytes": 83,
+      "sha256": "a33648f1ab7dd72bb19e6ecc6e254af26fc70ec3a10d645697a580b6823cce02"
+    },
+    {
+      "path": "assets/textures/prize-v005-fartbreathe-flecked-cork-v005.png",
+      "bytes": 220632,
+      "sha256": "8b0d03058c9ea497c930f883608d6caadb9c4859fbf840487b366f2bcd42ee32"
+    },
+    {
+      "path": "assets/textures/prize-v005-fartbreathe-natural-paper-v005.png",
+      "bytes": 333827,
+      "sha256": "c73c7f33c0e9d166fa87294d437931e74910937d1ec54948f3269ac76ef0b791"
+    },
+    {
+      "path": "assets/textures/prize-v005-filter-end-pale-fibrous-game-surface-v005.png",
+      "bytes": 83,
+      "sha256": "327203ba6b07ce5ad1d0ef98f179533311dd55595ac334d42984108a619bbf70"
+    },
+    {
+      "path": "assets/textures/prize-v005-natural-closed-leaf-cut-edge-v005.png",
+      "bytes": 42911,
+      "sha256": "f4ceee0fc9c2fd14a0d8fd598f03f13857d309c3eddfff702f24cd13aa9b0399"
+    },
+    {
+      "path": "assets/textures/prize-v005-tiger-natural-paper-v005.png",
+      "bytes": 318774,
+      "sha256": "207aab55b896dd8722113501f9e46e7afa72bc95213c6e1373444caad3b0dddf"
+    },
+    {
+      "path": "assets/textures/prize-v005-unlit-visual-cut-end-v005.png",
+      "bytes": 42922,
+      "sha256": "5e6e0e919d8e2eec8073a1fbf8031c923a1db9aaf505bdcdfa47d1b5853311d8"
+    },
+    {
+      "path": "assets/textures/wh-prize-display-neutral-support-v001.png",
+      "bytes": 78,
+      "sha256": "9e15bb1d823e0416e84138ddd2325626ab9cb075df1f92fa8362baf3de94d8f5"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v002-black.png",
+      "bytes": 77,
+      "sha256": "447f4ec2fd59f7048779a2401b3dbc81c40430365639a639147b85adb9808850"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v002-brass.png",
+      "bytes": 77,
+      "sha256": "d791b5720f5a50a3946fa319883dae54fa1030067d63b30e91378c1776e00225"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v002-dice-case.png",
+      "bytes": 7917,
+      "sha256": "0825477606fc108f16b9b1605cc87c6583e2553cc465522705f63bed4300fddb"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v002-die-1.png",
+      "bytes": 913,
+      "sha256": "db07927a5f738a74b50ee7e2fa0929fffdef2b089d56574674886eb62fd4883f"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v002-die-2.png",
+      "bytes": 1077,
+      "sha256": "ffa81abd31d2e93530411850bec99fabe58f7779888a31db870cae34d8ed560b"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v002-die-3.png",
+      "bytes": 1180,
+      "sha256": "29d8c91ee4ae0b42773fc97bf3ff39a63996462ab6c9306eda5943883f2013b1"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v002-die-4.png",
+      "bytes": 1220,
+      "sha256": "12f4a5789a80b4d931bfe9e53b9bc168cb612ed326f504e4ffd60bd321a8745d"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v002-die-5.png",
+      "bytes": 1332,
+      "sha256": "2b69e4ab582fcc934fe11640cb05b4080fe3ffeb30cea88ed04801b9e1181cae"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v002-die-6.png",
+      "bytes": 1401,
+      "sha256": "e3c5aea4871d3910b4b91d2abf2ad401ab7cfbc470f32f917d6949d0a6069611"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v002-emerald.png",
+      "bytes": 77,
+      "sha256": "fe57ac573fdfb64bc8df832ab4943da8c2ff34b49319354492306ef587e8f7dc"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v002-gold.png",
+      "bytes": 77,
+      "sha256": "d452a3d3dc0f7ab4ccea33c19225b9765161f63032f7d1f7f10b182c9c59c226"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v002-ivory.png",
+      "bytes": 78,
+      "sha256": "a8a294bff3d300fe686354f3d97428dcaa7119956704c8bd9550c9ae53be0771"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v002-keyring-face.png",
+      "bytes": 19333,
+      "sha256": "3cc8a5d67156a162e79ad5f7be5377996b4f42555d65ee64ed87ed540e6032b1"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v002-steel.png",
+      "bytes": 77,
+      "sha256": "2864d27988c5c94425845b5d516957729e2889be4bf8c9309fb196f15607be11"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v002-trophy-plaque.png",
+      "bytes": 11601,
+      "sha256": "666c60e0c285713ebfda4c2e884eeca56972dcce2873fc8dc49a9efee0b1780b"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v002-walnut.png",
+      "bytes": 77,
+      "sha256": "5049a574ab8a9b24a196fd1f75223be0b257b59f25e5e57fbdb0ff236aaf249a"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v005-accent.png",
+      "bytes": 77,
+      "sha256": "9fdc6c66409803ae852066b662af4ae79e19167881c692c8d15c9e8e1c82fc37"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v005-black.png",
+      "bytes": 77,
+      "sha256": "a3c15d6a95c51edfbe4f72d096e4bde898b33cc83c0cc926c93270151c5da915"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v005-buul-back.png",
+      "bytes": 27578,
+      "sha256": "adea4a68664642924e494eb005b20dec7738d55ef28ec7115d41812b9f970e63"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v005-buul-front.png",
+      "bytes": 22033,
+      "sha256": "78fdc1af0ab82516b572679369b39a101e331565867105e4cc00bbd44e1e9f1f"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v005-buul-mark.png",
+      "bytes": 2504,
+      "sha256": "62fe507d5d78918ae977216727f4993fcd0737f54ff1a21537fd491b13b2771f"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v005-buul-side.png",
+      "bytes": 7406,
+      "sha256": "2f2cda1068293042948994cb0829d0732634855775d7b54e751d10b8f7bff8c6"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v005-clay.png",
+      "bytes": 77,
+      "sha256": "1e2a67cb18981933b0a3d785b7275f628cc06e3b2d6186ad32892e02ab5e99e2"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v005-graphite.png",
+      "bytes": 77,
+      "sha256": "4b350470e3cc0b8035347b40bcba995b4483b75de8aaa62a2d31e1b380b8ef1f"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v005-ivory.png",
+      "bytes": 78,
+      "sha256": "892aea7d230fbc95a4c654f165b16838c0e2864e0bfbe84f6776d1983ed0a43f"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v005-offs-front.png",
+      "bytes": 27867,
+      "sha256": "974ab0b2a5ad2bf9929d811c8878835f0c1640379b8081dd61c965f1360813f3"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v005-offs-shell.png",
+      "bytes": 77,
+      "sha256": "2cd4d98ef28772a6db8cba85d18c255774023d02c0ee9151f80730d8024573e2"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v005-offs-side.png",
+      "bytes": 8117,
+      "sha256": "ba2717c749ada68bb6411c8afe678cbcd2e72d9772947997d7b72d5e994c02e5"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v005-paper.png",
+      "bytes": 78,
+      "sha256": "a7ca0be8d06035afced75bfc2ab8c136a2faeffb36088f7a5f058b27a00f3245"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v005-poonorts-back.png",
+      "bytes": 29271,
+      "sha256": "a78d53c5ab4c9e5acd12c1db0e8e4aff1f5c23b41f65922f8ee94aab749cdd65"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v005-poonorts-front.png",
+      "bytes": 26823,
+      "sha256": "a033df12cc09414ef90b3e5f241e8b5317884eb4b219c4b4f120242c66f6f4ec"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v005-poonorts-side.png",
+      "bytes": 9207,
+      "sha256": "5748d8a78e45222e0ce9f041e902b588521943ce783bb6fc7aec7d01dfedb613"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v005-slate.png",
+      "bytes": 77,
+      "sha256": "3506bea145f07063b3588455093969a9f54da91814d170be69763eddb7d30dab"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v005-steel.png",
+      "bytes": 78,
+      "sha256": "25683cf5472f57d6b53f695ea7f95ab0f9bcb746e3317f8c60272ad2bc4a0455"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v005-wyn-alt-front.png",
+      "bytes": 33340,
+      "sha256": "73e35cd476da5da38151247a4af5ca704a929661b643911db13c97a6ced3c839"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v005-wyn-alt-side.png",
+      "bytes": 11210,
+      "sha256": "8c6baff422d26817919d4e26593fb03a2f38585d31208a2be82efe15c5d726f6"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v005-wyn-front.png",
+      "bytes": 33696,
+      "sha256": "d9f338fc44b5d179de46b93806ee2a388564e3fa9b4dcbe510131d85550bd43d"
+    },
+    {
+      "path": "assets/textures/wh-prize-souvenir-v005-wyn-side.png",
+      "bytes": 11332,
+      "sha256": "2b1bfc5c7cfe77300ae7fce6ca0ddc76a6c72d26601dcfcfd75c47784c1b685b"
+    },
+    {
+      "path": "assets/textures/wh-prize-stock-directory-new-display-v001.png",
+      "bytes": 296344,
+      "sha256": "13335bdbac7b7d4ba76133bfbeccc0db26b1d5aed8764ec16ab5339232ca5501"
+    },
+    {
+      "path": "assets/textures/wh-prize-stock-directory-tobacco-v001.png",
+      "bytes": 193005,
+      "sha256": "97713c6518b44fb57c3e2553da5d23914577383bd8432e0784d0a4c679cec539"
+    },
+    {
+      "path": "assets/textures/wh-stock-directory-brass-spec.png",
+      "bytes": 78,
+      "sha256": "edfd393c17b70a448b0a9ba9dd0a7be58806be68c740a397ac1df8057ec2672c"
+    },
+    {
+      "path": "assets/textures/wh-stock-directory-walnut-spec.png",
+      "bytes": 78,
+      "sha256": "fb07cab5c00c316e0a4166afa1b94e654a08d83e9cafb62b61b808b95a2ddc1a"
+    }
+  ],
+  "overlay_sha256": "1c9bcba3996ffaa27a92d67fb541a1cfb0119b79e2cd3795692afc47a08c14ee",
+  "source_mounts": [
+    {
+      "path": "assets/models/prize-stock-directory/wh-prize-shelf-static-v001-caldera.glb",
+      "world": [
+        -14.2730326,
+        0,
+        2.1198959
+      ],
+      "yaw": 2.077894831
+    },
+    {
+      "path": "assets/models/prize-stock-directory/wh-prize-stock-directory-tobacco-v001-caldera.glb",
+      "world": [
+        -13.1641312,
+        1.89,
+        6.2512907
+      ],
+      "yaw": 2.077894831
+    },
+    {
+      "path": "assets/models/prize-stock-directory/wh-prize-stock-directory-new-display-v001-caldera.glb",
+      "world": [
+        -12.3871021,
+        1.89,
+        7.6499423
+      ],
+      "yaw": 2.077894831
+    }
+  ],
+  "geometry": [
+    {
+      "path": "assets/models/prize-stock-directory/wh-prize-shelf-static-v001-caldera.glb",
+      "triangles": 19750
+    },
+    {
+      "path": "assets/models/prize-stock-directory/wh-prize-stock-directory-new-display-v001-caldera.glb",
+      "triangles": 26
+    },
+    {
+      "path": "assets/models/prize-stock-directory/wh-prize-stock-directory-tobacco-v001-caldera.glb",
+      "triangles": 26
+    }
+  ],
+  "marker": "POKER3D_STATIC_PRIZE_DISPLAY_V001",
+  "scope": "Display only exact 15 props + nine supports, two clearly inactive neutral panels, original stock unchanged, no prices/IDs/redeem/collision."
+}
