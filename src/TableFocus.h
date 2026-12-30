@@ -36,35 +36,36 @@ inline std::vector<glm::vec3> points(Game game,glm::vec3 origin){
  return result;
 }
 struct Frame { PlayView::Basis basis;float yaw,pitch,fov; };
-inline Frame fit(Game game,glm::vec3 origin,glm::vec3 guest,float aspect){
-    const auto b=bounds(game,origin);const auto c=(b.lo+b.hi)*.5f,extent=b.hi-b.lo;
-    const bool vertical=aspect<.95f&&game!=Game::Chess&&extent.x>1.4f*extent.z;
-    const glm::vec3 side=vertical?glm::vec3(guest.x<c.x?-1.f:1.f,0,0):glm::vec3(0,0,guest.z<c.z?-1.f:1.f);
-    // Near-vertical avoids singular SDK yaw, preserves large rectangular felt,
-    // and aims away from the guest on the same board side as their actual seat.
-    const float height=game==Game::Chess?1.30f:game==Game::Craps?2.65f:game==Game::Roulette?2.40f:2.25f;
-    const auto eye=c+glm::vec3(0,height,0)+side*(height*.00349067f);
-    const auto basis=PlayView::look(eye,c);const auto pts=points(game,origin);
-    const auto lens=PlayView::fov(basis,pts,aspect,12.f,halfX,verticalLimit(game));
-    const auto dir=basis.forward;
-    return {basis,glm::degrees(std::atan2(dir.z,dir.x)),glm::degrees(std::atan2(dir.y,std::hypot(dir.x,dir.z))),lens};
+inline Frame fromOblique(PlayView::ObliqueFrame frame){
+    const auto d=frame.basis.forward;
+    return {frame.basis,glm::degrees(std::atan2(d.z,d.x)),glm::degrees(std::atan2(d.y,std::hypot(d.x,d.z))),frame.fov};
 }
-// The nine-chip selector owns the bottom band; choose the smallest fitting
-// lens with all of the actual tabletop above it. Keep betting labels upright
-// and leave the existing wheel-spin cinematic separate.
-inline Frame roulette(glm::vec3 origin,int w,int h){
- const auto b=bounds(Game::Roulette,origin);const auto c=(b.lo+b.hi)*.5f;const auto pts=PlayView::corners(b);
- const float ratio=PlayView::aspect(w,h),top=.88f;
- const float lower=std::clamp(2.f*RouletteSelector::Layout::make(w,h).band.y/std::max(1,h)-1.f-.035f,.20f,.88f);
- const auto sample=[&](float offset){
-  const auto aim=c+glm::vec3(0,0,offset);const float height=std::max(2.40f,1.58f/(ratio*halfX*1.1917536f)+.18f);const auto eye=aim+glm::vec3(0,height,height*.00349067f);
-  const auto v=PlayView::look(eye,aim);float tangent=0;
-  for(auto p:pts){const auto d=p-v.eye;const float z=glm::dot(d,v.forward),y=glm::dot(d,v.up);
-   tangent=std::max({tangent,std::abs(glm::dot(d,v.right))/(z*ratio*halfX),std::abs(y)/(z*(y>=0?top:lower))});}
-  const auto dir=v.forward;return Frame{v,glm::degrees(std::atan2(dir.z,dir.x)),glm::degrees(std::atan2(dir.y,std::hypot(dir.x,dir.z))),std::clamp(glm::degrees(2.f*std::atan(tangent)),12.f,110.f)};
- };
- float lo=-1.1f,hi=1.1f;for(int i=0;i<24;++i){const float a=(2*lo+hi)/3,b=(lo+2*hi)/3;if(sample(a).fov<sample(b).fov)hi=b;else lo=a;}
- return sample((lo+hi)*.5f);
+inline Frame fit(Game game,glm::vec3 origin,glm::vec3 guest,float aspect){
+    const auto b=bounds(game,origin);const auto c=(b.lo+b.hi)*.5f;
+    const auto pts=points(game,origin);
+    const float distance=game==Game::Chess?.88f:game==Game::Craps?2.45f:game==Game::Bubble?2.05f:1.65f;
+    return fromOblique(PlayView::oblique(c,guest,pts,aspect,distance,halfX,verticalLimit(game),verticalLimit(game)));
+}
+// Keep betting targets above the bottom selector, even at the end stool.
+// Physical picks continue to use the very same fitted camera basis and FOV.
+inline Frame roulette(glm::vec3 origin,glm::vec3 guest,int w,int h){
+    const auto b=bounds(Game::Roulette,origin);const auto c=(b.lo+b.hi)*.5f;
+    const auto pts=PlayView::corners(b);
+    const float ratio=PlayView::aspect(w,h),top=.88f;
+    const float lower=std::clamp(2.f*RouletteSelector::Layout::make(w,h).band.y/std::max(1,h)-1.f-.035f,.20f,.88f);
+    auto side=guest-c;side.y=0.f;side=glm::length(side)>.001f?glm::normalize(side):glm::vec3(0,0,1);
+    // Shift the aim toward the near edge so the felt is above the HUD.
+    // Search a small forward/backward target shift with a fixed seat-facing direction.
+    PlayView::ObliqueFrame best{};float bestScore=-1.f;
+    for(int i=0;i<=32;++i){
+        const auto aim=c+side*(.04f*i);
+        auto f=PlayView::oblique(aim,aim+side,pts,ratio,1.85f,halfX,top,lower);
+        float xmin=1.f,xmax=-1.f,ymin=1.f,ymax=-1.f;
+        for(auto p:pts){const auto q=PlayView::project(f.basis,p,f.fov,ratio);xmin=std::min(xmin,q.x);xmax=std::max(xmax,q.x);ymin=std::min(ymin,q.y);ymax=std::max(ymax,q.y);}
+        const float score=std::max((xmax-xmin)/(2.f*halfX),(ymax-ymin)/(top+lower));
+        if(score>bestScore){bestScore=score;best=f;}
+    }
+    return fromOblique(best);
 }
 template<class Camera> float apply(Camera& c,const Frame& f){
  c.position=f.basis.eye;c.yaw=f.yaw;c.pitch=f.pitch;c.fov=f.fov;c.updateVectors();return f.fov;

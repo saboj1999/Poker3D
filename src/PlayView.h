@@ -32,6 +32,32 @@ inline float needTangent(Basis b,std::span<const glm::vec3> points,float ratio,f
 inline float fov(Basis b,std::span<const glm::vec3> points,float ratio,float min=32.f,float halfX=.82f,float halfY=.72f){
     return std::clamp(glm::degrees(2.f*std::atan(needTangent(b,points,ratio,halfX,halfY))),min,110.f);
 }
+// Oblique tabletop framing from the player's side, not from a fixed map axis.
+struct ObliqueFrame { Basis basis;float fov; };
+inline ObliqueFrame oblique(glm::vec3 aim,glm::vec3 guest,std::span<const glm::vec3> pts,
+    float ratio,float minDistance,float halfX,float upperY,float lowerY,
+    float maxLens=72.f,float pitchDegrees=47.f) {
+    if(!std::isfinite(ratio)||ratio<=0.f)ratio=16.f/9.f;
+    auto side=guest-aim;side.y=0.f;
+    side=glm::length(side)>.001f?glm::normalize(side):glm::vec3(0,0,1);
+    const float pitch=glm::radians(pitchDegrees);
+    const auto offset=side*std::cos(pitch)+glm::vec3(0,std::sin(pitch),0);
+    auto sample=[&](float distance){
+        auto b=look(aim+offset*distance,aim);float t=0.f;
+        for(auto p:pts){auto d=p-b.eye;float z=glm::dot(d,b.forward);
+            if(z<=.1f){t=1e6f;break;}
+            float y=glm::dot(d,b.up);
+            t=std::max({t,std::abs(glm::dot(d,b.right))/(z*ratio*halfX),
+                       std::abs(y)/(z*(y>=0?upperY:lowerY))});
+        }
+        return ObliqueFrame{b,glm::degrees(2.f*std::atan(t))};
+    };
+    // Widen only when necessary for very narrow displays; no camera axis flips.
+    float lo=minDistance,hi=minDistance;
+    while(sample(hi).fov>maxLens && hi<64.f)hi*=1.3f;
+    for(int n=0;n<24;++n){float mid=(lo+hi)*.5f;if(sample(mid).fov>maxLens)lo=mid;else hi=mid;}
+    auto frame=sample(hi);frame.fov=std::clamp(frame.fov,12.f,110.f);return frame;
+}
 inline glm::vec2 project(Basis b,glm::vec3 p,float lens,float ratio){
     auto d=p-b.eye;const float z=glm::dot(d,b.forward),t=std::tan(glm::radians(lens)*.5f);
     return {glm::dot(d,b.right)/(z*t*ratio),glm::dot(d,b.up)/(z*t)};

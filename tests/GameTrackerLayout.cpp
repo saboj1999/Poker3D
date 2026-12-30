@@ -54,6 +54,21 @@ int main(){
     assert(e.s.sprites.size()==128); // 64 tiles, 32 piece underlays + 32 actual glyphs.
     for(auto& [k,s]:e.s.sprites){assert(s.x>=0&&s.y>=0&&s.x+s.w<=1920&&s.y+s.h<=1080&&s.u>=0&&s.u1<=1&&s.v>=0&&s.v1<=1&&s.u1>s.u&&s.v1>s.v);}
     auto moved=*h.chessBoard(1);moved.cells[12]=0;moved.cells[28]=1;moved.from=12;moved.to=28;mini.draw(moved,1920+cards[0].x-(T::panelWidth+T::miniature)*.5f,cards[0].boardY,26);assert(e.s.sprites.size()==130);
+    // Actual recipient side, not network slot: rotate both ranks and files.
+    for(unsigned player:{1u,2u})for(bool hostBlack:{false,true}){
+        chess::Room paired;assert(paired.sit(1,hostBlack?1:0)&&paired.sit(2,hostBlack?0:1));
+        const auto& snapshot=paired.state();bool black=snapshot.participants[1]==player;
+        assert(snapshot.participants[black?1:0]==player);
+        H::ChessBoard view{snapshot.board,-1,-1,black};
+        for(int f=0;f<8;++f){assert((view.cells[view.squareAt(7,f)]>0)!=black);assert((view.cells[view.squareAt(0,f)]<0)!=black);}
+        assert(view.squareAt(0,0)==(black?7:56)&&view.squareAt(7,7)==(black?56:7));
+        mini.draw(view,1200,200,26);assert(e.s.sprites.size()==128);
+        // First square is always an opposing rook; verify actual sprite UV color
+        // band changes when the receiving player's side changes, not just labels.
+        const auto glyph=e.s.sprites.at("active.chess.board.2");
+        const float rookV=(50/16*18.f+1.f)/504.f; // 'R' - 32
+        assert(std::abs(glyph.v-(rookV+(black?0.f:.5f)))<.00001f);
+    }
     mini.clear();assert(e.s.sprites.empty());
     H poker; poker.live(H::Poker1,7,"Poker 1: Action: You\nYou AS KD\nBoard 2S 3D 4H 5C 6S");
     auto art=T::plan(poker,0,true,4,true);assert(art.size()==1&&art[0].art.size()==2);

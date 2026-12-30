@@ -27,7 +27,7 @@ int main(){
   }
   Camera closed;const float closedLens=P::resultFocus(closed,o,seat,ratio);const auto closedB=V::basis(closed);
   assert(closedLens==lens&&glm::length(closed.position-newCam.position)<.00001f&&glm::length(closed.up-newCam.up)<.00001f);
-  assert(glm::length(newCam.right-glm::vec3(1,0,0))<.00001f&&glm::length(newCam.up-glm::vec3(0,0,-1))<.00001f);
+  assert(newCam.pitch<-40.f&&newCam.pitch>-55.f); auto radial=P::seats[seat];auto cameraSide=newCam.position;cameraSide.y=0.f;assert(glm::dot(radial,cameraSide)>0);
   for(auto pt:P::resultPoints(o)){auto n=V::project(closedB,pt,closedLens,ratio);assert(std::abs(n.x)<=.961f&&std::abs(n.y)<=.881f);++frames;}
   // Every exact card corner within the printed box, below its label,
   // for solo viewer and network (no viewer); 9mm between adjacent cards.

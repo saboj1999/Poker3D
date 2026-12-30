@@ -6762,7 +6762,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #endif
                 const auto chessDetail=[&](std::string line) {
                     auto text=Poker3D::PersistentGameDetails::chess(state,std::move(line),bool(participant),!chessSpriteReady);
-                    if(!text.empty()&&chessSpriteReady)text+="\nBoard a8-h1: W light/B dark";
+                    if(!text.empty()&&chessSpriteReady)text+=(*participant==1?"\nBoard h1-a8: Black near":"\nBoard a8-h1: White near");
                     return text;
                 };
                 const bool chessFinished=!alert.empty() && state.phase==chess::Phase::Finished;
@@ -6771,7 +6771,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 else activeGames.live(ActiveGames::Chess,participant && state.phase==chess::Phase::Playing?state.match:0,
                     chessDetail(myTurn?alert:"Chess: Opponent's move"));
                 if(participant && (chessFinished || state.phase==chess::Phase::Playing))
-                    activeGames.chessBoard(state.match,{state.board,state.plyCount?state.lastMove.from:-1,state.plyCount?state.lastMove.to:-1},chessFinished);
+                    activeGames.chessBoard(state.match,{state.board,state.plyCount?state.lastMove.from:-1,state.plyCount?state.lastMove.to:-1,*participant==1},chessFinished);
                 if(chessSmoke && frames==9 && !current && rouletteSeat<0 &&
                    activeGames.text(ActiveGames::Roulette1,activeHudNow).starts_with("Roulette 1: Bet accepted") &&
                    activeGames.text(ActiveGames::Chess,activeHudNow).starts_with("Chess: Your move when you return"))
@@ -7607,7 +7607,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                                 const auto& hands=state->blackjack[own->second];
                                 if(peek==CardLook::Peek::Dealer || hands[0].size) {
                                     const unsigned hand=state->activeHand<2?state->activeHand:0u;
-                                    CardLook::overhead(camera,peekPoint(origin,peek,own->second,hand,hands[1].size!=0),root,Poker3D::BlackjackCards::peekHeight);
+                                    CardLook::obliquePeek(camera,peekPoint(origin,peek,own->second,hand,hands[1].size!=0),root,Poker3D::BlackjackCards::peekHeight);
                                 }
                             }
                         } else if(cardOnlineEngaged) {
@@ -7882,7 +7882,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     const auto foot=blackjackOrigin+blackjackFeet[blackjack.seat];
                     if(peek!=CardLook::Peek::None && blackjack.round.dealerCardCount()) {
                         const auto hand=unsigned(std::max(0,blackjack.round.active()));
-                        CardLook::overhead(camera,peekPoint(blackjackOrigin,peek,unsigned(blackjack.seat),hand,blackjack.round.handCount()==2),foot,Poker3D::BlackjackCards::peekHeight);
+                        CardLook::obliquePeek(camera,peekPoint(blackjackOrigin,peek,unsigned(blackjack.seat),hand,blackjack.round.handCount()==2),foot,Poker3D::BlackjackCards::peekHeight);
                     } else if(blackjackEngaged) {
                         playFov=Poker3D::TableFocus::apply(camera,Poker3D::TableFocus::fit(
                             Poker3D::TableFocus::Game::Blackjack,blackjackOrigin,foot,Poker3D::PlayView::aspect(hudWidth,hudHeight)));
@@ -8391,7 +8391,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         rouletteCinematic.update(rouletteSmoke?.05f:dt, rouletteMenu, wheelView);
                         rouletteBlend=rouletteCinematic.modalBlend();
                         const Cine::Pose seatView{visEye,rouletteBaseCamera.yaw,rouletteBaseCamera.pitch,rouletteBaseCamera.fov};
-                        const auto fitted=Poker3D::TableFocus::roulette(R::originAt(t),hudWidth,hudHeight);
+                        const auto fitted=Poker3D::TableFocus::roulette(R::originAt(t),spot,hudWidth,hudHeight);
                         const auto casinoView=rouletteCinematic.composeFitted(seatView,
                             {fitted.basis.eye,fitted.yaw,fitted.pitch,fitted.fov},R::localToWorld(R::wheelMount,t));
                         camera.position=casinoView.position;
@@ -9216,7 +9216,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     const auto handOffset=Poker3D::CardPeek::handOffset(
                         Poker3D::HoldemTable::ownCards,seats[0].anchor,aspect);
                     const auto offset=(handOffset*peekMix.x+
-                                       Poker3D::CardPeek::boardOffset(aspect)*peekMix.y)/amount;
+                                       Poker3D::CardPeek::boardOffset(aspect,Poker3D::HoldemTable::boardPoint,seats[0].anchor)*peekMix.y)/amount;
                     // The closer framing still leaves the cards beyond the SDK's fixed 10 cm near plane.
                     const auto dir=glm::normalize(-offset);
                     const float aimYaw=glm::degrees(std::atan2(dir.z,dir.x));
@@ -9850,7 +9850,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(own || board) {
                     onlinePeekPoint=own ? onlineView->ownCardsPoint() : onlineView->boardCardsPoint();
                     const float aspect=Poker3D::CardPeek::aspect(hudWidth,hudHeight);
-                    onlinePeekOffset=Poker3D::CardPeek::boardOffset(aspect);
+                    onlinePeekOffset=Poker3D::CardPeek::boardOffset(aspect,onlinePeekPoint,tableLayouts[focusedTable].seat(Poker3D::TableSeatWire::stool(steamRoom->seatTagFor(localSlot))).anchor);
                     if(own) {
                         const auto stool=Poker3D::TableSeatWire::stool(steamRoom->seatTagFor(localSlot));
                         onlinePeekOffset=Poker3D::CardPeek::handOffset(onlinePeekPoint,

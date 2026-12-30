@@ -20,6 +20,14 @@ struct CardTableLook {
         c.forward={0.f,-1.f,0.f};c.up=away;c.right=glm::normalize(glm::cross(c.forward,c.up));
         c.yaw=glm::degrees(std::atan2(away.z,away.x));c.pitch=-90.f;
     }
+    template<class Camera> static void obliquePeek(Camera& c,glm::vec3 target,glm::vec3 seat,float height) {
+        auto side=seat-target;side.y=0.f;
+        side=glm::length(side)>.001f?glm::normalize(side):glm::vec3(0,0,1);
+        c.position=target+side*(height*.78f)+glm::vec3(0,height*1.25f,0);
+        c.forward=glm::normalize(target-c.position);c.right=glm::normalize(glm::cross(c.forward,glm::vec3(0,1,0)));
+        c.up=glm::normalize(glm::cross(c.right,c.forward));
+        c.yaw=glm::degrees(std::atan2(c.forward.z,c.forward.x));c.pitch=glm::degrees(std::asin(c.forward.y));
+    }
     static bool canApproach(glm::vec3 eye,glm::vec3 facing,glm::vec3 feet,glm::vec3 seat) {
         const glm::vec2 d{feet.x-seat.x,feet.z-seat.z};
         const float horizontal=glm::dot(d,d);

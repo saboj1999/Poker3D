@@ -15,6 +15,10 @@ public:
     struct ChessBoard {
         std::array<std::int8_t,64> cells{};
         int from=-1,to=-1;
+        bool blackPerspective=false;
+        constexpr int squareAt(int row,int file) const {
+            return blackPerspective?row*8+7-file:(7-row)*8+file;
+        }
         bool operator==(const ChessBoard&) const = default;
     };
     struct Entry { std::uint64_t resultId{},liveId{}; double resultAt{}; std::string live,result; std::optional<ChessBoard> liveBoard,resultBoard; };

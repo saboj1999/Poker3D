@@ -69,13 +69,12 @@ inline std::array<glm::vec3,16> focusPoints(glm::vec3 origin,unsigned chair) {
 template<class Camera> float focus(Camera& camera,glm::vec3 origin,unsigned chair,float ratio) {
     const auto pts=focusPoints(origin,chair);
     if(!std::isfinite(ratio)||ratio<=0)ratio=16.f/9.f;
-    const float height=2.25f*std::max(1.f,.5f/ratio);
-    // A horizontal north-up table, shared by all four chairs: the printed
-    // labels and both result hands remain upright. Physical hit testing
-    // continues to use the authenticated chair's original three anchors.
     const auto target=origin+glm::vec3(0,feltY,(topLo.z+topHi.z)*.5f);
-    CardTableLook::overhead(camera,target,origin+glm::vec3(0,0,1.4f),height);
-    return PlayView::fov(PlayView::basis(camera),pts,ratio,24.f,.96f,.88f);
+    const auto frame=PlayView::oblique(target,origin+seats[chair%seats.size()],pts,ratio,1.65f,.96f,.88f,.88f);
+    camera.position=frame.basis.eye;camera.forward=frame.basis.forward;camera.right=frame.basis.right;camera.up=frame.basis.up;
+    camera.yaw=glm::degrees(std::atan2(camera.forward.z,camera.forward.x));
+    camera.pitch=glm::degrees(std::atan2(camera.forward.y,std::hypot(camera.forward.x,camera.forward.z)));
+    return frame.fov;
 }
 // No zoom jump on result: same complete tabletop, same card/zone positions;
 // the result is readable without hiding other seats' bets or table rail.

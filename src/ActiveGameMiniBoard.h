@@ -31,7 +31,7 @@ public:
         const auto oldCount=count_;count_=0;shown_=board;x_=x;y_=y;tile_=tile;
         constexpr std::string_view pieces=" PNBRQK";
         for(int r=0;r<8;++r)for(int f=0;f<8;++f){
-            const int sq=(7-r)*8+f,p=board.cells[sq];const float sx=x+f*tile,sy=y+r*tile;
+            const int sq=board.squareAt(r,f),p=board.cells[sq];const float sx=x+f*tile,sy=y+r*tile;
             const bool last=sq==board.from||sq==board.to;
             stamp(last?99:((r+f)%2?96:98),sx,sy,tile,tile);
             if(last)stamp((r+f)%2?96:98,sx+tile*.10f,sy+tile*.10f,tile*.80f,tile*.80f);
