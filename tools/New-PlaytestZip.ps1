@@ -92,6 +92,7 @@ $required = @(
     'assets\textures\hud-cash.png',
     'assets\textures\hud-chips.png',
     'assets\textures\hud-neutral-atlas.png',
+    'assets\textures\hud-chess-pieces.png',
     'assets\textures\hud-inventory-atlas.png',
     'assets\textures\poker3d-holdem-atlas.png',
     'assets\textures\hud-poker-card-atlas.png',

@@ -5,7 +5,7 @@
 namespace Poker3D {
 class ActiveGameMiniBoard {
     Caldera::Engine::Engine& engine_;
-    uint32_t atlas_=INVALID_ID;
+    uint32_t atlas_=INVALID_ID,pieces_=INVALID_ID;
     unsigned count_{};
     std::optional<ActiveGamesHud::ChessBoard> shown_;
     float x_{},y_{},tile_{};
@@ -18,8 +18,8 @@ class ActiveGameMiniBoard {
         engine_.screenSprites().set(key(count_++),{atlas_,Caldera::Engine::HudAnchor::TopLeft,x,y,w,h,u,v,u+du,v+dv});
     }
 public:
-    explicit ActiveGameMiniBoard(Caldera::Engine::Engine& engine):engine_(engine),atlas_(engine.addTexture("hud-neutral-atlas.png")){}
-    bool ready()const{return atlas_!=INVALID_ID;}
+    explicit ActiveGameMiniBoard(Caldera::Engine::Engine& engine):engine_(engine),atlas_(engine.addTexture("hud-neutral-atlas.png")),pieces_(engine.addTexture("hud-chess-pieces.png")){}
+    bool ready()const{return atlas_!=INVALID_ID&&pieces_!=INVALID_ID;}
     void clear(){
         for(unsigned i=0;i<count_;++i)engine_.screenSprites().remove(key(i));
         count_=0;shown_.reset();
@@ -29,18 +29,18 @@ public:
         if(!ready()||tile<=0){clear();return;}
         if(shown_==board&&x_==x&&y_==y&&tile_==tile)return;
         const auto oldCount=count_;count_=0;shown_=board;x_=x;y_=y;tile_=tile;
-        constexpr std::string_view pieces=" PNBRQK";
         for(int r=0;r<8;++r)for(int f=0;f<8;++f){
             const int sq=board.squareAt(r,f),p=board.cells[sq];const float sx=x+f*tile,sy=y+r*tile;
             const bool last=sq==board.from||sq==board.to;
             stamp(last?99:((r+f)%2?96:98),sx,sy,tile,tile);
             if(last)stamp((r+f)%2?96:98,sx+tile*.10f,sy+tile*.10f,tile*.80f,tile*.80f);
             if(!p||p<-6||p>6)continue;
-            // The legacy atlas only contains uppercase glyphs. White ink on
-            // dark inset and dark ink on light inset distinguish both sides.
-            stamp(p>0?96:98,sx+tile*.13f,sy+tile*.12f,tile*.74f,tile*.76f);
-            char c=pieces[p>0?p:-p];
-            stamp(static_cast<unsigned>(c-32),sx+tile*.28f,sy+tile*.17f,tile*.44f,tile*.66f,p>0?0:2);
+            // Six recognizable piece shapes, ivory and charcoal. A contrasting
+            // contour remains readable on either square, including last moves.
+            const unsigned col=static_cast<unsigned>(p>0?p-1:-p-1),row=p<0?1u:0u;
+            const float u=(col*64.f+.5f)/384.f,v=(row*64.f+.5f)/128.f;
+            engine_.screenSprites().set(key(count_++),{pieces_,Caldera::Engine::HudAnchor::TopLeft,
+                sx+tile*.035f,sy+tile*.035f,tile*.93f,tile*.93f,u,v,u+63.f/384.f,v+63.f/128.f});
         }
         for(unsigned i=count_;i<oldCount;++i)engine_.screenSprites().remove(key(i));
     }

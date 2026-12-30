@@ -51,9 +51,9 @@ int main(){
     h.chessBoard(8,{state.board,-1,-1},false);assert(h.chessBoard(1));
     cards=T::plan(h,1,true);assert(cards.size()==1&&cards[0].board);check(cards,1920,1080);
     mini.draw(*h.chessBoard(1),1920+cards[0].x-(T::panelWidth+T::miniature)*.5f,cards[0].boardY,26);
-    assert(e.s.sprites.size()==128); // 64 tiles, 32 piece underlays + 32 actual glyphs.
+    assert(e.s.sprites.size()==96); // 64 tiles, 32 recognizable piece sprites.
     for(auto& [k,s]:e.s.sprites){assert(s.x>=0&&s.y>=0&&s.x+s.w<=1920&&s.y+s.h<=1080&&s.u>=0&&s.u1<=1&&s.v>=0&&s.v1<=1&&s.u1>s.u&&s.v1>s.v);}
-    auto moved=*h.chessBoard(1);moved.cells[12]=0;moved.cells[28]=1;moved.from=12;moved.to=28;mini.draw(moved,1920+cards[0].x-(T::panelWidth+T::miniature)*.5f,cards[0].boardY,26);assert(e.s.sprites.size()==130);
+    auto moved=*h.chessBoard(1);moved.cells[12]=0;moved.cells[28]=1;moved.from=12;moved.to=28;mini.draw(moved,1920+cards[0].x-(T::panelWidth+T::miniature)*.5f,cards[0].boardY,26);assert(e.s.sprites.size()==98);
     // Actual recipient side, not network slot: rotate both ranks and files.
     for(unsigned player:{1u,2u})for(bool hostBlack:{false,true}){
         chess::Room paired;assert(paired.sit(1,hostBlack?1:0)&&paired.sit(2,hostBlack?0:1));
@@ -62,12 +62,20 @@ int main(){
         H::ChessBoard view{snapshot.board,-1,-1,black};
         for(int f=0;f<8;++f){assert((view.cells[view.squareAt(7,f)]>0)!=black);assert((view.cells[view.squareAt(0,f)]<0)!=black);}
         assert(view.squareAt(0,0)==(black?7:56)&&view.squareAt(7,7)==(black?56:7));
-        mini.draw(view,1200,200,26);assert(e.s.sprites.size()==128);
-        // First square is always an opposing rook; verify actual sprite UV color
-        // band changes when the receiving player's side changes, not just labels.
-        const auto glyph=e.s.sprites.at("active.chess.board.2");
-        const float rookV=(50/16*18.f+1.f)/504.f; // 'R' - 32
-        assert(std::abs(glyph.v-(rookV+(black?0.f:.5f)))<.00001f);
+        mini.draw(view,1200,200,26);assert(e.s.sprites.size()==96);
+        // All twelve shape/color variants sampled according to actual signed pieces.
+        unsigned index=0,pieceCount=0;std::array<bool,12> seenPieces{};
+        for(int row=0;row<8;++row)for(int file=0;file<8;++file){
+            ++index;const int p=view.cells[view.squareAt(row,file)];if(!p)continue;
+            const auto sprite=e.s.sprites.at("active.chess.board."+std::to_string(index++));
+            assert(sprite.tex==e.textures.at("hud-chess-pieces.png"));
+            const unsigned col=static_cast<unsigned>(std::abs(p)-1),band=p<0?1u:0u;
+            assert(std::abs(sprite.u-(col*64.f+.5f)/384.f)<.00001f);
+            assert(std::abs(sprite.v-(band*64.f+.5f)/128.f)<.00001f);
+            assert(sprite.w>23.f&&sprite.h>23.f);
+            seenPieces[col+band*6]=true;++pieceCount;
+        }
+        assert(pieceCount==32&&std::all_of(seenPieces.begin(),seenPieces.end(),[](bool found){return found;}));
     }
     mini.clear();assert(e.s.sprites.empty());
     H poker; poker.live(H::Poker1,7,"Poker 1: Action: You\nYou AS KD\nBoard 2S 3D 4H 5C 6S");

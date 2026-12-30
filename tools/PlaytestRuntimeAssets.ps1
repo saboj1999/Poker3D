@@ -105,6 +105,7 @@ $playtestRuntimeNames = @(
     'assets/textures/hud-chips.png'
     'assets/textures/hud-inventory-atlas.png'
     'assets/textures/hud-neutral-atlas.png'
+    'assets/textures/hud-chess-pieces.png'
     'assets/textures/night-shift-jukebox-swatch-00.png'
     'assets/textures/night-shift-jukebox-swatch-01.png'
     'assets/textures/night-shift-jukebox-swatch-02.png'
