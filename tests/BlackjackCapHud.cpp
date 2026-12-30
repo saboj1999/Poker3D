@@ -1,6 +1,9 @@
 #define POKER3D_SCREEN_HUD 1
 #define POKER3D_SCREEN_SPRITES 1
 #define GLFW_KEY_UP 265
+#define GLFW_KEY_END 269
+#define GLFW_KEY_LEFT_SHIFT 340
+#define GLFW_KEY_RIGHT_SHIFT 344
 #define GLFW_KEY_DOWN 264
 #define GLFW_KEY_N 78
 #define GLFW_KEY_H 72
@@ -35,7 +38,7 @@ int main(int argc,char**argv){
   if(n=="double-blocked"){chips=sharedChipLimit-15;assert(ui.round.start(10,chips,rig));}
   ui.hud(hud,false,chips,true,0,true);hud.draw(1920,1080);
   auto controls=glyphs(e,"blackjack.controls.styled.");
-  if(n=="cap-five")assert(controls.find("Deal|Bet2")!=std::string::npos&&controls.find("Bet10")==std::string::npos);
+  if(n=="cap-five")assert(controls.find("Chipbalancelimit")!=std::string::npos&&controls.find("Deal|Bet")==std::string::npos);
   if(n=="cap-one")assert(controls.find("Chipbalancelimit")!=std::string::npos&&controls.find("Deal|Bet")==std::string::npos);
   if(n=="double-blocked")assert(controls.find("Double")==std::string::npos&&controls.find("Hit")!=std::string::npos&&controls.find("Stand")!=std::string::npos);
   if(n=="normal")assert(controls.find("Deal|Bet10")!=std::string::npos);

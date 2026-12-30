@@ -12,6 +12,11 @@ add_executable(Poker3D src/main.cpp)
 # The displayed version is the built project version, not a guessed playtest filename.
 target_compile_definitions(Poker3D PRIVATE POKER3D_BUILD_VERSION="${PROJECT_VERSION}")
 target_link_libraries(Poker3D PRIVATE Caldera::EngineSDK)
+# The Windows main thread can nest the room and multiplayer state fixtures.
+# Reserve address space without increasing the initial committed stack pages.
+if(MSVC)
+  target_link_options(Poker3D PRIVATE "/STACK:8388608")
+endif()
 file(STRINGS "${POKER3D_CALDERA_SDK}/include/Caldera/Engine/Engine.h" POKER3D_BODY_POSITION_API REGEX "getBodyPosition[(]")
 if(NOT POKER3D_BODY_POSITION_API)
   message(FATAL_ERROR "Poker3D native inventory physics requires the Caldera SDK Engine::getBodyPosition() accessor (CAL-125).")

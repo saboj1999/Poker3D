@@ -41,11 +41,10 @@ public:
         last_=stamp;
         const auto& a=BlackjackCards::seats.at(seat);
         for(unsigned j=0;j<2;++j) {
-            // Wagers keep their authored anchors; card layout is independent.
-            const float sideways=j?.105f:-.024f;
-            spots_[j]={a.first.x-.113f*a.inward.x+sideways*a.right.x,
-                BlackjackCards::feltHeight+BlackjackCards::lift+.001f,
-                a.first.z-.113f*a.inward.z+sideways*a.right.z,0.f};
+            // Place wagers on the actual numbered felt ring, with a distinct
+            // split stack alongside. The existing wallet and payout motion is unchanged.
+            const auto at=BlackjackCards::wagerPoint(seat,j);
+            spots_[j]={at.x,BlackjackCards::feltHeight+BlackjackCards::lift+.001f,at.z,0.f};
             wallet_[j]=spots_[j];
             wallet_[j].x-=.16f*a.inward.x;wallet_[j].z-=.16f*a.inward.z;
             wallet_[j].y+=.03f;wallet_[j].yaw=.6f;

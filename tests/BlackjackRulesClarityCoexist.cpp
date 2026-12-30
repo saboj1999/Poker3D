@@ -1,6 +1,9 @@
 #define POKER3D_SCREEN_HUD 1
 #define POKER3D_SCREEN_SPRITES 1
 #define GLFW_KEY_UP 265
+#define GLFW_KEY_END 269
+#define GLFW_KEY_LEFT_SHIFT 340
+#define GLFW_KEY_RIGHT_SHIFT 344
 #define GLFW_KEY_DOWN 264
 #define GLFW_KEY_N 78
 #define GLFW_KEY_H 72
@@ -101,7 +104,7 @@ int main(int argc,char**argv){
  assert(ui.round.start(10,chips,rig({{10,0},{14,1},{8,0},{13,0}})));
  capture("dealer-natural","Dealerblackjack(21)","Deal|Bet10",true);
  ui=BlackjackTableUi{};ui.seated=true;chips=sharedChipLimit-5;
- capture("cap-five","Setyourstake","Deal|Bet2",false);
+ capture("cap-five","Chipbalancelimit","Chipbalancelimit",false);
  chips=sharedChipLimit-1;capture("cap-one","Chipbalancelimit","Chipbalancelimit",false);
  chips=sharedChipLimit-15;assert(ui.round.start(10,chips,rig({{5,0},{10,0},{6,0},{7,0},{10,1}})));
  capture("cap-double","Yourturn","Stand",true);

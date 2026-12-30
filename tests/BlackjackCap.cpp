@@ -67,5 +67,5 @@ int main(){
  hostCase(cap-20,eleven,true,7,true,false);
  hostCase(cap-19,pair,true,3,false,true);
  hostCase(cap-20,pair,true,15,false,true);
- std::cout<<"Blackjack exact shared cap PASS: 16,050 initial boundaries, solo escrow, initial natural=cap, conditional double/split, busted hand relief, host authoritative legal mask, no rejected debit, actual cashier wire nonempty.\n";
+ std::cout<<"Blackjack exact shared cap PASS: 80,250 initial boundaries, solo escrow, initial natural=cap, conditional double/split, busted hand relief, host authoritative legal mask, no rejected debit, actual cashier wire nonempty.\n";
 }
