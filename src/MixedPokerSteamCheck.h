@@ -68,7 +68,7 @@ inline bool SteamRoom::mixedLoopbackTest(){
     if(!pair(3,"NPF2H"+std::string(1,roomFeatureBits(slotFeatureEnabled(),arcadeFeatureEnabled())))||
        !pumpUntil([&]{return host.peers[3]==0;})||host.peerReady(3))return failed(__LINE__);
     guests[3]={};
-    for(const auto* previous:{"NPF3H","NPF4H","NPF5H","NPF6H","NPF7H","NPF8H","NPF9H","NPFAH","NPFBH","NPFCH","NPFDH","NPFEH","NPFFH"}){
+    for(const auto* previous:{"NPF3H","NPF4H","NPF5H","NPF6H","NPF7H","NPF8H","NPF9H","NPFAH","NPFBH","NPFCH","NPFDH","NPFEH","NPFFH","NPFGH"}){
         if(!pair(3,std::string(previous)+std::string(1,roomFeatureBits(slotFeatureEnabled(),arcadeFeatureEnabled())))||
            !pumpUntil([&]{return host.peers[3]==0;})||host.peerReady(3))return failed(__LINE__);
         guests[3]={};

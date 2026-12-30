@@ -326,7 +326,7 @@ public:
                 const bool arcade=i==2?!arcadeFeatureEnabled():arcadeFeatureEnabled();
                 auto packet=mixed?MixedPoker::Wire::hello(slotFeatureEnabled(),arcade):hello(slotFeatureEnabled(),arcade);
                 // Prior protocol with otherwise exact feature bits must be refused.
-                if(i==3)packet[3]=mixed?'F':char(0x3E);
+                if(i==3)packet[3]=mixed?'G':char(0x3F);
                 if(!host.send(guest,packet,k_nSteamNetworkingSend_ReliableNoNagle))return false;
             }
             for(unsigned i=0;i<100&&(!host.ready[1]||host.peers[2]||host.peers[3]);++i){host.tick(.05f,{});std::this_thread::sleep_for(std::chrono::milliseconds(5));}
