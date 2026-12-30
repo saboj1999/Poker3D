@@ -17,6 +17,8 @@
 #include "CasinoExteriorPresentation.h"
 #include "CasinoGameplayLayout.h"
 #include "CasinoBarStock.h"
+#include "BarPintInteraction.h"
+#include "BarPintHud.h"
 #include "SlotGame.h"
 #include "SlotPendingDisplay.h"
 #include "HostPokerFrame.h"
@@ -321,6 +323,15 @@ int runRoom(int argc, char** argv,unsigned resets) {
     const bool interiorPhoto=sealedShelfSmoke || crapsPhoto || rev03Photo || mode=="--casino-interior-photo";
     const bool chipLooksSmoke=mode=="--chip-looks-smoke-test";
     const bool holdemGrandHallSmoke=mode=="--holdem-grandhall-smoke-test" || chipLooksSmoke;
+    // Isolated, explicitly enabled offline first-pint preview. Online rooms
+    // keep the original scenery until the pending protocol chain is settled.
+#if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
+    const auto* pintFlag=std::getenv("POKER3D_ENABLE_BAR_PINT");
+    const bool barPintRequested=pintFlag&&std::string_view(pintFlag)=="1"&&
+        mode=="--casino-interior"&&!netMode&&!titleLaunch;
+#else
+    constexpr bool barPintRequested=false;
+#endif
     const bool casinoInterior=bubbleMode || pinballNativeSmoke || crapsSoloSmoke || slotNativeSmoke || sharedLab || rouletteCushionSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || holdemGrandHallSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || stationMenuSmoke || blackjackNative || baccaratSmoke || barPrizeSmoke || prizeOverflowSmoke || cashierSmoke || rouletteSmoke || casinoTravel || mode=="--casino-interior" || interiorPhoto;
     using CasinoLayout=Poker3D::CasinoGameplayLayout;
     namespace Stations=Poker3D::GrandStations;
@@ -514,6 +525,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
         PreviewGeometry propProxy;
         propProxy.quad({0,-20.f,0},{.01f,0,0},{0,0,.01f},{0,1,0});
         const auto propProxyMesh=engine->addMesh(propProxy.vertices,propProxy.indices);
+        namespace BP=Poker3D::BarPint;
+        std::optional<Caldera::Engine::CalderaObject> barPintGlass,barPintLiquid;
+        std::uint32_t barLiquidMesh=INVALID_ID;
+
         if(propProxyMesh==INVALID_ID) throw std::runtime_error("Room prop collider proxy mesh failed");
         static constexpr auto chessOrigin=CasinoLayout::chessOrigin;
         static constexpr glm::vec3 chessTableHalf{.43f,.381f,.38f};
@@ -747,13 +762,24 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const auto pint=engine->loadModel(glassPath);
             if(pint==INVALID_ID) throw std::runtime_error("Could not import transparent bar glass");
             constexpr std::array<Poker3D::CasinoBars::Visual,2> glassPlacements{{
-                {glassPath,glm::vec3{.50f,1.204f,-34.50f}+Poker3D::CasinoBars::counterShift,0.f},
+                {glassPath,BP::glassShell,0.f},
                 {glassPath,{-35.88f,6.641f,-11.63f},Poker3D::CasinoBars::quarterTurn},
             }};
-            for(const auto& placement:glassPlacements) {
+            for(unsigned glassIndex=0;glassIndex<glassPlacements.size();++glassIndex) {
+                const auto& placement=glassPlacements[glassIndex];
                 auto glass=engine->addModel(pint,placement.local+CasinoLayout::shellOrigin);
                 if(!glass.hasModel()) throw std::runtime_error("Could not instantiate transparent bar glass");
                 glass.setRotation({0,placement.yaw,0});
+                if(barPintRequested && glassIndex==0)
+                    barPintGlass.emplace(std::move(glass));
+            }
+            if(barPintGlass) {
+                PreviewGeometry liquid;
+                const auto mesh=BP::liquidMesh();
+                for(const auto& v:mesh.vertices)liquid.vertices.push_back({v.position,v.color,v.normal,v.uv});
+                liquid.indices=mesh.indices;
+                barLiquidMesh=engine->addMesh(liquid.vertices,liquid.indices);
+                if(barLiquidMesh==INVALID_ID)throw std::runtime_error("Bar pint liquid preview could not be created");
             }
             std::cout<<"Casino bars: B+ closed commercial coolers and 67 curated static display props; upstairs Reserve unchanged; two transparent glass props.\n";
             for(const auto& mount:Poker3D::TableService::visuals) {
@@ -2613,6 +2639,20 @@ int runRoom(int argc, char** argv,unsigned resets) {
         }
         if(casinoInterior) {camera.yaw=-90.f; camera.pitch=0.f; camera.updateVectors();}
         Poker3D::JumpController jump;
+        BP::Room barPintRoom(1);BP::Controls barPintControls;
+        std::uint64_t barPintSequence=0;
+        if(barPintGlass && !barPintRoom.bind(0,1,1))throw std::runtime_error("Could not bind private pint authority");
+        const auto renderBarPint=[&](glm::mat4 heldPose) {
+            if(!barPintGlass)return;
+            const auto view=BP::present(barPintRoom.snapshot(),1);
+            const auto matrix=view.heldGlass?heldPose:glm::translate(glm::mat4(1.f),BP::glassWorld);
+            barPintGlass->setModelMatrix(matrix);
+            if(view.filled) {
+                if(!barPintLiquid)barPintLiquid.emplace(engine->addObject(barLiquidMesh));
+                barPintLiquid->setModelMatrix(matrix);
+            }else if(barPintLiquid){barPintLiquid->destroy();barPintLiquid.reset();}
+        };
+
         using JumpPhase = Poker3D::JumpController::Phase;
         unsigned jumpPhases = 0;
         float maxJumpHeight = 0.f, launchSpeed = 0.f, landingSpeed = 0.f;
@@ -4374,7 +4414,44 @@ int runRoom(int argc, char** argv,unsigned resets) {
             const bool sharedCrapsRules=false;
             const auto drawRules=[]{};
 #endif
-            const auto gameplayKey=[&](int key){return rulesCapture?GLFW_RELEASE:glfwGetKey(native,key);};
+            BP::Controls::Frame pintInput{};
+            if(barPintGlass) {
+                const bool focused=glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE;
+                const auto feet=walk.eye-glm::vec3(0,Door::eyeHeight,0);
+                BP::Actor actor;
+                actor.pose.x=feet.x;actor.pose.y=feet.y;actor.pose.z=feet.z;
+                actor.pose.active=inRoom;actor.pose.scene=Poker3D::Net::PoseScene::Interior;
+                actor.standing=jump.canSit()&&!seated&&!pendingSeat&&!chessOwn&&!chessPending&&
+                    rouletteSeat<0&&!blackjackSolo[blackjackTable].ui.seated&&!soloBaccaratActive()&&
+                    !(crapsSolo&&crapsSolo->active())&&!(bubbleSolo&&bubbleSolo->active())&&
+                    !slotOwnSeat()&&!slotClaimPending&&!slotLeavePending;
+#ifdef POKER3D_SCREEN_HUD
+                actor.standing=actor.standing&&!pinballSavedCamera;
+#endif
+                actor.emptyOtherHand=holdem&&!holdem->soloPrizes().inventory().held(Poker3D::SoloPrizes::localPlayer);
+                actor.interactionAllowed=!rulesCapture&&!menus.active()&&!death.active()&&!inventory.active()&&
+                    !cashier.active()&&!prizeBooth.active()&&!jukebox.active()&&!doorTravel.busy();
+#if defined(POKER3D_SCREEN_SPRITES)
+                if(playerMapView&&playerMap.active())actor.interactionAllowed=false;
+#endif
+                barPintRoom.reconcile(0,actor);
+                const auto target=BP::target(barPintRoom.snapshot(),1,actor,camera.forward);
+                const bool holdingPint=BP::standingInterior(actor)&&barPintRoom.snapshot().holder==1;
+                const bool canDrink=holdingPint&&barPintRoom.snapshot().contents==BP::Contents::HeldFull;
+                const bool pointerCaptured=glfwGetInputMode(native,GLFW_CURSOR)==GLFW_CURSOR_DISABLED;
+                pintInput=barPintControls.update(focused,
+                    glfwGetKey(native,GLFW_KEY_E)==GLFW_PRESS,glfwGetKey(native,GLFW_KEY_F)==GLFW_PRESS,
+                    pointerCaptured?target:std::nullopt,pointerCaptured&&holdingPint,pointerCaptured&&canDrink);
+                if(pintInput.action)
+                    barPintRoom.apply(0,1,1,actor,camera.forward,{1,barPintRoom.snapshot().revision,++barPintSequence,*pintInput.action});
+                const auto current=BP::target(barPintRoom.snapshot(),1,actor,camera.forward);
+#if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
+                BP::drawPrompt(roomHud,focused&&actor.interactionAllowed&&pointerCaptured?BP::prompt(barPintRoom.snapshot(),1,current,actor,camera.forward):"",Poker3D::HudViewport(native),current.has_value());
+#endif
+                renderBarPint(BP::atPalm(avatars.hostHeldItemSocket(),avatars.heldItemFacing(localSlot)));
+            }
+            const auto gameplayKey=[&](int key){return rulesCapture||
+                (key==GLFW_KEY_E&&pintInput.consumeE)||(key==GLFW_KEY_F&&pintInput.consumeF)?GLFW_RELEASE:glfwGetKey(native,key);};
             constexpr std::array bjActionKeys{GLFW_KEY_D,GLFW_KEY_H,GLFW_KEY_S,GLFW_KEY_P,GLFW_KEY_UP,GLFW_KEY_DOWN,GLFW_KEY_END};
             const bool bjKeyNeutral=std::none_of(bjActionKeys.begin(),bjActionKeys.end(),[&](int k){return glfwGetKey(native,k)==GLFW_PRESS;});
             const bool bjKeyReady=bjKeyFence.update(glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE&&!rulesCapture&&!inventory.active()&&!menus.active(),bjKeyNeutral);
@@ -9469,7 +9546,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     Poker3D::Net::remoteEquipped(steamRoom ? displayPoses : nullptr,slot,localSlot)
                         != Poker3D::Net::EquippedVisual::Empty);
 #endif
-            avatars.setItemHeld(localSlot,localItemHeld);
+            if(barPintGlass&&localItemHeld) {
+                BP::Actor incompatible;
+                barPintRoom.reconcile(0,incompatible);
+                roomHud.remove("bar.pint");
+            }
+            avatars.setItemHeld(localSlot,localItemHeld||(barPintGlass&&barPintRoom.snapshot().holder==1));
             avatars.advance(simDt,crapsReplayFence.allow(crapsCapture,glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE,glfwGetKey(native,GLFW_KEY_R)==GLFW_PRESS) && pressed(GLFW_KEY_R)!=0.f,root,hostYaw,motion,jump.progress(),
                             groundSpeed,localSlot,displayPoses,crouched,gaze,eyeZoom);
             drawPlayerColliders(physicsDebug);
@@ -9792,6 +9874,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             else pokerResultOverlay.clear();
             if(!thirdPerson) avatars.maskLocalBodyInFirstPerson();
             drawHeldInventory(soloInventory || onlineInventory);
+            renderBarPint(BP::atPalm(avatars.hostHeldItemSocket(),avatars.heldItemFacing(localSlot)));
             if(soloInventory) tickPainting(!rulesCapture && !menuBlocks && glfwGetWindowAttrib(native,GLFW_FOCUSED),dt);
 #ifdef POKER3D_STEAM_PLAYTEST
             drawRemoteHeldItems(steamRoom ? displayPoses : nullptr);
