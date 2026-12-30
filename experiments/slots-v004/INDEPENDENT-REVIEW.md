@@ -1,0 +1,14 @@
+# Independent review of Slots V004, release60 (0x3E)
+**GO only for isolated developer draft; HOLD native multiplayer and ordinary game activation.**
+
+The exact reviewed archives passed ZIP CRC and V004 member manifest (19 entries). V004 SHA256 5a86d644e67e9645b58918e11e3a61c9e8f6501a84b072c79564a90208d0a5cc. V003 SHA256 5d7f309a15be2d958ef6df9a15a3218c6e74f6c32901a88e7ffe74504a392267. V004 base SlotGame/SlotProfiles are byte-identical to V003 after LF normalization. Cabinet layout, PlayView and intent gate equal the authenticated current release copies after LF normalization.
+
+Independent checks executed in cloud:
+- Actual legacy release60 SlotGame/wire/wallet: 216 outcomes, auth, replay, cap, late join and disconnect, two atomic writes.
+- Exact V003 patch applied to authenticated pristine release60 main, reverse check. Actual V003 authority/codec: 37,584 spins, all placements/stake/reel combinations; 216 legacy regressions and 165 actual source HUD rule-card cases.
+- Exact V004 actual authority test: 494,168 assertions, 37,584 spins and 696 completed bonus rounds including 32 concurrent duplicate final requests. Exact natural demo: 505 natural seeded spins across 13 different named designs, every bonus completed; emitted source screens and log initially matched approved archive byte-for-byte.
+- Visual inspection of the approved source-state overview and six-family cards: legible, no cut-off text; they are not native game screenshots.
+- Standalone developer step-through: real natural Prism Orbit draw, user supplies both displayed option numbers; 10 virtual-chip debit, 40 gross and 30 net, 500030 virtual ending balance. No persistent account or wallet. Direct g++ compilation and execution; cloud CMake unavailable.
+- Actual step-through found completed Memory detail reporting 'Entries: 0 / 2' instead of the completed entry count. A one-line View-only correction in this isolated candidate displays actual entry count. Replayed all 494,168 authority assertions and exact natural demo. Across actual screens only 3 completed Memory entry count strings changed (2/2, 2/2, 3/3); all games, state, timing, control, trigger, gross and net otherwise match.
+
+Current release SlotWire only understands legacy Claim / Spin / Leave, Idle / Spinning / Result; current native path settles ordinary results immediately. Prototype wallet contracts for idempotent stable-identity pending reservation/finish, phase and recipient views, and physical/modal/menu/UI still require integrated native work. Use coordinated successor protocol, no reuse of old packets or mixed release. Native Vulkan, Steam, actual cabinet and room wallet integration untested. This proposal adds files ONLY beneath experiments/slots-v004; no ordinary production file, source build target, existing network, assets or wallet changes.
