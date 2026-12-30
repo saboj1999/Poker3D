@@ -1,0 +1,1382 @@
+{
+  "title": "MIDNIGHT EXPRESS: RUNAWAY TRAIN / SIMULATION-LED BOARD REFINEMENT",
+  "units": "m",
+  "coordinate_contract": "x width, s front\u2192back [0,1.20], glTF [x,.94+.13*s/1.20,.60-s], +Z guest",
+  "ball_radius": 0.0135,
+  "core_controls": {
+    "flipper_left": {
+      "world_local": [
+        -0.412,
+        0.88,
+        0.43
+      ],
+      "axis": [
+        -1,
+        0,
+        0
+      ]
+    },
+    "flipper_right": {
+      "world_local": [
+        0.412,
+        0.88,
+        0.43
+      ],
+      "axis": [
+        1,
+        0,
+        0
+      ]
+    },
+    "start": {
+      "world_local": [
+        -0.22,
+        0.88,
+        0.737
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ]
+    },
+    "plunger": {
+      "world_local": [
+        0.272,
+        0.92,
+        0.728
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ]
+    }
+  },
+  "model_components": [
+    {
+      "name": "cabinet",
+      "standard_path": "cabinet.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/cabinet-caldera.glb",
+      "pivot_gltf": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "score-face",
+      "standard_path": "score-face.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/score-face-caldera.glb",
+      "pivot_gltf": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "pop-1",
+      "standard_path": "pop-1.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/pop-1-caldera.glb",
+      "pivot_gltf": [
+        -0.10000000149011612,
+        1.0326249599456787,
+        -0.2549999952316284
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "pop-1-hit",
+      "standard_path": "pop-1-hit.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/pop-1-hit-caldera.glb",
+      "pivot_gltf": [
+        -0.10000000149011612,
+        1.0326249599456787,
+        -0.2549999952316284
+      ],
+      "active_alternate": true
+    },
+    {
+      "name": "pop-2",
+      "standard_path": "pop-2.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/pop-2-caldera.glb",
+      "pivot_gltf": [
+        0.07500000298023224,
+        1.0288333892822266,
+        -0.2199999988079071
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "pop-2-hit",
+      "standard_path": "pop-2-hit.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/pop-2-hit-caldera.glb",
+      "pivot_gltf": [
+        0.07500000298023224,
+        1.0288333892822266,
+        -0.2199999988079071
+      ],
+      "active_alternate": true
+    },
+    {
+      "name": "pop-3",
+      "standard_path": "pop-3.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/pop-3-caldera.glb",
+      "pivot_gltf": [
+        -0.02500000037252903,
+        1.012041687965393,
+        -0.06499999761581421
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "pop-3-hit",
+      "standard_path": "pop-3-hit.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/pop-3-hit-caldera.glb",
+      "pivot_gltf": [
+        -0.02500000037252903,
+        1.012041687965393,
+        -0.06499999761581421
+      ],
+      "active_alternate": true
+    },
+    {
+      "name": "bank-1",
+      "standard_path": "bank-1.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/bank-1-caldera.glb",
+      "pivot_gltf": [
+        -0.2370000034570694,
+        1.021791696548462,
+        -0.1550000011920929
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "bank-1-hit",
+      "standard_path": "bank-1-hit.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/bank-1-hit-caldera.glb",
+      "pivot_gltf": [
+        -0.2370000034570694,
+        1.021791696548462,
+        -0.1550000011920929
+      ],
+      "active_alternate": true
+    },
+    {
+      "name": "bank-2",
+      "standard_path": "bank-2.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/bank-2-caldera.glb",
+      "pivot_gltf": [
+        -0.2750000059604645,
+        1.012041687965393,
+        -0.06499999761581421
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "bank-2-hit",
+      "standard_path": "bank-2-hit.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/bank-2-hit-caldera.glb",
+      "pivot_gltf": [
+        -0.2750000059604645,
+        1.012041687965393,
+        -0.06499999761581421
+      ],
+      "active_alternate": true
+    },
+    {
+      "name": "bank-3",
+      "standard_path": "bank-3.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/bank-3-caldera.glb",
+      "pivot_gltf": [
+        0.20900000631809235,
+        1.031000018119812,
+        -0.23999999463558197
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "bank-3-hit",
+      "standard_path": "bank-3-hit.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/bank-3-hit-caldera.glb",
+      "pivot_gltf": [
+        0.20900000631809235,
+        1.031000018119812,
+        -0.23999999463558197
+      ],
+      "active_alternate": true
+    },
+    {
+      "name": "bank-4",
+      "standard_path": "bank-4.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/bank-4-caldera.glb",
+      "pivot_gltf": [
+        0.20900000631809235,
+        1.019950032234192,
+        -0.1379999965429306
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "bank-4-hit",
+      "standard_path": "bank-4-hit.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/bank-4-hit-caldera.glb",
+      "pivot_gltf": [
+        0.20900000631809235,
+        1.019950032234192,
+        -0.1379999965429306
+      ],
+      "active_alternate": true
+    },
+    {
+      "name": "bank-5",
+      "standard_path": "bank-5.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/bank-5-caldera.glb",
+      "pivot_gltf": [
+        0.20900000631809235,
+        1.0090082883834839,
+        -0.03700000047683716
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "bank-5-hit",
+      "standard_path": "bank-5-hit.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/bank-5-hit-caldera.glb",
+      "pivot_gltf": [
+        0.20900000631809235,
+        1.0090082883834839,
+        -0.03700000047683716
+      ],
+      "active_alternate": true
+    },
+    {
+      "name": "rollover-1",
+      "standard_path": "rollover-1.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/rollover-1-caldera.glb",
+      "pivot_gltf": [
+        -0.14499999582767487,
+        1.0564583539962769,
+        -0.4749999940395355
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "rollover-1-hit",
+      "standard_path": "rollover-1-hit.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/rollover-1-hit-caldera.glb",
+      "pivot_gltf": [
+        -0.14499999582767487,
+        1.0564583539962769,
+        -0.4749999940395355
+      ],
+      "active_alternate": true
+    },
+    {
+      "name": "rollover-2",
+      "standard_path": "rollover-2.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/rollover-2-caldera.glb",
+      "pivot_gltf": [
+        0.0,
+        1.0564583539962769,
+        -0.4749999940395355
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "rollover-2-hit",
+      "standard_path": "rollover-2-hit.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/rollover-2-hit-caldera.glb",
+      "pivot_gltf": [
+        0.0,
+        1.0564583539962769,
+        -0.4749999940395355
+      ],
+      "active_alternate": true
+    },
+    {
+      "name": "rollover-3",
+      "standard_path": "rollover-3.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/rollover-3-caldera.glb",
+      "pivot_gltf": [
+        0.14499999582767487,
+        1.0564583539962769,
+        -0.4749999940395355
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "rollover-3-hit",
+      "standard_path": "rollover-3-hit.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/rollover-3-hit-caldera.glb",
+      "pivot_gltf": [
+        0.14499999582767487,
+        1.0564583539962769,
+        -0.4749999940395355
+      ],
+      "active_alternate": true
+    },
+    {
+      "name": "slingshot-left",
+      "standard_path": "slingshot-left.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/slingshot-left-caldera.glb",
+      "pivot_gltf": [
+        -0.1404999941587448,
+        0.9815999865531921,
+        0.2160000056028366
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "slingshot-left-hit",
+      "standard_path": "slingshot-left-hit.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/slingshot-left-hit-caldera.glb",
+      "pivot_gltf": [
+        -0.1404999941587448,
+        0.9815999865531921,
+        0.2160000056028366
+      ],
+      "active_alternate": true
+    },
+    {
+      "name": "slingshot-right",
+      "standard_path": "slingshot-right.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/slingshot-right-caldera.glb",
+      "pivot_gltf": [
+        0.0925000011920929,
+        0.9815999865531921,
+        0.2160000056028366
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "slingshot-right-hit",
+      "standard_path": "slingshot-right-hit.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/slingshot-right-hit-caldera.glb",
+      "pivot_gltf": [
+        0.0925000011920929,
+        0.9815999865531921,
+        0.2160000056028366
+      ],
+      "active_alternate": true
+    },
+    {
+      "name": "inlane-left",
+      "standard_path": "inlane-left.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/inlane-left-caldera.glb",
+      "pivot_gltf": [
+        -0.20999999344348907,
+        0.9781333208084106,
+        0.24799999594688416
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "inlane-left-hit",
+      "standard_path": "inlane-left-hit.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/inlane-left-hit-caldera.glb",
+      "pivot_gltf": [
+        -0.20999999344348907,
+        0.9781333208084106,
+        0.24799999594688416
+      ],
+      "active_alternate": true
+    },
+    {
+      "name": "inlane-right",
+      "standard_path": "inlane-right.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/inlane-right-caldera.glb",
+      "pivot_gltf": [
+        0.1509999930858612,
+        0.9781333208084106,
+        0.24799999594688416
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "inlane-right-hit",
+      "standard_path": "inlane-right-hit.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/inlane-right-hit-caldera.glb",
+      "pivot_gltf": [
+        0.1509999930858612,
+        0.9781333208084106,
+        0.24799999594688416
+      ],
+      "active_alternate": true
+    },
+    {
+      "name": "outlane-left",
+      "standard_path": "outlane-left.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/outlane-left-caldera.glb",
+      "pivot_gltf": [
+        -0.2720000147819519,
+        0.9674083590507507,
+        0.34700000286102295
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "outlane-left-hit",
+      "standard_path": "outlane-left-hit.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/outlane-left-hit-caldera.glb",
+      "pivot_gltf": [
+        -0.2720000147819519,
+        0.9674083590507507,
+        0.34700000286102295
+      ],
+      "active_alternate": true
+    },
+    {
+      "name": "outlane-right",
+      "standard_path": "outlane-right.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/outlane-right-caldera.glb",
+      "pivot_gltf": [
+        0.20999999344348907,
+        0.9674083590507507,
+        0.34700000286102295
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "outlane-right-hit",
+      "standard_path": "outlane-right-hit.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/outlane-right-hit-caldera.glb",
+      "pivot_gltf": [
+        0.20999999344348907,
+        0.9674083590507507,
+        0.34700000286102295
+      ],
+      "active_alternate": true
+    },
+    {
+      "name": "shooter-return-lamp",
+      "standard_path": "shooter-return-lamp.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/shooter-return-lamp-caldera.glb",
+      "pivot_gltf": [
+        0.2720000147819519,
+        0.953000009059906,
+        0.47999998927116394
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "shooter-return-lamp-hit",
+      "standard_path": "shooter-return-lamp-hit.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/shooter-return-lamp-hit-caldera.glb",
+      "pivot_gltf": [
+        0.2720000147819519,
+        0.953000009059906,
+        0.47999998927116394
+      ],
+      "active_alternate": true
+    },
+    {
+      "name": "spinner",
+      "standard_path": "spinner.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/spinner-caldera.glb",
+      "pivot_gltf": [
+        0.11500000208616257,
+        1.052905797958374,
+        0.04060056433081627
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "spinner-hit",
+      "standard_path": "spinner-hit.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/spinner-hit-caldera.glb",
+      "pivot_gltf": [
+        0.11500000208616257,
+        1.052905797958374,
+        0.04060056433081627
+      ],
+      "active_alternate": true
+    },
+    {
+      "name": "flipper-left",
+      "standard_path": "flipper-left.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/flipper-left-caldera.glb",
+      "pivot_gltf": [
+        -0.11500000208616257,
+        0.9605833292007446,
+        0.4099999964237213
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "flipper-right",
+      "standard_path": "flipper-right.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/flipper-right-caldera.glb",
+      "pivot_gltf": [
+        0.11500000208616257,
+        0.9605833292007446,
+        0.4099999964237213
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "flipper-left-contact",
+      "standard_path": "flipper-left-contact.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/flipper-left-contact-caldera.glb",
+      "pivot_gltf": [
+        -0.11999999731779099,
+        0.9521333575248718,
+        0.4880000054836273
+      ],
+      "active_alternate": true
+    },
+    {
+      "name": "flipper-right-contact",
+      "standard_path": "flipper-right-contact.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/flipper-right-contact-caldera.glb",
+      "pivot_gltf": [
+        0.11999999731779099,
+        0.9521333575248718,
+        0.4880000054836273
+      ],
+      "active_alternate": true
+    },
+    {
+      "name": "ball",
+      "standard_path": "ball.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/ball-caldera.glb",
+      "pivot_gltf": [
+        0.2720000147819519,
+        0.9631714820861816,
+        0.5114539861679077
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "plunger",
+      "standard_path": "plunger.glb",
+      "caldera_path": "assets/models/pinball-midnight-express-v006/plunger-caldera.glb",
+      "pivot_gltf": [
+        0.2720000147819519,
+        0.9200000166893005,
+        0.7279999852180481
+      ],
+      "active_alternate": false
+    },
+    {
+      "name": "glass-optional",
+      "standard_path": "glass-optional.glb",
+      "caldera_path": null,
+      "pivot_gltf": [
+        0.0,
+        0.0,
+        -0.0
+      ],
+      "active_alternate": false
+    }
+  ],
+  "interactive_elements": [
+    {
+      "id": "pop-1",
+      "role": "pop_bumper",
+      "core_plane_m": [
+        -0.1,
+        0.855
+      ],
+      "pivot_gltf": [
+        -0.1,
+        1.032625,
+        -0.255
+      ],
+      "radius_m": 0.045,
+      "score": 1000,
+      "feedback_variant": "pop-1-hit"
+    },
+    {
+      "id": "pop-2",
+      "role": "pop_bumper",
+      "core_plane_m": [
+        0.075,
+        0.82
+      ],
+      "pivot_gltf": [
+        0.075,
+        1.0288333333333333,
+        -0.21999999999999997
+      ],
+      "radius_m": 0.045,
+      "score": 1000,
+      "feedback_variant": "pop-2-hit"
+    },
+    {
+      "id": "pop-3",
+      "role": "pop_bumper",
+      "core_plane_m": [
+        -0.025,
+        0.665
+      ],
+      "pivot_gltf": [
+        -0.025,
+        1.0120416666666667,
+        -0.06500000000000006
+      ],
+      "radius_m": 0.045,
+      "score": 1000,
+      "feedback_variant": "pop-3-hit"
+    },
+    {
+      "id": "bank-1",
+      "role": "station_target",
+      "core_plane_m": [
+        -0.237,
+        0.755
+      ],
+      "pivot_gltf": [
+        -0.237,
+        1.0217916666666667,
+        -0.15500000000000003
+      ],
+      "radius_m": 0.017,
+      "score": 500,
+      "feedback_variant": "bank-1-hit"
+    },
+    {
+      "id": "bank-2",
+      "role": "station_target",
+      "core_plane_m": [
+        -0.275,
+        0.665
+      ],
+      "pivot_gltf": [
+        -0.275,
+        1.0120416666666667,
+        -0.06500000000000006
+      ],
+      "radius_m": 0.017,
+      "score": 500,
+      "feedback_variant": "bank-2-hit"
+    },
+    {
+      "id": "bank-3",
+      "role": "station_target",
+      "core_plane_m": [
+        0.209,
+        0.84
+      ],
+      "pivot_gltf": [
+        0.209,
+        1.031,
+        -0.24
+      ],
+      "radius_m": 0.017,
+      "score": 500,
+      "feedback_variant": "bank-3-hit"
+    },
+    {
+      "id": "bank-4",
+      "role": "station_target",
+      "core_plane_m": [
+        0.209,
+        0.738
+      ],
+      "pivot_gltf": [
+        0.209,
+        1.01995,
+        -0.138
+      ],
+      "radius_m": 0.017,
+      "score": 500,
+      "feedback_variant": "bank-4-hit"
+    },
+    {
+      "id": "bank-5",
+      "role": "station_target",
+      "core_plane_m": [
+        0.209,
+        0.637
+      ],
+      "pivot_gltf": [
+        0.209,
+        1.0090083333333333,
+        -0.03700000000000003
+      ],
+      "radius_m": 0.017,
+      "score": 500,
+      "feedback_variant": "bank-5-hit"
+    },
+    {
+      "id": "rollover-1",
+      "role": "rollover_sensor",
+      "core_plane_m": [
+        -0.145,
+        1.075
+      ],
+      "pivot_gltf": [
+        -0.145,
+        1.0564583333333333,
+        -0.475
+      ],
+      "radius_m": 0.028,
+      "score": 250,
+      "feedback_variant": "rollover-1-hit",
+      "nonblocking": true
+    },
+    {
+      "id": "rollover-2",
+      "role": "rollover_sensor",
+      "core_plane_m": [
+        0,
+        1.075
+      ],
+      "pivot_gltf": [
+        0,
+        1.0564583333333333,
+        -0.475
+      ],
+      "radius_m": 0.028,
+      "score": 250,
+      "feedback_variant": "rollover-2-hit",
+      "nonblocking": true
+    },
+    {
+      "id": "rollover-3",
+      "role": "rollover_sensor",
+      "core_plane_m": [
+        0.145,
+        1.075
+      ],
+      "pivot_gltf": [
+        0.145,
+        1.0564583333333333,
+        -0.475
+      ],
+      "radius_m": 0.028,
+      "score": 250,
+      "feedback_variant": "rollover-3-hit",
+      "nonblocking": true
+    },
+    {
+      "id": "slingshot-left",
+      "role": "slingshot",
+      "core_plane_m": [
+        -0.14049999999999999,
+        0.384
+      ],
+      "pivot_gltf": [
+        -0.14049999999999999,
+        0.9815999999999999,
+        0.21599999999999997
+      ],
+      "active_segment": [
+        [
+          -0.176,
+          0.465
+        ],
+        [
+          -0.105,
+          0.303
+        ]
+      ],
+      "solid_triangle": [
+        [
+          -0.176,
+          0.465
+        ],
+        [
+          -0.176,
+          0.303
+        ],
+        [
+          -0.105,
+          0.303
+        ]
+      ],
+      "score": 100,
+      "feedback_variant": "slingshot-left-hit"
+    },
+    {
+      "id": "slingshot-right",
+      "role": "slingshot",
+      "core_plane_m": [
+        0.0925,
+        0.384
+      ],
+      "pivot_gltf": [
+        0.0925,
+        0.9815999999999999,
+        0.21599999999999997
+      ],
+      "active_segment": [
+        [
+          0.118,
+          0.465
+        ],
+        [
+          0.067,
+          0.303
+        ]
+      ],
+      "solid_triangle": [
+        [
+          0.118,
+          0.465
+        ],
+        [
+          0.118,
+          0.303
+        ],
+        [
+          0.067,
+          0.303
+        ]
+      ],
+      "score": 100,
+      "feedback_variant": "slingshot-right-hit"
+    },
+    {
+      "id": "inlane-left",
+      "role": "proposed_route_sensor",
+      "core_plane_m": [
+        -0.21,
+        0.352
+      ],
+      "pivot_gltf": [
+        -0.21,
+        0.9781333333333333,
+        0.248
+      ],
+      "radius_m": 0.012,
+      "score": 0,
+      "feedback_variant": "inlane-left-hit",
+      "nonblocking": true,
+      "requires_native_event": true
+    },
+    {
+      "id": "inlane-right",
+      "role": "proposed_route_sensor",
+      "core_plane_m": [
+        0.151,
+        0.352
+      ],
+      "pivot_gltf": [
+        0.151,
+        0.9781333333333333,
+        0.248
+      ],
+      "radius_m": 0.012,
+      "score": 0,
+      "feedback_variant": "inlane-right-hit",
+      "nonblocking": true,
+      "requires_native_event": true
+    },
+    {
+      "id": "outlane-left",
+      "role": "proposed_route_sensor",
+      "core_plane_m": [
+        -0.272,
+        0.253
+      ],
+      "pivot_gltf": [
+        -0.272,
+        0.9674083333333333,
+        0.347
+      ],
+      "radius_m": 0.012,
+      "score": 0,
+      "feedback_variant": "outlane-left-hit",
+      "nonblocking": true,
+      "requires_native_event": true
+    },
+    {
+      "id": "outlane-right",
+      "role": "proposed_route_sensor",
+      "core_plane_m": [
+        0.21,
+        0.253
+      ],
+      "pivot_gltf": [
+        0.21,
+        0.9674083333333333,
+        0.347
+      ],
+      "radius_m": 0.012,
+      "score": 0,
+      "feedback_variant": "outlane-right-hit",
+      "nonblocking": true,
+      "requires_native_event": true
+    },
+    {
+      "id": "shooter-return-lamp",
+      "role": "proposed_shooter_return_indicator",
+      "core_plane_m": [
+        0.272,
+        0.12
+      ],
+      "pivot_gltf": [
+        0.272,
+        0.953,
+        0.48
+      ],
+      "score": 0,
+      "radius_m": 0.01,
+      "nonblocking": true,
+      "feedback_variant": "shooter-return-lamp-hit",
+      "requires_native_same_ball_return_event": true,
+      "physical_stop": {
+        "x": [
+          0.235,
+          0.3
+        ],
+        "s": 0.038,
+        "half_width": 0.006
+      },
+      "relaunch": "Same physical returned ball at its actual rest location; never relocate, count drain or award points."
+    },
+    {
+      "id": "spinner",
+      "role": "spinner_sensor",
+      "core_plane_m": [
+        0.115,
+        0.565
+      ],
+      "pivot_gltf": [
+        0.115,
+        1.0012083333333333,
+        0.03500000000000003
+      ],
+      "radius_m": 0.035,
+      "score": 100,
+      "feedback_variant": "spinner-hit",
+      "spin_axis_gltf": [
+        1,
+        0,
+        0
+      ],
+      "visual_axle_offset_normal_m": 0.052,
+      "nonblocking": true
+    },
+    {
+      "id": "flipper-left",
+      "role": "flipper",
+      "core_plane_m": [
+        -0.115,
+        0.19
+      ],
+      "pivot_gltf": [
+        -0.115,
+        0.9605833333333332,
+        0.41
+      ],
+      "length_m": 0.105,
+      "radius_m": 0.012,
+      "rest_angle_rad": -0.45,
+      "active_angle_rad": 0.55,
+      "rotation_axis_gltf": [
+        0,
+        0.9941831231117249,
+        0.10770317167043686
+      ]
+    },
+    {
+      "id": "flipper-right",
+      "role": "flipper",
+      "core_plane_m": [
+        0.115,
+        0.19
+      ],
+      "pivot_gltf": [
+        0.115,
+        0.9605833333333332,
+        0.41
+      ],
+      "length_m": 0.105,
+      "radius_m": 0.012,
+      "rest_angle_rad": 3.5915926535897933,
+      "active_angle_rad": 2.5915926535897933,
+      "rotation_axis_gltf": [
+        0,
+        0.9941831231117249,
+        0.10770317167043686
+      ]
+    },
+    {
+      "id": "ball",
+      "role": "ball",
+      "core_plane_m": [
+        0.272,
+        0.09
+      ],
+      "pivot_gltf": [
+        0.272,
+        0.94975,
+        0.51
+      ],
+      "radius_m": 0.0135,
+      "center_offset_along_surface_normal_m": 0.0135
+    },
+    {
+      "id": "plunger",
+      "role": "plunger",
+      "pivot_gltf": [
+        0.272,
+        0.92,
+        0.728
+      ],
+      "pull_axis_gltf": [
+        0,
+        0,
+        1
+      ],
+      "visual_max_travel_m": 0.035
+    }
+  ],
+  "score_face": {
+    "art_sha256": "85d292e3925875909a91d77a733bb030659593b2b55e6733964e3116b3edd557",
+    "score_window_pixels": [
+      220,
+      260,
+      1080,
+      500
+    ],
+    "score_window_size_m": [
+      0.43,
+      0.12
+    ],
+    "score_window_center_gltf": [
+      0,
+      1.445,
+      -0.564
+    ],
+    "plane_glTF_corners": [
+      [
+        -0.32499998807907104,
+        1.2949999570846558,
+        -0.5640000104904175
+      ],
+      [
+        0.32499998807907104,
+        1.2949999570846558,
+        -0.5640000104904175
+      ],
+      [
+        0.32499998807907104,
+        1.6349999904632568,
+        -0.5640000104904175
+      ],
+      [
+        -0.32499998807907104,
+        1.6349999904632568,
+        -0.5640000104904175
+      ]
+    ],
+    "uv": "bottom-left(0,0), top-right(1,1); exact source image; runtime scoreboard remains separate UI integration"
+  },
+  "outer_rails": {
+    "left_outer": {
+      "pts": [
+        [
+          -0.3,
+          0
+        ],
+        [
+          -0.3,
+          1.03
+        ],
+        [
+          -0.286,
+          1.1
+        ],
+        [
+          -0.24,
+          1.16
+        ],
+        [
+          -0.17,
+          1.2
+        ]
+      ],
+      "half": 0.007,
+      "normal_min": -0.01,
+      "normal_max": 0.05
+    },
+    "right_outer": {
+      "pts": [
+        [
+          0.3,
+          0
+        ],
+        [
+          0.3,
+          1.03
+        ],
+        [
+          0.285,
+          1.1
+        ],
+        [
+          0.24,
+          1.16
+        ],
+        [
+          0.17,
+          1.2
+        ]
+      ],
+      "half": 0.007,
+      "normal_min": -0.01,
+      "normal_max": 0.05
+    },
+    "top_outer": {
+      "pts": [
+        [
+          -0.17,
+          1.2
+        ],
+        [
+          0,
+          1.2
+        ],
+        [
+          0.17,
+          1.2
+        ]
+      ],
+      "half": 0.007,
+      "normal_min": -0.01,
+      "normal_max": 0.05
+    },
+    "shooter_separator": {
+      "pts": [
+        [
+          0.235,
+          0.03
+        ],
+        [
+          0.235,
+          1.025
+        ],
+        [
+          0.217,
+          1.075
+        ],
+        [
+          0.18,
+          1.115
+        ],
+        [
+          0.145,
+          1.128
+        ]
+      ],
+      "half": 0.006,
+      "normal_min": -0.01,
+      "normal_max": 0.05
+    },
+    "shooter_bottom_stop": {
+      "pts": [
+        [
+          0.235,
+          0.038
+        ],
+        [
+          0.3,
+          0.038
+        ]
+      ],
+      "half": 0.006,
+      "normal_min": -0.01,
+      "normal_max": 0.034
+    },
+    "upper_lane_left": {
+      "pts": [
+        [
+          -0.215,
+          1.025
+        ],
+        [
+          -0.215,
+          1.115
+        ]
+      ],
+      "half": 0.006,
+      "normal_min": -0.01,
+      "normal_max": 0.034
+    },
+    "upper_lane_divider_L": {
+      "pts": [
+        [
+          -0.075,
+          1.025
+        ],
+        [
+          -0.075,
+          1.115
+        ]
+      ],
+      "half": 0.006,
+      "normal_min": -0.01,
+      "normal_max": 0.034
+    },
+    "upper_lane_divider_R": {
+      "pts": [
+        [
+          0.075,
+          1.025
+        ],
+        [
+          0.075,
+          1.115
+        ]
+      ],
+      "half": 0.006,
+      "normal_min": -0.01,
+      "normal_max": 0.034
+    },
+    "inlane_L_outer": {
+      "pts": [
+        [
+          -0.245,
+          0.45
+        ],
+        [
+          -0.245,
+          0.3
+        ],
+        [
+          -0.229,
+          0.25
+        ],
+        [
+          -0.201,
+          0.215
+        ],
+        [
+          -0.184,
+          0.203
+        ]
+      ],
+      "half": 0.006,
+      "normal_min": -0.01,
+      "normal_max": 0.034
+    },
+    "inlane_R_outer": {
+      "pts": [
+        [
+          0.185,
+          0.45
+        ],
+        [
+          0.185,
+          0.3
+        ],
+        [
+          0.18,
+          0.25
+        ],
+        [
+          0.18,
+          0.203
+        ]
+      ],
+      "half": 0.006,
+      "normal_min": -0.01,
+      "normal_max": 0.034
+    },
+    "drain_L_funnel": {
+      "pts": [
+        [
+          -0.3,
+          0.085
+        ],
+        [
+          -0.235,
+          0.07
+        ],
+        [
+          -0.15,
+          0.028
+        ],
+        [
+          -0.048,
+          0.005
+        ]
+      ],
+      "half": 0.006,
+      "normal_min": -0.01,
+      "normal_max": 0.034
+    },
+    "drain_R_funnel": {
+      "pts": [
+        [
+          0.235,
+          0.085
+        ],
+        [
+          0.185,
+          0.07
+        ],
+        [
+          0.125,
+          0.028
+        ],
+        [
+          0.048,
+          0.005
+        ]
+      ],
+      "half": 0.006,
+      "normal_min": -0.01,
+      "normal_max": 0.034
+    }
+  },
+  "proposed_slings": {
+    "left": [
+      [
+        -0.176,
+        0.465
+      ],
+      [
+        -0.176,
+        0.303
+      ],
+      [
+        -0.105,
+        0.303
+      ]
+    ],
+    "right": [
+      [
+        0.118,
+        0.465
+      ],
+      [
+        0.118,
+        0.303
+      ],
+      [
+        0.067,
+        0.303
+      ]
+    ]
+  },
+  "physics_scope": "NEW BOARD: current native geometry DOES NOT MATCH; Jake must implement new exact rail/contact/sensor locations and validate dynamics before installing.",
+  "contact_lamps": {
+    "names": [
+      "flipper-left-contact",
+      "flipper-right-contact"
+    ],
+    "role": "stationary visual-only hit overlays; hide at idle; no collision or rules",
+    "core_plane_m": [
+      [
+        -0.12,
+        0.112
+      ],
+      [
+        0.12,
+        0.112
+      ]
+    ],
+    "radius_m": 0.018,
+    "height_m": 0.001
+  },
+  "score_only": true,
+  "glass_optional_standard_only": true,
+  "native_integration": "External asset prototype only; no source native gameplay verified. Hit alternates switch visibility at same pivot, never duplicate both. No wagers/cash/chips/tickets."
+}

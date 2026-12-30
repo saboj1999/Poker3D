@@ -1,5 +1,6 @@
 #pragma once
 #include "PinballContract.h"
+#include "PinballBoardV006.h"
 #include <optional>
 #include <string>
 
@@ -18,7 +19,7 @@ struct Stamp {
     unsigned ball{};
     constexpr bool operator==(const Stamp&) const=default;
 };
-enum class Part:std::uint8_t {PopBumper,Slingshot,StationTarget,TopLane,Spinner,Flipper,Drain};
+enum class Part:std::uint8_t {PopBumper,Slingshot,StationTarget,TopLane,Spinner,Flipper,Drain,Route};
 enum class Edge:std::uint8_t {Begin,End};
 struct Contact {
     Stamp stamp{};
@@ -46,6 +47,7 @@ struct Commands {
     std::array<bool,2> paddleHeld{};
     double plungerCharge{};
     std::optional<Launch> launch;
+    bool sameBallReturn{};
 };
 enum class Receipt:std::uint8_t {Applied,Ignored,Debounced,Stale,Invalid,Unavailable};
 constexpr std::optional<unsigned> slot(Part part,unsigned i) {
@@ -57,10 +59,11 @@ constexpr std::optional<unsigned> slot(Part part,unsigned i) {
     case Part::Spinner:return i==0?std::optional<unsigned>(13):std::nullopt;
     case Part::Flipper:return i<2?std::optional<unsigned>(14+i):std::nullopt;
     case Part::Drain:return i==0?std::optional<unsigned>(16):std::nullopt;
+    case Part::Route:return i<4?std::optional<unsigned>(17+i):std::nullopt;
     }
     return {};
 }
-inline constexpr unsigned partSlots=17;
+inline constexpr unsigned partSlots=21;
 inline constexpr float flashSeconds=.24f;
 constexpr std::uint32_t awarded(std::uint32_t score,EventKind kind){
     return score>=C::scoreCap?0u:std::min(C::points(kind),C::scoreCap-score);
@@ -76,7 +79,7 @@ inline constexpr float debounce(Part p) {
 }
 class Session {
     View v_{};
-    bool open_{},focused_{},armed_{},launchHeld_{};
+    bool open_{},focused_{},armed_{},launchHeld_{},returned_{};
     std::array<bool,2> held_{};
     Stamp stamp_{};
     std::uint64_t lastContact_{},lastPose_{},nextLaunch_{};
@@ -85,12 +88,13 @@ class Session {
     std::array<float,partSlots> cooldown_{};
     bool active()const{return open_&&focused_&&stamp_.generation!=0;}
     void resetFlashes(){
-        v_.popFlash={};v_.slingFlash={};v_.targetFlash={};v_.laneFlash={};v_.flipperFlash={};v_.spinnerFlash=0;
+        v_.popFlash={};v_.slingFlash={};v_.targetFlash={};v_.laneFlash={};v_.flipperFlash={};v_.spinnerFlash=0;v_.routeFlash={};
     }
     void cancelHeld(){
         armed_=false;launchHeld_=false;held_={};v_.charge=0;v_.flippers=C::restAngles;
         if(v_.phase==Phase::AwaitingLaunch){
-            pending_.reset();v_.phase=Phase::Ready;v_.ball=C::launchPosition;v_.ballPoseValid=true;v_.ballNormalOffset=C::radius;
+            pending_.reset();v_.phase=Phase::Ready;
+            if(!returned_){v_.ball=C::launchPosition;v_.ballPoseValid=true;v_.ballNormalOffset=C::radius;}
         }
     }
     bool newStamp(bool clearContacts=false){
@@ -115,14 +119,14 @@ class Session {
     template<class Array> static void decay(Array& a,float dt){for(auto& f:a)f=std::max(0.f,f-dt);}
     void ready(){
         v_.phase=Phase::Ready;v_.ball=C::launchPosition;v_.ballPoseValid=true;v_.ballNormalOffset=C::radius;v_.velocity={};
-        v_.charge=0;pending_.reset();launchHeld_=false;armed_=false;held_={};v_.flippers=C::restAngles;
+        returned_=false;v_.charge=0;pending_.reset();launchHeld_=false;armed_=false;held_={};v_.flippers=C::restAngles;
         // Masks persist from ball to ball; short hit flashes are cleared.
         resetFlashes();
     }
 public:
     Session(){v_.explicitLights=true;}
     const View& view()const{return v_;}
-    Commands commands()const{return {stamp_,active(),v_.phase,v_.flippers,held_,v_.charge,pending_};}
+    Commands commands()const{return {stamp_,active(),v_.phase,v_.flippers,held_,v_.charge,pending_,returned_};}
     bool open(){
         if(open_)return false;
         open_=focused_=true;cancelHeld();
@@ -160,7 +164,7 @@ public:
         if(!active()||!std::isfinite(elapsed)||elapsed<0)return;
         const float dt=static_cast<float>(std::min(elapsed,.10));
         decay(cooldown_,dt);decay(v_.popFlash,dt);decay(v_.slingFlash,dt);
-        decay(v_.targetFlash,dt);decay(v_.laneFlash,dt);decay(v_.flipperFlash,dt);
+        decay(v_.targetFlash,dt);decay(v_.laneFlash,dt);decay(v_.flipperFlash,dt);decay(v_.routeFlash,dt);
         v_.spinnerFlash=std::max(0.f,v_.spinnerFlash-dt);
         if(!armed_){
             if(!input.launch&&!input.left&&!input.right)armed_=true;
@@ -189,13 +193,22 @@ public:
         if(stamp!=stamp_||!active()||v_.phase!=Phase::Playing)return false;
         ready();return newStamp(true);
     }
+    // Native-only acknowledgment after a slow, settled physical return to
+    // the actual shooter stop. No drain, new stamp, replacement, or score.
+    bool returnToShooter(Stamp stamp) {
+        if(stamp!=stamp_||!active()||v_.phase!=Phase::Playing||!v_.ballPoseValid||
+           !PinballBoardV006::shooterRest(v_.ball,v_.ballNormalOffset,0.))return false;
+        returned_=true;v_.phase=Phase::Ready;v_.velocity={};v_.charge=0;
+        armed_=false;launchHeld_=false;pending_.reset();held_={};v_.flippers=C::restAngles;
+        return true;
+    }
     // Exactly one acknowledgment from Jake's native physics when a pending
     // release was actually accepted. A stale acknowledgment is harmless.
     Receipt acknowledgeLaunch(Stamp stamp,std::uint64_t sequence){
         if(stamp!=stamp_)return Receipt::Stale;
         if(!active()||v_.phase!=Phase::AwaitingLaunch||!pending_)return Receipt::Unavailable;
         if(sequence!=pending_->sequence)return Receipt::Invalid;
-        pending_.reset();v_.phase=Phase::Playing;v_.ballPoseValid=false;emit(EventKind::Launch);
+        pending_.reset();returned_=false;v_.phase=Phase::Playing;v_.ballPoseValid=false;emit(EventKind::Launch);
         return Receipt::Applied;
     }
     Receipt pose(Pose p){
@@ -239,6 +252,7 @@ public:
             // Meaningfully different from key activation: only an actual
             // native ball contact illuminates the stationary paddle lamp.
             v_.flipperFlash[c.index]=flashSeconds;emit(EventKind::FlipperContact,c.index);break;
+        case Part::Route:v_.routeFlash[c.index]=flashSeconds;break; // scoreless, actual sampled traversal
         case Part::Drain:
             emit(EventKind::Drain,v_.ballNumber-1);
             if(v_.ballNumber>=C::ballsPerGame){

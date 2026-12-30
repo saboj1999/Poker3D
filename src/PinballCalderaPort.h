@@ -17,6 +17,7 @@ namespace C=PinballMidnight;
 namespace E=PinballNativeEvents;
 namespace P=PinballPresentation;
 namespace L=PinballCollisionLayout;
+namespace G=PinballBoardV006;
 using Engine=Caldera::Engine::Engine;
 using Object=Caldera::Engine::CalderaObject;
 
@@ -24,7 +25,7 @@ using Object=Caldera::Engine::CalderaObject;
 // onto the authored playfield and turn solid/sensor crossings into score events.
 inline constexpr float slope=L::slope;
 inline constexpr float ballMass=.079f;
-inline constexpr float drainS=-.04f;
+inline constexpr float drainS=G::drainS;
 inline const glm::vec3 up=P::normal;
 inline const glm::vec3 across{1,0,0};
 inline const glm::vec3 rear=glm::normalize(glm::vec3(0,slope,-1));
@@ -56,10 +57,13 @@ inline double distance(C::Segment a,C::Segment b) {
 }
 inline C::Segment scaled(C::Segment s){return {scaled(s.a),scaled(s.b)};}
 inline bool drainCrossed(Sample prev,Sample next) {
-    // Drain is a real downward/frontward exit across the open edge, or a
-    // genuine fall below the cabinet. Never reset a stationary/stuck ball.
-    return (prev.xy.s>=drainS&&next.xy.s<drainS&&std::abs(next.xy.x)<.34) ||
-           (prev.height>=-.055f&&next.height<-.055f);
+    // Drain is only a real downward/frontward exit through the center opening.
+    if(prev.xy.s>=drainS&&next.xy.s<drainS){
+        const auto t=(drainS-prev.xy.s)/(next.xy.s-prev.xy.s);
+        return std::abs(prev.xy.x+(next.xy.x-prev.xy.x)*t)<G::drainHalf;
+    }
+    // Out-of-bounds fall elsewhere is NOT a physical center drain.
+    return false;
 }
 struct Body {
     Engine* e{};
@@ -104,7 +108,7 @@ class Port final : public E::PhysicsPort {
     std::optional<Sample> last_;
     std::optional<glm::vec3> lastWorld_;
     glm::vec3 velocity_{},previousVelocity_{},savedVelocity_{};
-    double dtSinceMotion_{};
+    double dtSinceMotion_{},shooterRestSeconds_{};
     bool frozen_{};
     bool strict_{};
     bool recovery_{};
@@ -141,11 +145,25 @@ class Port final : public E::PhysicsPort {
         b.tip.object->setPosition(placed(shape.nose.b,float(C::radius)));
     }
     void clearBall() {
-        ball_.clear();last_.reset();lastWorld_.reset();velocity_={};previousVelocity_={};savedVelocity_={};edge_={};kicked_={};frozen_=false;dtSinceMotion_=0;
+        ball_.clear();last_.reset();lastWorld_.reset();velocity_={};previousVelocity_={};savedVelocity_={};edge_={};kicked_={};frozen_=false;dtSinceMotion_=0;shooterRestSeconds_=0;
     }
     void launch(E::Commands commands,E::Session& sink) {
-        if(ball_.id!=INVALID_ID||!commands.launch)return;
+        if(!commands.launch)return;
         const auto l=*commands.launch;
+        if(commands.sameBallReturn){
+            // Same existing native body, parked only after verified rest at
+            // the physical stop. Charge release never changes its position.
+            const auto actual=currentBallPosition();
+            if(!actual||!ball_.object||!G::shooterRest(readLocal(*actual).xy,readLocal(*actual).height,0.))
+                throw std::runtime_error("Returned pinball no longer at the actual shooter stop");
+            if(sink.acknowledgeLaunch(l.stamp,l.sequence)!=E::Receipt::Applied)return;
+            ball_.object->setStatic(false);ball_.object->setMass(ballMass);
+            frozen_=false;velocity_=rear*L::launchSpeed(l.charge);
+            ball_.object->setVelocity(velocity_);
+            lastWorld_=*actual;last_=readLocal(*actual);dtSinceMotion_=0;shooterRestSeconds_=0;
+            sink.pose({commands.stamp,++poseSeq_,last_->xy,last_->height});return;
+        }
+        if(ball_.id!=INVALID_ID)return;
         const auto at=placed(C::launchPosition,float(C::radius)+.001f);
         ball_.make(e_,proxy_,at,false);
         auto& b=*ball_.object;
@@ -210,39 +228,50 @@ public:
         :e_(engine),proxy_(proxy),origin_(origin),strict_(strict) {
         if(!std::isfinite(origin_.x)||!std::isfinite(origin_.y)||!std::isfinite(origin_.z))
             throw std::invalid_argument("Pinball placement origin must be finite");
-        fixtures_.reserve(22);
-        // Board stops at the actual drain lip, not a gameplay timeout.
-        auto& floor=fixed(placed({0,.6025},-.033f),.04f);
+        fixtures_.reserve(110);
+        // Source model floor terminates at s=0. The funnel, not an invisible
+        // side drain or timer, guides the sphere to the lower opening.
+        auto& floor=fixed(placed({0,.60},-.033f),.04f);
         floor.object->setRotation({tilt,0,0});
-        floor.object->setColliderHalfExtents({.350f,.033f,float(1.285*planeScale*.5)});
-        for(unsigned i=0;i<C::rails.size();++i) {
-            auto line=C::rails[i];
-            const float face=float(C::railRadius)+.002f;
-            if(i<5) {
-                // One deep outer wall per segment: retain its authored inner
-                // face while removing the gap behind the thin old rail. Use
-                // the actual sloped-plane normal perpendicular to this segment.
-                constexpr float halfDepth=.057f;
-                const auto a=scaled(line.a),b=scaled(line.b);
-                const auto v=b-a;const double len=std::hypot(v.x,v.s);
-                const double sign=(i==1||i==3)?-1.:1.;
-                const auto outward=C::Vec{-v.s*sign/len,v.x*sign/(len*planeScale)};
-                const auto offset=outward*(halfDepth-face);
-                line.a=line.a+offset;line.b=line.b+offset;
-                auto& rail=fixed(placed((line.a+line.b)*.5,.037f),L::railRestitution);
-                boxPose(rail,line,.037f,.085f,halfDepth,.028f);
-            }else{
-                const bool lower=i>=6;
-                if(lower)line=L::lowerGuides[i-6];
-                auto& rail=fixed(placed((line.a+line.b)*.5,.020f),lower?L::guideRestitution:L::railRestitution);
-                boxPose(rail,line,.020f,.031f,lower?L::guideHalf:face,lower?L::guideEnd:.013f);
+        floor.object->setColliderHalfExtents({.30f,.033f,float(1.20*planeScale*.5)});
+        const auto fittedRail=[&](G::Rail spec){
+            auto line=spec.span;
+            float half=spec.half;
+            if(spec.outer){
+                // Preserve visible inner face and the existing native thick
+                // outward backstop for discrete contacts; never narrow playfield.
+                constexpr float deep=.057f;
+                const auto d=scaled(line.b-line.a);
+                const double n=C::norm(d);
+                auto outward=C::Vec{-d.s/n,d.x/(n*planeScale)};
+                const auto middle=(line.a+line.b)*.5;
+                if(C::dot(outward,middle-C::Vec{0,.6})<0)outward=outward*-1.;
+                const auto offset=outward*(deep-half);
+                line.a+=offset;line.b+=offset;half=deep;
             }
+            const float mid=(spec.normalMin+spec.normalMax)*.5f,height=(spec.normalMax-spec.normalMin)*.5f;
+            auto& r=fixed(placed((line.a+line.b)*.5,mid),L::railRestitution);
+            boxPose(r,line,mid,height,half,spec.outer?.012f:0.f);
+            // Actual exported segment end posts at both ends. A native sphere
+            // centered at rolling height gives the correct rounded plan fit.
+            if(!spec.outer)for(auto p:{spec.span.a,spec.span.b}){
+                auto& cap=fixed(placed(p,float(C::radius)),L::railRestitution);
+                sphere(cap,spec.half);
+            }
+        };
+        for(auto r:G::rails)fittedRail(r);
+        for(const auto p:G::bumpers){auto& b=fixed(placed(p,float(C::radius)),L::popRestitution);sphere(b,float(C::bumperRadius));}
+        for(const auto p:G::targets){auto& b=fixed(placed(p,float(C::radius)),.53f);sphere(b,float(C::targetRadius));}
+        for(auto triangle:G::slings)for(unsigned i=0;i<3;++i){
+            const C::Segment line{triangle[i],triangle[(i+1)%3]};
+            auto& b=fixed(placed((line.a+line.b)*.5,.020f),L::slingRestitution);
+            boxPose(b,line,.020f,.020f,.006f);
+            auto& cap=fixed(placed(triangle[i],float(C::radius)),L::slingRestitution);
+            sphere(cap,.006f);
         }
-        for(const auto p:C::bumpers){auto& b=fixed(placed(p,float(C::radius)),L::popRestitution);sphere(b,float(C::bumperRadius));}
-        for(const auto p:C::targets){auto& b=fixed(placed(p,float(C::radius)),.53f);sphere(b,float(C::targetRadius));}
-        for(const auto line:C::slings){
-            auto& b=fixed(placed((line.a+line.b)*.5,float(C::radius)),L::slingRestitution);
-            boxPose(b,line,float(C::radius),.017f,.012f,.006f);
+        for(double sign:{-1.,1.}){
+            auto& post=fixed(placed(G::spinnerCenter+C::Vec{sign*.043,0},float(C::radius)),L::railRestitution);
+            sphere(post,.006f);
         }
         for(unsigned i=0;i<2;++i) {
             auto& b=paddles_[i];for(auto* part:{&b.middle,&b.nose,&b.base,&b.tip}){
@@ -263,7 +292,7 @@ public:
     std::array<double,2> paddleAngles()const{return angles_;}
     void update(E::Commands commands,double elapsed,E::Session& sink) override {
         if(commands.stamp!=stamp_){
-            if(commands.stamp.ball!=stamp_.ball||commands.phase==C::Phase::Ready||commands.phase==C::Phase::GameOver)clearBall();
+            if(commands.stamp.ball!=stamp_.ball||(commands.phase==C::Phase::Ready&&!commands.sameBallReturn)||commands.phase==C::Phase::GameOver)clearBall();
             stamp_=commands.stamp;poseSeq_=contactSeq_=0;
         }
         if(!commands.active){
@@ -288,7 +317,7 @@ public:
         if(frozen_){
             ball_.object->setStatic(false);ball_.object->setMass(ballMass);
             ball_.object->setVelocity(savedVelocity_);
-            velocity_=savedVelocity_;frozen_=false;dtSinceMotion_=0;
+            velocity_=savedVelocity_;frozen_=false;dtSinceMotion_=0;shooterRestSeconds_=0;
         }
         const auto where=currentBallPosition();
         if(!where||!std::isfinite(where->x)||!std::isfinite(where->y)||!std::isfinite(where->z)){
@@ -305,22 +334,30 @@ public:
             sink.contact({commands.stamp,++contactSeq_,E::Part::Drain,0,E::Edge::Begin});
             clearBall();return;
         }
-        if(std::abs(now.xy.x)>.41||now.xy.s>1.33||now.height>.31f) {
+        if(std::abs(now.xy.x)>.41||now.xy.s>1.33||now.height>.31f||now.height<-.065f||now.xy.s<-.09) {
             std::cerr<<"Native pinball escape x/s/h "<<now.xy.x<<"/"<<now.xy.s<<"/"<<now.height
                      <<" previous "<<before.xy.x<<"/"<<before.xy.s<<"/"<<before.height
                      <<" v "<<velocity_.x<<","<<velocity_.y<<","<<velocity_.z<<"\n";
             lost(sink,commands.stamp,"Native pinball escaped the authored playfield geometry");return;
         }
         sink.pose({commands.stamp,++poseSeq_,now.xy,std::max(0.f,now.height)});
-        for(unsigned i=0;i<C::bumpers.size();++i)
-            observe(sink,commands,before,now,E::Part::PopBumper,i,{C::bumpers[i],C::bumpers[i]},C::bumperRadius,true,L::popImpulse);
-        for(unsigned i=0;i<C::slings.size();++i)
-            observe(sink,commands,before,now,E::Part::Slingshot,i,C::slings[i],.012,true,L::slingImpulse);
-        for(unsigned i=0;i<C::targets.size();++i)
-            observe(sink,commands,before,now,E::Part::StationTarget,i,{C::targets[i],C::targets[i]},C::targetRadius,true,0.f);
-        for(unsigned i=0;i<C::lanes.size();++i)
-            observe(sink,commands,before,now,E::Part::TopLane,i,{C::lanes[i],C::lanes[i]},C::laneRadius,false,0.f);
-        observe(sink,commands,before,now,E::Part::Spinner,0,{C::spinner,C::spinner},C::spinnerRadius,false,0.f);
+        if(G::shooterRest(now.xy,now.height,glm::length(velocity_))){
+            shooterRestSeconds_+=std::clamp(elapsed,0.,.10);
+            if(shooterRestSeconds_>=.35&&sink.returnToShooter(commands.stamp)){
+                savedVelocity_={};ball_.object->setStatic(true);frozen_=true;return;
+            }
+        }else shooterRestSeconds_=0;
+        for(unsigned i=0;i<G::bumpers.size();++i)
+            observe(sink,commands,before,now,E::Part::PopBumper,i,{G::bumpers[i],G::bumpers[i]},C::bumperRadius,true,L::popImpulse);
+        for(unsigned i=0;i<G::slings.size();++i)
+            observe(sink,commands,before,now,E::Part::Slingshot,i,G::activeSling(i),.006,true,L::slingImpulse);
+        for(unsigned i=0;i<G::targets.size();++i)
+            observe(sink,commands,before,now,E::Part::StationTarget,i,{G::targets[i],G::targets[i]},C::targetRadius,true,0.f);
+        for(unsigned i=0;i<G::lanes.size();++i)
+            observe(sink,commands,before,now,E::Part::TopLane,i,{G::lanes[i],G::lanes[i]},C::laneRadius,false,0.f);
+        observe(sink,commands,before,now,E::Part::Spinner,0,{G::spinnerCenter,G::spinnerCenter},C::spinnerRadius,false,0.f);
+        for(unsigned i=0;i<G::routes.size();++i)
+            observe(sink,commands,before,now,E::Part::Route,i,{G::routes[i],G::routes[i]},.012,false,0.f);
         for(unsigned i=0;i<2;++i){
             const auto shape=L::paddle(i,sampleAngles[i]);
             const C::Segment motion{scaled(before.xy),scaled(now.xy)};

@@ -87,8 +87,17 @@ void run(PinballCaldera::Port& port, Draw draw, NativeUpdate update){
     for(unsigned i=0;i<48;++i){if(i%5==0)control(1);step(i%12==0);}
     control(0);step(true);
     require(port.currentBallPosition().has_value(),"Pinball smoke: host native release did not produce a real sphere.");
-    float rear=0.f;bool guestSawLiveBall=false;
-    for(unsigned i=0;i<650 && authority.state().active==0;++i) {
+    float rear=0.f;bool guestSawLiveBall=false;unsigned retries=0;
+    for(unsigned i=0;i<1800 && authority.state().active==0;++i) {
+        const auto& native=authority.nativeView();
+        if(native.phase==C::Phase::Ready && native.ballPoseValid && native.ball.s<.075 && native.ball.s>.054 && native.ball.x>.252 && native.ball.x<.283){
+            require(++retries<=3,"Pinball smoke: repeated physical shooter return");
+            const auto body=port.currentBallId();control(0);step();
+            for(unsigned j=0;j<48;++j){if(j%5==0)control(1);step();}
+            control(0);step(true);
+            require(port.currentBallId()==body&&authority.nativeView().phase==C::Phase::Playing,
+                "Pinball smoke: same-body online retry failed.");
+        }
         if(auto p=port.currentBallPosition())rear=std::max(rear,static_cast<float>(PinballCaldera::sample(*p,origin).xy.s));
         if(replica.frame(cabinet) && replica.frame(cabinet)->visual.ballPoseValid &&
            replica.frame(cabinet)->visual.phase==C::Phase::Playing)guestSawLiveBall=true;
