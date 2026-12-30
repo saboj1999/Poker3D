@@ -3,9 +3,9 @@
 import argparse,hashlib,json,os,re,tempfile,zipfile
 from pathlib import Path
 BAKED_MANIFEST="PinballMidnightV006BakedAssets.json"
-ZIP_SHA="d707f876aacf870eda2ef13c5774d7ca08cb23d721d5b28c65e8042f59ec8ac8"
-MANIFEST_SHA="df6a8fe324c49fe96983711e915c76f1892f55b21ab86730af86a942644ce94f"
-BAKED_SHA="f6c65c254e35061709ecd91360c39eaf03deeb248c0536f86f7f6d5ae4aec3ce"
+ZIP_SHA="603dbc5451e0d3eb4b92b83746be078e165b81eba88bd31f3a2cebbfa3118ee3"
+MANIFEST_SHA="a05d554118c3dffae5cc0295339380b750c82e2999e06958f8c37823f65eef12"
+BAKED_SHA="835cb96e8a9662c871323d23ef4f181d8fdb41b486872c23e8cd6567688e384e"
 MARKER=Path("assets/models/pinball-midnight-express-v006/runtime-installed.sha256")
 PATH=re.compile(r"assets/(models/pinball-midnight-express-v006(?:-baked)?/[a-z0-9-]+\.glb|textures/wh-pinball-v006-[a-z0-9-]+\.png)")
 def digest(data):return hashlib.sha256(data).hexdigest()

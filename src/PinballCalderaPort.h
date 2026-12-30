@@ -108,7 +108,23 @@ class Port final : public E::PhysicsPort {
     std::optional<Sample> last_;
     std::optional<glm::vec3> lastWorld_;
     glm::vec3 velocity_{},previousVelocity_{},savedVelocity_{};
-    double dtSinceMotion_{},shooterRestSeconds_{};
+    double dtSinceMotion_{},shooterRestSeconds_{},stuckSeconds_{};
+    std::optional<glm::vec3> stuckAnchor_;
+    void resetStuck(){stuckAnchor_.reset();stuckSeconds_=0;}
+    // A continuously confined rolling ball (not slow passage, shooter rest,
+    // intentional flipper cradle, focus pause or normal drain) can be recovered
+    // on the host only. The same turn/count and already-earned score survive.
+    bool stuckAt(Sample now,glm::vec3 where,double elapsed,const E::Commands& commands){
+        if(!std::isfinite(elapsed)||elapsed<=0.||now.height<C::radius-.005||now.height>C::radius+.012||
+            now.xy.s<.10||now.xy.s>1.21||std::abs(now.xy.x)>.30||
+            G::shooterRest(now.xy,now.height,glm::length(velocity_))||
+            (now.xy.s<.28&&(commands.paddleHeld[0]||commands.paddleHeld[1]))){resetStuck();return false;}
+        if(!stuckAnchor_||glm::distance(where,*stuckAnchor_)>.004f||glm::length(velocity_)>.035f){
+            stuckAnchor_=where;stuckSeconds_=0;return false;
+        }
+        stuckSeconds_+=std::clamp(elapsed,0.,.10);
+        return stuckSeconds_>=3.;
+    }
     bool frozen_{};
     bool strict_{};
     bool recovery_{};
@@ -145,7 +161,7 @@ class Port final : public E::PhysicsPort {
         b.tip.object->setPosition(placed(shape.nose.b,float(C::radius)));
     }
     void clearBall() {
-        ball_.clear();last_.reset();lastWorld_.reset();velocity_={};previousVelocity_={};savedVelocity_={};edge_={};kicked_={};frozen_=false;dtSinceMotion_=0;shooterRestSeconds_=0;
+        ball_.clear();last_.reset();lastWorld_.reset();velocity_={};previousVelocity_={};savedVelocity_={};edge_={};kicked_={};frozen_=false;dtSinceMotion_=0;shooterRestSeconds_=0;resetStuck();
     }
     void launch(E::Commands commands,E::Session& sink) {
         if(!commands.launch)return;
@@ -296,7 +312,7 @@ public:
             stamp_=commands.stamp;poseSeq_=contactSeq_=0;
         }
         if(!commands.active){
-            sampledHeld_={};
+            sampledHeld_={};resetStuck();
             if(ball_.object&&!frozen_){
                 savedVelocity_=velocity_;
                 ball_.object->setStatic(true);frozen_=true;
@@ -317,7 +333,7 @@ public:
         if(frozen_){
             ball_.object->setStatic(false);ball_.object->setMass(ballMass);
             ball_.object->setVelocity(savedVelocity_);
-            velocity_=savedVelocity_;frozen_=false;dtSinceMotion_=0;shooterRestSeconds_=0;
+            velocity_=savedVelocity_;frozen_=false;dtSinceMotion_=0;shooterRestSeconds_=0;resetStuck();
         }
         const auto where=currentBallPosition();
         if(!where||!std::isfinite(where->x)||!std::isfinite(where->y)||!std::isfinite(where->z)){
@@ -347,6 +363,14 @@ public:
                 savedVelocity_={};ball_.object->setStatic(true);frozen_=true;return;
             }
         }else shooterRestSeconds_=0;
+        if(stuckAt(now,*where,elapsed,commands)){
+            // A failed native rest state, not a gameplay event. Never infer
+            // collision/score from the relocation; fresh neutral charge required.
+            if(sink.recoverLostBall(commands.stamp)){
+                clearBall();recovery_=true;
+            }
+            return;
+        }
         for(unsigned i=0;i<G::bumpers.size();++i)
             observe(sink,commands,before,now,E::Part::PopBumper,i,{G::bumpers[i],G::bumpers[i]},C::bumperRadius,true,L::popImpulse);
         for(unsigned i=0;i<G::slings.size();++i)

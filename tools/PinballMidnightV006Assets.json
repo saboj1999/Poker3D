@@ -56,8 +56,8 @@
   },
   {
     "path": "assets/models/pinball-midnight-express-v006/cabinet-caldera.glb",
-    "bytes": 864144,
-    "sha256": "cf3759d3854f72761d0c25f49b69d8ecf4c80b3fc27f0a7107c9ef86c909469d"
+    "bytes": 864088,
+    "sha256": "256bd67fec78b8a3917e4f2d42bccb5f4429a0901705b7a6d034c670e646b7fd"
   },
   {
     "path": "assets/models/pinball-midnight-express-v006/flipper-left-caldera.glb",
@@ -300,9 +300,9 @@
     "sha256": "a23915a17b34f1a7e00093fabfbafb88bfb05e2e0f0e4167cb593723ffe7081a"
   },
   {
-    "path": "assets/textures/wh-pinball-v006-base-a3fbd3264a48a287.png",
-    "bytes": 207284,
-    "sha256": "a3fbd3264a48a287d49b8295081adbcce992a1a90c84cd853f61908f15cc340e"
+    "path": "assets/textures/wh-pinball-v006-base-3f19288821f42fde.png",
+    "bytes": 207047,
+    "sha256": "3f19288821f42fdec4ce049ba86204e402e3aff34f2be5ae129942de8deaba11"
   },
   {
     "path": "assets/textures/wh-pinball-v006-base-aa45c963cdf97e27.png",

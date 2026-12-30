@@ -483,7 +483,7 @@ if ($IncludePrizeStaticDisplayV001) {
 }
 if ($IncludePinballV006) {
     $pinballManifest = Join-Path $PSScriptRoot 'PinballMidnightV006Assets.json'
-    $pinballDigest = 'df6a8fe324c49fe96983711e915c76f1892f55b21ab86730af86a942644ce94f'
+    $pinballDigest = 'a05d554118c3dffae5cc0295339380b750c82e2999e06958f8c37823f65eef12'
     if ((Get-FileHash -LiteralPath $pinballManifest).Hash.ToLowerInvariant() -cne $pinballDigest) { throw 'Pinball catalogue digest mismatch.' }
     $pinballMarker = 'assets/models/pinball-midnight-express-v006/runtime-installed.sha256'
     if ((Get-Content -LiteralPath (Join-Path $release $pinballMarker) -Raw).Trim() -cne $pinballDigest) { throw 'Install exact pinball runtime first.' }
@@ -497,7 +497,7 @@ if ($IncludePinballV006) {
         if ($file.LinkType -or $file.Length -ne $row.bytes -or (Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant() -cne $row.sha256) { throw "Pinball runtime mismatch: $($row.path)" }
     }
     $pinballBakeManifest = Join-Path $PSScriptRoot 'PinballMidnightV006BakedAssets.json'
-    if ((Get-FileHash -LiteralPath $pinballBakeManifest).Hash.ToLowerInvariant() -cne 'f6c65c254e35061709ecd91360c39eaf03deeb248c0536f86f7f6d5ae4aec3ce') { throw 'Pinball compatibility catalogue digest mismatch.' }
+    if ((Get-FileHash -LiteralPath $pinballBakeManifest).Hash.ToLowerInvariant() -cne '835cb96e8a9662c871323d23ef4f181d8fdb41b486872c23e8cd6567688e384e') { throw 'Pinball compatibility catalogue digest mismatch.' }
     $pinballBakeRows = @(Get-Content -LiteralPath $pinballBakeManifest -Raw | ConvertFrom-Json)
     if ($pinballBakeRows.Count -ne 46 -or @($pinballBakeRows.path | Sort-Object -Unique).Count -ne 46) { throw 'Pinball compatibility catalogue invalid.' }
     foreach ($row in $pinballBakeRows) {

@@ -4,8 +4,8 @@ root=Path(__file__).resolve().parents[1]; archive=Path(sys.argv[1]).resolve()
 digest=lambda b:hashlib.sha256(b).hexdigest()
 manifest=(root/'tools/PinballMidnightV006Assets.json').read_bytes()
 baked=(root/'tools/PinballMidnightV006BakedAssets.json').read_bytes()
-assert digest(manifest)=="df6a8fe324c49fe96983711e915c76f1892f55b21ab86730af86a942644ce94f"
-assert digest(baked)=="f6c65c254e35061709ecd91360c39eaf03deeb248c0536f86f7f6d5ae4aec3ce"
+assert digest(manifest)=="a05d554118c3dffae5cc0295339380b750c82e2999e06958f8c37823f65eef12"
+assert digest(baked)=="835cb96e8a9662c871323d23ef4f181d8fdb41b486872c23e8cd6567688e384e"
 rows={r['path']:r for r in json.loads(manifest)+json.loads(baked)}
 models={p for p in rows if p.endswith('.glb')}
 assert len(rows)==126 and len(models)==92

@@ -23,7 +23,7 @@ inline glm::mat4 at(glm::vec3 local){return glm::translate(glm::mat4(1),PinballP
 inline glm::mat4 hidden(){return glm::translate(glm::mat4(1),glm::vec3(0,-1000,0));}
 inline std::optional<unsigned> findPart(std::string_view name){for(unsigned i=0;i<parts.size();++i)if(parts[i].name==name)return i;return {};}
 inline unsigned partIndex(std::string_view name){if(auto id=findPart(name))return *id;throw std::runtime_error("Unknown pinball component");}
-inline constexpr const char* manifestDigest="df6a8fe324c49fe96983711e915c76f1892f55b21ab86730af86a942644ce94f";
+inline constexpr const char* manifestDigest="a05d554118c3dffae5cc0295339380b750c82e2999e06958f8c37823f65eef12";
 inline constexpr const char* installMarker="assets/models/pinball-midnight-express-v006/runtime-installed.sha256";
 // Rev10 Caldera ignores local transforms on imported glTF child meshes.
 inline std::filesystem::path bakedPath(std::string_view source){
