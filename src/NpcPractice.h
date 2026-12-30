@@ -28,6 +28,7 @@ struct Patron {
     Phase phase{Phase::Away};
     Path path;
     std::size_t next{};
+    bool retryDelay{};
     bool seated()const{return phase==Phase::Waiting;}
     bool walking()const{return phase==Phase::Approaching||phase==Phase::Leaving;}
 };
@@ -35,20 +36,23 @@ class Roster {
     std::array<Patron,3> people_{};
     Navigate navigate_;
     bool enabled_{};
+    std::function<bool(glm::vec3,glm::vec3)> liveStep_;
+    std::optional<glm::vec3> excursion_;
     bool startRoute(Patron& p,glm::vec3 goal,Phase next) {
         auto route=navigate_(p.feet,goal);
         if(!route||route->empty()||glm::distance(route->back(),goal)>.01f)return false;
-        p.path=std::move(*route);p.next=0;p.phase=next;return true;
+        p.path=std::move(*route);p.next=0;p.phase=next;p.retryDelay=false;return true;
     }
-    static void move(Patron& p,float dt) {
+    void move(Patron& p,float dt) {
         float remaining=dt*1.45f;
         while(remaining>0.f&&p.next<p.path.size()) {
             const auto dir=p.path[p.next]-p.feet;
             const float distance=glm::length(dir);
             if(distance>.001f) {
                 p.yaw=std::atan2(dir.x,dir.z);
-                if(distance>remaining) {p.feet+=dir*(remaining/distance);return;}
+                if(distance>remaining) {auto next=p.feet+dir*(remaining/distance); if(liveStep_&&!liveStep_(p.feet,next)){p.phase=Phase::Away;p.timer=2.f;p.retryDelay=true;p.path.clear();p.next=0;return;} p.feet=next;return;}
             }
+            if(liveStep_&&!liveStep_(p.feet,p.path[p.next])){p.phase=Phase::Away;p.timer=2.f;p.retryDelay=true;p.path.clear();p.next=0;return;}
             p.feet=p.path[p.next++];remaining-=distance;
         }
         if(p.next!=p.path.size())return;
@@ -63,8 +67,9 @@ class Roster {
     }
 public:
     bool configure(const PokerTableLayout& table,Navigate navigate,
-                   const std::function<bool(glm::vec3)>& clear) {
-        enabled_=false;navigate_=std::move(navigate);
+                   const std::function<bool(glm::vec3)>& clear,
+                   std::function<bool(glm::vec3,glm::vec3)> liveStep={},std::optional<glm::vec3> excursion={}) {
+        enabled_=false;navigate_=std::move(navigate);liveStep_=std::move(liveStep);excursion_=excursion;
         for(unsigned i=0;i<people_.size();++i) {
             auto& p=people_[i];p={};p.id={101+i};p.stool=i+1;
             p.seat=table.seat(p.stool).anchor;
@@ -107,19 +112,21 @@ public:
         dt=std::clamp(dt,0.f,.10f);
         for(auto& p:people_) {
             p.timer=std::max(0.f,p.timer-dt);
-            if(p.phase==Phase::Away&&(humanSeated||p.timer<=0.f)) {
-                if(!startRoute(p,p.approach,Phase::Approaching))p.timer=2.f;
+            if(p.phase==Phase::Away&&(p.timer<=0.f||(humanSeated&&!p.retryDelay))) {
+                if(!startRoute(p,p.approach,Phase::Approaching)){p.timer=2.f;p.retryDelay=true;}
             } else if(p.phase==Phase::Waiting) {
                 // A live hand retains its assigned stool even if the human
                 // stands up. Never stand mid-hand or manufacture a settlement.
                 if(humanSeated||handActive)p.timer=18.f+4.f*float(p.stool);
                 else if(p.timer<=0.f) {
                     p.feet=p.approach;
-                    if(!startRoute(p,p.away,Phase::Leaving)) {
+                    const auto goal=(excursion_&&p.stool==1)?*excursion_:p.away;
+                    if(!startRoute(p,goal,Phase::Leaving)&&!startRoute(p,p.away,Phase::Leaving)) {
                         p.feet=p.seat;p.timer=2.f;
                     }
                 }
             }
+            if(humanSeated&&p.phase==Phase::Leaving&&p.timer<=0.f) {if(!startRoute(p,p.approach,Phase::Approaching))p.timer=2.f;}
             if(p.walking())move(p,dt);
         }
     }

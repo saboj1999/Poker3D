@@ -2,6 +2,7 @@
 #include <Caldera/Engine/Caldera.h>
 #include "WalkController.h"
 #include "DebugFly.h"
+#include "NpcNavigation.h"
 #include "ChessTableView.h"
 #include "ChessRoom.h"
 #include "ChessPgn.h"
@@ -1596,10 +1597,22 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 return probe.usable(probe.eye) && probe.supportedStep(probe.eye) &&
                     std::abs(probe.eye.y-Poker3D::PlayerColliderDebug::standingGuide)<.02f;
             };
-            const auto routePatron=[clearPatronFeet](glm::vec3 from,glm::vec3 to) {
+            Poker3D::NpcPractice::Navigate routePatron=[clearPatronFeet](glm::vec3 from,glm::vec3 to) {
                 return Poker3D::NpcPractice::checkedLine(from,to,clearPatronFeet);
             };
-            if(holdem->configurePracticePatrons(routePatron,clearPatronFeet)) {
+            auto livePatronStep=[&walk](glm::vec3 a,glm::vec3 b){return Poker3D::NpcNavigation::segment(walk,a,b);};
+            std::optional<glm::vec3> excursion;
+#ifdef POKER3D_NPC_NAV
+            if(auto mesh=Poker3D::NpcNavigation::load("assets/nav/casino.nav")){
+                routePatron=Poker3D::NpcNavigation::provider(walk,std::move(mesh));
+                // One patron may take a longer break to the lobby wing.
+                // The actual controller must approve the entire round trip.
+                const auto goal=Poker3D::CasinoGameplayLayout::shellOrigin+glm::vec3{0,0,15.3f};
+                if(Poker3D::NpcNavigation::clear(walk,goal))excursion=goal;
+                std::cout<<"NPC navigation: matched baked casino graph loaded.\n";
+            } else std::cout<<"NPC navigation: stale or missing graph, local practice routes only.\n";
+#endif
+            if(holdem->configurePracticePatrons(routePatron,clearPatronFeet,livePatronStep,excursion)) {
                 if(!avatars.setPracticePatronColors(*engine))throw std::runtime_error("Missing offline patron color assets");
                 std::cout<<"Offline NPC practice: three grey patrons use validated player paths and reserved poker stools.\n";
             } else std::cout<<"Offline NPC practice: no safe local route; retaining existing practice seats.\n";

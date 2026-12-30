@@ -38,9 +38,10 @@ public:
         if(waitingForFirstSeat_) {updatePeople();table.refreshBankroll(game);}
         else start();
     }
-    bool configurePracticePatrons(NpcPractice::Navigate navigate,const std::function<bool(glm::vec3)>& clear) {
+    bool configurePracticePatrons(NpcPractice::Navigate navigate,const std::function<bool(glm::vec3)>& clear,
+        std::function<bool(glm::vec3,glm::vec3)> liveStep={},std::optional<glm::vec3> excursion={}) {
         if(together_||smoke_||game.inHand())return false;
-        if(!patrons_.configure({0,layout_.origin},std::move(navigate),clear))return false;
+        if(!patrons_.configure({0,layout_.origin},std::move(navigate),clear,std::move(liveStep),excursion))return false;
         updatePeople();return true;
     }
     void tick(float dt,const std::function<float(int)>& key,bool controlsEnabled,bool tableSeated,bool mayDeal=true) {

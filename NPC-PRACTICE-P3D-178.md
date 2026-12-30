@@ -47,3 +47,34 @@ before broadening the rollout.
 Do not introduce NPCs by impersonating vacant Steam peer IDs. The online
 ledger, seat and snapshot contracts are currently sized to four authenticated
 human participants; expanding them is a separate protocol/authority slice.
+
+## CAL-128 optional installed-SDK integration
+
+With the staged SDK containing Caldera/Physics/Navigation.h, add
+-DPOKER3D_NPC_NAV=ON to your normal CMake configure options. Build
+Poker3DAssets (normal ALL target) to compile the offline baker, verify all
+six authored room and stair routes, and copy assets/nav/casino.nav and its
+source-content metadata into the executable runtime. The generated graph
+key includes gameplay source/headers, walk mask, configuration, baker and
+installed navigation header; modifying them causes automatic regeneration.
+The executable compiles that fingerprint into its loader. It refuses
+missing, stale or damaged graph files and retains short local authored routes.
+No cache is shipped in source control; no runtime bake is attempted.
+
+When a verified cache is loaded, the legacy offline Poker 1 patrons keep
+their existing seat admission; one may take a longer break toward the lobby
+wing and return, including when a human wants to start a hand. The callback
+can find routes on either level; the actual walk controller revalidates
+every route edge and exact stool approach and each incremental movement.
+Blocked movement stops at the last valid location; retries are bounded by
+a wait timer. It does not claim avoidance of live players or loose items
+not represented by the existing controller, or production multiplayer NPCs.
+
+Headless fixture:
+  cmake --build <build> --config Release --target NpcNavRuntime
+  <build>/Release/NpcNavRuntime.exe <build>/casino-<fingerprint>.nav
+
+The fingerprint comes from <build>/casino.nav.metadata. This test uses
+registered chairs and gameplay support for upstairs/out-and-back queries,
+actual local seat admissions, walking, a blocked runtime step and Hold'em
+ledger conservation. No Vulkan window is required.
