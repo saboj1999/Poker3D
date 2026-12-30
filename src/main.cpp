@@ -115,6 +115,7 @@
 #include "CasinoWallDecor.h"
 #include "CasinoArchitecturalDecor.h"
 #include "CasinoCampaignAdsV007.h"
+#include "CasinoGalleryV001.h"
 #include "PrizeBoothMenu.h"
 #include "PartyToys.h"
 #include "PartyEffects.h"
@@ -578,6 +579,18 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     visual.setRotation({0.f,mount.yaw,0.f});
                 }
                 std::cout<<"CampaignAdsV007 five mounts ready.\n";
+            }
+            // Render-only gallery with exact existing wall and optional art.
+            if(Poker3D::CasinoGalleryV001::filesPresent()) {
+                for(const auto& mount:Poker3D::CasinoGalleryV001::mounts) {
+                    const auto id=engine->loadModel(mount.model);
+                    if(id==INVALID_ID)throw std::runtime_error("Could not load verified gallery art.");
+                    auto visual=engine->addModel(id,mount.shellPosition+CasinoLayout::shellOrigin);
+                    if(!visual.hasModel())throw std::runtime_error("Could not mount verified gallery art.");
+                    visual.setScale({mount.faceScale,mount.faceScale,1.f});
+                    visual.setRotation({0.f,mount.yaw,0.f});
+                }
+                std::cout<<"POKER3D_GALLERY_V002_REV13 five visual-only mounts ready.\n";
             }
             for(const auto& tablePreview:CasinoLayout::newGamePreviews) {
                 const auto id=engine->loadModel(tablePreview.model);

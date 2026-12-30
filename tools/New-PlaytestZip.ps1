@@ -8,6 +8,7 @@ param(
     [string] $VcpkgShare,
     [switch] $SkipRuntimeCheck,
     [switch] $InventoryOnly,
+    [switch] $IncludeGalleryV002,
     [string] $PrivateJukeboxWav,
     [switch] $IncludeSlotsV007,
     [switch] $IncludeDecisionPlaquesV001,
@@ -507,6 +508,37 @@ if ($IncludeBubbleSoloV007) {
     $playtestRuntimeNames += @($bubbleRows.path)
     $required += @($bubbleRows.path)
 }
+# Gallery V002: exact original artwork, revised source mounting, optional only.
+if ($IncludeGalleryV002) {
+    $galleryManifestPath = Join-Path $PSScriptRoot 'CasinoGalleryV001Runtime.json'
+    $galleryText = [IO.File]::ReadAllText($galleryManifestPath).Replace("`r`n","`n")
+    $galleryHasher = [Security.Cryptography.SHA256]::Create()
+    try { $galleryManifestHash = ([BitConverter]::ToString($galleryHasher.ComputeHash([Text.Encoding]::UTF8.GetBytes($galleryText)))).Replace('-','').ToLowerInvariant() }
+    finally { $galleryHasher.Dispose() }
+    if ($galleryManifestHash -cne 'f6371942bd716d1e585a0753dade8dc70b239d980a4eb358dc80a34169359bb6') { throw 'Gallery exact manifest differs.' }
+    $galleryManifest = $galleryText | ConvertFrom-Json
+    $galleryAssets = @($galleryManifest.required_assets)
+    $galleryBase = @($galleryManifest.required_baseline)
+    $galleryPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    if ($galleryAssets.Count -ne 14 -or $galleryBase.Count -ne 1 -or $galleryBase[0].path -cne 'assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb') { throw 'Invalid gallery manifest.' }
+    foreach ($asset in $galleryAssets) {
+        if ($asset.path -cnotmatch '^assets/(models/gallery-v001/wh-gallery-v001-[a-z0-9-]+-caldera\.glb|textures/wh-gallery-v001-[a-z0-9-]+\.png)$') { throw 'Unexpected gallery asset path.' }
+    }
+    foreach ($asset in ($galleryAssets + $galleryBase)) {
+        if (!$galleryPaths.Add($asset.path)) { throw 'Duplicate gallery asset path.' }
+        $leaf = $release
+        foreach ($component in $asset.path.Split('/')) {
+            $leaf = Join-Path $leaf $component
+            $item = Get-Item -LiteralPath $leaf
+            if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Gallery linked asset path: $($asset.path)" }
+        }
+        $file = Get-Item -LiteralPath $leaf
+        if ($file.PSIsContainer -or $file.Length -ne $asset.bytes -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne $asset.sha256) { throw "Gallery exact asset mismatch: $($asset.path)" }
+    }
+    if (!$InventoryOnly -and !([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe'))).Contains($galleryManifest.marker))) { throw 'Build matching visual gallery V002 source before packaging.' }
+    $playtestRuntimeNames += @($galleryAssets | ForEach-Object { $_.path })
+    $required += @($galleryAssets + $galleryBase | ForEach-Object { $_.path.Replace('/','\') })
+}
 $assetRoot = (Resolve-Path -LiteralPath (Join-Path $release 'assets')).Path.TrimEnd('\')
 $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach-Object {
     $relative = 'assets/' + $_.FullName.Substring($assetRoot.Length+1).Replace('\','/')
@@ -978,6 +1010,17 @@ validation_layers = false
                     try { $hash = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','').ToLowerInvariant() } finally { $sha.Dispose() }
                 } finally { $stream.Dispose() }
                 if ($hash -cne $row.sha256) { throw "Bubble solo ZIP hash mismatch: $name" }
+            }
+        }
+        if ($IncludeGalleryV002) {
+            foreach ($asset in ($galleryAssets + $galleryBase)) {
+                $name='Poker3D/'+$asset.path
+                $match=@($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })
+                if ($match.Count -ne 1 -or $match[0].FullName.Replace('\','/') -cne $name -or $match[0].Length -ne $asset.bytes) { throw "Gallery missing, duplicate or misnamed: $name" }
+                $stream=$match[0].Open();$hasher=[Security.Cryptography.SHA256]::Create()
+                try { $digest=([BitConverter]::ToString($hasher.ComputeHash($stream))).Replace('-','').ToLowerInvariant() }
+                finally { $stream.Dispose(); $hasher.Dispose() }
+                if ($digest -cne $asset.sha256) { throw "Gallery ZIP hash mismatch: $name" }
             }
         }
         $prohibited = @($entries | Where-Object {
