@@ -204,6 +204,17 @@ public:
         for(auto& line:lines_) if(line.key==key && (line.ruleBox!=box||line.trackerCentered!=centered)){line.ruleBox=box;line.trackerCentered=centered;dirty_=true;break;}
 #endif
     }
+    // Opt-in contextual prompt arbitration, evaluated at draw time after
+    // all actual gameplay eligibility setters for this frame have run.
+    // Other HUDs remain unchanged unless a present owner opts in.
+    void setContextualPriority(std::string key,bool ownsAction,std::vector<std::string> contenders) {
+#ifdef POKER3D_SCREEN_SPRITES
+        ContextPriority next{std::move(key),ownsAction,std::move(contenders)};
+        if(contextPriority_!=next){contextPriority_=std::move(next);dirty_=true;}
+#else
+        (void)key;(void)ownsAction;(void)contenders;
+#endif
+    }
     bool rulesPointerReady() const {
 #ifdef POKER3D_SCREEN_SPRITES
         return atlas_!=INVALID_ID || decoReady();
@@ -239,7 +250,7 @@ public:
         fades_.erase(std::string(key));
 #ifdef POKER3D_SCREEN_SPRITES
         for(auto i=lines_.begin();i!=lines_.end();++i) if(i->key==key) {
-            eraseSprites(*i); lines_.erase(i); return;
+            eraseSprites(*i); lines_.erase(i); if(contextPriority_)dirty_=true; return;
         }
 #endif
         engine_.screenHud().remove(key);
@@ -273,10 +284,20 @@ public:
         if(!dirty_ && width_==width && height_==height && visible_==visible && waypoints_==waypoints) return;
         width_=width; height_=height; visible_=visible; waypoints_=waypoints; dirty_=false;
         using namespace HudStyleLayout;
+        // Actual E-prefixed labels only: a missing/empty/ineligible hint, or
+        // non-action status, cannot suppress the owner. Resolve before draw
+        // even if another gameplay branch publishes a prompt later this frame.
+        const auto contender=[&](const Line& l){return contextPriority_&&
+            std::find(contextPriority_->contenders.begin(),contextPriority_->contenders.end(),l.key)!=contextPriority_->contenders.end()&&
+            (l.text.starts_with("E:")||l.text.starts_with("E "));};
+        const bool ownerPresent=contextPriority_&&std::any_of(lines_.begin(),lines_.end(),[&](const Line& l){return l.key==contextPriority_->key;});
+        const bool contenderPresent=ownerPresent&&std::any_of(lines_.begin(),lines_.end(),contender);
         for(auto& line:lines_) {
             // Reinsert each label as one ordered unit: panel before its glyphs.
             eraseSprites(line);
             if(!visible || (line.waypoint && !waypoints)) continue;
+            if(contenderPresent && ((contextPriority_->ownsAction&&contender(line))||
+                (!contextPriority_->ownsAction&&line.key==contextPriority_->key)))continue;
             const auto fade=fades_.find(line.key);
             line.coverage=fade==fades_.end()?4:fade->second.step;
             // Distance coverage is for visibility/tone only. Never screen-door
@@ -376,6 +397,8 @@ private:
 #ifdef POKER3D_SCREEN_SPRITES
     struct Line { std::string key,text; HudAnchor anchor; float x,y; Tone tone; Icon icon; size_t count; unsigned coverage=4; std::optional<Panel> panel={}; std::optional<Waypoint> waypoint={}; bool trackerCentered=false; float gameFontScale=0.f; std::optional<HudStyleLayout::Box> ruleBox={}; };
     std::vector<Line> lines_;
+    struct ContextPriority {std::string key;bool ownsAction;std::vector<std::string> contenders;bool operator==(const ContextPriority&) const=default;};
+    std::optional<ContextPriority> contextPriority_;
     uint32_t atlas_=INVALID_ID;
     uint32_t inventoryAtlas_=INVALID_ID;
     uint32_t decoAtlas_=INVALID_ID,decoGlyphs_=INVALID_ID;
