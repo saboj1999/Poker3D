@@ -19,7 +19,7 @@ inline const Pages& pages(Game g){
  static const Pages bj{
  "Beat the dealer without going over 21.\nFace cards count 10; Ace counts 1 or 11.\nHit draws a card. Stand finishes your hand.\nDouble on 2 cards: extra stake, one draw, stand.\nSplit equal ranks: extra stake, two hands.",
  "Split once; split aces receive one card each.\nDealer draws below 17; stands on all 17s.\nOrdinary win: 1:1 profit; natural: 3:2.\nNatural = unsplit two-card 21, beats ordinary 21.\nEqual result pushes (stake back); bust loses.",
- "Example: 10-chip ordinary win returns 20;\na natural returns 25. Lost stake is not returned.\nHUD chip presets 10 to 500 (host even 2 to 500).\nUse the currently displayed legal controls.\nDealer hole card stays hidden until reveal."};
+ "Example: 10-chip ordinary win returns 20;\na natural returns 25. Lost stake is not returned.\nHUD chip presets 10 to 1000 (host even 2 to 1000).\nUse the currently displayed legal controls.\nDealer hole card stays hidden until reveal."};
  static const Pages bac{
  "Choose Player, Banker or Tie before cards deal.\nHand closest to 9 wins; you do not draw.\nAce = 1; 2-9 face value; 10/J/Q/K = 0.\nOnly the last digit counts: 7 + 8 = 5.\nThird cards follow automatic house draw rules.",
  "Player pays 1:1 profit. Banker: 95%, round down.\nTie pays 8:1; Player/Banker stakes return on tie.\nExample: 20 on Banker wins 19, returns 39.\nBets close on the displayed timer.\nClear before betting closes to refund."};
