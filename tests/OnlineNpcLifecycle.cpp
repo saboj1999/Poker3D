@@ -1,0 +1,99 @@
+#include "OnlineNpcLifecycle.h"
+#include <cassert>
+#include <iostream>
+using namespace Poker3D;
+namespace M=MixedPoker;
+namespace L=OnlineNpcLife;
+namespace AH=ActorHealth;
+namespace AW=ActorWorld;
+int main(){
+    Phase2::RoomBankroll wallets;
+    for(unsigned i=0;i<4;++i)wallets.resetPeer(i,1000);
+    constexpr PokerTableLayout layout{1,{-33.5f,0,-14.85f}};
+    M::Authority table(wallets,layout);
+    constexpr auto patron=M::Identity::npc(101,1),host=M::Identity::human(0,1),guest=M::Identity::human(1,1);
+    assert(table.connectHuman(0,1)&&table.connectHuman(1,1));
+    assert(table.enrollNpc(patron,1000));
+    assert(table.claimHuman(0,1,0)&&table.claimHuman(1,1,1));
+    const auto corpse=layout.seat(2).anchor;
+    assert(table.claimNpc(patron,2,corpse));
+    PrizeSession inventory(3);
+    constexpr PrizeSession::PlayerId npcOwner=10001,hostOwner=20001,guestOwner=20002;
+    L::Authority life(table,inventory,77);
+    assert(life.attach(patron,npcOwner,corpse)&&!life.attach(patron,npcOwner,corpse));
+    const PrizeSession::Location first{PrizeSession::Region::Hotbar,0};
+    const auto item=inventory.describe(npcOwner,first);assert(item);
+    L::Replica remote(77,101),otherRoom(78,101);
+    assert(remote.accept(life.snapshot())&&!remote.accept(life.snapshot())&&!otherRoom.accept(life.snapshot()));
+    assert(table.begin(121u)&&table.active());
+    const int initialCommit=table.completedGame().players[2].committed;
+    auto total=[&]{int n=table.npcBalance()+table.completedGame().pot();for(auto x:wallets.chips)n+=x;return n;};
+    assert(total()==5000);
+    auto event=[&](M::Identity who,std::uint64_t rev,float hp){return AH::Event{L::address(who),rev,hp};};
+    assert(life.health(event(patron,1,65.f))==AH::Result::Updated);
+    const auto wound=life.snapshot();assert(remote.accept(wound));
+    assert(life.health(event(patron,1,0))==AH::Result::Rejected);
+    assert(life.health(event(M::Identity::npc(999,1),2,0))==AH::Result::Rejected);
+    assert(life.health(event(M::Identity::npc(101,2),2,0))==AH::Result::Rejected);
+    assert(life.health(event(patron,2,0))==AH::Result::Died);
+    const auto dead=life.snapshot();assert(remote.accept(dead)&&!remote.accept(wound));
+    assert(!table.npcLifeActive()&&!table.claimNpc(patron,2,corpse)&&!table.tickNpc(1));
+    assert(table.completedGame().players[2].folded&&table.completedGame().players[2].committed==initialCommit);
+    assert(total()==5000);
+    assert(life.health(event(patron,3,0))==AH::Result::Rejected);
+    AW::Registry actors;assert(life.registerActor(actors));
+    assert(!actors.find(L::address(patron))->collider);
+    auto view=table.snapshotHuman(0,1).value();
+    assert(view.physicalStools[2]==-1 && view.handParticipants[2]==patron);
+    auto forged=dead;forged.revision++;forged.alive=true;forged.health=100;
+    assert(!remote.accept(forged)); // same-life revival is invalid
+    // Host identity/position/ownership are resolved independently of loot request.
+    const auto resolve=[&](M::Identity who)->std::optional<L::HumanContext>{
+        if(who.kind!=M::Kind::Human)return {};
+        return L::HumanContext{who.id==0?hostOwner:guestOwner,corpse};
+    };
+    const auto clear=[](glm::vec3,glm::vec3){return true;};
+    const auto blocked=[](glm::vec3,glm::vec3){return false;};
+    L::LootIntent loot{1,patron,first,item->id,item->revision};
+    assert(!life.loot(patron,loot,resolve,clear));
+    assert(!life.loot(guest,loot,resolve,blocked));
+    assert(!life.loot(guest,loot,resolve,clear)); // same sequence already rejected
+    for(unsigned i=0;i<25;++i)assert(inventory.grantItem(guestOwner,"test-cube"));
+    ++loot.sequence;assert(!life.loot(guest,loot,resolve,clear));
+    assert(inventory.describe(npcOwner,first)->id==item->id);
+    auto free=inventory.describe(guestOwner,first);assert(free&&inventory.remove(guestOwner,free->id));
+    ++loot.sequence;assert(life.loot(guest,loot,resolve,clear));
+    assert(!life.loot(guest,loot,resolve,clear)&&!life.loot(host,loot,resolve,clear));
+    assert(!inventory.describe(npcOwner,first));
+    assert(inventory.describe(guestOwner,first)->id==item->id);
+    assert(table.disconnectHuman(1,1)&&table.connectHuman(1,2));
+    constexpr auto reunited=M::Identity::human(1,2);
+    assert(!life.loot(guest,loot,resolve,clear));
+    loot.sequence=1;assert(!life.loot(reunited,loot,resolve,clear)); // no stale corpse item after reconnect
+    unsigned actions=0;
+    while(table.active()){
+        const auto state=table.snapshotHuman(0,1).value();
+        const auto actor=state.handParticipants[state.poker.actor];
+        assert(actor.kind==M::Kind::Human&&actor.id==0);
+        assert(table.submitHuman(actor.id,actor.generation,{state.poker.revision,state.poker.toCall?Action::Call:Action::Check,0}));
+        assert(++actions<40&&total()==5000);
+    }
+    assert(total()==5000);
+    const int savedChips=table.npcBalance();
+    auto spawn=[&]()->std::optional<glm::vec3>{return corpse+glm::vec3(0,0,1.5f);};
+    for(unsigned i=0;i<250;++i)assert(!life.tick(.1f,spawn)); // result has not been published
+    table.markResultPublished(table.snapshotHuman(0,1)->poker.handId);
+    assert(!life.tick(.1f,[]()->std::optional<glm::vec3>{return {};}));
+    assert(life.tick(.1f,spawn));
+    const auto revived=life.snapshot();assert(remote.accept(revived)&&!remote.accept(dead));
+    assert(revived.who==M::Identity::npc(101,2)&&revived.alive&&revived.health==100);
+    assert(table.npcBalance()==savedChips&&total()==5000&&!inventory.describe(npcOwner,first));
+    assert(!table.claimNpc(patron,2,corpse)&&table.claimNpc(revived.who,2,corpse));
+    assert(life.health(event(patron,100,0))==AH::Result::Rejected);
+    assert(life.health(event(revived.who,1,90))==AH::Result::Updated);
+    assert(!life.loot(reunited,loot,resolve,clear));
+    assert(table.npcLifeActive()&&table.begin(122u));
+    const auto reopened=table.snapshotHuman(0,1).value();
+    assert(std::find(reopened.handParticipants.begin(),reopened.handParticipants.end(),revived.who)!=reopened.handParticipants.end());
+    std::cout<<"Online NPC authority: safe mixed-hand departure, one-time authenticated loot/reconnect, no mint, result-fenced respawn, stale life/guest snapshots PASS\n";
+}

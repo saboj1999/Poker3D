@@ -55,6 +55,7 @@ class Authority {
     std::array<std::uint32_t,Net::capacity> liveGeneration_{},lastGeneration_{};
     std::array<bool,Net::capacity> queuedLeave_{};
     Identity npc_{};
+    bool npcLifeActive_{};
     std::uint32_t lastNpcGeneration_{};
     std::array<Identity,Phase2::capacity> dealt_{};
     std::uint32_t publishedResult_{};
@@ -73,7 +74,7 @@ class Authority {
     }
     bool live(Identity who)const{
         if(!who)return false;
-        if(who.kind==Kind::Npc)return who==npc_;
+        if(who.kind==Kind::Npc)return who==npc_&&npcLifeActive_;
         return liveGeneration_[who.id]==who.generation;
     }
     void sync(){
@@ -170,7 +171,31 @@ public:
     }
     bool enrollNpc(Identity who,int initialChips) {
         if(npc_||who.kind!=Kind::Npc||!who||who.generation<=lastNpcGeneration_||initialChips<0||initialChips>Phase2::maxChips/2)return false;
-        npc_=who;lastNpcGeneration_=who.generation;npcChips_=initialChips;return true;
+        npc_=who;npcLifeActive_=true;lastNpcGeneration_=who.generation;npcChips_=initialChips;return true;
+    }
+    Identity npcIdentity()const{return npc_;}
+    bool npcLifeActive()const{return npcLifeActive_;}
+    bool authenticatedHuman(Identity human)const{return human.kind==Kind::Human && live(human);}
+    // Host-only neutral lifecycle departure. Keep the old identity and chip
+    // account through the existing hand settlement; only its physical seat
+    // and action eligibility are released.
+    bool suspendNpcLife(Identity who) {
+        if(who!=npc_||!who||!npcLifeActive_)return false;
+        const int i=find(who);
+        if(i>=0 && bindings_[i].connected && !depart(who))return false;
+        npcLifeActive_=false;completeQueuedLeaves();return true;
+    }
+    bool resumeNpcLife(Identity prior,Identity next) {
+        if(prior!=npc_||!prior||npcLifeActive_||table_.active()||
+           next.kind!=Kind::Npc||!next||next.id!=prior.id||
+           next.generation<=prior.generation||next.generation<=lastNpcGeneration_)return false;
+        const auto state=table_.snapshot(-1);
+        if(state.handId && state.handId!=publishedResult_)return false;
+        const int i=find(prior);
+        if(i>=0 && bindings_[i].connected)return false;
+        if(i>=0)bindings_[i]={};
+        npc_=next;npcLifeActive_=true;lastNpcGeneration_=next.generation;
+        sync();return true; // existing NPC bankroll never reset
     }
     bool participatesHuman(unsigned peer,std::uint32_t generation)const{
         const auto who=Identity::human(peer,generation);const int i=find(who);
@@ -212,7 +237,7 @@ public:
     bool retireNpc(Identity who) {
         const int i=find(who);
         if(who!=npc_||!who||(i>=0&&table_.participates(i)))return false;
-        depart(who);npc_={};return true;
+        depart(who);npc_={};npcLifeActive_=false;return true;
     }
     bool begin(std::uint32_t seed){
         if(!realSeated()||!table_.start(0,seed))return false;
@@ -244,7 +269,7 @@ public:
     }
     void npcReady(unsigned table){
         const int i=find(npc_);
-        if(i<0)return;
+        if(i<0||!npcLifeActive_)return;
         const auto status=table_.nextHandStatus(i,table);
         if(status.open&&!status.voted&&status.localEligible)table_.submitReady(i,{table,status.hand,status.epoch});
     }
