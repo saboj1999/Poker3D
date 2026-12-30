@@ -30,7 +30,11 @@ inline constexpr Frame reserve{{-43.28f,5.44f,-14.f},{1,0,0},{0,0,1},1.570796327
 inline constexpr float mainFront=1.24f,mainRear=-2.24f,mainHalfWidth=2.72f;
 inline constexpr float prizeFront=.984f,prizeRear=-1.f,prizeHalfWidth=2.823f;
 inline constexpr float reserveFront=1.105f;
-inline constexpr std::array<float,2> cashTellers{-1.048f,1.048f};
+// Original logical IDs 0/1 are retained for windows 2/4; append 1/3/5.
+// Exact V006 front enamel plaque centres (local X), measured from the
+// baseline cage GLB required by ServiceQueuesV001Runtime.json.
+inline constexpr std::array<float,5> cashTellers{-1.048f,1.048f,-2.096f,0.f,2.096f};
+inline constexpr std::array<unsigned,5> cashWindowNumbers{2,4,1,3,5};
 inline constexpr std::array<float,2> prizeTellers{-1.575f,1.575f};
 inline constexpr float playerRadius=.20f,ropeEnvelope=.20f,postRadius=.165f;
 // The game has no authenticated staff role; a closed leaf is not an

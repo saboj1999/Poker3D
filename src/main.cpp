@@ -1221,13 +1221,17 @@ int runRoom(int argc, char** argv,unsigned resets) {
         unsigned rouletteZoomSmokeSteps=0;
         const auto catWireMesh=wireMesh(Poker3D::catPetHalf);
         const auto itemWireMesh=wireMesh(Poker3D::looseItemHalf);
-        const auto cashierWireMesh=wireMesh(Stations::bounds(casinoInterior,Stations::Cashier,0).half);
+        // Render the actual local OBB rather than its overlapping world AABB.
+        // Each of the five debug windows then matches the exact aiming ray box.
+        const auto cashierWireMesh=wireMesh(casinoInterior?glm::vec3(Poker3D::GroundCashier::tellerAimHalf,.36f,.16f):
+            Stations::bounds(false,Stations::Cashier,0).half);
         const auto prizeWireMesh=wireMesh(Stations::bounds(casinoInterior,Stations::Prize,0).half);
         const auto jukeboxWireMesh=wireMesh(Poker3D::Jukebox::bounds.half);
         std::array<std::array<Wire,4>,tableLayouts.size()> seatWires;
         std::array<Wire,Poker3D::SoloWorldItems::capacity> itemWires;
         Wire catWire;
-        std::array<Wire,Stations::copies> cashierWires,prizeWires;
+        std::array<Wire,Poker3D::GroundCashier::tellerCount> cashierWires;
+        std::array<Wire,Stations::copies> prizeWires;
         std::array<Wire,Poker3D::JukeboxRoom::sources> jukeboxWires;
         const auto clearWires=[&] {
             for(auto& wire:chessWires) if(wire) { wire->destroy(); wire.reset(); }
@@ -1236,8 +1240,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
             for(auto& group:newCardSeatWires) for(auto& wire:group) setWire(wire,INVALID_ID,{});
             for(auto& wire:itemWires) setWire(wire,INVALID_ID,{});
             setWire(catWire,INVALID_ID,{});
-            for(auto* wires:{&cashierWires,&prizeWires})
-                for(auto& wire:*wires) setWire(wire,INVALID_ID,{});
+            for(auto& wire:cashierWires) setWire(wire,INVALID_ID,{});
+            for(auto& wire:prizeWires) setWire(wire,INVALID_ID,{});
             for(auto& wire:jukeboxWires) setWire(wire,INVALID_ID,{});
         };
         std::cout << "F1 physics, F2 interaction bounds, F3 reserved, F5 scene collision.\n" << std::flush;
@@ -9005,11 +9009,13 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 for(const auto& layout:liveLayouts)
                     for(unsigned stool=0;stool<seats.size();++stool)
                         setWire(seatWires[layout.id][stool],seatWireMesh,layout.seat(stool).center());
-                for(unsigned i=0;i<Stations::count(casinoInterior);++i) {
-                    const bool show=soloInventory||onlineInventory;
-                    setWire(cashierWires[i],cashierWireMesh,show?std::optional{Stations::bounds(casinoInterior,Stations::Cashier,i).center}:std::nullopt);
-                    setWire(prizeWires[i],prizeWireMesh,show?std::optional{Stations::bounds(casinoInterior,Stations::Prize,i).center}:std::nullopt);
+                const bool showStationBounds=soloInventory||onlineInventory;
+                for(unsigned i=0;i<Stations::count(casinoInterior,Stations::Cashier);++i){
+                    setWire(cashierWires[i],cashierWireMesh,showStationBounds?std::optional{Stations::bounds(casinoInterior,Stations::Cashier,i).center}:std::nullopt);
+                    if(casinoInterior&&cashierWires[i])cashierWires[i]->setRotation({0.f,Poker3D::GroundCashier::yaw,0.f});
                 }
+                for(unsigned i=0;i<Stations::count(casinoInterior,Stations::Prize);++i)
+                    setWire(prizeWires[i],prizeWireMesh,showStationBounds?std::optional{Stations::bounds(casinoInterior,Stations::Prize,i).center}:std::nullopt);
                 for(unsigned i=0;i<jukeboxStations.size();++i) {
                     const auto half=Poker3D::Jukebox::bounds.half;
                     const auto b=JukeStations::bounds(jukeboxStations[i]);

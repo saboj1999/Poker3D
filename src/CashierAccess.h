@@ -45,8 +45,17 @@ inline std::optional<Site> aim(bool casino,glm::vec3 eye,glm::vec3 forward,glm::
 }
 inline std::optional<Site> peerSite(bool casino,const Net::Pose& pose){
     if(!pose.active)return {};
-    // Preserve previously admitted ground exchange geometry and Legacy room.
-    if(std::abs(pose.y)<.35f)return reachable(casino,{pose.x,1.464f,pose.z},.30f);
+    // Preserve the legacy room gate. Casino ground and Reserve transactions
+    // must come from a real accepted standing interior floor, not an airborne,
+    // seated or exterior pose masquerading at a teller's X/Z.
+    if(!casino)return std::abs(pose.y)<.35f?reachable(false,{pose.x,1.464f,pose.z},.30f):std::nullopt;
+    if(std::abs(pose.y)<.35f){
+        if(pose.scene!=Net::PoseScene::Interior||pose.motion>2u)return {};
+        const auto floor=CasinoInteriorStairs::advertisedGround({pose.x,pose.y,pose.z},pose.motion,pose.phase);
+        if(!floor||!ServiceQueues::floorMatches(*floor,ServiceQueues::main))return {};
+        const auto site=reachable(true,{pose.x,*floor+CasinoInteriorStairs::eyeHeight,pose.z},.30f);
+        return site==Site::Ground?site:std::nullopt;
+    }
     // Upper floor must be an accepted interior grounded pose, never a seat,
     // jump, stair riser or arbitrary claimed y. Existing movement authority
     // remains independent from the cashier transaction packet.

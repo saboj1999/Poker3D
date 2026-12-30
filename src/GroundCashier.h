@@ -9,6 +9,9 @@ inline constexpr auto origin=ServiceQueues::main.origin;
 inline constexpr float yaw=ServiceQueues::main.yaw;
 inline constexpr float frontDepth=ServiceQueues::mainFront;
 inline constexpr auto tellerOffsets=ServiceQueues::cashTellers;
+inline constexpr unsigned tellerCount=unsigned(tellerOffsets.size());
+inline constexpr float tellerAimHalf=.46f,tellerGuestHalf=.52f; // slight gap inside the measured 1.048 m spacing
+static_assert(tellerCount==5);
 constexpr glm::vec3 tellerOrigin(unsigned i) {return ServiceQueues::main.at(0,0,tellerOffsets[i]);}
 struct Box{glm::vec3 center,half;};
 constexpr Box box(glm::vec3 a,glm::vec3 b){return {(a+b)*.5f,(b-a)*.5f};}
@@ -45,7 +48,8 @@ inline bool blocks(glm::vec3 p,float radius,float top,float bottom) {
 inline bool blocksWalk(glm::vec3 eye,float radius){return blocks(eye,radius,eye.y+.08f,eye.y-1.444f);}
 inline bool blocksCamera(glm::vec3 p,float radius){return blocks(p,radius,p.y+radius,p.y-radius);}
 inline bool guestZone(glm::vec3 eye,unsigned teller,float extra=0.f) {
-    return teller<tellerOffsets.size()&&ServiceQueues::guestZone(ServiceQueues::main,
-        ServiceQueues::queues[0],eye,frontDepth,tellerOffsets[teller],.61f,extra);
+    return teller<tellerCount&&!ServiceQueues::blocksAtFloor(eye,ServiceQueues::main.origin.y)&&
+        ServiceQueues::guestZone(ServiceQueues::main,ServiceQueues::queues[0],eye,
+            frontDepth,tellerOffsets[teller],tellerGuestHalf,extra);
 }
 }
