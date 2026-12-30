@@ -136,6 +136,13 @@ public:
         if(old!=chips) {table.refreshBankroll(game);refreshHud();}
         soloPrizes_.applyRouletteTickets(tickets);
         return true;
+#if defined(POKER3D_RECOVERY_V006_HOST_DATA) || defined(POKER3D_RECOVERY_V006_SYNTHETIC_TEST)
+    }
+    bool creditRecoveryChips(int amount,bool impossible=false) {
+        if(together_||smoke_||!externalWallet_.creditRecoveryChips(game.players[0].stack,amount,game.inHand(),impossible))return false;
+        table.refreshBankroll(game);refreshHud();return true;
+#else
+#endif // isolated Recovery V006
     }
     ExchangeResult exchangeAtCashier(LocalWallet& wallet, CashierRequest request) {
         auto& player=game.players[0];

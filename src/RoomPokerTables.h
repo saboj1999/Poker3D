@@ -151,6 +151,16 @@ public:
         // Caller verifies current station, other-game escrow and authoritative quiz score.
         return recoveryStanding(peer)&&bankroll_.cashier.creditRecovery(peer,amount);
     }
+#if defined(POKER3D_RECOVERY_V006_HOST_DATA) || defined(POKER3D_RECOVERY_V006_SYNTHETIC_TEST)
+    bool creditRecoveryChips(unsigned peer,int amount,bool impossible=false) {
+        if(!recoveryStanding(peer)||(impossible?amount!=5000:(amount<=0||amount>1000)))return false;
+        const int current=bankroll_.chips[peer];
+        if(current<0||std::int64_t(current)+amount>sharedChipLimit)return false;
+        std::array<std::optional<int>,capacity> next{};next[peer]=current+amount;
+        return commitRouletteBalances(next);
+    }
+#else
+#endif // isolated Recovery V006
     ExchangeResult submitCashier(int peer,CashierRequest request,bool reachedCounter) {
         if(!validPeer(peer)) return ExchangeResult::InvalidRequest;
         bool anyActive=false;

@@ -1,0 +1,9 @@
+# Recovery V006: optional host-only developer source gate
+
+Code-only: this does NOT install refreshed questions or notebook content. Default build preserves release's existing recovery behavior, banking, note data and protocol. Synthetic test fixture contains no factual content; actual main.cpp explicitly rejects the synthetic-test flag.
+
+Authorized developer receives separate private data at checkout root .private-recovery-v006/. Its tracked ignore sentinel excludes all data and audits. Verify separately supplied private receipt internally, never force-add or paste questions/answers/notes/fact metadata into public GitHub or tickets. Private files are NOT part of this code-only change.
+
+For PRIVATE developer host evaluation, explicitly define POKER3D_RECOVERY_V006_HOST_DATA=1 for the game target only after ignored data is present. Example with separate local build: pass -DPOKER3D_RECOVERY_V006_HOST_DATA=1 as a compiler definition through the local CMake configuration. Default no-definition branch remains legacy behavior. Missing private includes cause compile failure, not a silent synthetic fallback. This is a developer host build only: compilation embeds host data, which can be reverse engineered. Do not distribute to guests or represent mixed default/private binaries as functioning V006 multiplayer. Production requires agreed host-only content provision and guest-safe notes/recipient UI arrangement plus native integration, not a silent protocol bump.
+
+Public synthetic test: g++ -std=c++20 -O2 -Isrc tests/RecoveryV006Synthetic.cpp -o /tmp/recovery-v006-synthetic && /tmp/recovery-v006-synthetic ; this defines test flag only in that unit. No Impossible mode activation. No existing bank, notes, answer fixtures or protocol files modified. No gameplay improvement is enabled in the default/no-data build.
