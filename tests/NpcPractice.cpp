@@ -75,6 +75,49 @@ int main(){
     assert(total==4000&&game.street==Street::Complete);
     for(int i=0;i<1200;++i)step(false,false);
     assert(left);
+    for(int i=0;i<150;++i)step(true,false);
+    PrizeSession inventory(3);inventory.grantStarter(1);roster.initializeInventory(inventory);
+    auto victim=roster.patrons()[0];const auto bystander=roster.patrons()[1];
+    assert(victim.seated()&&bystander.seated());
+    const PrizeSession::Location first{PrizeSession::Region::Hotbar,0};
+    const auto item=inventory.describe(victim.id.value,first);assert(item);
+    Holdem hand;assert(hand.startHand(124u));
+    const int committed=hand.players[victim.stool].committed;
+    assert(!roster.observeHealth(victim.id,60.f)&&roster.find(victim.id)->vitals.health()==60.f);
+    assert(roster.observeHealth(victim.id,0.f)&&!roster.observeHealth(victim.id,0.f));
+    assert(!roster.find(victim.id)->alive()&&roster.find(victim.id)->feet==victim.approach);
+    assert(roster.find(bystander.id)->alive()&&roster.find(bystander.id)->vitals.health()==100.f);
+    std::array<bool,4> leaving{};leaving[victim.stool]=true;
+    assert(hand.forceFold(leaving)&&hand.players[victim.stool].committed==committed);
+    assert(!hand.forceFold(leaving)&&hand.players[victim.stool].folded);
+    assert(!roster.eligible()[victim.stool]&&roster.eligible()[bystander.stool]&&roster.mayDeal());
+    // A full recipient cannot consume a source cell; a stale/remote attempt
+    // cannot copy it. Successful transfer retains identity and revision.
+    for(unsigned i=0;i<24;++i)assert(inventory.grantItem(1,"test-cube"));
+    const auto corpse=roster.find(victim.id)->feet;
+    assert(!roster.loot(inventory,victim.id,victim.generation,1,corpse,first,item->id,item->revision));
+    assert(inventory.describe(victim.id.value,first)->id==item->id);
+    auto free=inventory.describe(1,first);assert(free&&inventory.remove(1,free->id));
+    assert(!roster.loot(inventory,victim.id,victim.generation+1,1,corpse,first,item->id,item->revision));
+    assert(!roster.loot(inventory,victim.id,victim.generation,1,corpse+glm::vec3(10,0,0),first,item->id,item->revision));
+    assert(roster.loot(inventory,victim.id,victim.generation,1,corpse,first,item->id,item->revision));
+    assert(!roster.loot(inventory,victim.id,victim.generation,1,corpse,first,item->id,item->revision));
+    assert(!inventory.describe(victim.id.value,first));
+    assert(inventory.describe(1,first)->id==item->id&&inventory.describe(1,first)->revision==item->revision+1);
+    assert(inventory.describe(bystander.id.value,first));
+    while(hand.inHand()){
+        const int actor=hand.actor;assert(actor!=static_cast<int>(victim.stool));
+        assert(hand.act(actor,hand.toCall()?Action::Call:Action::Check));
+    }
+    total=0;for(auto player:hand.players)total+=player.stack;assert(total==4000);
+    const int parkedStack=hand.players[victim.stool].stack;
+    assert(hand.startHand(321u,roster.eligible())&&hand.players[victim.stool].folded&&
+           hand.players[victim.stool].hole[0].rank==0&&hand.players[victim.stool].stack==parkedStack);
+    for(int i=0;i<420;++i)roster.tick(.05f,true,true);
+    assert(roster.find(victim.id)->alive()&&roster.find(victim.id)->generation==victim.generation+1);
+    assert(roster.find(victim.id)->vitals.health()==100.f&&!inventory.describe(victim.id.value,first));
+    assert(!roster.loot(inventory,victim.id,victim.generation,1,corpse,first,item->id,item->revision));
+    std::cout<<"NPC lifecycle: death, departure settlement, eligibility, capacity-checked one-time loot, independent survivor, same-ID respawn PASS\n";
     // A blocked path refuses setup; no synthetic participant silently seats.
     Roster blocked;
     assert(!blocked.configure(table,[](glm::vec3,glm::vec3)->std::optional<Path>{return {};},clear));

@@ -1857,6 +1857,13 @@ int runRoom(int argc, char** argv,unsigned resets) {
             avatars.requestFloorFall(slot,patch);
             return true;
         };
+        if(holdem)holdem->setPatronLifePresentation([&](const Poker3D::NpcPractice::Patron& p,bool dead){
+            if(dead)queueAvatarFall(p.stool,p.feet,false);
+            else avatars.clearFloorFall(p.stool);
+        });
+        // Explicit local developer fixture controls; no production combat input.
+        const bool npcLifeDev=std::getenv("POKER3D_NPC_LIFECYCLE_DEV") && !netMode && !titleLaunch;
+        std::array<bool,4> npcLifeEdges{};
         const auto observeHealth=[&](unsigned hp,std::uint64_t revision,Death::Cause cause) {
             vitals.syncHealth(static_cast<float>(hp));
             if(hp==0 && death.begin(revision,cause)) respawnClear=true;
@@ -9246,6 +9253,25 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 Poker3D::setPokerLeave(roomHud,seated && holdem->handActive(),pokerLeaveQueued);
                 wasSeat=seatPressed;
                 const float step = holdemSmoke ? 1.f/60.f : glm::clamp(dt,0.f,.05f);
+                if(npcLifeDev && holdem->practicePatrons().enabled()) {
+                    const bool chord=pressed(GLFW_KEY_LEFT_CONTROL)&&pressed(GLFW_KEY_LEFT_SHIFT);
+                    for(unsigned i=0;i<3;++i) {
+                        const bool down=chord&&pressed(GLFW_KEY_1+static_cast<int>(i));
+                        if(down&&!npcLifeEdges[i])holdem->observePatronHealth({101+i},0.f);
+                        npcLifeEdges[i]=down;
+                    }
+                    const bool loot=chord&&pressed(GLFW_KEY_L);
+                    if(loot&&!npcLifeEdges[3])for(const auto& p:holdem->practicePatrons().patrons()) {
+                        if(p.alive())continue;
+                        const auto& inventory=holdem->soloPrizes().inventory();
+                        for(std::size_t i=0;i<Poker3D::PrizeSession::slotCount;++i) {
+                            const Poker3D::PrizeSession::Location at{Poker3D::PrizeSession::Region::Hotbar,i};
+                            if(const auto item=inventory.describe(p.id.value,at))
+                                if(holdem->lootPatron(p.id,p.generation,walk.eye-glm::vec3(0,Door::eyeHeight,0),at,item->id,item->revision))break;
+                        }
+                    }
+                    npcLifeEdges[3]=loot;
+                }
                 holdem->tick(step,pressed,seated && !menuBlocks && !rulesCapture,seated,!rouletteWalletBusy && !otherCardEscrow && !crapsBusy);
                 if(cat) {
                     auto& npc=cat->behavior;

@@ -42,7 +42,29 @@ public:
         std::function<bool(glm::vec3,glm::vec3)> liveStep={},std::optional<glm::vec3> excursion={}) {
         if(together_||smoke_||game.inHand())return false;
         if(!patrons_.configure({0,layout_.origin},std::move(navigate),clear,std::move(liveStep),excursion))return false;
+        patrons_.initializeInventory(soloPrizes_.itemAuthority());
         updatePeople();return true;
+    }
+    const NpcPractice::Roster& practicePatrons()const{return patrons_;}
+    void setPatronLifePresentation(std::function<void(const NpcPractice::Patron&,bool)> callback) {
+        patronLifePresentation_=std::move(callback);
+    }
+    bool observePatronHealth(NpcPractice::Id id,float health) {
+        if(!patrons_.observeHealth(id,health))return false;
+        const auto* p=patrons_.find(id);
+        soloPrizes_.itemAuthority().unequip(id.value);
+        std::array<bool,4> leaving{};leaving[p->stool]=true;
+        // Authoritative departure semantics preserve committed wagers and
+        // settle through the same single payout edge as every other move.
+        if(game.forceFold(leaving))updateState();
+        updatePeople();
+        if(patronLifePresentation_)patronLifePresentation_(*p,true);
+        return true;
+    }
+    bool lootPatron(NpcPractice::Id id,std::uint64_t generation,glm::vec3 feet,
+                    PrizeSession::Location at,PrizeSession::InstanceId item,std::uint64_t revision) {
+        return patrons_.loot(soloPrizes_.itemAuthority(),id,generation,SoloPrizes::localPlayer,
+                             feet,at,item,revision);
     }
     void tick(float dt,const std::function<float(int)>& key,bool controlsEnabled,bool tableSeated,bool mayDeal=true) {
         if(controlsEnabled_!=controlsEnabled || tableSeated_!=tableSeated) {
@@ -51,7 +73,11 @@ public:
             refreshHud();
         }
         if(patrons_.enabled()) {
+            std::array<bool,3> alive{};
+            for(unsigned i=0;i<alive.size();++i)alive[i]=patrons_.patrons()[i].alive();
             patrons_.tick(dt,tableSeated,game.inHand());updatePeople();
+            if(patronLifePresentation_)for(unsigned i=0;i<alive.size();++i)
+                if(!alive[i]&&patrons_.patrons()[i].alive())patronLifePresentation_(patrons_.patrons()[i],false);
             if(!tableSeated&&waitingForPatrons_) {waitingForPatrons_=false;refreshHud();}
         }
         const std::array<ChipLook,4> wanted{soloPrizes_.chipLooks().active,ChipLooks::houseDefault,
@@ -187,6 +213,7 @@ private:
     bool together_,smoke_,catChecked_=false;
     bool waitingForFirstSeat_=false,waitingForPatrons_=false;
     NpcPractice::Roster patrons_;
+    std::function<void(const NpcPractice::Patron&,bool)> patronLifePresentation_;
     std::string token;
     unsigned revision=0,observedBoard=0;
     int sb=-1,bb=-1,raiseTo=0,lastPot=0,paidPot=0;
@@ -236,14 +263,15 @@ private:
         // A cashier cash-out must not mint a new stack on the next hand.
         if(!together_ && !smoke_) {
             if(game.players[0].stack<=0) return;
-            if(std::none_of(game.players.begin()+1,game.players.end(),[](const auto& p){return p.stack>0;}))
+            if(!patrons_.enabled() && std::none_of(game.players.begin()+1,game.players.end(),[](const auto& p){return p.stack>0;}))
                 for(auto it=game.players.begin()+1;it!=game.players.end();++it) it->stack=1000;
         }
         if(game.players[0].stack<=0 || (together_ && game.players[1].stack<=0) ||
            std::count_if(game.players.begin(),game.players.end(),[](auto p){return p.stack>0;})<2) {
+            if(patrons_.enabled())return;
             game=Holdem{}; // Restart the play-money table when a human busts.
         }
-        if(!(smoke_ ? game.startHand(4821u) : game.startHand())) return;
+        if(!(smoke_ ? game.startHand(4821u) : game.startHand(std::random_device{}(),patrons_.eligible()))) return;
         ++handNumber_;
         catChecked_=false; chips.clear(); table.beginVisualHand(true); priorCommitted={};observedBoard=0;paidPot=0;lastPot=0;
         const auto find=[&](int after){

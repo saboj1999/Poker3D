@@ -1,6 +1,8 @@
 #pragma once
 #include "PokerTableLayout.h"
 #include "Holdem.h"
+#include "PlayerVitals.h"
+#include "PrizeSession.h"
 #include <functional>
 #include <vector>
 
@@ -19,7 +21,7 @@ inline std::optional<Path> checkedLine(glm::vec3 a,glm::vec3 b,
     for(unsigned i=0;i<=n;++i) if(!clear(glm::mix(a,b,float(i)/float(n))))return {};
     return Path{b};
 }
-enum class Phase { Away, Approaching, Waiting, Leaving };
+enum class Phase { Away, Approaching, Waiting, Leaving, Dead };
 struct Patron {
     Id id{};
     unsigned stool{};
@@ -29,6 +31,10 @@ struct Patron {
     Path path;
     std::size_t next{};
     bool retryDelay{};
+    PlayerVitals vitals;
+    std::uint64_t generation=1;
+    bool alive()const{return phase!=Phase::Dead;}
+
     bool seated()const{return phase==Phase::Waiting;}
     bool walking()const{return phase==Phase::Approaching||phase==Phase::Leaving;}
 };
@@ -103,15 +109,65 @@ public:
     }
     bool enabled()const{return enabled_;}
     const auto& patrons()const{return people_;}
+    const Patron* find(Id id)const{
+        for(const auto& p:people_)if(p.id==id)return &p;
+        return nullptr;
+    }
+    // Neutral life transition: preserve identity and inventory, cancel route.
+    // Seated patrons use their already validated standing approach as body origin.
+    bool observeHealth(Id id,float health) {
+        if(!enabled_ || !std::isfinite(health))return false;
+        for(auto& p:people_)if(p.id==id && p.alive()){
+            p.vitals.syncHealth(health);
+            if(p.vitals.health()>0.f)return false;
+            if(p.seated())p.feet=p.approach;
+            p.phase=Phase::Dead;p.timer=20.f;p.path.clear();p.next=0;p.retryDelay=false;
+            return true;
+        }
+        return false;
+    }
+    std::array<bool,4> eligible()const {
+        if(!enabled_)return {true,true,true,true};
+        std::array<bool,4> result{true,false,false,false};
+        for(const auto& p:people_)result[p.stool]=p.alive()&&p.seated();
+        return result;
+    }
+    void initializeInventory(PrizeSession& inventory)const {
+        if(!enabled_)return;
+        for(const auto& p:people_)inventory.grantStarter(p.id.value);
+    }
+    bool loot(PrizeSession& inventory,Id id,std::uint64_t generation,
+              PrizeSession::PlayerId recipient,glm::vec3 feet,PrizeSession::Location at,
+              PrizeSession::InstanceId item,std::uint64_t revision)const {
+        const auto* p=find(id);
+        if(!enabled_ || !p || p->alive() || p->generation!=generation ||
+           !std::isfinite(feet.x)||!std::isfinite(feet.y)||!std::isfinite(feet.z)||
+           glm::distance(feet,p->feet)>1.25f) return false;
+        return inventory.transferOwned(p->id.value,recipient,at,item,revision);
+    }
     bool allSeated()const{
         return enabled_&&std::all_of(people_.begin(),people_.end(),[](const Patron& p){return p.seated();});
     }
-    bool mayDeal()const{return !enabled_||allSeated();}
+    bool mayDeal()const{
+        if(!enabled_)return true;
+        // Dead patrons do not reserve seats. Keep existing wait-for-approach
+        // behavior for surviving patrons; at least one must be seated.
+        unsigned seated=0;
+        for(const auto& p:people_)if(p.alive()){if(!p.seated())return false;++seated;}
+        return seated>0;
+    }
     void tick(float dt,bool humanSeated,bool handActive) {
         if(!enabled_)return;
         dt=std::clamp(dt,0.f,.10f);
         for(auto& p:people_) {
             p.timer=std::max(0.f,p.timer-dt);
+            if(!p.alive()) {
+                if(p.timer<=0.f) {
+                    p.phase=Phase::Away;p.feet=p.away;p.yaw=p.chairYaw;p.timer=.5f;
+                    p.vitals.respawn();++p.generation;
+                }
+                continue;
+            }
             if(p.phase==Phase::Away&&(p.timer<=0.f||(humanSeated&&!p.retryDelay))) {
                 if(!startRoute(p,p.approach,Phase::Approaching)){p.timer=2.f;p.retryDelay=true;}
             } else if(p.phase==Phase::Waiting) {

@@ -130,6 +130,19 @@ public:
         if(p.starterGranted || !insert(p,itemIndex("test-cube"))) return false;
         return p.starterGranted=true;
     }
+    // Trusted local/room authority only. A transfer preserves instance identity
+    // and pack state and commits only when the recipient has space.
+    bool transferOwned(PlayerId from,PlayerId to,Location at,InstanceId expected,std::uint64_t revision) {
+        if(!from || !to || from==to || !expected || revision==UINT64_MAX) return false;
+        auto source=players_.find(from);
+        if(source==players_.end()) return false;
+        auto* cell=location(source->second,at);
+        if(!cell || !*cell || (*cell)->id!=expected || (*cell)->revision!=revision) return false;
+        auto* target=firstFree(players_[to]);
+        if(!target) return false;
+        *target=**cell; ++(*target)->revision; cell->reset();
+        return true;
+    }
     bool move(PlayerId id,Location from,Location to) {
         auto p=players_.find(id);
         if(p==players_.end()) return false;

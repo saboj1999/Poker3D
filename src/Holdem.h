@@ -51,15 +51,18 @@ public:
     }
 
     bool startHand() { return startHand(std::random_device{}()); }
-    bool startHand(std::uint32_t seed) {
+    bool startHand(std::uint32_t seed) { return startHand(seed,{true,true,true,true}); }
+    bool startHand(std::uint32_t seed,const std::array<bool,seatCount>& eligible) {
         if (inHand()) return false;
-        const int count=static_cast<int>(std::count_if(players.begin(),players.end(),
-                            [](const Player& p){return p.stack>0;}));
+        const auto funded=[&](int i){return eligible[i] && players[i].stack>0;};
+        int count=0;
+        for(int i=0;i<seatCount;++i) count+=funded(i);
         if (count<2) return false;
-        dealer=after(dealer,[&](int i){return players[i].stack>0;});
+        dealer=after(dealer,funded);
         board={}; payouts={}; boardCount=0; showdown=false;
-        for (auto& p : players) {
-            p.bet=p.committed=0; p.folded=p.stack<=0; p.hole={};
+        for (int i=0;i<seatCount;++i) {
+            auto& p=players[i];
+            p.bet=p.committed=0; p.folded=!funded(i); p.hole={};
         }
         for (unsigned i=0;i<deck.size();++i) deck[i] = {i%13+2,i/13};
         std::mt19937 rng(seed);
