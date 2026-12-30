@@ -11,16 +11,20 @@ struct WalletOwner {
     Serial peerGeneration{};
     friend constexpr bool operator==(WalletOwner,WalletOwner)=default;
 };
-// Applied: signed delta posted once. Retry: no change, retry after transient refusal.
-// Retired: this generation's room wallet no longer exists. Never fall back to slot alone.
+// A server-owned patron has its own lifetime, never a peer slot or seat token.
+struct NpcOwner {
+    unsigned id{};
+    Serial generation{};
+    explicit constexpr operator bool() const {return id && generation;}
+    friend constexpr bool operator==(NpcOwner,NpcOwner)=default;
+};
 enum class WalletResult { Applied,Retry,Retired };
 
-// One host-owned instance per physical table, on the same serialized thread as the
-// shared wallet, IntentGate and PeerSessions. Actions are only invoked inside an
-// accepted seat/round/sequence gate callback, never from client-supplied actor IDs.
+// One authority, one deal and one settlement path for humans and a patron.
+// NPC escrow is not addressable by any human wire slot.
 class HostRound {
     struct Escrow {
-        Serial peerGeneration{};
+        Serial generation{};
         Stakes stakes{};
         std::int64_t returned{};
         bool paid{};
@@ -28,6 +32,8 @@ class HostRound {
     };
     Rules rules_;
     std::array<Escrow,CasinoTable::roomCapacity> accounts_{};
+    NpcOwner npcOwner_{};
+    Escrow npc_{};
     Serial round_=1;
     Stage phase_=Stage::Waiting;
     std::int64_t deadline_{};
@@ -36,8 +42,46 @@ class HostRound {
         constexpr auto end=std::numeric_limits<std::int64_t>::max();
         return now>end-std::max(1,span)?end:now+std::max(1,span);
     }
-    static bool valid(unsigned slot,SeatToken seat) {
-        return slot<CasinoTable::roomCapacity && bool(seat);
+    const Escrow* account(WalletOwner o)const {
+        return o.slot<accounts_.size()&&o.peerGeneration&&accounts_[o.slot].generation==o.peerGeneration?&accounts_[o.slot]:nullptr;
+    }
+    const Escrow* account(NpcOwner o)const {return o&&o==npcOwner_&&npc_.generation==o.generation?&npc_:nullptr;}
+    template<class Owner> Stakes ownStakes(Owner o)const {auto a=account(o);return a?a->stakes:Stakes{};}
+    template<class Owner> std::array<std::int64_t,3> ownReturns(Owner o,bool confirmed)const {
+        std::array<std::int64_t,3> out{};
+        const auto a=account(o);
+        if(phase_!=Stage::Result||!a||(confirmed&&!a->paid))return out;
+        for(unsigned i=0;i<out.size();++i) {
+            Stakes only{};only[i]=a->stakes[i];out[i]=credit(only,result_.winner,rules_);
+        }
+        return out;
+    }
+    template<class Owner> bool busy(Owner o)const {const auto a=account(o);return a&&a->total()>0&&!a->paid;}
+    template<class Apply>
+    bool place(Escrow& a,Serial generation,Choice which,int amount,std::int64_t now,Apply&& wallet) {
+        if(phase_==Stage::Betting&&now>=deadline_) {
+            const auto sum=totals();
+            if(std::none_of(sum.begin(),sum.end(),[](auto x){return x>0;})){phase_=Stage::Waiting;deadline_=0;}
+        }
+        if(!generation||idx(which)>=Stakes{}.size()||phase_==Stage::Result||
+           (phase_==Stage::Betting&&now>=deadline_)||amount<=0||rules_.chipStep<1||amount%rules_.chipStep||
+           (a.generation&&a.generation!=generation))return false;
+        const auto sum=std::int64_t(a.total())+amount;
+        // At most four humans plus one distinct patron; preserve safe aggregate arithmetic.
+        if(sum>rules_.roundLimit||sum>std::numeric_limits<int>::max()/(CasinoTable::roomCapacity+1))return false;
+        if(wallet(-std::int64_t(amount))!=WalletResult::Applied)return false;
+        a.generation=generation;a.stakes[idx(which)]+=amount;
+        if(phase_==Stage::Waiting){phase_=Stage::Betting;deadline_=after(now,rules_.bettingMs);}
+        return true;
+    }
+    template<class Apply> bool refund(Escrow& a,Serial generation,std::int64_t now,Apply&& wallet) {
+        if(!generation||phase_!=Stage::Betting||now>=deadline_||a.generation!=generation||!a.total()||
+           wallet(a.total())!=WalletResult::Applied)return false;
+        a={};return true;
+    }
+    template<class Apply> static bool settle(Escrow& a,Apply&& wallet) {
+        if(!a.generation||a.paid)return true;
+        a.paid=!a.returned||wallet(a.returned)!=WalletResult::Retry;return a.paid;
     }
 public:
     explicit HostRound(Rules rules={}):rules_(rules){}
@@ -45,101 +89,67 @@ public:
     Stage stage() const {return phase_;}
     const Deal& result() const {return result_;}
     bool openEmpty(std::int64_t now) {
-        if(now<0 || phase_!=Stage::Waiting) return false;
-        phase_=Stage::Betting;deadline_=after(now,rules_.bettingMs);
-        return true;
+        if(now<0||phase_!=Stage::Waiting)return false;
+        phase_=Stage::Betting;deadline_=after(now,rules_.bettingMs);return true;
     }
     std::int64_t deadline() const {return deadline_;}
-    Stakes stakes(WalletOwner owner) const {
-        if(owner.slot>=accounts_.size() || !owner.peerGeneration ||
-            accounts_[owner.slot].peerGeneration!=owner.peerGeneration) return {};
-        return accounts_[owner.slot].stakes;
-    }
-    std::array<std::int64_t,3> returns(WalletOwner owner) const {
-        std::array<std::int64_t,3> out{};
-        if(phase_!=Stage::Result) return out;
-        const auto own=stakes(owner);
-        for(unsigned i=0;i<out.size();++i) {
-            Stakes only{};
-            only[i]=own[i];
-            out[i]=credit(only,result_.winner,rules_);
-        }
-        return out;
-    }
-    std::array<std::int64_t,3> confirmedReturns(WalletOwner owner) const {
-        return owner.slot<accounts_.size() && accounts_[owner.slot].paid ? returns(owner) : std::array<std::int64_t,3>{};
-    }
-    // Host-only generation-bound unsettled escrow, also valid after standing.
-    bool walletBusy(WalletOwner owner) const {
-        if(owner.slot>=accounts_.size()||!owner.peerGeneration)return false;
-        const auto& a=accounts_[owner.slot];
-        return a.peerGeneration==owner.peerGeneration && a.total()>0 && !a.paid;
-    }
-    Stakes totals() const {
+    Stakes stakes(WalletOwner o)const{return ownStakes(o);}
+    std::array<std::int64_t,3> returns(WalletOwner o)const{return ownReturns(o,false);}
+    std::array<std::int64_t,3> confirmedReturns(WalletOwner o)const{return ownReturns(o,true);}
+    bool walletBusy(WalletOwner o)const{return busy(o);}
+    Stakes npcStakes(NpcOwner o)const{return ownStakes(o);}
+    std::array<std::int64_t,3> npcConfirmedReturns(NpcOwner o)const{return ownReturns(o,true);}
+    bool npcBusy(NpcOwner o)const{return busy(o);}
+    Stakes totals()const {
         Stakes out{};
-        for(const auto& a:accounts_)
-            for(unsigned i=0;i<out.size();++i) out[i]+=a.stakes[i];
+        for(const auto& a:accounts_)for(unsigned i=0;i<out.size();++i)out[i]+=a.stakes[i];
+        for(unsigned i=0;i<out.size();++i)out[i]+=npc_.stakes[i];
         return out;
     }
-
-    // The epoch, not the physical seat, owns the escrow. Standing is an IntentGate
-    // release only; it neither refunds nor prevents receipt of a later award.
-    template<class Wallet>
-    bool bet(unsigned slot,SeatToken seat,Choice which,int amount,std::int64_t now,Wallet&& wallet) {
-        if(phase_==Stage::Betting && now>=deadline_) {
-            const auto sum=totals();
-            if(std::none_of(sum.begin(),sum.end(),[](auto x){return x>0;})) {phase_=Stage::Waiting;deadline_=0;}
-        }
-        if(!valid(slot,seat) || idx(which)>=Stakes{}.size() || phase_==Stage::Result ||
-            (phase_==Stage::Betting && now>=deadline_) ||
-            amount<=0 || rules_.chipStep<1 || amount%rules_.chipStep) return false;
-        auto& a=accounts_[slot];
-        // Do not overwrite a departed generation's unresolved escrow if the slot
-        // is reallocated mid-round. The replacement can join the following round.
-        if(a.peerGeneration && a.peerGeneration!=seat.peerGeneration) return false;
-        const auto sum=std::int64_t(a.total())+amount;
-        if(sum>rules_.roundLimit ||
-            sum>std::numeric_limits<int>::max()/CasinoTable::roomCapacity) return false;
-        if(wallet(WalletOwner{slot,seat.peerGeneration},-std::int64_t(amount))!=WalletResult::Applied)
-            return false;
-        a.peerGeneration=seat.peerGeneration;
-        a.stakes[idx(which)]+=amount;
-        if(phase_==Stage::Waiting){phase_=Stage::Betting;deadline_=after(now,rules_.bettingMs);}
-        return true;
+    template<class Wallet> bool bet(unsigned slot,SeatToken seat,Choice which,int amount,std::int64_t now,Wallet&& wallet) {
+        return slot<accounts_.size()&&bool(seat)&&place(accounts_[slot],seat.peerGeneration,which,amount,now,
+            [&](auto delta){return wallet(WalletOwner{slot,seat.peerGeneration},delta);});
     }
-    template<class Wallet>
-    bool clear(unsigned slot,SeatToken seat,std::int64_t now,Wallet&& wallet) {
-        if(!valid(slot,seat) || phase_!=Stage::Betting || now>=deadline_) return false;
-        auto& a=accounts_[slot];
-        if(a.peerGeneration!=seat.peerGeneration || !a.total() ||
-            wallet(WalletOwner{slot,seat.peerGeneration},a.total())!=WalletResult::Applied) return false;
-        a={};
-        // Clearing the last wager does not restart the original window;
-        // advance() will go quietly back to Waiting if no one wagers again.
-        return true;
+    template<class Wallet> bool clear(unsigned slot,SeatToken seat,std::int64_t now,Wallet&& wallet) {
+        return slot<accounts_.size()&&bool(seat)&&refund(accounts_[slot],seat.peerGeneration,now,
+            [&](auto delta){return wallet(WalletOwner{slot,seat.peerGeneration},delta);});
     }
-    template<class Wallet,class Next>
-    void advance(std::int64_t now,Wallet&& wallet,Next&& next) {
-        if(phase_==Stage::Betting && now>=deadline_) {
+    template<class Wallet> bool npcBet(NpcOwner owner,Choice which,int amount,std::int64_t now,Wallet&& wallet) {
+        if(!owner||(npcOwner_&&npcOwner_!=owner))return false;
+        if(!place(npc_,owner.generation,which,amount,now,[&](auto delta){return wallet(owner,delta);}))return false;
+        npcOwner_=owner;return true;
+    }
+    template<class Wallet> bool npcClear(NpcOwner owner,std::int64_t now,Wallet&& wallet) {
+        if(!owner||owner!=npcOwner_||!refund(npc_,owner.generation,now,[&](auto delta){return wallet(owner,delta);}))return false;
+        npcOwner_={};return true;
+    }
+    template<class Wallet,class Next,class NpcWallet>
+    void advance(std::int64_t now,Wallet&& wallet,Next&& next,NpcWallet&& npcWallet) {
+        if(phase_==Stage::Betting&&now>=deadline_) {
             const auto sum=totals();
-            if(std::none_of(sum.begin(),sum.end(),[](auto amount){return amount>0;})) {
+            if(std::none_of(sum.begin(),sum.end(),[](auto amount){return amount>0;})){
                 phase_=Stage::Waiting;deadline_=0;return;
             }
-            result_=next(); phase_=Stage::Result; deadline_=after(now,rules_.resultMs);
-            for(auto& a:accounts_) a.returned=credit(a.stakes,result_.winner,rules_);
+            result_=next();phase_=Stage::Result;deadline_=after(now,rules_.resultMs);
+            for(auto& a:accounts_)a.returned=credit(a.stakes,result_.winner,rules_);
+            npc_.returned=credit(npc_.stakes,result_.winner,rules_);
         }
-        if(phase_!=Stage::Result) return;
+        if(phase_!=Stage::Result)return;
         bool pending=false;
         for(unsigned slot=0;slot<accounts_.size();++slot) {
             auto& a=accounts_[slot];
-            if(!a.peerGeneration || a.paid) continue;
-            a.paid=!a.returned || wallet(WalletOwner{slot,a.peerGeneration},a.returned)!=WalletResult::Retry;
-            pending|=!a.paid;
+            pending|=!settle(a,[&](auto delta){return wallet(WalletOwner{slot,a.generation},delta);});
         }
-        // Never discard unsettled credits and fail closed if serial space is exhausted.
-        if(!pending && now>=deadline_ && round_!=std::numeric_limits<Serial>::max()) {
-            ++round_; phase_=Stage::Waiting; accounts_={}; deadline_=0;
+        pending|=!settle(npc_,[&](auto delta){return npcWallet(npcOwner_,delta);});
+        if(!pending&&now>=deadline_&&round_!=std::numeric_limits<Serial>::max()) {
+            ++round_;phase_=Stage::Waiting;accounts_={};npc_={};npcOwner_={};deadline_=0;
         }
+    }
+    template<class Wallet,class Next>
+    void advance(std::int64_t now,Wallet&& wallet,Next&& next) {
+        // Legacy human-only path can never silently discard NPC escrow.
+        advance(now,std::forward<Wallet>(wallet),std::forward<Next>(next),
+            [](NpcOwner,std::int64_t){return WalletResult::Retry;});
     }
 };
 }

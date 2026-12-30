@@ -80,6 +80,12 @@ class Host {
     CG::Key baccaratKey_,blackjackKey_;
     std::array<CG::IntentGate,2> gates_;
     Baccarat::HostRound bac_{}; // Baccarat uses its own 15s betting / 12s result; Blackjack unchanged.
+    struct Patron {
+        Baccarat::NpcOwner owner{};
+        std::optional<unsigned> chair;
+        Serial lastSequence{};
+    } patron_;
+    std::function<WalletResult(Baccarat::NpcOwner,std::int64_t)> patronWallet_;
     BJ blackjack_;
     Time blackjackDeadline_{};
     Serial blackjackTimerTurn_{};
@@ -151,7 +157,7 @@ class Host {
         else if(next==BJ::Phase::Settling)blackjackDeadline_=0;
     }
     bool anyPhysicalSeat(CG::Key key) const {
-        return std::any_of(rows_.begin(),rows_.end(),[&](const auto& row){return row.seat && row.seat->key==key;});
+        return (key==baccaratKey_ && patron_.chair.has_value()) || std::any_of(rows_.begin(),rows_.end(),[&](const auto& row){return row.seat && row.seat->key==key;});
     }
     std::optional<Time> awayDeadline() const {
         const auto actor=blackjack_.actorSlot();
@@ -159,6 +165,7 @@ class Host {
         return after(*rows_[actor].awaySince,blackjackAwayMs);
     }
     bool chairFree(CG::Key key,unsigned chair)const {
+        if(key==baccaratKey_ && patron_.chair==chair)return false;
         for(const auto& row:rows_)if(row.seat && row.seat->key==key && row.seat->chair==chair)return false;
         return true;
     }
@@ -167,6 +174,48 @@ public:
         baccaratKey_{CG::Game::Baccarat,table},blackjackKey_{CG::Game::Blackjack,table},
         gates_{CG::IntentGate(baccaratKey_),CG::IntentGate(blackjackKey_)},blackjack_(table) {}
     void setDebitAllowed(std::function<bool(unsigned)> fn) {wallet_.setDebitAllowed(std::move(fn));}
+    // Server-only adapter: callers use independent actor registry and ledger.
+    // Not wired to human packet admission. Wire occupant mapping must be extended
+    // before enabling in a live room.
+    bool configureBaccaratPatron(Baccarat::NpcOwner owner,
+            std::function<WalletResult(Baccarat::NpcOwner,std::int64_t)> wallet) {
+        if(!owner || !wallet || patron_.chair || bac_.npcBusy(patron_.owner) ||
+           (patron_.owner && (patron_.owner.id!=owner.id || owner.generation<=patron_.owner.generation)))return false;
+        patron_={owner,{},0};patronWallet_=std::move(wallet);return true;
+    }
+    bool canClaimBaccaratPatron(Baccarat::NpcOwner owner,unsigned chair) const {
+        return owner && owner==patron_.owner && patronWallet_ && !patron_.chair &&
+               chair<chairs && chairFree(baccaratKey_,chair);
+    }
+    bool claimBaccaratPatron(Baccarat::NpcOwner owner,unsigned chair,Time now,bool permitted) {
+        if(!owner || owner!=patron_.owner || !patronWallet_ || patron_.chair ||
+           now<0 || chair>=chairs || !permitted || !chairFree(baccaratKey_,chair))return false;
+        if(!anyPhysicalSeat(baccaratKey_))bac_.openEmpty(now);
+        patron_.chair=chair;return true;
+    }
+    bool standBaccaratPatron(Baccarat::NpcOwner owner) {
+        if(!owner||owner!=patron_.owner||!patron_.chair)return false;
+        patron_.chair.reset();return true;
+    }
+    bool betBaccaratPatron(Baccarat::NpcOwner owner,Serial round,Serial sequence,
+                           Baccarat::Choice choice,int amount,Time now) {
+        if(!owner||owner!=patron_.owner||!patron_.chair||!patronWallet_||now<0||
+           round!=bac_.round()||sequence<=patron_.lastSequence)return false;
+        patron_.lastSequence=sequence;
+        return bac_.npcBet(owner,choice,amount,now,patronWallet_);
+    }
+    bool clearBaccaratPatron(Baccarat::NpcOwner owner,Serial round,Serial sequence,Time now) {
+        if(!owner||owner!=patron_.owner||!patron_.chair||!patronWallet_||now<0||
+           round!=bac_.round()||sequence<=patron_.lastSequence)return false;
+        patron_.lastSequence=sequence;return bac_.npcClear(owner,now,patronWallet_);
+    }
+    std::optional<unsigned> baccaratPatronChair(Baccarat::NpcOwner owner)const {
+        return owner&&owner==patron_.owner?patron_.chair:std::nullopt;
+    }
+    Serial baccaratRound()const{return bac_.round();}
+    bool baccaratPatronBusy(Baccarat::NpcOwner owner)const{return bac_.npcBusy(owner);}
+    Baccarat::Stakes baccaratPatronStakes(Baccarat::NpcOwner owner)const{return bac_.npcStakes(owner);}
+    std::array<std::int64_t,3> baccaratPatronReturns(Baccarat::NpcOwner owner)const{return bac_.npcConfirmedReturns(owner);}
     Host(const Host&)=delete;
     Host& operator=(const Host&)=delete;
     Serial connect(unsigned p) {
@@ -307,7 +356,9 @@ public:
     template<class BacDeal,class BlackjackDeck>
     void update(Time now,BacDeal&& deal,BlackjackDeck&& deck) {
         if(now<0)return;
-        bac_.advance(now,bacAdjust(),std::forward<BacDeal>(deal));
+        bac_.advance(now,bacAdjust(),std::forward<BacDeal>(deal),[&](auto owner,auto delta) {
+            return patronWallet_?patronWallet_(owner,delta):WalletResult::Retry;
+        });
         const auto old=blackjack_.phase();
         if(old==BJ::Phase::Betting && blackjackDeadline_ && now>=blackjackDeadline_) {
             if(betsAtBlackjack()) blackjack_.closeBetting(blackjackKey_.table,blackjack_.round(),deck(),bjAdjust());
