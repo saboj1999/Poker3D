@@ -5,6 +5,7 @@
 #include "MixedPatronRoamingFixture.h"
 #include "MigratingPatron.h"
 #include "LiveNpcPopulation.h"
+#include "OnlineItemRoom.h"
 
 namespace Poker3D::Net {
 // Verified opt-in room path: real human seat/action messages and shared
@@ -217,7 +218,10 @@ inline bool SteamRoom::mixedLiveRouterTest(){
              <<humans<<" human turns, "<<seq<<" simultaneous view/wallet/NPC pose waves, actual off-table walk and admitted stool, private hands, away/reseat, exact shared ledger.\n";
     // Life states travel on the same authenticated sockets, not the human
     // pose array. Actual host adapter owns death/respawn and shared item IDs.
-    PrizeSession npcItems(3);OnlineNpcLife::Authority life(*router.mixedAuthority(),npcItems,77);
+    OnlineItemRoom hostItemAuthority;hostItemAuthority.begin(true);
+    auto& npcItems=*hostItemAuthority.hostNpcInventory();
+    OnlineNpcLife::Authority life(*router.mixedAuthority(),npcItems,hostItemAuthority.hostNpcEpoch());
+    hostItemAuthority.setResolvedPatronHealth([&](const ActorHealth::Event& result){return life.health(result);});
     if(!life.attach(patron,10001,roam.patron.feet()))return fail(__LINE__);
     const auto living=life.snapshot();const auto stalePose=roam.patron.frame(++seq);
     const auto sendLife=[&](const OnlineNpcLife::PublicState& state){
@@ -230,7 +234,7 @@ inline bool SteamRoom::mixedLiveRouterTest(){
         return true;
     };
     if(!sendLife(living)||!pump([&]{return observedLife(patron,true);}))return fail(__LINE__);
-    if(life.health({OnlineNpcLife::address(patron),1,0})!=ActorHealth::Result::Died||
+    if(hostItemAuthority.receiveResolvedActorHealth({hostItemAuthority.hostNpcEpoch(),{OnlineNpcLife::address(patron),1,0}})!=ActorHealth::Result::Died||
        router.mixedNpcLive(patron)||!sendLife(life.snapshot())||!pump([&]{return observedLife(patron,false);}))return fail(__LINE__);
     for(unsigned p=1;p<capacity;++p)if(guests[p].pose.frame()||
         !host.sendMixedState(p,W::encodeLife(living))||!host.sendMixedState(p,W::encodePoseFrame(stalePose)))return fail(__LINE__);

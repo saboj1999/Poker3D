@@ -5,6 +5,7 @@
 #include "PartyToys.h"
 #include "PartyCover.h"
 #include "PlayerDeath.h"
+#include "ResolvedActorHealth.h"
 #include "InteractionBounds.h"
 #include "SoloDuckImpact.h"
 #include "WalkController.h"
@@ -29,6 +30,7 @@ class OnlineItemRoom {
         PrizeResult purchase=PrizeResult::Unavailable;
     };
     std::optional<PrizeSession> authority_;
+    ResolvedActorHealth::Receiver resolvedHealth_;
     std::array<Death::Life,Net::capacity> lives_{};
     std::function<std::optional<Net::Pose>(unsigned)> respawnPlacement_;
 
@@ -160,9 +162,17 @@ class OnlineItemRoom {
         const RoomItemWire::Event event{{epoch_,++eventRevision_},item,static_cast<std::uint8_t>(actor),effect,
             cm(displacement.x),cm(displacement.y),static_cast<std::uint8_t>(hp),{at.x,at.y,at.z},scene};
         const auto packet=RoomItemWire::encodeEvent(event);
-        if(!packet.empty() && effect==E::PartyHit && hp==0 && actor<lives_.size()) {
-            const auto cause=item.kind==PrizeKind::Pistol?Death::Cause::Pistol:Death::Cause::Grenade;
-            if(!lives_[actor].begin(event.stamp.revision,cause)) return;
+        if(!packet.empty() && effect==E::PartyHit && actor<lives_.size()) {
+            // The existing human producer has already selected this actor
+            // and resolved health. Preserve its existing event and life token.
+            const auto identity=room.authenticatedPeer(actor);
+            const auto result=resolvedHealth_.receive({epoch_,{{ActorHealth::Domain::RoomHuman,identity,
+                lives_[actor].previous+1},event.stamp.revision,static_cast<float>(hp)}},[&](const ActorHealth::Event& accepted){
+                if(accepted.health>0.f)return ActorHealth::Result::Updated;
+                const auto cause=item.kind==PrizeKind::Pistol?Death::Cause::Pistol:Death::Cause::Grenade;
+                return lives_[actor].begin(accepted.revision,cause)?ActorHealth::Result::Died:ActorHealth::Result::Rejected;
+            });
+            if(result==ActorHealth::Result::Rejected)return;
         }
         if(packet.empty()) return;
         for(unsigned i=1;i<peers_.size();++i) if(room.peerReady(i)) room.sendTableState(i,packet);
@@ -403,6 +413,7 @@ public:
             epoch_=static_cast<std::uint64_t>(std::chrono::steady_clock::now().time_since_epoch().count());
             if(!epoch_) epoch_=1;
         }
+        resolvedHealth_.begin(epoch_);
     }
     void departed(unsigned slot) {
         if(slot>=peers_.size() || !authority_) return;
@@ -426,6 +437,15 @@ public:
     }
     PrizeSession* hostNpcInventory(){return authority_?&*authority_:nullptr;}
     std::uint64_t hostNpcEpoch()const{return authority_?epoch_:0;}
+    void setResolvedPatronHealth(std::function<ActorHealth::Result(const ActorHealth::Event&)> receive){
+        if(authority_)resolvedHealth_.setPatron(std::move(receive));
+    }
+    // Only an already-authoritative room producer may call this adapter.
+    // Network guest intents never enter this health result receiver.
+    ActorHealth::Result receiveResolvedActorHealth(const ResolvedActorHealth::ResultEvent& result){
+        if(!authority_||result.health.actor.domain!=ActorHealth::Domain::RoomPatron)return ActorHealth::Result::Rejected;
+        return resolvedHealth_.receive(result,[](const ActorHealth::Event&){return ActorHealth::Result::Rejected;});
+    }
     template<class Room> std::optional<Player> hostNpcLootOwner(Room& room,unsigned slot){
         if(!authority_||!bind(room,slot)||down(slot))return {};
         return peers_[slot].player;

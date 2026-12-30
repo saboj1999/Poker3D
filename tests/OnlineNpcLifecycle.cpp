@@ -1,4 +1,5 @@
 #include "OnlineNpcLifecycle.h"
+#include "OnlineItemRoom.h"
 #include <cassert>
 #include <iostream>
 using namespace Poker3D;
@@ -17,30 +18,37 @@ int main(){
     assert(table.claimHuman(0,1,0)&&table.claimHuman(1,1,1));
     const auto corpse=layout.seat(2).anchor;
     assert(table.claimNpc(patron,2,corpse));
-    PrizeSession inventory(3);
+    OnlineItemRoom hostItems,guestItems;hostItems.begin(true);guestItems.begin(false);
+    auto& inventory=*hostItems.hostNpcInventory();const auto epoch=hostItems.hostNpcEpoch();
     constexpr PrizeSession::PlayerId npcOwner=10001,hostOwner=20001,guestOwner=20002;
-    L::Authority life(table,inventory,77);
+    L::Authority life(table,inventory,epoch);
+    hostItems.setResolvedPatronHealth([&](const AH::Event& result){return life.health(result);});
+    guestItems.setResolvedPatronHealth([&](const AH::Event& result){return life.health(result);});
+    const auto health=[&](const AH::Event& result){return hostItems.receiveResolvedActorHealth({epoch,result});};
     assert(life.attach(patron,npcOwner,corpse)&&!life.attach(patron,npcOwner,corpse));
     const PrizeSession::Location first{PrizeSession::Region::Hotbar,0};
     const auto item=inventory.describe(npcOwner,first);assert(item);
-    L::Replica remote(77,101),otherRoom(78,101);
+    L::Replica remote(epoch,101),otherRoom(epoch+1,101);
     assert(remote.accept(life.snapshot())&&!remote.accept(life.snapshot())&&!otherRoom.accept(life.snapshot()));
     assert(table.begin(121u)&&table.active());
     const int initialCommit=table.completedGame().players[2].committed;
     auto total=[&]{int n=table.npcBalance()+table.completedGame().pot();for(auto x:wallets.chips)n+=x;return n;};
     assert(total()==5000);
     auto event=[&](M::Identity who,std::uint64_t rev,float hp){return AH::Event{L::address(who),rev,hp};};
-    assert(life.health(event(patron,1,65.f))==AH::Result::Updated);
+    assert(guestItems.receiveResolvedActorHealth({epoch,event(patron,1,0)})==AH::Result::Rejected);
+    assert(hostItems.receiveResolvedActorHealth({epoch+1,event(patron,1,0)})==AH::Result::Rejected);
+    assert(hostItems.receiveResolvedActorHealth({epoch,{{AH::Domain::RoomHuman,20001,1},1,0}})==AH::Result::Rejected);
+    assert(health(event(patron,1,65.f))==AH::Result::Updated);
     const auto wound=life.snapshot();assert(remote.accept(wound));
-    assert(life.health(event(patron,1,0))==AH::Result::Rejected);
-    assert(life.health(event(M::Identity::npc(999,1),2,0))==AH::Result::Rejected);
-    assert(life.health(event(M::Identity::npc(101,2),2,0))==AH::Result::Rejected);
-    assert(life.health(event(patron,2,0))==AH::Result::Died);
+    assert(health(event(patron,1,0))==AH::Result::Rejected);
+    assert(health(event(M::Identity::npc(999,1),2,0))==AH::Result::Rejected);
+    assert(health(event(M::Identity::npc(101,2),2,0))==AH::Result::Rejected);
+    assert(health(event(patron,2,0))==AH::Result::Died);
     const auto dead=life.snapshot();assert(remote.accept(dead)&&!remote.accept(wound));
     assert(!table.npcLifeActive()&&!table.claimNpc(patron,2,corpse)&&!table.tickNpc(1));
     assert(table.completedGame().players[2].folded&&table.completedGame().players[2].committed==initialCommit);
     assert(total()==5000);
-    assert(life.health(event(patron,3,0))==AH::Result::Rejected);
+    assert(health(event(patron,3,0))==AH::Result::Rejected);
     AW::Registry actors;assert(life.registerActor(actors));
     assert(!actors.find(L::address(patron))->collider);
     auto view=table.snapshotHuman(0,1).value();
@@ -54,8 +62,8 @@ int main(){
     };
     const auto clear=[](glm::vec3,glm::vec3){return true;};
     const auto blocked=[](glm::vec3,glm::vec3){return false;};
-    L::LootIntent loot{1,patron,first,item->id,item->revision,77};
-    auto otherRoomLoot=loot;otherRoomLoot.room=78;assert(!life.loot(guest,otherRoomLoot,resolve,clear));
+    L::LootIntent loot{1,patron,first,item->id,item->revision,epoch};
+    auto otherRoomLoot=loot;otherRoomLoot.room=epoch+1;assert(!life.loot(guest,otherRoomLoot,resolve,clear));
     assert(!life.loot(patron,loot,resolve,clear));
     assert(!life.loot(guest,loot,resolve,blocked));
     assert(!life.loot(guest,loot,resolve,clear)); // same sequence already rejected
@@ -90,8 +98,8 @@ int main(){
     assert(revived.who==M::Identity::npc(101,2)&&revived.alive&&revived.health==100);
     assert(table.npcBalance()==savedChips&&total()==5000&&!inventory.describe(npcOwner,first));
     assert(!table.claimNpc(patron,2,corpse)&&table.claimNpc(revived.who,2,corpse));
-    assert(life.health(event(patron,100,0))==AH::Result::Rejected);
-    assert(life.health(event(revived.who,1,90))==AH::Result::Updated);
+    assert(health(event(patron,100,0))==AH::Result::Rejected);
+    assert(health(event(revived.who,1,90))==AH::Result::Updated);
     assert(!life.loot(reunited,loot,resolve,clear));
     assert(table.npcLifeActive()&&table.begin(122u));
     const auto reopened=table.snapshotHuman(0,1).value();

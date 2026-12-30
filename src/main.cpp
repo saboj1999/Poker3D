@@ -3313,8 +3313,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     glfwGetKey(native,GLFW_KEY_4)==GLFW_PRESS;
                 if(trigger&&!patronDevWas&&before.alive)if(const auto feet=migratingPatron?migratingPatron->neutralDeathFeet():roamingPatron.neutralDeathFeet()){
                     onlinePatronLife->setFeet(before.who,*feet);
-                    if(onlinePatronLife->health({ONL::address(before.who),onlinePatronLife->nextHealthRevision(),0.f})==Poker3D::ActorHealth::Result::Died&&
-                       migratingPatron&&!migratingPatron->suspend())throw std::runtime_error("NPC venue life suspension rejected");
+                    onlineItems.receiveResolvedActorHealth({onlineItems.hostNpcEpoch(),
+                        {ONL::address(before.who),onlinePatronLife->nextHealthRevision(),0.f}});
                 }
                 patronDevWas=trigger;
                 if(onlinePatronLife->snapshot().alive){
@@ -4054,7 +4054,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
             onlineItems.begin(room.isHost(),100);
             if(room.isHost()&&room.mixedEnabled()&&patronEnabled()){
                 onlinePatronLife=std::make_unique<ONL::Authority>(*hostTable.mixedAuthority(),*onlineItems.hostNpcInventory(),onlineItems.hostNpcEpoch());
-                if(!onlinePatronLife->attach(roomPatron,UINT64_MAX-101,patronFeet()))throw std::runtime_error("NPC host life admission failed");
+                if(!onlinePatronLife->attach(roomPatron,UINT64_MAX-101,roamingPatron.feet()))throw std::runtime_error("NPC host life admission failed");
+                onlineItems.setResolvedPatronHealth([&](const AH::Event& result){
+                    return onlinePatronLife?onlinePatronLife->health(result):AH::Result::Rejected;
+                });
             }
             onlineItems.setRespawnPlacement([&,authority=&room](unsigned peer)->std::optional<Poker3D::Net::Pose> {
                 const auto spawn=Death::selectBar(casinoInterior,peer,[&](const auto& p) {
