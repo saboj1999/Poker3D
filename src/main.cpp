@@ -736,6 +736,18 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 }
             }
             std::cout<<"VIP seating visuals: "<<vipCount<<" models, "<<vipBoxes<<" static proxies.\n";
+            // Main Bar lounge is installed only with the exact matching runtime table GLB.
+            for(const auto& item:Poker3D::MainBarLounge::props){
+                const auto& furniture=item.visual;
+                if(!placeReserve(furniture.model,furniture.origin,Poker3D::VipSeating::yaw(furniture)))
+                    throw std::runtime_error(std::string("Missing Main Bar lounge asset: ")+furniture.model);
+                for(const auto& b:furniture.boxes){
+                    const auto box=Poker3D::VipSeating::shellBox(furniture,b);
+                    const auto position=(box.min+box.max)*.5f+CasinoLayout::shellOrigin;
+                    auto body=engine->addObject(propProxyMesh);body.setPosition(position);
+                    addStaticBox(body,position,(box.max-box.min)*.5f);
+                }
+            }
             std::cout<<"Revision 03 Reserve scenery: "<<reserveRendered<<" staged props, no live table IDs.\n";
 #ifdef POKER3D_SCREEN_HUD
             if(pinballRequested) {

@@ -1,6 +1,7 @@
 #pragma once
 #include "EntrancePreviewState.h"
 #include "CasinoBarLayout.h"
+#include "MainBarLounge.h"
 #include "SlotCabinetLayout.h"
 
 namespace Poker3D {
@@ -83,6 +84,7 @@ struct CasinoGameplayLayout {
                std::abs(rel.z)<table.bodyHalf.z+.20f) return false;
         }
         const auto p=world-shellOrigin;
+        if(MainBarLounge::blocks(p))return false;
         for(const auto& box:CasinoBars::bodies)
             if(std::abs(p.x-box.center.x)<box.half.x+.20f &&
                std::abs(p.z-box.center.z)<box.half.z+.20f) return false;
