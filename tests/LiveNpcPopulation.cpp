@@ -60,6 +60,36 @@ int main(int argc,char** argv){
     assert(wallets.balance({revived.who.id,2})==1000&&!inventory.describe(owner,offer.at));
     assert(health(event(100,0))==AH::Rejected&&guest.receive(W::encodeLife(revived))&&!guest.receive(W::encodeLife(dead)));
     assert(guest.receive(W::encodeRoamer(live.all().front()))&&guest.all().size()==8);
+    // Neutral venue-owned lifecycle contract; actual venue authorities are
+    // exercised by the production Steam fixture. Keep exact lease through
+    // deferred settlement, never re-admit the corpse or mint a new balance.
+    for(auto venue:{NpcWallet::Venue::Poker2,NpcWallet::Venue::Baccarat2}){
+        NpcWallet::Registry ledger;NpcPopulation::LiveRoam seated;
+        assert(seated.configure(1,ledger,[](glm::vec3,glm::vec3 b){return std::optional<std::vector<glm::vec3>>{{b}};},
+            [](glm::vec3){return true;},[](glm::vec3,glm::vec3){return true;},{999,999,999}));
+        PrizeSession items(3);assert(seated.attachLife(items,99));const auto life=seated.states().front();
+        const auto who=NpcWallet::Key{life.who.id,life.who.generation};
+        std::optional<NpcWallet::Lease> lease;unsigned departures=0;bool settled=false;
+        const auto venueTable=venue==NpcWallet::Venue::Poker2?1u:W::baccaratSeatTable;
+        assert(seated.enableGame({life.feet,life.feet,life.feet+glm::vec3(0,0,1),
+            [&](auto a){return ledger.available(a);},
+            [&](auto a,glm::vec3){lease=ledger.acquire(a,venue);return lease&&ledger.adjust(*lease,-20);},
+            [](auto){return true;},[](auto){return false;},venueTable,2,
+            [&](auto a){if(!lease||lease->actor!=a||!ledger.owns(*lease))return false;++departures;return true;},
+            [&](auto a,auto next){return settled&&lease&&lease->actor==a&&ledger.release(*lease)&&ledger.renew(a,next);}
+        }));
+        for(unsigned t=0;t<20&&!lease;++t)seated.tick(.1f);
+        assert(lease&&ledger.balance(who)==980);
+        const auto fall=ActorHealth::Event{OnlineNpcLife::address(life.who),1,0.f};
+        assert(seated.health(fall)==AH::Died&&seated.health(fall)==AH::Rejected&&departures==1);
+        assert(seated.all().empty()&&!seated.states().front().alive&&!seated.gameActor()&&ledger.owns(*lease));
+        assert(seated.disableGame(venueTable));
+        for(unsigned t=0;t<230;++t)seated.tick(.1f);
+        assert(!seated.states().front().alive&&ledger.owns(*lease)&&ledger.adjust(*lease,40));
+        settled=true;seated.tick(.1f);
+        assert(seated.states().front().alive&&seated.states().front().who.generation==2&&
+            ledger.balance({who.id,2})==1020&&!ledger.adjust(*lease,40)&&seated.health(fall)==AH::Rejected);
+    }
     std::cout<<"Extra lifecycle PASS: independent route cancellation, one-time corpse loot, blocked spawn retry, new generation, stale life/pose rejection.\n";
     std::cout<<"Live extra population PASS: eight independently walking validated routes, distinct wallets, "<<packets<<" bounded typed snapshots.\n";
 }

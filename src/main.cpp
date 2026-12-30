@@ -4075,7 +4075,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         [bac](auto who){return bac->canClaimRegisteredBaccarat({who.id,who.generation},CW::npcBaccaratChair);},
                         [&,bac,approach](auto who,glm::vec3 feet){return patronClear(feet)&&glm::distance(feet,approach)<=.01f&&bac->claimRegisteredBaccarat({who.id,who.generation},CW::npcBaccaratChair,netClock(),true);},
                         [bac](auto who){return bac->baccaratPatronBusy({who.id,who.generation});},
-                        [bac](auto who){return bac->standBaccaratPatron({who.id,who.generation});}});
+                        [bac](auto who){return bac->standBaccaratPatron({who.id,who.generation});},Mixed::Wire::baccaratSeatTable,2,
+                        [bac](auto who){return bac->suspendSharedBaccaratPatron({who.id,who.generation});},{}});
                 }
                 if(room.mixedEnabled()&&room.isHost()&&livePopulation.size()){
                     const auto layout=tableLayouts[npcPokerTable];const auto anchor=layout.seat(2).anchor;
@@ -4084,7 +4085,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         [&](auto who){return hostTable.permitsMixedNpcSeat(Mixed::Identity::npc(who.id,who.generation),2);},
                         [&,approach](auto who,glm::vec3 feet){return patronClear(feet)&&glm::distance(feet,approach)<=.01f&&hostTable.claimMixedNpc(Mixed::Identity::npc(who.id,who.generation),2,feet);},
                         [&](auto){return hostTable.active(npcPokerTable);},
-                        [&](auto who){return hostTable.standMixedNpc(Mixed::Identity::npc(who.id,who.generation));},npcPokerTable,2});
+                        [&](auto who){return hostTable.standMixedNpc(Mixed::Identity::npc(who.id,who.generation));},npcPokerTable,2,
+                        [&](auto who){return hostTable.mixedAuthority()->suspendRegisteredNpc(Mixed::Identity::npc(who.id,who.generation));},
+                        [&](auto prior,auto next){return hostTable.mixedAuthority()->resumeRegisteredNpc(Mixed::Identity::npc(prior.id,prior.generation),Mixed::Identity::npc(next.id,next.generation));}});
                 }
                 if(room.mixedEnabled()&&cardTableAnchor(CW::npcBlackjackKey,CW::npcBlackjackChair)) {
                     if(room.isHost()&&!cardTableRoom->enableBlackjackPatron())

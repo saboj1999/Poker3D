@@ -14,7 +14,7 @@ inline bool roamingId(unsigned id){return std::find(roamingIds.begin(),roamingId
 inline unsigned configuredCount(const char* text){if(!text)return 10;unsigned count{};const auto end=text+std::char_traits<char>::length(text);
     const auto r=std::from_chars(text,end,count);return r.ec==std::errc{}&&r.ptr==end&&count>=2&&count<=10?count:10;}
 class LiveRoam {
-    struct Walker {Actor actor;glm::vec3 a{},b{};bool nextB=true,gameTarget=false,sawRound=false;PlayerVitals vitals;std::uint64_t healthRevision{},lifeRevision=1;float corpseTimer{};};
+    struct Walker {Actor actor;glm::vec3 a{},b{};bool nextB=true,gameTarget=false,sawRound=false;PlayerVitals vitals;std::uint64_t healthRevision{},lifeRevision=1;float corpseTimer{};std::function<bool(NpcWallet::Key,NpcWallet::Key)> resumeLife;};
 public:
     struct GamePort {
         glm::vec3 approach{},anchor{},center{};
@@ -22,6 +22,8 @@ public:
         std::function<bool(NpcWallet::Key,glm::vec3)> claim;
         std::function<bool(NpcWallet::Key)> busy,release;
         unsigned table=MixedPoker::Wire::baccaratSeatTable,stool=2;
+        std::function<bool(NpcWallet::Key)> suspend;
+        std::function<bool(NpcWallet::Key,NpcWallet::Key)> resume;
     };
 private:
     std::vector<GamePort> games_;std::optional<GamePort> game_;std::optional<unsigned> gameActor_;std::size_t gameCursor_{},venueCursor_{};float gameRetry_=0.f;
@@ -136,8 +138,16 @@ public:
         return registry.route(event,[&](const ActorHealth::Event& current){
             auto* w=find(MixedPoker::Identity::npc(unsigned(current.actor.id),unsigned(current.actor.generation)));
             if(!w)return R::Rejected;
-            // An admitted venue owns its escrow; defer terminal life until its actual lease is released.
-            if(current.health==0.f&&wallets_->active(w->actor.who))return R::Rejected;
+            // An admitted venue removes physical/action rights before committing
+            // death. Its existing settlement owns the exact old-generation lease.
+            if(current.health==0.f)if(const auto lease=wallets_->active(w->actor.who)){
+                const auto table=lease->venue==NpcWallet::Venue::Poker2?1u:
+                    lease->venue==NpcWallet::Venue::Baccarat2?MixedPoker::Wire::baccaratSeatTable:0u;
+                if(!table||!game_||game_->table!=table||gameActor_!=w->actor.who.id||
+                   !w->gameTarget||w->actor.phase!=Phase::Seated||!game_->suspend||
+                   !game_->suspend(w->actor.who))return R::Rejected;
+                w->resumeLife=game_->resume;
+            }
             w->vitals.syncHealth(current.health);w->healthRevision=current.revision;++w->lifeRevision;
             if(current.health>0.f)return R::Updated;
             auto& a=w->actor;if(w->gameTarget&&gameActor_==a.who.id){gameActor_.reset();game_.reset();gameRetry_=1.f;}w->gameTarget=w->sawRound=false;a.phase=Phase::Dead;a.goal.reset();a.route.clear();a.next=0;++a.revision;
@@ -168,9 +178,9 @@ public:
                     const auto spawn=w.a;bool blocked=occupied&&occupied(spawn);
                     for(const auto& other:walkers_)if(other.actor.who!=a.who)blocked|=glm::distance(spawn,other.actor.feet)<.8f;
                     const NpcWallet::Key next{a.who.id,a.who.generation+1};
-                    if(!blocked&&clear_(spawn)&&(renew_?renew_(a.who,next):wallets_->renew(a.who,next))){
+                    if(!blocked&&clear_(spawn)&&(w.resumeLife?w.resumeLife(a.who,next):renew_?renew_(a.who,next):wallets_->renew(a.who,next))){
                         a.who=next;a.feet=spawn;a.phase=Phase::Idle;a.retry=.5f;a.route.clear();a.next=0;a.revision=1;
-                        w.vitals.respawn();w.healthRevision=0;++w.lifeRevision;w.nextB=true;
+                        w.resumeLife={};w.vitals.respawn();w.healthRevision=0;++w.lifeRevision;w.nextB=true;
                     }
                 }
                 continue;
