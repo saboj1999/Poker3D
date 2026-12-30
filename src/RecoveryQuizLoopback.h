@@ -31,6 +31,18 @@ inline bool checkRecoveryV006Loopback(Net::SteamRoom& room,ISteamNetworkingSocke
   return false;};
  if(!send(1,{Wire::Action::Open,0,0,0,0,1})||!send(2,{Wire::Action::Open,0,0,0,0,1}))return false;
  const auto nonce=views[1]->session;if(nonce==views[2]->session||!Wire::encodeOwnFor(2,*views[1]).empty())return false;
+ // The full private note page can exceed the ordinary table packet limit.
+ // Exercise the actual host-only extended state path, not a guest upload.
+ auto longNote=views[1]->view();const std::string syntheticPage(1500,'S');longNote.notesCount=1;longNote.notesPage=0;longNote.note=syntheticPage;
+ const auto extended=Wire::encode(1,longNote,nonce,1);if(extended.size()<=512||!Net::isExtendedTableState(extended)||!room.sendTableState(1,extended))return false;
+ bool delivered=false;for(unsigned poll=0;poll<100&&!delivered;++poll){
+  room.tick(.05f,{0,0,2,0,0,0,true});
+  for(unsigned p=1;p<Net::capacity;++p){SteamNetworkingMessage_t* msgs[32]{};int n=sockets.ReceiveMessagesOnConnection(links[p],msgs,32);
+   for(int k=0;k<n;++k){auto* m=msgs[k];auto v=Wire::decodeView({static_cast<const char*>(m->m_pData),std::size_t(m->m_cbSize)});m->Release();
+    if(v){if(p!=1||v->recipient!=1||v->note!=syntheticPage||v->session!=nonce)return false;delivered=true;}}}
+  if(!delivered)std::this_thread::sleep_for(std::chrono::milliseconds(3));}
+ if(!delivered)return false;
+
  if(!send(1,{Wire::Action::Notes,0,0,0,nonce,2})||views[1]->note.empty()||!send(1,{Wire::Action::Gift,0,0,0,nonce,3})||!send(1,{Wire::Action::Gift,0,0,0,nonce,3},false)||!send(1,{Wire::Action::Continue,0,0,0,nonce,4})||!send(1,{Wire::Action::Start,0,0,0,nonce,5}))return false;
  for(unsigned i=0;i<5;++i){const auto v=views[1]->view();const auto q=std::find_if(bank->questions().begin(),bank->questions().end(),[&](auto& x){return x.text==v.prompt.text;});if(q==bank->questions().end())return false;
   const auto choice=unsigned(std::find(v.prompt.choices.begin(),v.prompt.choices.end(),q->choices[q->correct])-v.prompt.choices.begin());
