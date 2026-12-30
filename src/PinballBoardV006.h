@@ -38,7 +38,7 @@ inline constexpr std::array<Rail,31> rails{{
     { {{0.125,0.028},{0.048,0.005}}, 0.006f, -0.01f, 0.034f, false }, // drain_R_funnel
 }};
 inline constexpr std::array<C::Vec,3> bumpers{{{-0.1,0.855},{0.075,0.82},{-0.025,0.665}}};
-inline constexpr std::array<C::Vec,5> targets{{{-0.237,0.755},{-0.275,0.665},{0.209,0.84},{0.209,0.738},{0.209,0.637}}};
+inline constexpr std::array<C::Vec,5> targets{{{-0.237,0.755},{-0.243,0.665},{0.178,0.84},{0.178,0.738},{0.178,0.637}}};
 inline constexpr std::array<C::Vec,3> lanes{{{-0.145,1.075},{0,1.075},{0.145,1.075}}};
 inline constexpr std::array<C::Vec,1> spinner{{{0.115,0.565}}};
 inline constexpr std::array<C::Vec,4> routes{{{-0.21,0.352},{0.151,0.352},{-0.272,0.253},{0.21,0.253}}};

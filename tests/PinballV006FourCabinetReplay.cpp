@@ -59,7 +59,7 @@ int main(int argc,char** argv){
   auto f=host[i].nextFrame();assert(f);
   W::TaggedFrame tagged{i,*f};auto parsed=W::decodeTaggedFrame(W::encodeTaggedFrame(tagged));
   assert(parsed&&parsed->cabinet==i&&replica.receive(*parsed));
-  const auto& v=replica.frame(i)->visual;
+  const auto v=replica.frame(i)->visual;
   assert(v.phase==C::Phase::Ready&&v.ballPoseValid&&std::abs(v.s-.058f)<.0001&&host[i].state().finished[i]==0);
   rests[i]=engine.bodies[bodies[i]].pos;
   assert(engine.bodies[bodies[i]].fixed&&port[i]->currentBallId()==bodies[i]);

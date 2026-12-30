@@ -169,7 +169,7 @@
       "standard_path": "bank-2.glb",
       "caldera_path": "assets/models/pinball-midnight-express-v006/bank-2-caldera.glb",
       "pivot_gltf": [
-        -0.2750000059604645,
+        -0.243,
         1.012041687965393,
         -0.06499999761581421
       ],
@@ -180,7 +180,7 @@
       "standard_path": "bank-2-hit.glb",
       "caldera_path": "assets/models/pinball-midnight-express-v006/bank-2-hit-caldera.glb",
       "pivot_gltf": [
-        -0.2750000059604645,
+        -0.243,
         1.012041687965393,
         -0.06499999761581421
       ],
@@ -191,7 +191,7 @@
       "standard_path": "bank-3.glb",
       "caldera_path": "assets/models/pinball-midnight-express-v006/bank-3-caldera.glb",
       "pivot_gltf": [
-        0.20900000631809235,
+        0.178,
         1.031000018119812,
         -0.23999999463558197
       ],
@@ -202,7 +202,7 @@
       "standard_path": "bank-3-hit.glb",
       "caldera_path": "assets/models/pinball-midnight-express-v006/bank-3-hit-caldera.glb",
       "pivot_gltf": [
-        0.20900000631809235,
+        0.178,
         1.031000018119812,
         -0.23999999463558197
       ],
@@ -213,7 +213,7 @@
       "standard_path": "bank-4.glb",
       "caldera_path": "assets/models/pinball-midnight-express-v006/bank-4-caldera.glb",
       "pivot_gltf": [
-        0.20900000631809235,
+        0.178,
         1.019950032234192,
         -0.1379999965429306
       ],
@@ -224,7 +224,7 @@
       "standard_path": "bank-4-hit.glb",
       "caldera_path": "assets/models/pinball-midnight-express-v006/bank-4-hit-caldera.glb",
       "pivot_gltf": [
-        0.20900000631809235,
+        0.178,
         1.019950032234192,
         -0.1379999965429306
       ],
@@ -235,7 +235,7 @@
       "standard_path": "bank-5.glb",
       "caldera_path": "assets/models/pinball-midnight-express-v006/bank-5-caldera.glb",
       "pivot_gltf": [
-        0.20900000631809235,
+        0.178,
         1.0090082883834839,
         -0.03700000047683716
       ],
@@ -246,7 +246,7 @@
       "standard_path": "bank-5-hit.glb",
       "caldera_path": "assets/models/pinball-midnight-express-v006/bank-5-hit-caldera.glb",
       "pivot_gltf": [
-        0.20900000631809235,
+        0.178,
         1.0090082883834839,
         -0.03700000047683716
       ],
@@ -641,11 +641,11 @@
       "id": "bank-2",
       "role": "station_target",
       "core_plane_m": [
-        -0.275,
+        -0.243,
         0.665
       ],
       "pivot_gltf": [
-        -0.275,
+        -0.243,
         1.0120416666666667,
         -0.06500000000000006
       ],
@@ -657,11 +657,11 @@
       "id": "bank-3",
       "role": "station_target",
       "core_plane_m": [
-        0.209,
+        0.178,
         0.84
       ],
       "pivot_gltf": [
-        0.209,
+        0.178,
         1.031,
         -0.24
       ],
@@ -673,11 +673,11 @@
       "id": "bank-4",
       "role": "station_target",
       "core_plane_m": [
-        0.209,
+        0.178,
         0.738
       ],
       "pivot_gltf": [
-        0.209,
+        0.178,
         1.01995,
         -0.138
       ],
@@ -689,11 +689,11 @@
       "id": "bank-5",
       "role": "station_target",
       "core_plane_m": [
-        0.209,
+        0.178,
         0.637
       ],
       "pivot_gltf": [
-        0.209,
+        0.178,
         1.0090083333333333,
         -0.03700000000000003
       ],
