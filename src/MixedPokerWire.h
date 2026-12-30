@@ -2,10 +2,58 @@
 #include "MixedPokerAuthority.h"
 #include <span>
 namespace Poker3D::MixedPoker::Wire {
-// Deliberately NOT P3D magic or a registered Steam dispatch message. This
-// candidate codec can be tested without admitting old peers to new gameplay.
-// Production registration requires a coordinated protocol/feature bump.
-inline constexpr std::string_view magic="NPF1";
+// Deliberately separate from P3D magic. SteamRoom only dispatches this
+// version after reciprocal NPF2 admission in the explicit experiment.
+// No ordinary room can negotiate it or accept these packets.
+inline constexpr std::string_view magic="NPF2";
+inline bool family(std::string_view s){return s.size()>=3&&s.substr(0,3)=="NPF";}
+inline std::string hello(bool slots=Net::slotFeatureEnabled()){
+    std::string out(magic);out+='H';out.push_back(slots?1:0);return out;
+}
+inline bool decodeHello(std::string_view s,bool slots=Net::slotFeatureEnabled()){
+    return s==hello(slots);
+}
+struct Assignment {unsigned peer{};std::uint32_t generation{};};
+inline std::string assignment(Assignment a){
+    if(a.peer==0||a.peer>=Net::capacity||!a.generation)return {};
+    std::string out(magic);out+='A';Phase2::Detail::byte(out,a.peer);Phase2::Detail::num(out,a.generation);return out;
+}
+inline bool decodeAssignment(std::string_view s,Assignment& out){
+    if(s.size()!=10||s.substr(0,5)!="NPF2A")return false;
+    Phase2::Detail::Reader r{s.substr(5)};Assignment a{r.byte(),r.num()};
+    if(a.peer==0||a.peer>=Net::capacity||!a.generation)return false;
+    out=a;return true;
+}
+enum class IntentKind:std::uint8_t {Claim,Stand,Action,QueueLeave,CancelLeave};
+struct Intent {
+    // No participant ID or table-local index may be provided by the client.
+    // The generation is echoed solely to fence old sessions.
+    std::uint32_t generation{},sequence{};
+    IntentKind kind{};
+    unsigned stool=4;
+    Phase2::ActionRequest action{};
+};
+inline bool validIntent(const Intent& i){
+    if(!i.generation||!i.sequence||i.kind>IntentKind::CancelLeave)return false;
+    if(i.kind==IntentKind::Action)return i.stool==4&&Phase2::validAction(i.action);
+    if(i.action.revision||i.action.raiseTo||i.action.action!=Action::Check)return false;
+    return i.kind==IntentKind::Claim?i.stool<4:i.stool==4;
+}
+inline std::string encodeIntent(const Intent& i){
+    if(!validIntent(i))return {};
+    std::string out(magic);out+='I';Phase2::Detail::num(out,i.generation);Phase2::Detail::num(out,i.sequence);
+    Phase2::Detail::byte(out,unsigned(i.kind));Phase2::Detail::byte(out,i.stool);
+    Phase2::Detail::num(out,i.action.revision);Phase2::Detail::byte(out,unsigned(i.action.action));
+    Phase2::Detail::num(out,static_cast<unsigned>(i.action.raiseTo));return out;
+}
+inline bool decodeIntent(std::string_view s,Intent& out){
+    if(s.size()!=24||s.substr(0,5)!="NPF2I")return false;
+    Phase2::Detail::Reader r{s.substr(5)};Intent i;i.generation=r.num();i.sequence=r.num();
+    i.kind=static_cast<IntentKind>(r.byte());i.stool=r.byte();i.action.revision=r.num();
+    i.action.action=static_cast<Action>(r.byte());i.action.raiseTo=r.chips();
+    if(!r.ok||!validIntent(i))return false;
+    out=i;return true;
+}
 inline void putId(std::string& out,Identity id){
     Phase2::Detail::byte(out,unsigned(id.kind));
     Phase2::Detail::num(out,id.id);Phase2::Detail::num(out,id.generation);
@@ -32,8 +80,15 @@ inline bool validView(const View& v){
         for(unsigned i=0;i<v.participants.size();++i)
             if(s.players[i].connected&&v.participants[i]==v.viewer)return false;
     }
+    std::array<bool,Phase2::capacity> physicalUsed{};
     for(unsigned i=0;i<v.participants.size();++i){
         const auto& p=s.players[i];
+        const int physical=v.physicalStools[i];
+        if(physical<-1||physical>=Phase2::capacity)return false;
+        if(physical>=0){
+            if(!p.connected||physicalUsed[physical])return false;
+            physicalUsed[physical]=true;
+        }
         if(p.connected&&!v.participants[i])return false;
         if(p.connected)for(unsigned j=0;j<i;++j)
             if(s.players[j].connected&&v.participants[i].kind==v.participants[j].kind&&v.participants[i].id==v.participants[j].id)return false;
@@ -41,6 +96,8 @@ inline bool validView(const View& v){
         if(p.connected&&p.inHand&&v.handParticipants[i]!=v.participants[i])return false;
         if(s.handId==0&&v.handParticipants[i])return false;
     }
+    if(v.viewerLeaveQueued&&(s.recipient<0||v.physicalStools[s.recipient]<0||!s.players[s.recipient].inHand))return false;
+    if(s.ownHole[0].rank&&(s.recipient<0||v.physicalStools[s.recipient]!=s.players[s.recipient].handStool))return false;
     for(int i:{s.actor,s.dealer,s.smallBlind,s.bigBlind})
         if(i<-1||(i>=0&&(!Phase2::validPeer(i)||!v.handParticipants[i])))return false;
     return true;
@@ -53,19 +110,47 @@ inline std::string encodeView(const View& v){
     std::string out(magic);out+='V';putId(out,v.viewer);
     for(auto id:v.participants)putId(out,id);
     for(auto id:v.handParticipants)putId(out,id);
+    for(int physical:v.physicalStools)Phase2::Detail::index(out,physical);
+    Phase2::Detail::byte(out,v.viewerLeaveQueued?1:0);
     out+=poker;return out;
 }
 inline bool decodeView(std::string_view bytes,View& out){
     constexpr unsigned ids=1+2*Phase2::capacity;
     constexpr unsigned pokerBytes=5+113;
-    if(bytes.size()!=5+ids*9+pokerBytes||bytes.substr(0,5)!="NPF1V")return false;
-    Phase2::Detail::Reader r{bytes.substr(5,ids*9)};
+    constexpr unsigned extra=Phase2::capacity+1;
+    if(bytes.size()!=5+ids*9+extra+pokerBytes||bytes.substr(0,5)!="NPF2V")return false;
+    Phase2::Detail::Reader r{bytes.substr(5,ids*9+extra)};
     View v;v.viewer=takeId(r);
     for(auto& id:v.participants)id=takeId(r);
     for(auto& id:v.handParticipants)id=takeId(r);
-    if(!Phase2::decodeSnapshot(bytes.substr(5+ids*9),v.poker)||!validView(v))return false;
+    for(auto& physical:v.physicalStools)physical=r.index();
+    const auto queued=r.byte();if(!r.ok||queued>1)return false;v.viewerLeaveQueued=queued!=0;
+    if(!Phase2::decodeSnapshot(bytes.substr(5+ids*9+extra),v.poker)||!validView(v))return false;
     out=v;return true;
 }
+struct WalletFrame {Identity recipient;std::uint32_t sequence{};CashierWire::State state;};
+inline std::string encodeWallet(const WalletFrame& w){
+    if(w.recipient.kind!=Kind::Human||!w.recipient||!w.sequence||w.state.recipient!=w.recipient.id)return {};
+    const auto state=CashierWire::encodeState(w.state);if(state.empty())return {};
+    std::string out(magic);out+='W';putId(out,w.recipient);Phase2::Detail::num(out,w.sequence);out+=state;return out;
+}
+inline bool decodeWallet(std::string_view s,WalletFrame& out){
+    if(s.size()<18||s.substr(0,5)!="NPF2W")return false;
+    Phase2::Detail::Reader r{s.substr(5,13)};WalletFrame w;w.recipient=takeId(r);w.sequence=r.num();
+    const auto state=CashierWire::decodeState(s.substr(18));
+    if(w.recipient.kind!=Kind::Human||!w.recipient||!w.sequence||!state||state->recipient!=w.recipient.id)return false;
+    w.state=*state;out=w;return true;
+}
+class WalletReplica {
+    Identity who_{};std::optional<WalletFrame> last_;
+public:
+    explicit WalletReplica(Identity who):who_(who){}
+    bool observe(const WalletFrame& w){
+        if(w.recipient!=who_||encodeWallet(w).empty()||(last_&&w.sequence<=last_->sequence))return false;
+        last_=w;return true;
+    }
+    const auto& frame()const{return last_;}
+};
 class ViewReplica {
     Identity viewer_{};
     std::optional<View> view_;
@@ -100,7 +185,7 @@ inline std::string encodePoseFrame(const PoseFrame& f){
     Net::appendPose(out,f.pose);return out;
 }
 inline bool decodePoseFrame(std::string_view bytes,PoseFrame& out){
-    if(bytes.size()!=5+9+4+2+Net::poseBytes||bytes.substr(0,5)!="NPF1P")return false;
+    if(bytes.size()!=5+9+4+2+Net::poseBytes||bytes.substr(0,5)!="NPF2P")return false;
     Phase2::Detail::Reader r{bytes.substr(5)};PoseFrame f;
     f.npc=takeId(r);f.sequence=r.num();f.table=r.byte();f.stool=r.byte();
     if(!Net::takePose(r.s,f.pose)||!validPoseFrame(f))return false;

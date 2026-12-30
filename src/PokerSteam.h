@@ -7,6 +7,7 @@
 #include "SlotWire.h"
 #include "ChessWire.h"
 #include "LobbyPolicy.h"
+#include "MixedPokerWire.h"
 #include "PokerWire.h"
 #include "PokerPhase2.h"
 #include "RouletteWire.h"
@@ -101,6 +102,33 @@ public:
         if(!peerReady(peer)) return 0;
         return peer==0 ? self : slots.allowed[peer-1];
     }
+    // Isolated experimental table stream. Default Steam rooms never opt in.
+    // A future live room binding must deliberately initialize this mode.
+    using MixedGuestPayload=std::function<void(unsigned,std::uint32_t,const MixedPoker::Wire::Intent&)>;
+    using MixedHostPayload=std::function<void(std::string_view)>;
+    void setMixedHandlers(MixedGuestPayload guest,MixedHostPayload host){
+        mixedGuestPayload_=std::move(guest);mixedHostPayload_=std::move(host);
+    }
+    std::uint32_t mixedGeneration(unsigned peer)const{
+        if(!mixedProtocol_)return 0;
+        if(hosting)return peerReady(peer)?mixedGeneration_[peer]:0;
+        return peer==localSlot?mixedLocalGeneration_:0;
+    }
+    bool sendMixedIntent(const MixedPoker::Wire::Intent& i){
+        return mixedProtocol_&&!hosting&&i.generation==mixedLocalGeneration_&&sendTableIntent(MixedPoker::Wire::encodeIntent(i));
+    }
+    bool sendMixedState(unsigned peer,const std::string& data){
+        if(!mixedProtocol_||!peerReady(peer)||peer==0)return false;
+        MixedPoker::View view;MixedPoker::Wire::WalletFrame wallet;MixedPoker::Wire::PoseFrame pose;
+        const auto recipient=MixedPoker::Identity::human(peer,mixedGeneration_[peer]);
+        if(MixedPoker::Wire::decodeView(data,view)) {
+            if(view.viewer!=recipient)return false;
+        } else if(MixedPoker::Wire::decodeWallet(data,wallet)) {
+            if(wallet.recipient!=recipient)return false;
+        } else if(!MixedPoker::Wire::decodePoseFrame(data,pose))return false;
+        return sendTableState(peer,data);
+    }
+    static bool mixedLoopbackTest();
     using PlayerPayload = std::function<void(unsigned,std::string_view)>;
     using HostPayload = std::function<void(std::string_view)>;
     void setTableHandlers(PlayerPayload player, HostPayload host) {
@@ -580,11 +608,23 @@ private:
     static inline SteamRoom* active=nullptr;
     static constexpr int virtualPort=320;
     bool hosting{},initialized{},disconnected{};
+    bool mixedProtocol_{}; // remains off except explicitly constructed experiment
+    std::uint32_t mixedLocalGeneration_{};
+    std::array<std::uint32_t,capacity> mixedGeneration_{},mixedLastIntent_{};
+    MixedGuestPayload mixedGuestPayload_;
+    MixedHostPayload mixedHostPayload_;
     static constexpr int RejectedPrivate=1001, RejectedUnavailable=1002,
                          RejectedFull=1003, RejectedVersion=1004, RejectedDuplicate=1005;
     const char* failure="Could not join. Check the host SteamID64 and invite.";
     std::array<std::chrono::steady_clock::time_point,capacity> helloDeadline{};
     void admit(unsigned i) {
+        if(mixedProtocol_){
+            if(mixedGeneration_[i]==(std::numeric_limits<std::uint32_t>::max)()){rejectVersion(i);return;}
+            ++mixedGeneration_[i];mixedLastIntent_[i]=0;
+            ready[i]=true;
+            send(peers[i],MixedPoker::Wire::assignment({i,mixedGeneration_[i]}),k_nSteamNetworkingSend_Reliable);
+            return;
+        }
         ready[i]=true;
         send(peers[i],assign(i),k_nSteamNetworkingSend_Reliable);
         send(peers[i],TableSeatWire::encodeState(seatState.keys),k_nSteamNetworkingSend_Reliable);
@@ -703,7 +743,7 @@ private:
                     break;
                 }
             } else if(connection==upstream) {
-                send(upstream,hello(),k_nSteamNetworkingSend_Reliable);
+                send(upstream,mixedProtocol_?MixedPoker::Wire::hello():hello(),k_nSteamNetworkingSend_Reliable);
             }
         }
         if(state!=k_ESteamNetworkingConnectionState_ClosedByPeer &&
@@ -753,10 +793,10 @@ private:
                     // The transport binding, not the network packet, owns the player slot.
                     for(unsigned i=1;i<capacity;++i) if(peers[i]==msg->m_conn) {
                         if(!ready[i]) {
-                            if(decodeHello(payload)) {
+                            if(mixedProtocol_?MixedPoker::Wire::decodeHello(payload):decodeHello(payload)) {
                                 admit(i);
                                 std::cout << "Player " << i+1 << " connected.\n" << std::flush;
-                            } else if(otherProtocol(payload)) {
+                            } else if(otherProtocol(payload)||MixedPoker::Wire::family(payload)||(mixedProtocol_&&decodeHello(payload))) {
                                 rejectVersion(i);
                             }
                             break;
@@ -779,6 +819,18 @@ private:
                                 }))
                                 awaitRespawnPose_[i].reset();
                         } else {
+                            if(mixedProtocol_) {
+                                MixedPoker::Wire::Intent intent;
+                                if(MixedPoker::Wire::decodeIntent(payload,intent)&&
+                                   intent.generation==mixedGeneration_[i]&&intent.sequence>mixedLastIntent_[i]){
+                                    mixedLastIntent_[i]=intent.sequence;
+                                    if(mixedGuestPayload_)mixedGuestPayload_(i,mixedGeneration_[i],intent);
+                                }
+                                // Mixed test-table authority consumes all non-pose
+                                // messages, never routes old seat/action packets.
+                                break;
+                            }
+                            if(MixedPoker::Wire::family(payload))break;
                             unsigned key=TableSeatWire::noSeat;
                             if(TableSeatWire::decodeRequest(payload,key)) {
                                 if(!applySeatRequest(i,key))
@@ -797,6 +849,29 @@ private:
                         break;
                     }
                 } else if(msg->m_conn==upstream) {
+                    if(mixedProtocol_){
+                        MixedPoker::Wire::Assignment assignedMixed;
+                        if(localSlot==capacity&&MixedPoker::Wire::decodeAssignment(payload,assignedMixed)){
+                            localSlot=assignedMixed.peer;mixedLocalGeneration_=assignedMixed.generation;
+                        } else if(localSlot==capacity&&(otherProtocol(payload)||decodeAssign(payload,assignedMixed.peer)||MixedPoker::Wire::family(payload))){
+                            failure="Different experimental Poker3D protocol.";
+                            sockets->CloseConnection(upstream,RejectedVersion,"Mixed poker protocol mismatch",false);
+                            upstream=0;disconnected=true;
+                        } else if(localSlot<capacity){
+                            if(msg->m_nMessageNumber>receivedSeq[0]&&decodeRoom(payload,room))
+                                receivedSeq[0]=msg->m_nMessageNumber;
+                            else {
+                                MixedPoker::View view;MixedPoker::Wire::WalletFrame wallet;MixedPoker::Wire::PoseFrame pose;
+                                const auto who=MixedPoker::Identity::human(localSlot,mixedLocalGeneration_);
+                                const bool valid=(MixedPoker::Wire::decodeView(payload,view)&&view.viewer==who)||
+                                    (MixedPoker::Wire::decodeWallet(payload,wallet)&&wallet.recipient==who)||
+                                    MixedPoker::Wire::decodePoseFrame(payload,pose);
+                                if(valid&&mixedHostPayload_)mixedHostPayload_(payload);
+                            }
+                        }
+                        msg->Release();continue;
+                    }
+                    if(MixedPoker::Wire::family(payload)){msg->Release();continue;}
                     unsigned assigned=capacity;
                     if(localSlot==capacity && otherProtocol(payload)) {
                         failure="Different Poker3D build. Extract the same ZIP as the host.";

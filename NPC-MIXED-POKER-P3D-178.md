@@ -1,6 +1,6 @@
 # P3D-178 mixed poker / NPC authority foundation (prototype)
 
-This is the second scoped local slice after the offline practice patrons. It
+This describes the second scoped local slice after the offline practice patrons. The developer-only NPF2 transport follow-up is documented in NPC-MIXED-STEAM-P3D-178.md. It
 is not enabled in the game and does not alter the normal Steam protocol.
 MixedPoker::Authority is a same-thread authority adapter for one four-stool
 poker table, using the existing HostTable/Holdem rules, blind posting, legal

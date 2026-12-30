@@ -140,6 +140,7 @@
 #endif
 #ifdef POKER3D_STEAM_PLAYTEST
 #include "PokerSteam.h"
+#include "MixedPokerSteamCheck.h"
 #include "CasinoTableSteamRoom.h"
 #include "SlotSteamBinding.h"
 #include "CasinoCardLoopback.h"
@@ -280,7 +281,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
     const bool sceneCollisionSmoke=mode=="--scene-collision-smoke-test";
     const bool casinoTravelSmoke=sceneCollisionSmoke || mode=="--casino-travel-smoke-test";
     const bool netMode = mode=="--host" || mode=="--join";
-    const bool steamCheck = mode=="--steam-check";
+    const bool mixedNpcSteamCheck=mode=="--mixed-npc-steam-check";
+    const bool steamCheck = mode=="--steam-check"||mixedNpcSteamCheck;
 #ifdef POKER3D_STEAM_PLAYTEST
     const bool cardGuestSmoke=mode=="--card-guest-hidden-test";
     const bool bubbleOnlineSmoke=mode=="--bubble-room-hidden-test";
@@ -410,10 +412,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
         if(steamCheck) {
             if(argc!=2 || !SteamAPI_Init()) throw std::runtime_error("Steam sign-in or the private 480 app configuration is unavailable.");
             const bool ready=SteamUser() && SteamUtils() && SteamUtils()->GetAppID()==480 && SteamNetworkingSockets();
-            const bool loopback=ready && Poker3D::Net::SteamRoom::loopbackTest(Poker3D::CasinoRoom::checkCardTableLoopback);
+            const bool loopback=ready && (mixedNpcSteamCheck?Poker3D::Net::SteamRoom::mixedLoopbackTest():Poker3D::Net::SteamRoom::loopbackTest(Poker3D::CasinoRoom::checkCardTableLoopback));
             SteamAPI_Shutdown();
             if(!ready) throw std::runtime_error("Could not initialize Spacewar networking.");
-            if(!loopback) throw std::runtime_error("Three-guest local Steam pose or seat test failed.");
+            if(!loopback) throw std::runtime_error(mixedNpcSteamCheck?"Mixed NPC Steam loopback failed.":"Three-guest local Steam pose or seat test failed.");
+            if(mixedNpcSteamCheck)return 0;
             std::cout << "Steam App ID 480 initialized; three local Steam guests received four player poses, contested seating, an authoritative multiplayer cat, and two complete poker hands.\n";
             return 0;
         }

@@ -27,6 +27,8 @@ struct View {
     Identity viewer;
     std::array<Identity,Phase2::capacity> participants{};
     std::array<Identity,Phase2::capacity> handParticipants{};
+    std::array<int,Phase2::capacity> physicalStools{-1,-1,-1,-1};
+    bool viewerLeaveQueued{};
     Phase2::Snapshot poker;
 };
 class Authority {
@@ -35,6 +37,7 @@ class Authority {
     const PokerTableLayout layout_;
     std::array<Binding,Phase2::capacity> bindings_{};
     std::array<std::uint32_t,Net::capacity> liveGeneration_{},lastGeneration_{};
+    std::array<bool,Net::capacity> queuedLeave_{};
     Identity npc_{};
     std::uint32_t lastNpcGeneration_{};
     std::array<Identity,Phase2::capacity> dealt_{};
@@ -107,6 +110,13 @@ class Authority {
         const auto snap=table_.snapshot(-1);dealt_={};
         for(int i=0;i<Phase2::capacity;++i)if(snap.players[i].inHand)dealt_[i]=bindings_[i].who;
     }
+    void completeQueuedLeaves(){
+        if(table_.active())return;
+        for(unsigned peer=0;peer<Net::capacity;++peer)if(queuedLeave_[peer]){
+            queuedLeave_[peer]=false;
+            if(liveGeneration_[peer])leave(Identity::human(peer,liveGeneration_[peer]));
+        }
+    }
     bool realSeated()const{
         return std::any_of(bindings_.begin(),bindings_.end(),[](const Binding& b){
             return b.connected&&b.who.kind==Kind::Human&&b.stool>=0;
@@ -130,7 +140,7 @@ public:
     bool disconnectHuman(unsigned peer,std::uint32_t generation) {
         const auto who=Identity::human(peer,generation);
         if(!live(who))return false;
-        depart(who);liveGeneration_[peer]=0;return true;
+        depart(who);liveGeneration_[peer]=0;queuedLeave_[peer]=false;completeQueuedLeaves();return true;
     }
     bool enrollNpc(Identity who,int initialChips) {
         if(npc_||who.kind!=Kind::Npc||!who||who.generation<=lastNpcGeneration_||initialChips<0||initialChips>Phase2::maxChips/2)return false;
@@ -140,7 +150,13 @@ public:
         return claim(Identity::human(peer,generation),stool);
     }
     bool standHuman(unsigned peer,std::uint32_t generation) {
-        return leave(Identity::human(peer,generation));
+        if(!leave(Identity::human(peer,generation)))return false;
+        queuedLeave_[peer]=false;return true;
+    }
+    bool queueHumanLeave(unsigned peer,std::uint32_t generation,bool enabled){
+        const auto who=Identity::human(peer,generation);const int i=find(who);
+        if(!live(who)||i<0||bindings_[i].stool<0||!table_.participates(i)||queuedLeave_[peer]==enabled)return false;
+        queuedLeave_[peer]=enabled;table_.externalBalanceChanged(i);return true;
     }
     // These operations are never on an untrusted intent path.
     bool claimNpc(Identity who,int stool,glm::vec3 feet){
@@ -168,7 +184,8 @@ public:
     bool submitHuman(unsigned peer,std::uint32_t generation,const Phase2::ActionRequest& action){
         const auto who=Identity::human(peer,generation);
         const int i=find(who);
-        return live(who)&&i>=0&&bindings_[i].connected&&table_.submit(i,action);
+        if(!live(who)||i<0||!bindings_[i].connected||!table_.submit(i,action))return false;
+        completeQueuedLeaves();return true;
     }
     bool tickNpc(unsigned luck) {
         const auto publicView=table_.snapshot(-1);
@@ -176,7 +193,8 @@ public:
         if(!table_.active()||!Phase2::validPeer(i)||bindings_[i].who.kind!=Kind::Npc||
            !live(bindings_[i].who)||!bindings_[i].connected||bindings_[i].stool<0)return false;
         const auto choice=NpcPractice::decide(table_.completedGame(),bindings_[i].stool,luck);
-        return table_.submit(i,{publicView.revision,choice.action,choice.raiseTo});
+        if(!table_.submit(i,{publicView.revision,choice.action,choice.raiseTo}))return false;
+        completeQueuedLeaves();return true;
     }
     // This method is an authority adapter seam for room-wide wallet routing,
     // not a client request or an independent cash ledger. Existing poker
@@ -197,7 +215,8 @@ public:
         const auto who=Identity::human(peer,generation);
         if(!live(who))return {};
         View view;view.viewer=who;
-        for(int i=0;i<Phase2::capacity;++i)view.participants[i]=bindings_[i].who;
+        for(int i=0;i<Phase2::capacity;++i){view.participants[i]=bindings_[i].who;view.physicalStools[i]=bindings_[i].stool;}
+        view.viewerLeaveQueued=queuedLeave_[peer];
         view.handParticipants=dealt_;view.poker=table_.snapshot(find(who));
         return view;
     }
