@@ -4,8 +4,7 @@ The independent public prototype from PR #71 is integrated into the casino's
 existing recovery clipboard. E remains the normal recovery path; U opens the
 Impossible trial on the same public side when standing and free of tables,
 reserved wagers, death and other modals. Enter begins/submits, 1–4 select,
-ASCII typing edits the bounded typed field, N accesses approved public study
-notes when available, and Escape closes with a release fence. The original
+ASCII typing edits the bounded typed field, N hands off to shared host-provisioned Recovery study notes (one recipient-only initial page request when no attempt is active), and Escape closes with a release fence. The original
 240-second host clock, perfect-only 5,000 fictional chips and independent
 300-second failure/retry lock apply. No cash/tickets are credited by Impossible.
 

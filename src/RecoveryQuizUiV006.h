@@ -19,6 +19,16 @@ class Controller {
 #endif
 public:
  struct Result{bool consume{};std::optional<bool> capture;std::optional<Wire::Intent> intent;};
+#if defined(POKER3D_RECOVERY_V006_RUNTIME)
+ // Neutral input transfer from the closed Impossible menu. A read-only
+ // initial Notes(0) earns a host-issued session in exactly one request;
+ // later page requests still require that authenticated nonce and sequence.
+ std::optional<Result> beginNotesHandoff(bool savedCaptured){
+  if(open_||fence_)return {};
+  open_=true;savedCaptured_=savedCaptured;own_.reset();waiting_=true;reading_=true;page_=0;session_=0;sequence_=1;
+  Result r;r.consume=true;r.capture=false;r.intent=Wire::Intent{Wire::Action::Notes,0,0,0,0,1};return r;
+ }
+#endif
  bool open()const{return open_;}bool capture()const{return open_||fence_;}bool waiting()const{return waiting_;} bool savedCaptured()const{return savedCaptured_;} std::optional<unsigned> notesPage()const{return reading_?std::optional<unsigned>(page_):std::nullopt;}
  View view()const{auto v=own_?own_->view():View{};const auto elapsed=now_>=receivedAt_?now_-receivedAt_:0;if(own_&&v.phase!=Phase::Completed)v.remainingCooldown=unsigned(elapsed>=v.remainingCooldown?0:v.remainingCooldown-elapsed);return v;}
  void receive(Wire::OwnView state,Tick now=0,unsigned recipient=0){if(open_){

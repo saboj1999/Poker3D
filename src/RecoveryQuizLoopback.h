@@ -117,6 +117,9 @@ inline bool checkJointQuizGateLoopback(Net::SteamRoom& room,ISteamNetworkingSock
     const auto nextRecoveryNonce=rv->session;
     if(nextRecoveryNonce==recoveryNonce||!r({Wire::Action::Start,0,0,0,nextRecoveryNonce,2})||recovery.active(101)||!impossible.active(101))return false;
     if(!i({4,impossibleNonce,{I::Action::Cancel}})||impossible.active(101)||credited||ledger.cashierState(1)->chips!=100||ledger.cashierState(1)->money!=0)return false;
+    if(!r({Wire::Action::Cancel,0,0,0,nextRecoveryNonce,3})||
+       !r({Wire::Action::Notes,0,0,0,0,1})||rv->note.empty()||!rv->session||recovery.active(101)||credited)return false;
+
     std::cout<<"Joint Recovery/Impossible actual Steam PASS: reciprocal active-attempt refusal, typed requester only, no duplicate or cross-mode credit.\n";return true;
 }
 

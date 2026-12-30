@@ -9,7 +9,7 @@ inline constexpr Net::Msg intentType=static_cast<Net::Msg>(44),viewType=static_c
 enum class Action:unsigned {Open,Gift,Start,Answer,Cancel,Continue,Notes};
 struct Intent{Action action{};unsigned value{},question{};std::uint64_t token{},session{};std::uint32_t sequence{};};
 inline bool valid(Intent i){
- if(unsigned(i.action)>unsigned(Action::Notes)||!i.sequence||(!i.session&&(i.action!=Action::Open||i.sequence!=1)))return false;
+ if(unsigned(i.action)>unsigned(Action::Notes)||!i.sequence||(!i.session&&(i.sequence!=1||(i.action!=Action::Open&&(i.action!=Action::Notes||i.value!=0)))))return false;
  switch(i.action){case Action::Start:return i.value<3&&!i.question&&!i.token;
  case Action::Answer:return i.value<4&&i.question>=1&&i.question<=15&&i.token;
  case Action::Notes:return i.value<200&&!i.question&&!i.token;

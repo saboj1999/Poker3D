@@ -1603,7 +1603,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         Poker3D::NeutralHud tableRulesHud(*engine);
         Poker3D::NeutralHud recoveryQuizHud(*engine);
         Poker3D::RecoveryQuiz::Controller recoveryUi;
-        Poker3D::RecoveryImpossible::NativeModal impossibleUi;
+        Poker3D::RecoveryImpossible::NativeModal impossibleUi; bool impossibleNotesHandoff=false;
         Poker3D::NeutralHud impossibleHud(*engine);
         Poker3D::RecoveryClipboard::OpenKey recoveryKey;
         Poker3D::TableRules::Controller tableRules;
@@ -4125,7 +4125,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(blackjackPatronAvatar)blackjackPatronAvatar->hideAll();
             recoveryAuthority=RQ::Authority{};recoverySessions=RQW::SessionGate{};recoveryProvisionAttempted=false;recoveryIdentity={};impossibleRoom.reset();
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
-            recoveryUi.reset();impossibleUi.resetConnection();RQ::draw(recoveryQuizHud,recoveryUi,Poker3D::HudViewport(native),false);impossibleUi.draw(impossibleHud,Poker3D::HudViewport(native),RI::Clock::now());
+            recoveryUi.reset();impossibleUi.resetConnection();impossibleNotesHandoff=false;RQ::draw(recoveryQuizHud,recoveryUi,Poker3D::HudViewport(native),false);impossibleUi.draw(impossibleHud,Poker3D::HudViewport(native),RI::Clock::now());
 #endif
             onlineItems.begin(false);
             catReplica={}; onlineCatStarted=false; catBroadcast=0.f;
@@ -4209,7 +4209,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(!ready)std::cerr<<"Impossible host provision unavailable.\n";
             }
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
-            impossibleUi.resetConnection();
+            impossibleUi.resetConnection();impossibleNotesHandoff=false;
 #endif
             barPintHost.reset();barPintReplica.reset();pintSent={};barPintSequence=0;pintAbandonSent=false;barPintControls={};
             if(barPintGlass&&room.isHost()) {
@@ -10064,6 +10064,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #ifdef POKER3D_STEAM_PLAYTEST
             impossibleResult=impossibleUi.update(native,recoveryAtDesk&&onlineCashier&&steamRoom&&!recoveryUi.capture(),recoveryAimed,recoveryFocused,RI::Clock::now());
             if(impossibleResult.capture)setGameplayCursor(*impossibleResult.capture);
+            if(impossibleResult.openSharedNotes)impossibleNotesHandoff=true;
             if(impossibleResult.request&&steamRoom&&onlineCashier){
                 if(steamRoom->isHost()){if(auto v=impossibleHost(0,*impossibleResult.request))impossibleUi.receive(*v,0,RI::Clock::now());publishTable();}
                 else if(!steamRoom->sendTableIntent(RIW::encode(*impossibleResult.request))){setGameplayCursor(impossibleUi.savedCaptured());impossibleUi.sendFailed();}
@@ -10073,8 +10074,14 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(impossibleResult.consume){walk.velocity={};zoomInput.cancel();}
             impossibleUi.draw(impossibleHud,rv,RI::Clock::now());
             if(recoveryAimed&&onlineCashier&&!recoveryUi.capture()&&!impossibleUi.capture())roomHud.set("impossible.hint","U: IMPOSSIBLE",Caldera::Engine::HudAnchor::BottomLeft,24.f,-183.f);else roomHud.remove("impossible.hint");
-            const auto recoveryResult=recoveryUi.update({recoveryAtDesk&&!impossibleUi.capture(),recoveryFocused,recoveryOpenEdge,raw(GLFW_KEY_ESCAPE),raw(GLFW_KEY_G),glfwGetInputMode(native,GLFW_CURSOR)==GLFW_CURSOR_NORMAL,recoveryNeutral,leftDown,
+            auto recoveryResult=recoveryUi.update({recoveryAtDesk&&!impossibleUi.capture(),recoveryFocused,recoveryOpenEdge,raw(GLFW_KEY_ESCAPE),raw(GLFW_KEY_G),glfwGetInputMode(native,GLFW_CURSOR)==GLFW_CURSOR_NORMAL,recoveryNeutral,leftDown,
                 {raw(GLFW_KEY_1),raw(GLFW_KEY_2),raw(GLFW_KEY_3),raw(GLFW_KEY_4)},rh,recoveryClock(),recoveryAimed&&recoveryOpenNeutral&&!impossibleUi.capture(),raw(GLFW_KEY_N),raw(GLFW_KEY_LEFT),raw(GLFW_KEY_RIGHT)});
+            if(impossibleNotesHandoff){
+                if(!recoveryFocused||!recoveryAtDesk||!onlineCashier)impossibleNotesHandoff=false;
+                else if(!impossibleUi.capture()&&!impossibleResult.consume&&recoveryOpenNeutral&&recoveryNeutral&&!recoveryUi.capture()){
+                    if(auto handoff=recoveryUi.beginNotesHandoff(impossibleUi.savedCaptured())){recoveryResult=std::move(*handoff);impossibleNotesHandoff=false;}
+                }
+            }
             if(recoveryResult.capture)setGameplayCursor(*recoveryResult.capture);
             if(recoveryResult.intent){
 #ifdef POKER3D_STEAM_PLAYTEST
