@@ -142,7 +142,8 @@ inline bool SteamRoom::mixedLiveRouterTest(){
     if(!sawWalk||roam.patron.stool()<0||router.mixedNpcStool(patron)!=roam.patron.stool()||!publish())return fail(__LINE__);
     router.updateAutoStart(zero,4831);
     if(!router.updateAutoStart(zero+std::chrono::seconds(15),4831)||!router.active(0)||!router.active(1))return fail(__LINE__);
-    if(!publish()||!guests[1].mixed->poker.ownHole[0].rank||guests[1].mixed->poker.recipient==1||
+    if(!publish()||!guests[1].mixed->poker.ownHole[0].rank||guests[1].mixed->poker.recipient<0||
+       guests[1].mixed->participants[guests[1].mixed->poker.recipient]!=M::Identity::human(1,host.mixedGeneration(1))||
        !guests[2].ordinary->ownHole[0].rank||guests[2].mixed->poker.ownHole[0].rank)return fail(__LINE__);
     // Real physical leave + rejoin path; the mixed hand stays reserved.
     const auto privateCards=guests[1].mixed->poker.ownHole;
