@@ -5,7 +5,7 @@ using namespace Poker3D;
 namespace M=MixedPoker;namespace W=MixedPoker::Wire;
 int main(){
     assert(W::decodeHello(W::hello(false),false));
-    assert(!W::decodeHello(W::hello(true),false)&&!W::decodeHello(Net::hello(false),false)&&!W::decodeHello("NPF2H"+std::string(1,0),false)&&!W::decodeHello("NPF3H"+std::string(1,0),false)&&!W::decodeHello("NPF4H"+std::string(1,0),false)&&!W::decodeHello("NPF5H"+std::string(1,0),false));
+    assert(!W::decodeHello(W::hello(true),false)&&!W::decodeHello(Net::hello(false),false)&&!W::decodeHello("NPF2H"+std::string(1,0),false)&&!W::decodeHello("NPF3H"+std::string(1,0),false)&&!W::decodeHello("NPF4H"+std::string(1,0),false)&&!W::decodeHello("NPF5H"+std::string(1,0),false)&&!W::decodeHello("NPF6H"+std::string(1,0),false)&&!W::decodeHello("NPF7H"+std::string(1,0),false));
     W::Assignment a;const auto assignment=W::assignment({2,7});
     assert(W::decodeAssignment(assignment,a)&&a.peer==2&&a.generation==7);
     assert(!W::decodeAssignment(Net::assign(2),a)&&W::assignment({0,1}).empty());

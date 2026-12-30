@@ -244,7 +244,7 @@ inline bool SteamRoom::mixedLiveRouterTest(){
     for(unsigned p=1;p<capacity;++p)if(!host.sendMixedState(p,W::encodeLootOffer(life.offer())))return fail(__LINE__);
     if(!pump([&]{return guests[1].loot&&!guests[1].loot->item;}))return fail(__LINE__);
     host.setNpcLootHandler({});
-    std::cout<<"NPF6 corpse loot Steam PASS: authenticated guest request transferred exact item once; duplicate rejected; empty offer replicated.\n";
+    std::cout<<"NPF8 corpse loot Steam PASS: authenticated guest request transferred exact item once; duplicate rejected; empty offer replicated.\n";
     for(unsigned i=0;i<240&&!life.snapshot().alive;++i)life.tick(.1f,[&]{return roam.patron.respawnFeet();});
     const auto revived=life.snapshot();
     if(!revived.alive||revived.who!=M::Identity::npc(101,2)||!roam.patron.resume(revived.who,revived.feet)||
