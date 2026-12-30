@@ -65,7 +65,7 @@ inline bool admitPose(unsigned slot,Net::Pose prior,Net::Pose incoming,
         // existing seat authorization never bypasses a service guard.
         if(std::abs(*from-*insideGround)<.08f &&
            ServiceQueues::blocksAtFloor(last,next,*insideGround)) return false;
-        if(*from==0.f && *insideGround==0.f) return true;
+        if(*from==0.f && *insideGround==0.f) return !MainBarLounge::blocksSegment(last-CasinoGameplayLayout::shellOrigin,next-CasinoGameplayLayout::shellOrigin);
         return CasinoInteriorStairs::followsRaisedRoute(last,*from,next,*insideGround);
     }
     if(insideGround && *insideGround!=0.f) return false;
