@@ -131,7 +131,7 @@ public:
             if(view.viewer!=recipient)return false;
         } else if(MixedPoker::Wire::decodeWallet(data,wallet)) {
             if(wallet.recipient!=recipient)return false;
-        } else if(!MixedPoker::Wire::decodePoseFrame(data,pose)&&!MixedPoker::Wire::decodeRoster(data,roster)&&!MixedPoker::Wire::decodeLife(data,life)&&!MixedPoker::Wire::decodeLootOffer(data,offer))return false;
+        } else if(!MixedPoker::Wire::decodePoseFrame(data,pose)&&!MixedPoker::Wire::decodeRoamer(data,pose)&&!MixedPoker::Wire::decodeRoster(data,roster)&&!MixedPoker::Wire::decodeLife(data,life)&&!MixedPoker::Wire::decodeLootOffer(data,offer))return false;
         return sendTableState(peer,data);
     }
     static bool mixedLoopbackTest();
@@ -876,7 +876,7 @@ private:
                                 const auto who=MixedPoker::Identity::human(localSlot,mixedLocalGeneration_);
                                 const bool valid=(MixedPoker::Wire::decodeView(payload,view)&&view.viewer==who)||
                                     (MixedPoker::Wire::decodeWallet(payload,wallet)&&wallet.recipient==who)||
-                                    MixedPoker::Wire::decodePoseFrame(payload,pose)||MixedPoker::Wire::decodeRoster(payload,roster)||MixedPoker::Wire::decodeLife(payload,life)||MixedPoker::Wire::decodeLootOffer(payload,offer);
+                                    MixedPoker::Wire::decodePoseFrame(payload,pose)||MixedPoker::Wire::decodeRoamer(payload,pose)||MixedPoker::Wire::decodeRoster(payload,roster)||MixedPoker::Wire::decodeLife(payload,life)||MixedPoker::Wire::decodeLootOffer(payload,offer);
                                 if(valid&&mixedHostPayload_)mixedHostPayload_(payload);
                             }
                         }

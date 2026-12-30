@@ -4,6 +4,7 @@
 #include "CasinoTableSteamRoom.h"
 #include "MixedPatronRoamingFixture.h"
 #include "MigratingPatron.h"
+#include "LiveNpcPopulation.h"
 
 namespace Poker3D::Net {
 // Verified opt-in room path: real human seat/action messages and shared
@@ -29,6 +30,7 @@ inline bool SteamRoom::mixedLiveRouterTest(){
         std::optional<M::View> mixed;
         std::optional<CashierWire::State> wallet;
         W::PoseReplica pose;
+        NpcPopulation::LiveReplica population;
         std::optional<OnlineNpcLife::Replica> life;
         std::optional<OnlineNpcLife::LootOffer> loot;
         bool npcAuthorized{};
@@ -89,6 +91,7 @@ inline bool SteamRoom::mixedLiveRouterTest(){
         });
         guests[p].room->setMixedHandlers({},[&,p](std::string_view packet){
             auto& g=guests[p];M::View view;W::PoseFrame frame;W::RosterFrame roster;OnlineNpcLife::PublicState life;OnlineNpcLife::LootOffer loot;
+            if(g.population.receive(packet))return;
             if(W::decodeLootOffer(packet,loot)){
                 if(g.life&&g.life->view()&&g.life->view()->who==loot.corpse&&g.life->view()->revision==loot.revision)g.loot=loot;
             } else if(W::decodeLife(packet,life)){
@@ -419,6 +422,27 @@ inline bool SteamRoom::mixedLiveRouterTest(){
     cardsHost.update();
     if(cardsHost.blackjackPatronBalance()!=1080||router.cashierState(2)->chips!=bjGuest+20)return fail(__LINE__);
     std::cout<<"Mixed Blackjack Steam PASS: real ledger and card router, independent typed patron/peer2 seat remap, masked dealer, away guest auto-stand payout, NPC split + double both hands, spectator view and exactly-once award.\n";
+    NpcPopulation::LiveRoam extra;
+    auto extraMesh=NpcNavigation::load("assets/nav/casino.nav");if(!extraMesh||
+        !extra.configure(8,router.npcWallets(),NpcNavigation::provider(roam.walk,std::move(extraMesh)),clear,step,migrant.feet()))return fail(__LINE__);
+    std::array<NpcPopulation::LiveRoam::PeerCursor,capacity> cursors;
+    auto previous=extra.all();std::array<float,8> travel{};unsigned published=0;
+    for(unsigned tick=0;tick<160;++tick){
+        extra.tick(.1f);const auto current=extra.all();if(current.size()!=8)return fail(__LINE__);
+        for(std::size_t i=0;i<current.size();++i){const auto& a=previous[i].pose;const auto& b=current[i].pose;
+            const auto p=glm::vec3(b.x,b.y,b.z);const float d=glm::distance(glm::vec3(a.x,a.y,a.z),p);
+            if(d>.146f||!clear(p)||current[i].npc!=previous[i].npc||router.npcWallets().balance({current[i].npc.id,1})!=1000||router.npcWallets().active({current[i].npc.id,1}))return fail(__LINE__);
+            travel[i]+=d;}
+        previous=current;
+        for(unsigned p=1;p<capacity;++p){auto frames=extra.collect({feet[p].x,feet[p].y,feet[p].z},float(tick)*.1f,cursors[p]);if(frames.size()>4)return fail(__LINE__);
+            for(const auto& frame:frames){if(!host.sendMixedState(p,W::encodeRoamer(frame)))return fail(__LINE__);++published;}}
+        if(!pump([&]{return true;}))return fail(__LINE__);
+    }
+    if(!pump([&]{for(unsigned p=1;p<capacity;++p)if(guests[p].population.all().size()!=8)return false;return true;}))return fail(__LINE__);
+    for(auto d:travel)if(d<2.f)return fail(__LINE__);
+    for(unsigned p=1;p<capacity;++p)for(const auto& [id,frame]:guests[p].population.all()){
+        if(!NpcPopulation::roamingId(id)||frame.npc.id!=id||frame.table!=2||frame.stool!=4)return fail(__LINE__);}
+    std::cout<<"NPFA actual 10-ID room PASS: eight additional host-walking patrons, distinct idle wallets, all three guests received all eight typed poses; "<<published<<" bounded publications; existing 101/103 venue authorities preserved.\n";
     return true;
 #else
     // Live migration acceptance requires the matching CAL-128 cache.

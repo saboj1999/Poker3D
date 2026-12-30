@@ -48,5 +48,5 @@ int main(){
     const auto reqBytes=W::encodeLootRequest(req);assert(reqBytes.size()==48&&W::decodeLootRequest(reqBytes,reqOut)&&reqOut.intent.item==90);
     for(unsigned n=0;n<reqBytes.size();++n)assert(!W::decodeLootRequest(std::string_view(reqBytes).substr(0,n),reqOut));
     auto invalidReq=reqBytes;invalidReq[22]=4;assert(!W::decodeLootRequest(invalidReq,reqOut));
-    std::cout<<"NPF9 wire: exact handshake/assignment/intent lengths, generation, invalid intent, wallet recipient/replay, distinct physical/dealt seat and queued leave PASS\n";
+    std::cout<<"NPFA wire: exact handshake/assignment/intent lengths, generation, invalid intent, wallet recipient/replay, distinct physical/dealt seat and queued leave PASS\n";
 }

@@ -6,6 +6,7 @@
 #include "MixedPatronRoaming.h"
 #ifdef POKER3D_STEAM_PLAYTEST
 #include "MigratingPatron.h"
+#include "LiveNpcPopulation.h"
 #endif
 #include "ChessTableView.h"
 #include "ChessRoom.h"
@@ -3289,6 +3290,13 @@ int runRoom(int argc, char** argv,unsigned resets) {
         std::function<bool(glm::vec3)> patronClear;
         std::function<bool(glm::vec3,glm::vec3)> patronStep;
         bool patronHasCache=false;
+        namespace NP=Poker3D::NpcPopulation;
+        NP::LiveRoam livePopulation;
+        NP::LiveReplica remotePopulation;
+        std::array<NP::LiveRoam::PeerCursor,Poker3D::Net::capacity> populationCursors;
+        std::array<std::unique_ptr<Poker3D::AvatarPreview>,8> populationAvatars;
+        const auto clearPopulation=[&]{livePopulation={};remotePopulation.clear();populationCursors={};
+            for(auto& avatar:populationAvatars)if(avatar)avatar->hideAll();};
         auto patronWalk=walk;
         std::uint32_t patronPoseSequence=0;
         Round::ClockMs patronSendAt=0;
@@ -3325,6 +3333,23 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     patronPoseSequence=0;patronSendAt=0;
                 }
             }
+            if(steamRoom&&steamRoom->isHost()&&steamRoom->mixedEnabled())livePopulation.tick(dt);
+            if(inside&&steamRoom&&steamRoom->mixedEnabled()&&localSlot<Poker3D::Net::capacity){
+                const auto& viewer=steamRoom->poses()[localSlot];
+                std::vector<MixedWire::PoseFrame> frames;
+                if(steamRoom->isHost())frames=livePopulation.all();
+                else for(const auto& [id,frame]:remotePopulation.all()){(void)id;frames.push_back(frame);}
+                std::array<bool,8> shown{};
+                for(const auto& frame:frames){const auto& p=frame.pose;
+                    const auto it=std::find(NP::roamingIds.begin(),NP::roamingIds.end(),frame.npc.id);
+                    if(it==NP::roamingIds.end()||glm::distance(glm::vec3(p.x,p.y,p.z),glm::vec3(viewer.x,viewer.y,viewer.z))>60.f)continue;
+                    const auto index=std::size_t(it-NP::roamingIds.begin());
+                    auto& avatar=populationAvatars[index];
+                    if(!avatar)avatar=std::make_unique<Poker3D::AvatarPreview>(*engine,eyeModel,stoolModel,true,unsigned(index%3)+1,&avatars);
+                    avatar->advance(std::clamp(dt,0.f,.05f),false,{p.x,p.y,p.z},p.yaw,static_cast<Poker3D::Motion>(p.motion),p.phase,0.f);shown[index]=true;
+                }
+                for(std::size_t i=0;i<shown.size();++i)if(!shown[i]&&populationAvatars[i])populationAvatars[i]->hideAll();
+            } else for(auto& avatar:populationAvatars)if(avatar)avatar->hideAll();
             if(blackjackPatronAvatar) {
                 const auto state=cardTableRoom?cardTableRoom->view(CW::npcBlackjackKey):std::optional<CW::State>{};
                 const auto anchor=cardTableAnchor(CW::npcBlackjackKey,CW::npcBlackjackChair);
@@ -3616,6 +3641,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     steamRoom->sendMixedState(peer,MixedWire::encodeLife(life));
                     steamRoom->sendMixedState(peer,MixedWire::encodeLootOffer(onlinePatronLife->offer()));
                     if(life.alive){steamRoom->sendMixedState(peer,MixedWire::encodeRoster({life.who}));steamRoom->sendMixedState(peer,packet);}
+                    const auto& viewer=steamRoom->poses()[peer];
+                    for(const auto& frame:livePopulation.collect({viewer.x,viewer.y,viewer.z},float(netClock())/1000.f,populationCursors[peer]))
+                        steamRoom->sendMixedState(peer,MixedWire::encodeRoamer(frame));
                 }
             }
         };
@@ -3763,7 +3791,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             onlineView=nullptr; onlineSnapshots={}; onlineNextHand={}; sentNextHand={}; renderedRevision={}; sentRevisions={}; sentCountdown={};
             focusedTable=occupiedTable=0; rewardedHand={}; roomReward=0; onlineWallet.reset(); sentWallet={};
             onlinePatronLife.reset();guestPatronLife.reset();guestPatronLoot.reset();patronLootSequence=0;displayedPatronLife.reset();displayedPatronDead=false;patronDevWas=false;
-            hostTable.reset();migratingPatron.reset();patronNav={};patronClear={};patronStep={};patronHasCache=false;onlineMixedView.reset();mixedPatronPose={};roamingPatron=Mixed::RoamingPatron{};patronPoseSequence=0;patronSendAt=0;
+            hostTable.reset();clearPopulation();migratingPatron.reset();patronNav={};patronClear={};patronStep={};patronHasCache=false;onlineMixedView.reset();mixedPatronPose={};roamingPatron=Mixed::RoamingPatron{};patronPoseSequence=0;patronSendAt=0;
             if(patronAvatar)patronAvatar->hideAll();
             if(baccaratPatronAvatar)baccaratPatronAvatar->hideAll();
             if(blackjackPatronAvatar)blackjackPatronAvatar->hideAll();
@@ -3844,7 +3872,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
         const auto setRoomPolicy = [&](Poker3D::Net::SteamRoom& room) {
             onlinePatronLife.reset();guestPatronLife.reset();guestPatronLoot.reset();patronLootSequence=0;displayedPatronLife.reset();displayedPatronDead=false;patronDevWas=false;
-            migratingPatron.reset();patronNav={};patronClear={};patronStep={};patronHasCache=false;onlineMixedView.reset();mixedPatronPose={};roamingPatron=Mixed::RoamingPatron{};patronPoseSequence=0;patronSendAt=0;
+            clearPopulation();migratingPatron.reset();patronNav={};patronClear={};patronStep={};patronHasCache=false;onlineMixedView.reset();mixedPatronPose={};roamingPatron=Mixed::RoamingPatron{};patronPoseSequence=0;patronSendAt=0;
             if(room.mixedEnabled()) {
                 room.setNpcLootHandler([&](unsigned peer,std::uint32_t generation,const ONL::LootIntent& intent){acceptPatronLoot(peer,generation,intent);});
                 if(!casinoInterior||tableCount<=npcPokerTable)throw std::runtime_error("NPC trial needs casino Poker 2.");
@@ -3870,10 +3898,17 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         std::cout<<"Mixed patron: no safe route, no physical NPC claim.\n";
                     else std::cout<<"Mixed patron: host-authoritative wandering, long route "<<roamingPatron.hasLongRest()<<"\n";
                 }
+                if(room.isHost()&&patronHasCache&&roamingPatron.enabled()){
+                    const unsigned count=NP::configuredCount(std::getenv("POKER3D_NPC_COUNT"));
+                    if(livePopulation.configure(count-2,hostTable.npcWallets(),patronNav,patronClear,patronStep,roamingPatron.feet()))
+                        std::cout<<"Experimental NPC population: "<<count<<" requested, "<<livePopulation.size()<<" additional host roaming patrons.\n";
+                    else std::cout<<"Experimental NPC population: no complete safe route set; additional patrons disabled.\n";
+                }
                 if(!patronAvatar)patronAvatar=std::make_unique<Poker3D::AvatarPreview>(*engine,eyeModel,stoolModel,true,2,&avatars);
                 patronAvatar->hideAll();
                 room.setMixedHandlers({},[&](std::string_view packet){
                     Mixed::View view;MixedWire::PoseFrame pose;MixedWire::RosterFrame roster;ONL::PublicState life;ONL::LootOffer offer;
+                    if(remotePopulation.receive(packet))return;
                     if(MixedWire::decodeLootOffer(packet,offer)){
                         if(guestPatronLife&&guestPatronLife->view()&&guestPatronLife->view()->room==offer.room&&
                            guestPatronLife->view()->who==offer.corpse&&guestPatronLife->view()->revision==offer.revision)
@@ -10357,6 +10392,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         }
 #ifdef POKER3D_STEAM_PLAYTEST
         for(auto& view:onlineViews) view.reset();
+        for(auto& avatar:populationAvatars)avatar.reset();
         patronAvatar.reset();baccaratPatronAvatar.reset();blackjackPatronAvatar.reset();
         migratingPatron.reset(); slotRoom.reset(); chessRoom.reset(); cardTableRoom.reset(); cardGuest.close(); steamRoom.reset(); fixtureCardBinding.reset(); fixtureCardHost.reset();
         if(cardOnlineSmoke && cardFixtureStep!=cardFixtureCount) throw std::runtime_error("Hidden online card app timed out.");
