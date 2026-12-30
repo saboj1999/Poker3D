@@ -42,6 +42,7 @@ public:
         if(auto i=accounts_.find(actor.id);i!=accounts_.end())return i->second.key==actor;
         return accounts_.emplace(actor.id,Account{actor,initial,{}}).second;
     }
+    bool containsId(unsigned id)const{return accounts_.contains(id);}
     std::optional<int> balance(Key actor)const{
         auto a=find(actor);return a?std::optional<int>(a->chips):std::nullopt;
     }
