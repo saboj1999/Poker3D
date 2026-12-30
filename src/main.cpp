@@ -3272,6 +3272,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
         namespace ONL=Poker3D::OnlineNpcLife;
         std::unique_ptr<ONL::Authority> onlinePatronLife;
         std::optional<ONL::Replica> guestPatronLife;
+        std::optional<ONL::LootOffer> guestPatronLoot;
+        std::uint32_t patronLootSequence=0;
         std::optional<Mixed::Identity> displayedPatronLife;
         bool displayedPatronDead=false,patronDevWas=false;
         const auto* patronDevFlag=std::getenv("POKER3D_NPC_LIFECYCLE_DEV");
@@ -3608,6 +3610,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 for(unsigned peer=1;peer<Poker3D::Net::capacity;++peer)
                     if(steamRoom->peerReady(peer)){
                     steamRoom->sendMixedState(peer,MixedWire::encodeLife(life));
+                    steamRoom->sendMixedState(peer,MixedWire::encodeLootOffer(onlinePatronLife->offer()));
                     if(life.alive){steamRoom->sendMixedState(peer,MixedWire::encodeRoster({life.who}));steamRoom->sendMixedState(peer,packet);}
                 }
             }
@@ -3755,7 +3758,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             for(auto& view:onlineViews) if(view) view->clear();
             onlineView=nullptr; onlineSnapshots={}; onlineNextHand={}; sentNextHand={}; renderedRevision={}; sentRevisions={}; sentCountdown={};
             focusedTable=occupiedTable=0; rewardedHand={}; roomReward=0; onlineWallet.reset(); sentWallet={};
-            onlinePatronLife.reset();guestPatronLife.reset();displayedPatronLife.reset();displayedPatronDead=false;patronDevWas=false;
+            onlinePatronLife.reset();guestPatronLife.reset();guestPatronLoot.reset();patronLootSequence=0;displayedPatronLife.reset();displayedPatronDead=false;patronDevWas=false;
             hostTable.reset();onlineMixedView.reset();mixedPatronPose={};roamingPatron=Mixed::RoamingPatron{};patronPoseSequence=0;patronSendAt=0;
             if(patronAvatar)patronAvatar->hideAll();
             if(baccaratPatronAvatar)baccaratPatronAvatar->hideAll();
@@ -3814,10 +3817,32 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 pinballPeerPermitted(peer,message.cabinet,true),netClock());
         };
 #endif
+        const auto acceptPatronLoot=[&](unsigned peer,std::uint32_t generation,const ONL::LootIntent& request){
+            if(!onlinePatronLife||!steamRoom||!steamRoom->isHost()||!steamRoom->peerReady(peer)||
+               steamRoom->mixedGeneration(peer)!=generation)return false;
+            const auto accepted=onlinePatronLife->loot(Mixed::Identity::human(peer,generation),request,
+                [&](Mixed::Identity human)->std::optional<ONL::HumanContext>{
+                    const auto& pose=steamRoom->poses()[human.id];
+                    if(!pose.active||pose.scene!=Poker3D::Net::PoseScene::Interior||pose.motion==Poker3D::Net::seatedPoseMotion||
+                       steamRoom->seatTagFor(human.id)<Poker3D::TableSeatWire::noSeat||
+                       (cardTableRoom&&cardTableRoom->seat(human.id))||(chessRoom&&chessRoom->seat(human.id))||
+                       slotHeld(human.id)||bubbleHeld(human.id)||
+                       std::any_of(rouletteNet.begin(),rouletteNet.end(),[&](const auto& t){return t.gate.seated(human.id);}))return {};
+                    const auto owner=onlineItems.hostNpcLootOwner(*steamRoom,human.id);
+                    if(!owner)return {};
+                    return ONL::HumanContext{*owner,{pose.x,pose.y,pose.z}};
+                },[&](glm::vec3 person,glm::vec3 corpse){
+                    return Poker3D::BallPickup::clear(person+glm::vec3(0,1.2f,0),corpse+glm::vec3(0,.2f,0),
+                        Poker3D::Net::PoseScene::Interior,itemVisibilityBoxes);
+                });
+            if(accepted){onlineItems.hostNpcLootChanged(peer);patronSendAt=0;}
+            return accepted;
+        };
         const auto setRoomPolicy = [&](Poker3D::Net::SteamRoom& room) {
-            onlinePatronLife.reset();guestPatronLife.reset();displayedPatronLife.reset();displayedPatronDead=false;patronDevWas=false;
+            onlinePatronLife.reset();guestPatronLife.reset();guestPatronLoot.reset();patronLootSequence=0;displayedPatronLife.reset();displayedPatronDead=false;patronDevWas=false;
             onlineMixedView.reset();mixedPatronPose={};roamingPatron=Mixed::RoamingPatron{};patronPoseSequence=0;patronSendAt=0;
             if(room.mixedEnabled()) {
+                room.setNpcLootHandler([&](unsigned peer,std::uint32_t generation,const ONL::LootIntent& intent){acceptPatronLoot(peer,generation,intent);});
                 if(!casinoInterior||tableCount<=npcPokerTable)throw std::runtime_error("NPC trial needs casino Poker 2.");
                 if(room.isHost()&&!hostTable.enableMixed(tableLayouts[npcPokerTable]))
                     throw std::runtime_error("NPC test table could not acquire the room authority.");
@@ -3843,10 +3868,16 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(!patronAvatar)patronAvatar=std::make_unique<Poker3D::AvatarPreview>(*engine,eyeModel,stoolModel,true,2,&avatars);
                 patronAvatar->hideAll();
                 room.setMixedHandlers({},[&](std::string_view packet){
-                    Mixed::View view;MixedWire::PoseFrame pose;MixedWire::RosterFrame roster;ONL::PublicState life;
-                    if(MixedWire::decodeLife(packet,life)){
+                    Mixed::View view;MixedWire::PoseFrame pose;MixedWire::RosterFrame roster;ONL::PublicState life;ONL::LootOffer offer;
+                    if(MixedWire::decodeLootOffer(packet,offer)){
+                        if(guestPatronLife&&guestPatronLife->view()&&guestPatronLife->view()->room==offer.room&&
+                           guestPatronLife->view()->who==offer.corpse&&guestPatronLife->view()->revision==offer.revision)
+                            guestPatronLoot=offer;
+                    } else if(MixedWire::decodeLife(packet,life)){
                         if(!guestPatronLife)guestPatronLife.emplace(life.room,101);
-                        if(guestPatronLife->accept(life)&&!life.alive)mixedPatronPose.retire(life.who);
+                        if(guestPatronLife->accept(life)){
+                            guestPatronLoot.reset();if(!life.alive)mixedPatronPose.retire(life.who);
+                        }
                     } else if(MixedWire::decodeView(packet,view)){
                         if(onlineMixedView&&(view.poker.revision<onlineMixedView->poker.revision||
                             (view.poker.revision==onlineMixedView->poker.revision&&
@@ -9333,6 +9364,25 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         roomHud.set("inventory.pickup",std::string(onlineItems.catchCue(*hit)?"E: Catch ":"E: Pick up ")+
                             std::string(Poker3D::RoomItemWire::sku(hit->kind)),
                             Caldera::Engine::HudAnchor::Center,0.f,75.f);
+                    } else if(!seated&&inside&&!death.active()&&patronAvatar&&steamRoom->mixedEnabled()){
+                        const auto offer=steamRoom->isHost()&&onlinePatronLife?std::optional<ONL::LootOffer>(onlinePatronLife->offer()):guestPatronLoot;
+                        const auto torso=patronAvatar->floorFallTorso(0);
+                        const auto feet=walk.eye-glm::vec3(0,Door::eyeHeight,0);
+                        if(offer&&offer->item&&torso&&glm::distance(feet,*torso)<1.25f&&
+                           Poker3D::InteractionBounds{*torso,{.34f,.22f,.34f}}.hit(camera.position,camera.forward,3.f)&&
+                           Poker3D::BallPickup::clear(camera.position,*torso,currentItemScene(),itemVisibilityBoxes)){
+                            pickupPrompt=true;
+                            const auto* def=Poker3D::PrizeCatalog::get(offer->kind);
+                            auto text=std::string("E: Loot ")+(def?std::string(def->sku):"Item");
+                            if(interactEdge){
+                                pickupEConsumed=true;
+                                const ONL::LootIntent intent{++patronLootSequence,offer->corpse,offer->at,offer->item,offer->itemRevision,offer->room};
+                                const auto generation=steamRoom->mixedGeneration(localSlot);
+                                if(steamRoom->isHost())text=acceptPatronLoot(localSlot,generation,intent)?"Looted":"Loot unavailable";
+                                else if(steamRoom->sendNpcLoot({generation,intent}))text="Loot requested";
+                            }
+                            roomHud.set("inventory.pickup",std::move(text),Caldera::Engine::HudAnchor::Center,0.f,75.f);
+                        } else roomHud.remove("inventory.pickup");
                     } else roomHud.remove("inventory.pickup");
                 } else roomHud.remove("inventory.pickup");
                 onlineItems.tick(*steamRoom,worldItems,dt,halfWidth,halfDepth,itemMesh,

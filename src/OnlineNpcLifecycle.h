@@ -35,12 +35,28 @@ public:
     }
     const auto& view()const{return latest_;}
 };
+struct LootOffer {
+    std::uint64_t room{},revision{};
+    M::Identity corpse{};
+    PrizeSession::Location at{};
+    PrizeSession::InstanceId item{};
+    std::uint64_t itemRevision{};
+    PrizeKind kind=PrizeKind::Count;
+};
+inline bool valid(const LootOffer& o){
+    if(!o.room||!o.revision||o.corpse.kind!=M::Kind::Npc||!o.corpse)return false;
+    if(!o.item)return o.itemRevision==0&&o.kind==PrizeKind::Count;
+    return o.itemRevision&&o.kind<PrizeKind::Count&&
+        ((o.at.region==PrizeSession::Region::Hotbar&&o.at.index<PrizeSession::slotCount)||
+         (o.at.region==PrizeSession::Region::Backpack&&o.at.index<PrizeSession::backpackCount));
+}
 struct LootIntent {
     std::uint32_t sequence{};
     M::Identity corpse{};
     PrizeSession::Location at{};
     PrizeSession::InstanceId item{};
     std::uint64_t itemRevision{};
+    std::uint64_t room{};
 };
 // Resolved by the authoritative room from its authenticated connection,
 // never supplied by a loot request.
@@ -69,6 +85,21 @@ public:
     }
     PublicState snapshot()const{return {room_,revision_,who_,vitals_.health(),feet_,alive_};}
     std::uint64_t nextHealthRevision()const{return healthRevision_+1;}
+    LootOffer offer()const{
+        LootOffer result{room_,revision_,who_};
+        if(alive_||!who_)return result;
+        for(auto region:{PrizeSession::Region::Hotbar,PrizeSession::Region::Backpack}){
+            const auto count=region==PrizeSession::Region::Hotbar?PrizeSession::slotCount:PrizeSession::backpackCount;
+            for(std::size_t i=0;i<count;++i){
+                const PrizeSession::Location at{region,i};
+                if(const auto item=inventory_.describe(owner_,at)){
+                    result.at=at;result.item=item->id;result.itemRevision=item->revision;
+                    result.kind=PrizeCatalog::kind(item->sku);return result;
+                }
+            }
+        }
+        return result;
+    }
     bool registerActor(AW::Registry& registry,bool seated=false)const {
         if(!who_)return false;
         return registry.add({address(who_),owner_,healthRevision_,AW::Authority::LocalRoom,AW::Scene::Interior,feet_,
@@ -105,7 +136,7 @@ public:
     }
     template<class ResolveHuman,class Clear>
     bool loot(M::Identity authenticated,const LootIntent& intent,ResolveHuman&& resolve,Clear&& clear) {
-        if(!table_.authenticatedHuman(authenticated)||!intent.sequence)return false;
+        if(!table_.authenticatedHuman(authenticated)||!intent.sequence||intent.room!=room_)return false;
         auto& seen=seen_.at(authenticated.id);
         if(seen.generation!=authenticated.generation)seen={authenticated.generation,0};
         if(intent.sequence<=seen.sequence)return false;
@@ -114,7 +145,8 @@ public:
         const auto person=resolve(authenticated);
         if(!person||!person->owner||person->owner==owner_||!finite(person->feet)||
            glm::distance(person->feet,feet_)>1.25f||!clear(person->feet,feet_))return false;
-        return inventory_.transferOwned(owner_,person->owner,intent.at,intent.item,intent.itemRevision);
+        if(!inventory_.transferOwned(owner_,person->owner,intent.at,intent.item,intent.itemRevision))return false;
+        ++revision_;return true;
     }
 };
 }

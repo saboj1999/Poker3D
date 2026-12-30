@@ -187,6 +187,42 @@ inline bool decodeLife(std::string_view bytes,OnlineNpcLife::PublicState& out){
     if(!r.ok||!OnlineNpcLife::valid(life)||life.who.id!=101)return false;
     out=life;return true;
 }
+inline std::string encodeLootOffer(const OnlineNpcLife::LootOffer& offer){
+    if(!OnlineNpcLife::valid(offer)||offer.corpse.id!=101)return {};
+    std::string out(magic);out+='O';lifeNum(out,offer.room);lifeNum(out,offer.revision);putId(out,offer.corpse);
+    Phase2::Detail::byte(out,unsigned(offer.at.region));Phase2::Detail::byte(out,unsigned(offer.at.index));
+    lifeNum(out,offer.item);lifeNum(out,offer.itemRevision);Phase2::Detail::byte(out,unsigned(offer.kind));return out;
+}
+inline bool decodeLootOffer(std::string_view bytes,OnlineNpcLife::LootOffer& out){
+    if(bytes.size()!=49||bytes.substr(0,5)!="NPF8O")return false;
+    Phase2::Detail::Reader r{bytes.substr(5)};OnlineNpcLife::LootOffer o;
+    o.room=takeLifeNum(r);o.revision=takeLifeNum(r);o.corpse=takeId(r);
+    const auto region=r.byte();if(region>1)return false;o.at.region=static_cast<PrizeSession::Region>(region);
+    o.at.index=r.byte();o.item=takeLifeNum(r);o.itemRevision=takeLifeNum(r);o.kind=static_cast<PrizeKind>(r.byte());
+    if(!r.ok||!OnlineNpcLife::valid(o)||o.corpse.id!=101)return false;out=o;return true;
+}
+struct LootRequest {std::uint32_t generation{};OnlineNpcLife::LootIntent intent{};};
+inline bool validLootRequest(const LootRequest& request){
+    const auto& i=request.intent;
+    return request.generation&&i.sequence&&i.room&&i.corpse.kind==Kind::Npc&&i.corpse&&i.corpse.id==101&&i.item&&i.itemRevision&&
+        ((i.at.region==PrizeSession::Region::Hotbar&&i.at.index<PrizeSession::slotCount)||
+         (i.at.region==PrizeSession::Region::Backpack&&i.at.index<PrizeSession::backpackCount));
+}
+inline std::string encodeLootRequest(const LootRequest& request){
+    if(!validLootRequest(request))return {};
+    const auto& i=request.intent;std::string out(magic);out+='Q';
+    Phase2::Detail::num(out,request.generation);Phase2::Detail::num(out,i.sequence);putId(out,i.corpse);
+    Phase2::Detail::byte(out,unsigned(i.at.region));Phase2::Detail::byte(out,unsigned(i.at.index));
+    lifeNum(out,i.item);lifeNum(out,i.itemRevision);lifeNum(out,i.room);return out;
+}
+inline bool decodeLootRequest(std::string_view bytes,LootRequest& out){
+    if(bytes.size()!=48||bytes.substr(0,5)!="NPF8Q")return false;
+    Phase2::Detail::Reader r{bytes.substr(5)};LootRequest request;
+    request.generation=r.num();auto& i=request.intent;i.sequence=r.num();i.corpse=takeId(r);
+    const auto region=r.byte();if(region>1)return false;i.at.region=static_cast<PrizeSession::Region>(region);
+    i.at.index=r.byte();i.item=takeLifeNum(r);i.itemRevision=takeLifeNum(r);i.room=takeLifeNum(r);
+    if(!r.ok||!validLootRequest(request))return false;out=request;return true;
+}
 struct RosterFrame {Identity npc;};
 inline std::string encodeRoster(RosterFrame f){
     if(f.npc.kind!=Kind::Npc||!f.npc)return {};

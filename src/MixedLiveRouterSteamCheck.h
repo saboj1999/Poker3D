@@ -29,6 +29,7 @@ inline bool SteamRoom::mixedLiveRouterTest(){
         std::optional<CashierWire::State> wallet;
         W::PoseReplica pose;
         std::optional<OnlineNpcLife::Replica> life;
+        std::optional<OnlineNpcLife::LootOffer> loot;
         bool npcAuthorized{};
     };
     std::array<Guest,capacity> guests;
@@ -85,10 +86,12 @@ inline bool SteamRoom::mixedLiveRouterTest(){
             else if(const auto money=CashierWire::decodeState(packet);money&&money->recipient==p)g.wallet=money;
         });
         guests[p].room->setMixedHandlers({},[&,p](std::string_view packet){
-            auto& g=guests[p];M::View view;W::PoseFrame frame;W::RosterFrame roster;OnlineNpcLife::PublicState life;
-            if(W::decodeLife(packet,life)){
+            auto& g=guests[p];M::View view;W::PoseFrame frame;W::RosterFrame roster;OnlineNpcLife::PublicState life;OnlineNpcLife::LootOffer loot;
+            if(W::decodeLootOffer(packet,loot)){
+                if(g.life&&g.life->view()&&g.life->view()->who==loot.corpse&&g.life->view()->revision==loot.revision)g.loot=loot;
+            } else if(W::decodeLife(packet,life)){
                 if(!g.life)g.life.emplace(life.room,101);
-                if(g.life->accept(life)&&!life.alive)g.pose.retire(life.who);
+                if(g.life->accept(life)){g.loot.reset();if(!life.alive)g.pose.retire(life.who);}
             } else if(W::decodeView(packet,view)){
                 g.mixed=view;
 
@@ -222,6 +225,26 @@ inline bool SteamRoom::mixedLiveRouterTest(){
        router.mixedNpcLive(patron)||!sendLife(life.snapshot())||!pump([&]{return observedLife(patron,false);}))return fail(__LINE__);
     for(unsigned p=1;p<capacity;++p)if(guests[p].pose.frame()||
         !host.sendMixedState(p,W::encodeLife(living))||!host.sendMixedState(p,W::encodePoseFrame(stalePose)))return fail(__LINE__);
+    const auto offer=life.offer();if(!offer.item)return fail(__LINE__);
+    for(unsigned p=1;p<capacity;++p)if(!host.sendMixedState(p,W::encodeLootOffer(offer)))return fail(__LINE__);
+    if(!pump([&]{return guests[1].loot&&guests[1].loot->item==offer.item;}))return fail(__LINE__);
+    unsigned requests=0,looted=0;
+    host.setNpcLootHandler([&](unsigned peer,std::uint32_t gen,const OnlineNpcLife::LootIntent& req){
+        ++requests;
+        looted+=life.loot(M::Identity::human(peer,gen),req,[&](M::Identity who)->std::optional<OnlineNpcLife::HumanContext>{
+            return OnlineNpcLife::HumanContext{20000+who.id,life.snapshot().feet};
+        },[](glm::vec3,glm::vec3){return true;});
+    });
+    const W::LootRequest req{host.mixedGeneration(1),{1,offer.corpse,offer.at,offer.item,offer.itemRevision,offer.room}};
+    if(!guests[1].room->sendNpcLoot(req)||!pump([&]{return requests==1;})||looted!=1)return fail(__LINE__);
+    const PrizeSession::Location first{PrizeSession::Region::Hotbar,0};
+    if(!npcItems.describe(20001,first)||npcItems.describe(20001,first)->id!=offer.item||
+       !guests[1].room->sendNpcLoot(req)||!pump([&]{return requests==2;})||looted!=1)return fail(__LINE__);
+    if(!sendLife(life.snapshot()))return fail(__LINE__);
+    for(unsigned p=1;p<capacity;++p)if(!host.sendMixedState(p,W::encodeLootOffer(life.offer())))return fail(__LINE__);
+    if(!pump([&]{return guests[1].loot&&!guests[1].loot->item;}))return fail(__LINE__);
+    host.setNpcLootHandler({});
+    std::cout<<"NPF6 corpse loot Steam PASS: authenticated guest request transferred exact item once; duplicate rejected; empty offer replicated.\n";
     for(unsigned i=0;i<240&&!life.snapshot().alive;++i)life.tick(.1f,[&]{return roam.patron.respawnFeet();});
     const auto revived=life.snapshot();
     if(!revived.alive||revived.who!=M::Identity::npc(101,2)||!roam.patron.resume(revived.who,revived.feet)||

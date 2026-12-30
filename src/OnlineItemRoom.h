@@ -426,6 +426,11 @@ public:
     }
     PrizeSession* hostNpcInventory(){return authority_?&*authority_:nullptr;}
     std::uint64_t hostNpcEpoch()const{return authority_?epoch_:0;}
+    template<class Room> std::optional<Player> hostNpcLootOwner(Room& room,unsigned slot){
+        if(!authority_||!bind(room,slot)||down(slot))return {};
+        return peers_[slot].player;
+    }
+    void hostNpcLootChanged(unsigned slot){if(authority_&&slot<peers_.size())++peers_[slot].inventory;}
     const auto& inventory() const {return *this;}
     auto& itemAuthority() {return *this;}
     static constexpr const auto& prizes=PrizeCatalog::defs;

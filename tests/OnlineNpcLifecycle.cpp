@@ -54,7 +54,8 @@ int main(){
     };
     const auto clear=[](glm::vec3,glm::vec3){return true;};
     const auto blocked=[](glm::vec3,glm::vec3){return false;};
-    L::LootIntent loot{1,patron,first,item->id,item->revision};
+    L::LootIntent loot{1,patron,first,item->id,item->revision,77};
+    auto otherRoomLoot=loot;otherRoomLoot.room=78;assert(!life.loot(guest,otherRoomLoot,resolve,clear));
     assert(!life.loot(patron,loot,resolve,clear));
     assert(!life.loot(guest,loot,resolve,blocked));
     assert(!life.loot(guest,loot,resolve,clear)); // same sequence already rejected

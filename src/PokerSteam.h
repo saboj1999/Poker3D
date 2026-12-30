@@ -109,6 +109,11 @@ public:
     void setMixedHandlers(MixedGuestPayload guest,MixedHostPayload host){
         mixedGuestPayload_=std::move(guest);mixedHostPayload_=std::move(host);
     }
+    using NpcLootPayload=std::function<void(unsigned,std::uint32_t,const OnlineNpcLife::LootIntent&)>;
+    void setNpcLootHandler(NpcLootPayload handler){npcLootPayload_=std::move(handler);}
+    bool sendNpcLoot(const MixedPoker::Wire::LootRequest& request){
+        return mixedProtocol_&&!hosting&&request.generation==mixedLocalGeneration_&&sendTableIntent(MixedPoker::Wire::encodeLootRequest(request));
+    }
     bool mixedEnabled()const{return mixedProtocol_;}
     std::uint32_t mixedGeneration(unsigned peer)const{
         if(!mixedProtocol_)return 0;
@@ -120,13 +125,13 @@ public:
     }
     bool sendMixedState(unsigned peer,const std::string& data){
         if(!mixedProtocol_||!peerReady(peer)||peer==0)return false;
-        MixedPoker::View view;MixedPoker::Wire::WalletFrame wallet;MixedPoker::Wire::PoseFrame pose;MixedPoker::Wire::RosterFrame roster;OnlineNpcLife::PublicState life;
+        MixedPoker::View view;MixedPoker::Wire::WalletFrame wallet;MixedPoker::Wire::PoseFrame pose;MixedPoker::Wire::RosterFrame roster;OnlineNpcLife::PublicState life;OnlineNpcLife::LootOffer offer;
         const auto recipient=MixedPoker::Identity::human(peer,mixedGeneration_[peer]);
         if(MixedPoker::Wire::decodeView(data,view)) {
             if(view.viewer!=recipient)return false;
         } else if(MixedPoker::Wire::decodeWallet(data,wallet)) {
             if(wallet.recipient!=recipient)return false;
-        } else if(!MixedPoker::Wire::decodePoseFrame(data,pose)&&!MixedPoker::Wire::decodeRoster(data,roster)&&!MixedPoker::Wire::decodeLife(data,life))return false;
+        } else if(!MixedPoker::Wire::decodePoseFrame(data,pose)&&!MixedPoker::Wire::decodeRoster(data,roster)&&!MixedPoker::Wire::decodeLife(data,life)&&!MixedPoker::Wire::decodeLootOffer(data,offer))return false;
         return sendTableState(peer,data);
     }
     static bool mixedLoopbackTest();
@@ -614,6 +619,7 @@ private:
     std::uint32_t mixedLocalGeneration_{};
     std::array<std::uint32_t,capacity> mixedGeneration_{},mixedLastIntent_{};
     MixedGuestPayload mixedGuestPayload_;
+    NpcLootPayload npcLootPayload_;
     MixedHostPayload mixedHostPayload_;
     static constexpr int RejectedPrivate=1001, RejectedUnavailable=1002,
                          RejectedFull=1003, RejectedVersion=1004, RejectedDuplicate=1005;
@@ -823,8 +829,10 @@ private:
                                 awaitRespawnPose_[i].reset();
                         } else {
                             if(mixedProtocol_&&(mixedExperimentOnly_||MixedPoker::Wire::family(payload))) {
-                                MixedPoker::Wire::Intent intent;
-                                if(MixedPoker::Wire::decodeIntent(payload,intent)&&
+                                MixedPoker::Wire::Intent intent;MixedPoker::Wire::LootRequest loot;
+                                if(MixedPoker::Wire::decodeLootRequest(payload,loot)&&loot.generation==mixedGeneration_[i]){
+                                    if(npcLootPayload_)npcLootPayload_(i,mixedGeneration_[i],loot.intent);
+                                } else if(MixedPoker::Wire::decodeIntent(payload,intent)&&
                                    intent.generation==mixedGeneration_[i]&&intent.sequence>mixedLastIntent_[i]){
                                     mixedLastIntent_[i]=intent.sequence;
                                     if(mixedGuestPayload_)mixedGuestPayload_(i,mixedGeneration_[i],intent);
@@ -864,11 +872,11 @@ private:
                             if(msg->m_nMessageNumber>receivedSeq[0]&&decodeRoom(payload,room))
                                 receivedSeq[0]=msg->m_nMessageNumber;
                             else {
-                                MixedPoker::View view;MixedPoker::Wire::WalletFrame wallet;MixedPoker::Wire::PoseFrame pose;MixedPoker::Wire::RosterFrame roster;OnlineNpcLife::PublicState life;
+                                MixedPoker::View view;MixedPoker::Wire::WalletFrame wallet;MixedPoker::Wire::PoseFrame pose;MixedPoker::Wire::RosterFrame roster;OnlineNpcLife::PublicState life;OnlineNpcLife::LootOffer offer;
                                 const auto who=MixedPoker::Identity::human(localSlot,mixedLocalGeneration_);
                                 const bool valid=(MixedPoker::Wire::decodeView(payload,view)&&view.viewer==who)||
                                     (MixedPoker::Wire::decodeWallet(payload,wallet)&&wallet.recipient==who)||
-                                    MixedPoker::Wire::decodePoseFrame(payload,pose)||MixedPoker::Wire::decodeRoster(payload,roster)||MixedPoker::Wire::decodeLife(payload,life);
+                                    MixedPoker::Wire::decodePoseFrame(payload,pose)||MixedPoker::Wire::decodeRoster(payload,roster)||MixedPoker::Wire::decodeLife(payload,life)||MixedPoker::Wire::decodeLootOffer(payload,offer);
                                 if(valid&&mixedHostPayload_)mixedHostPayload_(payload);
                             }
                         }
