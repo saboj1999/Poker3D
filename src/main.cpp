@@ -5751,6 +5751,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 const auto nearby=focus&&free?PP::onlineApproach(true,slotFeet,camera.forward):std::nullopt;
                 const unsigned cabinet=pinballFocusCabinet.value_or(nearby.value_or(0));
                 const auto& state=states[cabinet];
+                const auto& visual=views[cabinet];
                 const auto liveBallScore=liveScores[cabinet];
                 const auto sendPinball=[&](PBR::Token token,PBR::Action action,unsigned controls) {
                     if(localSlot>=PBR::seats || pinballSequence==(std::numeric_limits<std::uint32_t>::max)())return false;
