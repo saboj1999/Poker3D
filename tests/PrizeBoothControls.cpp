@@ -190,6 +190,7 @@ int main() {
     SoloPrizes cushions;cushions.applyRouletteTickets(15);
     PrizeBoothMenu colors(engine);colors.tick(&window,&cushions,true,true,true);
     for(unsigned p=0;p<PrizeBoothProducts::cushionCard/6;++p)click(colors,cushions,Controls::prizeNext());
+    click(colors,cushions,Controls::tile(PrizeBoothProducts::cushionCard%6));
     for(unsigned v=0;v<5;++v){
       click(colors,cushions,Controls::colorVariant(PrizeBoothProducts::cushionCard%6,v));
       auto before=cushions.tickets();click(colors,cushions,Controls::buy());assert(cushions.tickets()==before-3&&cushions.inventory().owns(SoloPrizes::localPlayer,PrizeCatalog::sku(PrizeBoothProducts::cushionVariants[v])));

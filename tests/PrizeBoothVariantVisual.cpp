@@ -35,6 +35,7 @@ int main(int argc,char**argv){
   };
   tick(true);for(unsigned page=0;page<PrizeBoothProducts::cushionCard/6;++page)click({252,227,142,37});
   const auto i=PrizeBoothProducts::cushionCard%6;const R r{-394.f+268.f*float(i%3),-221.f+187.f*float(i/3),252.f,175.f};
+  click(r); // color controls appear only after explicitly selecting the cushion
   std::array<R,5> boxes;for(unsigned v=0;v<5;++v){boxes[v]=R{-384.f+156.f*v,24.f,148.f,46.f};for(unsigned u=0;u<v;++u)assert(boxes[u].x+boxes[u].w<=boxes[v].x||boxes[v].x+boxes[v].w<=boxes[u].x||boxes[u].y+boxes[u].h<=boxes[v].y||boxes[v].y+boxes[v].h<=boxes[u].y);assert(boxes[v].x>=-394&&boxes[v].x+boxes[v].w<=394&&boxes[v].y>r.y+r.h&&boxes[v].y+boxes[v].h<152);click(boxes[v]);dump(v);}
   click({184,165,210,47});assert(!booth.active()&&mode==GLFW_CURSOR_DISABLED);
  }
