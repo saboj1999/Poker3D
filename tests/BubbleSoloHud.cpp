@@ -19,11 +19,11 @@ int main(int argc,char**argv){
  step(3);step(15002);record("shooter");assert(st.view().shooter==0);
  step(15003,{.roll=true});record("rolling");assert(!st.view().settledDice&&!draws);
  step(15903);record("result");assert(st.view().settledDice&&draws==1);
- step(18403);record("new-betting");step(18404,{.rules=true});record("rules");
- assert(st.rulePage()==1);step(33403);step(38403);step(39303);assert(draws==2&&st.state().point()==0);
- step(39304);step(39305,{.rules=true});assert(!st.rulePage());record("result-no-escrow");assert(st.text().controls.find("returns to READY")!=std::string::npos);
- step(39306);step(39307,{.rules=true});assert(st.rulePage()==1);
- for(unsigned page=2;page<=7;++page){step(39307+page*2);step(39308+page*2,{.right=true});assert(st.rulePage()==page);assert(st.text().selection.find("Take down anytime")==std::string::npos);assert(st.text().selection.find("X take down")==std::string::npos);record(("rules-"+std::to_string(page)).c_str());}
+ step(20903);record("new-betting");step(20904,{.rules=true});record("rules");
+ assert(st.rulePage()==1);step(35903);step(45903);step(46803);assert(draws==2&&st.state().point()==0);
+ step(46804);step(46805,{.rules=true});assert(!st.rulePage());record("result-no-escrow");assert(st.text().controls.find("returns to READY")!=std::string::npos);
+ step(46806);step(46807,{.rules=true});assert(st.rulePage()==1);
+ for(unsigned page=2;page<=7;++page){step(46807+page*2);step(46808+page*2,{.right=true});assert(st.rulePage()==page);assert(st.text().selection.find("Take down anytime")==std::string::npos);assert(st.text().selection.find("X take down")==std::string::npos);record(("rules-"+std::to_string(page)).c_str());}
  unsigned checks=0;
  for(const auto& sample:states)for(auto [w,h]:{std::pair{1920,1080},std::pair{1280,720},std::pair{720,960},std::pair{1024,768},std::pair{2560,1080},std::pair{800,600}}){
   Caldera::Engine::Engine e;NeutralHud hud(e);LocalWallet walletStub;WalletHud money(hud,walletStub);

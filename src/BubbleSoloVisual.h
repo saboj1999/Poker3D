@@ -31,9 +31,9 @@ inline std::array<std::string,3> publicLines(const BubbleSolo::PublicView& v){
  return {first,second,third};
 }
 enum class Pick {Help,Roll};
-inline std::optional<Pick> pick(unsigned seat,glm::vec3 eye,glm::vec3 direction){
+inline std::optional<Pick> pick(unsigned seat,glm::vec3 eye,glm::vec3 direction,float range=2.f){
  if(seat>=4||glm::length(direction)<.01f)return {};
- float nearest=2.f;std::optional<Pick> hit;
+ float nearest=range;std::optional<Pick> hit;
  for(auto p:BubblePreview::placements){
   if(p.seat!=seat+1||(p.module!=Module::control_help&&p.module!=Module::control_wait))continue;
   auto inv=glm::inverse(matrix(p.local,p.yaw));glm::vec3 e=inv*glm::vec4(eye,1),d=inv*glm::vec4(glm::normalize(direction),0);
@@ -116,10 +116,20 @@ public:
   }
   for(auto b:BubblePreview::bodies)addCollider(b.center,b.half);
  }
- void update(const BubbleSolo::PublicView& v){
-  if(!engine_)return;auto lines=publicLines(v);for(auto& d:screens_)refresh(d,lines);
+ void update(const BubbleSolo::PublicView& v,bool legacy=false,BubbleSolo::Tick now=0){
+  if(!engine_)return;auto lines=publicLines(v);if(legacy&&v.phase==BubbleSolo::Phase::Shooter)lines[0]="ROLL / AUTO "+std::to_string(v.seconds)+"S";else if(legacy&&!v.settledDice&&v.phase!=BubbleSolo::Phase::Rolling)lines[2]="DICE PARKED";for(auto& d:screens_)refresh(d,lines);
   for(unsigned i=0;i<4;++i){bool selected=v.shooter==i;if(wait_[i])wait_[i]->setModelMatrix(selected?hidden():roleAt_[i]);if(roll_[i])roll_[i]->setModelMatrix(selected?roleAt_[i]:hidden());}
-  for(unsigned i=0;i<2;++i)if(dice_[i])dice_[i]->setModelMatrix(v.settledDice?matrix(dieAt_[i])*dieRotation(i?v.settledDice->second:v.settledDice->first):hidden());
+  for(unsigned i=0;i<2;++i)if(dice_[i]){
+   // Parked and tumbling dice are purely cosmetic; only the host reveals the settled outcome.
+   const auto parked=matrix(dieAt_[i]);
+   const float t=float(now%900)/900.f*6.2831853f;
+   const auto spin=glm::rotate(glm::rotate(glm::mat4(1),t+float(i)*1.6f,{1,0,0}),t*2.f,{0,0,1});
+   const float halfY=.0635f*(std::abs(spin[0].y)+std::abs(spin[1].y)+std::abs(spin[2].y));
+   auto rollingAt=dieAt_[i];rollingAt.y=1.165f+halfY+.04f*(1.f+std::sin(t+float(i)));
+   const auto cosmetic=matrix(rollingAt)*spin;
+   dice_[i]->setModelMatrix(v.settledDice?parked*dieRotation(i?v.settledDice->second:v.settledDice->first):
+      legacy?(v.phase==BubbleSolo::Phase::Rolling?cosmetic:parked):hidden());
+  }
  }
 };
 }

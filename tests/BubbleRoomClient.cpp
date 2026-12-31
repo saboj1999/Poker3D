@@ -15,7 +15,8 @@ int main(){
     const auto input=[&](CrapsSolo::Keys k={},bool ready=true){return ui.update(k,ready,1,s,now++,send);};
     CHECK(!input({.enter=true})&&!input({.enter=true}));
     CHECK(!input()&&input({.enter=true})&&sent.back().action==B::Action::Claim);
-    CHECK(ui.capture(s)&&!input()&&ui.capture(s)&&sent.size()==1); // awaiting host
+    CHECK(ui.capture(s)&&!input()&&ui.capture(s)&&sent.size()==1);
+    now+=2500;CHECK(!input()&&ui.capture(s)&&!input({.enter=true})&&sent.size()==1); // awaiting host
     s->stand=1;s->token.seatGeneration=9;s->occupants[1]=1;s->acknowledged=1;s->receipt=B::Status::Applied;
     CHECK(!input()&&ui.capture(s));
     CHECK(!input({.rules=true})&&!input()&&!input({.place=true})&&sent.size()==1);
