@@ -1,0 +1,130 @@
+{
+  "base": "98e807a916a61ce4db6ce97077b4c2cf943ebf8f",
+  "marker": "POKER3D_JUKEBOX_VISUAL_COLLECTION_V004",
+  "approved_art_review_sha256": "70573219ef8a1f8544d7ffb2ad0a4600e42d929b2e3b50fc674aa4db15804c7e",
+  "overlay_sha256": "10ff2294c3d3bdf8d5a8da0e7f93ed23d3def653d7a657a02901755d6eb0d947",
+  "required_baseline": [
+    {
+      "path": "assets/models/night-shift-jukebox/night-shift-jukebox-caldera.glb",
+      "bytes": 244456,
+      "sha256": "363f545c8902481fda590a45820da40fbc4c0b48173cfdbe93e8cd91261b9888"
+    },
+    {
+      "path": "assets/textures/night-shift-jukebox-swatch-00.png",
+      "bytes": 75,
+      "sha256": "75544548630cde97a9190dce14d7e8661252d24a7e935e83e31116515f3cbb56"
+    },
+    {
+      "path": "assets/textures/night-shift-jukebox-swatch-01.png",
+      "bytes": 75,
+      "sha256": "16ba5b4bea8f6f06e53eb4f820118c2eee76ea63750f3458367de93e7351e509"
+    },
+    {
+      "path": "assets/textures/night-shift-jukebox-swatch-02.png",
+      "bytes": 75,
+      "sha256": "9fa70b8590673544ce5127ebe1585454805dddbb8800823e2f8a4c7afcb19c5f"
+    },
+    {
+      "path": "assets/textures/night-shift-jukebox-swatch-03.png",
+      "bytes": 75,
+      "sha256": "f5dcfe1db7a265d46da8b54c3e1dc6c165b585d2672c83e9154404dc84e4607f"
+    },
+    {
+      "path": "assets/textures/night-shift-jukebox-swatch-04.png",
+      "bytes": 75,
+      "sha256": "fbb86c0e2ce6d79f0c2796aa4ca4d65974c3df0532451cf1b5d9e3da7faf64e9"
+    },
+    {
+      "path": "assets/textures/night-shift-jukebox-swatch-05.png",
+      "bytes": 75,
+      "sha256": "ba0f022c7b169fe6af327ca217c7b704b8b8ba82900c17a535a1bb82f58194f9"
+    },
+    {
+      "path": "assets/textures/night-shift-jukebox-swatch-06.png",
+      "bytes": 75,
+      "sha256": "e4e180704b7c244fbd5f97485f779e0fefcf4c39cc69ca726fe44e52c8eb7a6a"
+    },
+    {
+      "path": "assets/textures/night-shift-jukebox-swatch-07.png",
+      "bytes": 75,
+      "sha256": "dc0b69fa633f7dd860b26070453ea6805c066b8da92a1d161dc6585ac8591afc"
+    },
+    {
+      "path": "assets/textures/night-shift-jukebox-swatch-08.png",
+      "bytes": 75,
+      "sha256": "d765a820576857b88ae178527dc23dd965407cc9de7c423f92f69dc3e3da3f3e"
+    },
+    {
+      "path": "assets/textures/night-shift-jukebox-swatch-09.png",
+      "bytes": 75,
+      "sha256": "2baec0f9fde71af43772aeb0239d60fb44b78431ea9451a62c1c07ae788976a7"
+    },
+    {
+      "path": "assets/textures/night-shift-jukebox-swatch-10.png",
+      "bytes": 75,
+      "sha256": "dc14b9cb6a12741fd4fd702306e2fb823aab285afe1aed320ce882d6d77cdf7b"
+    },
+    {
+      "path": "assets/textures/night-shift-jukebox-swatch-11.png",
+      "bytes": 75,
+      "sha256": "9aaeeef6b3ec9a4c0aaa999db71a5a786748498f31d389c3c90b9aeb58a8d424"
+    }
+  ],
+  "required_assets": [
+    {
+      "path": "assets/models/night-shift-jukebox-v003/WH-Night-Shift-A-Arch-v003-caldera.glb",
+      "bytes": 556392,
+      "sha256": "7e662ada552272e5b40faac7474c4021e58758f96578249114cfb612446e2e51"
+    },
+    {
+      "path": "assets/models/night-shift-jukebox-v003/WH-Record-Room-B-Step-v003-caldera.glb",
+      "bytes": 527044,
+      "sha256": "cb12ee9f7d151adabbad469deacd2cba77a6b337e3a09c32dff7dda6f2983b8a"
+    },
+    {
+      "path": "assets/models/night-shift-jukebox-v004/WH-Concerto-C-Reserve-v004-caldera.glb",
+      "bytes": 565208,
+      "sha256": "ce6c52bb812add5c872b5ec28309eb175ec5e73d612a220d4b23bbddbfcdf2d6"
+    },
+    {
+      "path": "assets/textures/wh-jukebox-v003-cloth-atlas.png",
+      "bytes": 832,
+      "sha256": "7803520a9e7c2c5b5a863278ca0ec13688010a6b5525fdd8544fd6be29c1a942"
+    },
+    {
+      "path": "assets/textures/wh-jukebox-v003-metal-atlas.png",
+      "bytes": 203,
+      "sha256": "ffd91d835c5f10fabfb74cc0fdc1ea3b79684571166f218699d40daca282d600"
+    },
+    {
+      "path": "assets/textures/wh-jukebox-v003-paint-atlas.png",
+      "bytes": 373384,
+      "sha256": "af00feb19e38aad71e73d7e77f212fe7d56257b1bb8fb2a447792b102ca2965f"
+    },
+    {
+      "path": "assets/textures/wh-jukebox-v003-wood-atlas.png",
+      "bytes": 28070,
+      "sha256": "6c1ffbaacaab1ce345fed0bddb652de763f2de697e2948f96e19416c0e0994b2"
+    },
+    {
+      "path": "assets/textures/wh-jukebox-v004-cloth-atlas.png",
+      "bytes": 789,
+      "sha256": "02a55f76617acce7b3a6ccedda5bd4e90ce89c9fcf4b0c5c369a2ab147947a23"
+    },
+    {
+      "path": "assets/textures/wh-jukebox-v004-metal-atlas.png",
+      "bytes": 203,
+      "sha256": "76e8da97cde2f0d189e31eea13f4bf5ffb3e0f03e25fb560d914e7c1aaeb8ab6"
+    },
+    {
+      "path": "assets/textures/wh-jukebox-v004-paint-atlas.png",
+      "bytes": 152235,
+      "sha256": "725c7e55089dd520598c186a726fc27cca16f19a808b18bc9c26656b1a252159"
+    },
+    {
+      "path": "assets/textures/wh-jukebox-v004-wood-atlas.png",
+      "bytes": 74711,
+      "sha256": "2ceeb3b4f69eef4a656a714cb97287d4596d8eaf2ce9f2ae956b818e873346f8"
+    }
+  ]
+}

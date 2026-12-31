@@ -135,6 +135,7 @@
 #include "PrizeStaticDisplayV001.h"
 #include "TableServiceVisuals.h"
 #include "JukeboxMenu.h"
+#include "JukeboxVisuals.h"
 #include "PaintingEasterEgg.h"
 #include "OptionalPainting.h"
 #include "CasinoWallDecor.h"
@@ -1077,10 +1078,18 @@ int runRoom(int argc, char** argv,unsigned resets) {
             addStaticBox(collider,prop.center(),prop.worldHalf());
         }
         if(!tableLab) {
-            const auto model=engine->loadModel(Poker3D::roomProps[1].model);
-            if(model==INVALID_ID) throw std::runtime_error("Jukebox model could not be loaded");
+            std::cout << "POKER3D_JUKEBOX_VISUAL_COLLECTION_V004\n";
+            const auto legacy=engine->loadModel(Poker3D::roomProps[1].model);
+            if(legacy==INVALID_ID) throw std::runtime_error("Jukebox model could not be loaded");
+            namespace JV=Poker3D::JukeboxVisuals;
+            const auto visualSet=JV::resolve(casinoInterior,std::filesystem::path("."),legacy,
+                static_cast<decltype(legacy)>(INVALID_ID),[&](const char* path){return engine->loadModel(path);});
+            if(visualSet.state==JV::Readiness::Collection)
+                std::cout << "Jukebox visual collection: 3 Main Night Shift, Reserve Record Room and Concerto.\n";
+            else if(casinoInterior)
+                std::cout << "Jukebox visual collection unavailable (missing/incomplete assets or model import failure); using all original cabinets.\n";
             for(const auto& station:jukeboxStations) {
-                auto visual=engine->addModel(model,station.prop.floorOrigin);
+                auto visual=engine->addModel(visualSet.forSource(station.wireSource),station.prop.floorOrigin);
                 if(!visual.hasModel()) throw std::runtime_error("Jukebox instance could not be loaded");
                 visual.setRotation({0.f,station.yaw,0.f});
                 const auto bounds=JukeStations::bounds(station);
