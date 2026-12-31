@@ -1,4 +1,5 @@
 #pragma once
+#include "CombinedInteriorV011.h"
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -37,7 +38,7 @@ inline bool filesPresent(const std::filesystem::path& root = ".") {
     if(std::filesystem::is_symlink(shell)||!std::filesystem::is_regular_file(shell))
         throw std::runtime_error("Decision plaque shell missing.");
     const auto bytes=std::filesystem::file_size(shell);
-    if(bytes!=496316 && bytes!=839600 && bytes!=905476)
+    if(bytes!=496316 && bytes!=839600 && bytes!=905476 && !CombinedInteriorV011::matches("assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb",root))
         throw std::runtime_error("Decision plaque shell has unknown layout size.");
     return true; // Installer and package perform exact SHA256 verification.
 }

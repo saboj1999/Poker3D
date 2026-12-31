@@ -1,4 +1,5 @@
 #pragma once
+#include "CombinedInteriorV011.h"
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -59,7 +60,7 @@ inline bool filesPresent() {
         return std::filesystem::is_regular_file(a.path,ec)&&
                std::filesystem::file_size(a.path,ec)==a.bytes&&!ec;
     };
-    for(const auto& a:requiredShells)if(!valid(a)) {
+    for(const auto& a:requiredShells)if(!valid(a) && !CombinedInteriorV011::matches(a.path)) {
         std::error_code ec;
         if(std::string_view(a.path)!="assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb" ||
            !std::filesystem::is_regular_file(a.path,ec) || std::filesystem::file_size(a.path,ec)!=905476 || ec) return false;

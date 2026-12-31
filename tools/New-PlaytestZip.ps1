@@ -17,6 +17,7 @@ param(
     [switch] $RouletteSelector,
     [switch] $BplusGeometry,
     [switch] $Poker2WallRepairV001,
+    [switch] $CombinedInteriorV011,
     [switch] $MapV004,
     [switch] $ReserveCashierV008,
     [switch] $IncludeArchitecturalDecorV002,
@@ -173,6 +174,39 @@ $bplus = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'BplusRuntimeAssets.j
 $exeBytes = [IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe'))
 $hasBplus = [Text.Encoding]::ASCII.GetString($exeBytes).Contains($bplus.marker)
 if (!$hasBplus -or !$BplusGeometry) { throw 'B+ cabinet stock requires the matching binary and -BplusGeometry flag.' }
+# Final, explicit additional visual profile; historical input manifests stay immutable.
+$combinedRows = @()
+$combinedDependencies = @()
+if ($CombinedInteriorV011) {
+    if (!$Poker2WallRepairV001 -or !$BplusGeometry) { throw 'Combined interior requires the exact B+ and Poker2 baseline.' }
+    $combinedManifest = Join-Path $PSScriptRoot 'CombinedInteriorV011.json'
+    if ((Get-FileHash -LiteralPath $combinedManifest -Algorithm SHA256).Hash.ToLowerInvariant() -cne '351106c9a5383fd27ef8fb259ca2fc81a355dd1082c72b2a181f271f06ceba27') { throw 'Combined interior reviewed manifest differs.' }
+    $common = Get-Content -LiteralPath $combinedManifest -Raw | ConvertFrom-Json
+    $combinedRows = @($common.assets)
+    $combinedDependencies = @($common.dependencies)
+    $exeText = [Text.Encoding]::ASCII.GetString($exeBytes)
+    foreach ($marker in @($common.marker)+@($common.required_markers)) { if (!$exeText.Contains($marker)) { throw "Combined interior binary lacks $marker" } }
+    foreach ($asset in $combinedRows) {
+        $file = Get-Item -LiteralPath (Join-Path $release $asset.path)
+        if ($file.LinkType -or $file.PSIsContainer -or $file.Length -ne $asset.candidate.bytes -or (Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant() -cne $asset.candidate.sha256) { throw "Combined interior exact postimage missing: $($asset.path)" }
+    }
+    foreach ($asset in $combinedDependencies) {
+        $file = Get-Item -LiteralPath (Join-Path $release $asset.path)
+        if ($file.LinkType -or $file.PSIsContainer -or $file.Length -ne $asset.bytes -or (Get-FileHash -LiteralPath $file.FullName).Hash.ToLowerInvariant() -cne $asset.sha256) { throw "Combined interior dependency differs: $($asset.path)" }
+    }
+    $required += @((@($combinedRows.path) + @($combinedDependencies.path)) | ForEach-Object { $_.Replace('/','\') })
+}
+# Rewrite only transient explicitly known prior pins for the selected final profile.
+function Use-CombinedInteriorPin($Rows) {
+    if (!$CombinedInteriorV011) { return }
+    foreach ($row in $Rows) {
+        $match = @($combinedRows | Where-Object { $_.path -ceq $row.path })
+        if ($match.Count -eq 0) { continue }
+        if ($match.Count -ne 1 -or $row.sha256 -cne $match[0].prior.sha256 -or $row.bytes -ne $match[0].prior.bytes) { throw "Unexpected historical combined interior dependency: $($row.path)" }
+        $row.sha256 = $match[0].candidate.sha256
+        $row.bytes = $match[0].candidate.bytes
+    }
+}
 # Optional exact visual overlay is layered after either reviewed B+ archive.
 # Never alter the upstream 325-file archive/manifest or accept a loose hash.
 function Use-Poker2ReviewedShellPin($Rows) {
@@ -205,8 +239,14 @@ if ($Poker2WallRepairV001) {
         if (!$oldPin -or $oldPin.Value -cne $dep.sha256) { throw 'Poker2 repair texture pin differs from B+.' }
     }
     $wall = Get-Item -LiteralPath (Join-Path $release $poker2Repair.path)
-    if ($wall.PSIsContainer -or ($wall.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $wall.Length -ne $poker2Repair.candidate.bytes) { throw 'Poker2 repair shell is missing or differs.' }
-    $pin.Value = $poker2Repair.candidate.sha256
+    $wallPin = $poker2Repair.candidate
+    if ($CombinedInteriorV011) {
+        $row = @($combinedRows | Where-Object { $_.path -ceq $poker2Repair.path })
+        if ($row.Count -ne 1 -or $row[0].prior.sha256 -cne $wallPin.sha256 -or $row[0].prior.bytes -ne $wallPin.bytes) { throw 'Combined lower shell dependency disagrees.' }
+        $wallPin = $row[0].candidate
+    }
+    if ($wall.PSIsContainer -or ($wall.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $wall.Length -ne $wallPin.bytes) { throw 'Poker2 repair shell is missing or differs.' }
+    $pin.Value = $wallPin.sha256
 }
 if ($BplusGeometry) {
     foreach ($asset in $bplus.required_assets.PSObject.Properties) {
@@ -253,6 +293,7 @@ if ($IncludeDecisionPlaquesV001) {
     if ($Poker2WallRepairV001) {
         if (@($plaqueShell.accepted | Where-Object { $_.bytes -eq $poker2Repair.prior.bytes -and $_.sha256 -ceq $poker2Repair.prior.sha256 }).Count -ne 1) { throw 'Decision plaque prior shell pin mismatch.' }
         $plaqueShell.accepted = @($plaqueShell.accepted) + @($poker2Repair.candidate)
+        if ($CombinedInteriorV011) { $plaqueShell.accepted += @($combinedRows | Where-Object { $_.path -ceq $plaqueShell.path } | ForEach-Object { $_.candidate }) }
     }
     foreach ($asset in $plaques) {
         if ($asset.path -cnotmatch '^assets/(models/decision-wayfinding/wh-decision-plaque-(west|east|south)-v001-caldera\.glb|textures/wh-decision-plaque-(west|east|south)-v001\.png)$' -or !$plaquePaths.Add($asset.path)) { throw 'Unknown decision plaque path.' }
@@ -384,6 +425,7 @@ if ($IncludeArchitecturalDecorV002) {
     $decor = @($decorManifest.required_assets)
     $decorShells = @($decorManifest.required_shells)
     Use-Poker2ReviewedShellPin $decorShells
+    Use-CombinedInteriorPin $decorShells
     if ($decor.Count -ne 10 -or $decorShells.Count -ne 3) { throw 'Unexpected architectural decor manifest.' }
     $decorPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($asset in $decor) {
@@ -410,6 +452,7 @@ if ($IncludeCampaignAdsV007) {
     $adAssets = @($adManifest.required_assets)
     $adShells = @($adManifest.required_shells)
     Use-Poker2ReviewedShellPin $adShells
+    Use-CombinedInteriorPin $adShells
     $adShared = @($adManifest.required_shared_frame_textures)
     if ($adAssets.Count -ne 15 -or $adShells.Count -ne 2 -or $adShared.Count -ne 6) { throw 'Unexpected campaign ads v007 manifest.' }
     $adPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
@@ -439,6 +482,7 @@ if ($IncludeCampaignAdsV007) {
 $queueManifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'ServiceQueuesV001Runtime.json') -Raw | ConvertFrom-Json
 $queueAssets = @($queueManifest.required_assets)
 $queueBase = @($queueManifest.required_baseline)
+Use-CombinedInteriorPin $queueBase
 $queuePaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 if ($queueAssets.Count -ne 82 -or $queueBase.Count -ne 5) { throw 'Unexpected service queue manifest.' }
 foreach ($asset in ($queueAssets + $queueBase)) {
@@ -470,6 +514,7 @@ if ($IncludePrizeStaticDisplayV001) {
     $displayManifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'PrizeStaticDisplayV001Runtime.json') -Raw | ConvertFrom-Json
     $displayAssets = @($displayManifest.required_assets)
     $displayBase = @($displayManifest.required_baseline)
+    Use-CombinedInteriorPin $displayBase
     $displayPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     if ($displayAssets.Count -ne 54 -or $displayBase.Count -ne 2) { throw 'Invalid visual stock display manifest.' }
     foreach ($asset in ($displayAssets + $displayBase)) {
@@ -537,6 +582,7 @@ if ($IncludeGalleryV002) {
     $galleryManifest = $galleryText | ConvertFrom-Json
     $galleryAssets = @($galleryManifest.required_assets)
     $galleryBase = @($galleryManifest.required_baseline)
+    Use-CombinedInteriorPin $galleryBase
     $galleryPaths = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
     if ($galleryAssets.Count -ne 14 -or $galleryBase.Count -ne 1 -or $galleryBase[0].path -cne 'assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb') { throw 'Invalid gallery manifest.' }
     foreach ($asset in $galleryAssets) {
@@ -589,6 +635,7 @@ $runtimeFiles = @(Get-ChildItem -LiteralPath $assetRoot -Recurse -File | ForEach
 # West Reserve actual wall return and original matching service unit.
 $westReserve = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'ReserveMiniBarV001Runtime.json') -Raw | ConvertFrom-Json
 $westReserveRows = @($westReserve.required_assets) + @($westReserve.required_baseline)
+Use-CombinedInteriorPin $westReserveRows
 if (@($westReserve.required_assets).Count -ne 2 -or @($westReserve.required_baseline).Count -ne 19) { throw 'Invalid West Reserve miniature bar/return manifest.' }
 $westReservePaths=[Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 foreach ($asset in $westReserveRows) {
@@ -601,6 +648,7 @@ $required += @($westReserveRows | ForEach-Object { $_.path.Replace('/','\') })
 # East portal inherits exactly six original texture files, west wing and balcony deck.
 $eastPortal = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'EastReservePortalV001Runtime.json') -Raw | ConvertFrom-Json
 $eastPortalPins = @($eastPortal.required_baseline)
+Use-CombinedInteriorPin $eastPortalPins
 if ($eastPortalPins.Count -ne 8) { throw 'Invalid East portal dependency manifest.' }
 foreach ($asset in $eastPortalPins) {
     $file = Get-Item -LiteralPath (Join-Path $release $asset.path)
@@ -610,6 +658,14 @@ $required += @($eastPortalPins | ForEach-Object { $_.path.Replace('/','\') })
 # Physical floor and shared movement bake must be the matching release pair.
 $portalSeam = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'UpperPortalSeamRuntimeAssets.json') -Raw | ConvertFrom-Json
 $portalSeamFiles = @($portalSeam.required_assets.PSObject.Properties)
+if ($CombinedInteriorV011) {
+    foreach ($asset in $portalSeamFiles) {
+        $row = @($combinedRows | Where-Object { $_.path -ceq $asset.Name })
+        if ($row.Count -ne 1 -or $asset.Value.sha256 -cne $row[0].prior.sha256 -or $asset.Value.bytes -ne $row[0].prior.bytes) { throw 'Combined wing historical pin mismatch.' }
+        $asset.Value.bytes = $row[0].candidate.bytes
+        $asset.Value.sha256 = $row[0].candidate.sha256
+    }
+}
 if ($portalSeamFiles.Count -ne 2) { throw 'Invalid physical portal seam contract.' }
 if (!$InventoryOnly) {
     if (-not ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe'))).Contains($portalSeam.marker))) {
@@ -1122,6 +1178,18 @@ validation_layers = false
                 finally { $sha.Dispose() }
                 if ($digest -cne $asset.Value.sha256) { throw "Physical portal seam ZIP hash failed: $($asset.Name)" }
             } finally { $stream.Dispose() }
+        }
+        if ($CombinedInteriorV011) {
+            $postimages = @($combinedRows | ForEach-Object { [pscustomobject]@{path=$_.path;bytes=$_.candidate.bytes;sha256=$_.candidate.sha256} })
+            foreach ($asset in ($postimages + $combinedDependencies)) {
+                $name = 'Poker3D/' + $asset.path
+                $match = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })
+                if ($match.Count -ne 1 -or $match[0].FullName.Replace('\','/') -cne $name -or $match[0].Length -ne $asset.bytes) { throw "Combined interior ZIP file missing, wrong case/length or duplicate: $name" }
+                $stream=$match[0].Open();$hasher=[Security.Cryptography.SHA256]::Create()
+                try { $digest=([BitConverter]::ToString($hasher.ComputeHash($stream))).Replace('-','').ToLowerInvariant() }
+                finally { $stream.Dispose();$hasher.Dispose() }
+                if ($digest -cne $asset.sha256) { throw "Combined interior ZIP checksum mismatch: $name" }
+            }
         }
         "Verified $($entries.Count) packaged files."
     } finally { $zip.Dispose() }
