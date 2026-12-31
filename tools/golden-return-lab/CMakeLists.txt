@@ -1,0 +1,22 @@
+cmake_minimum_required(VERSION 3.16)
+project(GoldenReturnDeveloperLab LANGUAGES CXX)
+option(WH_ENABLE_GOLDEN_RETURN_LAB "Build isolated Golden Return developer-only lab" OFF)
+if(NOT WH_ENABLE_GOLDEN_RETURN_LAB)
+  message(FATAL_ERROR "Opt-in developer lab only. Set WH_ENABLE_GOLDEN_RETURN_LAB=ON explicitly.")
+endif()
+set(WH_GOLDEN_PRIVATE_ROOT "" CACHE PATH "Exact private V012 provision root")
+if(NOT IS_DIRECTORY "${WH_GOLDEN_PRIVATE_ROOT}")
+  message(FATAL_ERROR "Private provision unavailable.")
+endif()
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+execute_process(COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/verify_private.py"
+  "${WH_GOLDEN_PRIVATE_ROOT}" "${CMAKE_CURRENT_BINARY_DIR}/GoldenReturnPrivateAssets.h"
+  RESULT_VARIABLE golden_verified)
+if(NOT golden_verified EQUAL 0)
+  message(FATAL_ERROR "Private Golden Return manifest or payload verification failed.")
+endif()
+get_filename_component(WH_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../.." ABSOLUTE)
+add_executable(GoldenReturnLab GoldenReturnLab.cpp "${WH_ROOT}/src/ArcadeHighScores.cpp")
+target_include_directories(GoldenReturnLab PRIVATE "${WH_ROOT}/src" "${CMAKE_CURRENT_SOURCE_DIR}"
+  "${CMAKE_CURRENT_BINARY_DIR}" "${WH_GOLDEN_PRIVATE_ROOT}/private/golden-return-v012")
+target_compile_features(GoldenReturnLab PRIVATE cxx_std_20)
