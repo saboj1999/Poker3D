@@ -288,8 +288,14 @@ public:
         }
         feedback_.clear();prompt(-1);resetPointer(w);
     }
-    void suspendPanel(GLFWwindow* w) {
+    void suspendPanel(GLFWwindow* w,bool genuinelyNeutral=false) {
         resetPointer(w);
+        // Common release fence has observed an actual focused all-up frame.
+        // Keep reset safety for all other callers while allowing the first
+        // fresh key/click after that neutral frame.
+        if(genuinelyNeutral) {
+            heldPrev_=heldNext_=heldClear_=false;heldChoice_.fill(false);
+        }
         const HudViewport vp(w);
         controls_.begin(vp);controls_.end();
     }
