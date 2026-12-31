@@ -6,6 +6,7 @@
 #include <Caldera/Engine/Caldera.h>
 #include "WalkController.h"
 #include "DebugFly.h"
+#include "GameplayReleaseFence.h"
 #ifdef POKER3D_CASINO_ARCADE
 #include "CasinoArcadeCabinet.h"
 #endif
@@ -2959,6 +2960,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         unsigned frames = 0;
         bool thirdPerson = !holdemGrandHallSmoke && (presentationThirdPerson || casinoTravel), seated = holdemMode && (!casinoInterior || holdemGrandHallSmoke), wasView = false, wasSeat = false;
         Poker3D::SeatCardControls seatCardControls;
+        Poker3D::GameplayReleaseFence gameplayReleaseFence;
         using Cushion=Poker3D::CushionSeats;
         std::optional<unsigned> soloCushionSeat;
         constexpr unsigned rouletteCushionBase=Poker3D::RouletteSeatPose::cushionBase;
@@ -5130,6 +5132,23 @@ int runRoom(int argc, char** argv,unsigned resets) {
             lastFrame = now;
             capturedLook.syncMode();
             window.poll();
+            // GLFW may report release while unfocused. Never re-arm shared
+            // gameplay edges until a focused neutral sample outside the pause menu.
+            const bool sharedGameplayReady=gameplayReleaseFence.sample(inRoom,
+                glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE,
+#ifdef POKER3D_SCREEN_HUD
+                menus.active(),
+#else
+                false,
+#endif
+                [&]{
+                    for(int k=GLFW_KEY_SPACE;k<=GLFW_KEY_LAST;++k)
+                        if(glfwGetKey(native,k)==GLFW_PRESS)return false;
+                    for(int b=GLFW_MOUSE_BUTTON_1;b<=GLFW_MOUSE_BUTTON_LAST;++b)
+                        if(glfwGetMouseButton(native,b)==GLFW_PRESS)return false;
+                    return true;
+                });
+            const auto sharedGameplayBlocked=[&]{return inRoom&&!sharedGameplayReady;};
 #ifdef POKER3D_SCREEN_HUD
             // A local inspection camera, never a player transform: no fly pose enters movement,
             // physics, door/seat/item interaction, wallet logic or multiplayer replication.
@@ -5421,15 +5440,15 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 BP::drawPrompt(roomHud,readyPint&&focused&&actor.interactionAllowed&&pointerCaptured?BP::prompt(barPintSnapshot(),localOwner,current,actor,camera.forward):"",Poker3D::HudViewport(native),current.has_value());
 #endif
             }
-            const auto gameplayKey=[&](int key){return rulesCapture||arcadeCaptures||(bubbleMulti&&(bubbleMulti->active()||bubbleMultiReleaseFence.pending()))||
+            const auto gameplayKey=[&](int key){return sharedGameplayBlocked()||rulesCapture||arcadeCaptures||(bubbleMulti&&(bubbleMulti->active()||bubbleMultiReleaseFence.pending()))||
                 (key==GLFW_KEY_E&&pintInput.consumeE)||(key==GLFW_KEY_F&&pintInput.consumeF)?GLFW_RELEASE:glfwGetKey(native,key);};
             constexpr std::array bjActionKeys{GLFW_KEY_D,GLFW_KEY_H,GLFW_KEY_S,GLFW_KEY_P,GLFW_KEY_UP,GLFW_KEY_DOWN,GLFW_KEY_END};
             const bool bjKeyNeutral=std::none_of(bjActionKeys.begin(),bjActionKeys.end(),[&](int k){return glfwGetKey(native,k)==GLFW_PRESS;});
             const bool bjKeyReady=bjKeyFence.update(glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE&&!rulesCapture&&!inventory.active()&&!menus.active(),bjKeyNeutral);
-            const auto gameplayMouse=[&](int button){return (rulesCapture||arcadeCaptures||(bubbleMulti&&(bubbleMulti->active()||bubbleMultiReleaseFence.pending())))?GLFW_RELEASE:glfwGetMouseButton(native,button);};
+            const auto gameplayMouse=[&](int button){return (sharedGameplayBlocked()||rulesCapture||arcadeCaptures||(bubbleMulti&&(bubbleMulti->active()||bubbleMultiReleaseFence.pending())))?GLFW_RELEASE:glfwGetMouseButton(native,button);};
 #ifdef POKER3D_STEAM_PLAYTEST
             const bool nextHandPressed=nextHandKey.poll(glfwGetKey(native,GLFW_KEY_N)==GLFW_PRESS,
-                glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE && !rulesCapture && !arcadeCaptures);
+                glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE && !rulesCapture && !arcadeCaptures) && !sharedGameplayBlocked();
 #endif
             const bool escape=cardGuestSmoke ? frames%24==16 : gameplayKey(GLFW_KEY_ESCAPE)==GLFW_PRESS;
             const bool escapeEdge=escape && !wasEsc;
@@ -6037,14 +6056,14 @@ int runRoom(int argc, char** argv,unsigned resets) {
             bool pistolEquipped=false;
             pistolAim.step(dt);
             const auto aimingFov=[&](bool allowed,float ordinary) {
-                const bool gameCursor=!rulesCapture && glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE &&
+                const bool gameCursor=!sharedGameplayBlocked() && !rulesCapture && glfwGetWindowAttrib(native,GLFW_FOCUSED)==GLFW_TRUE &&
                     glfwGetInputMode(native,GLFW_CURSOR)==GLFW_CURSOR_DISABLED;
                 const bool sight=pistolAim.update(allowed && pistolEquipped && gameCursor,
                     gameplayMouse(GLFW_MOUSE_BUTTON_RIGHT)==GLFW_PRESS);
                 if(sight) roomHud.set("party.sights","+",
                     Caldera::Engine::HudAnchor::Center,0.f,0.f);
                 else roomHud.remove("party.sights");
-                return pistolEquipped ? pistolAim.fov(ordinary,sight) : zoomInput.update(allowed&&!rulesCapture,ordinary);
+                return pistolEquipped ? pistolAim.fov(ordinary,sight) : zoomInput.update(allowed&&!sharedGameplayBlocked()&&!rulesCapture,ordinary);
             };
             constexpr float ordinaryCardFov=Caldera::Engine::Engine::defaultViewFieldOfView;
             const auto drawCardRoom=[&](float fov) {
@@ -8216,7 +8235,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         chessSmokeChecks|=128u;
                     }
                     if(current && controls) setGameplayCursor(!chessBoardView);
-                    engine->update(current && controls && !chessBoardView && !release);
+                    engine->update(!sharedGameplayBlocked() && current && controls && !chessBoardView && !release);
                     if(current && !chessBoardView) camera.position=root+glm::vec3(0,1.23f,0);
                     // Relax uses the same lens as walking; Camera::fov may still
                     // contain a previous seat or scripted view's narrower value.
@@ -8797,7 +8816,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         updatePokerAutoStart();
                     }
                     publishTable();
-                    engine->update(bool(seatAt) && tableInput && !cardOnlineEngaged && !cardModeChanged && cardFocused && !menuBlocks);
+                    engine->update(!sharedGameplayBlocked() && bool(seatAt) && tableInput && !cardOnlineEngaged && !cardModeChanged && cardFocused && !menuBlocks);
                     if(seatAt) {
                         camera.position=root+glm::vec3(0.f,1.23f,0.f);
                         serviceSeatedItems(cardInventory,cardSeatItems && inside && !edge && !escapeEdge,root);
@@ -9060,7 +9079,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 if(blackjackModeChanged) blackjackEngaged=!blackjackEngaged;
                 const bool blackjackSeatItems=tableInput && blackjackFocus && !menuBlocks &&
                     !joinBlackjack && !blackjackBEdge;
-                engine->update(tableInput && !blackjackEngaged && !blackjackModeChanged && blackjackFocus && !menuBlocks);
+                engine->update(!sharedGameplayBlocked() && tableInput && !blackjackEngaged && !blackjackModeChanged && blackjackFocus && !menuBlocks);
                 // Start from the live wallet after this frame's roulette tick; apply
                 // only a confirmed local action's change back to that same stack.
                 bool blackjackAction=false;
@@ -9309,8 +9328,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     }
                     if(baccaratSmoke && ((frames==4 && baccaratMenu) || ((frames==6 || frames==11) && !baccaratMenu)))
                         throw std::runtime_error("Baccarat relaxed wager or optional focus fixture failed");
-                    const bool panelInput=tableInput && focused && !menuBlocks && !closedPanel;
-                    if(!panelInput) baccaratGame->suspendPanel(native);
+                    const bool panelInput=!sharedGameplayBlocked() && tableInput && focused && !menuBlocks && !closedPanel;
+                    if(!panelInput) baccaratGame->suspendPanel(native,gameplayReleaseFence.rearmed()&&tableInput&&focused&&!menuBlocks&&!closedPanel);
                     const bool baccaratSeatItems=panelInput && !enteredBaccarat && !baccaratPointer;
                     engine->update(baccaratSeatItems && !baccaratMenu);
                     camera.position=baccaratGame->position()+glm::vec3(0.f,1.23f,0.f);
@@ -9540,7 +9559,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     using Poker3D::RouletteInventoryInput::acceptsSeatActions;
                     using Poker3D::RouletteInventoryInput::acceptsWagers;
                     const bool changingMode=eEdge || bEdge || escapeEdge || rouletteJustSat;
-                    const bool inputReady=!rulesCapture && focused && !menuBlocks;
+                    const bool inputReady=!sharedGameplayBlocked() && !rulesCapture && focused && !menuBlocks;
                     const auto rouletteInventory=tickInventory(inputReady,
                         acceptsSeatActions(inputReady,true,rouletteMenu,rouletteBlend,changingMode));
                     const bool rouletteOwnsInput=!rulesCapture && Poker3D::RouletteInventoryInput::ownsTableInput(
@@ -10352,7 +10371,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             }
 #endif
             if(crossedDoor) {} // already drained inputs and advanced the engine this frame
-            else if(bubbleMultiCapture || rulesCapture || doorLocksMovement || cashierHeld || prizeHeld || jukeboxHeld || inventoryFrame.consumeGameplay) engine->update(false);
+            else if(sharedGameplayBlocked() || bubbleMultiCapture || rulesCapture || doorLocksMovement || cashierHeld || prizeHeld || jukeboxHeld || inventoryFrame.consumeGameplay) engine->update(false);
             else if (!menuBlocks) engine->update(); // Menus own gameplay input, not the remote simulation.
             else { walk.velocity=glm::vec3(0.f); if(soloInventory || onlineInventory) engine->update(false); }
 #ifdef POKER3D_STEAM_PLAYTEST

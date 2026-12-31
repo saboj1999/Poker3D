@@ -3,6 +3,7 @@
 #include <Caldera/Engine/Caldera.h>
 #include "NeutralHud.h"
 #include "BaccaratGame.h"
+#include "GameplayReleaseFence.h"
 #include <cassert>
 #include <iostream>
 #include <cmath>
@@ -40,6 +41,33 @@ int main(){
   assert(cash==880);
   // Suspended pointer cannot generate a synthetic click on release.
   button=GLFW_PRESS;game.suspendPanel(&window);button=GLFW_RELEASE;panel();assert(cash==880);
+  // Exact main caller contract: every blocked frame suspends raw GLFW
+  // panel. A real focused neutral sample re-arms the first fresh action.
+  GameplayReleaseFence gate;
+  auto guarded=[&](bool focus,bool pause){
+    const bool ready=gate.sample(true,focus,pause,[&]{
+      return key==0&&button==GLFW_RELEASE;
+    });
+    if(ready)panel();
+    else game.suspendPanel(&window,gate.rearmed()&&focus&&!pause);
+  };
+  int before=cash;
+  key=0;button=GLFW_RELEASE;guarded(true,false);
+  // Focus loss while 1 held, synthetic all-up while unfocused, then
+  // regain still holding 1. Neither that key nor mouse may debit.
+  key=GLFW_KEY_1;guarded(false,false);
+  key=0;guarded(false,false);
+  key=GLFW_KEY_1;button=GLFW_PRESS;guarded(true,false);
+  key=0;button=GLFW_PRESS;guarded(true,false);
+  assert(cash==before);
+  button=GLFW_RELEASE;guarded(true,false);assert(cash==before);
+  key=GLFW_KEY_1;guarded(true,false);assert(cash==before-40);
+  key=0;guarded(true,false);before=cash;
+  // Resume with mouse held on actual projected bet; release is not click.
+  button=GLFW_PRESS;guarded(true,true);guarded(true,false);
+  button=GLFW_RELEASE;guarded(true,false);assert(cash==before);
+  button=GLFW_PRESS;guarded(true,false);button=GLFW_RELEASE;guarded(true,false);
+  assert(cash==before-40);
   game.leave(&window);
  }
  // A status received before the current frame's visual update must not
@@ -106,7 +134,10 @@ int main(){
   assert(!game.resultPresentationPending());
   for(unsigned i=0;i<32;++i)game.tickCards(.05f);
   assert(!game.chipSample(slot).visible&&credits==1);
-  game.advance(27000,wallet);assert(game.table().open()&&credits==1);
+  game.advance(27000,wallet);assert(!game.table().open()&&credits==1);
+  // The first settled visual sample starts the full current readable dwell.
+  game.advance(27000+CasualTiming::readableResultMs-1,wallet);assert(!game.table().open()&&credits==1);
+  game.advance(27000+CasualTiming::readableResultMs,wallet);assert(game.table().open()&&credits==1);
 
  }
  std::cout<<rendered<<" actual source panel draws, "<<picked<<" physical click wager picks through real adapter and HiDPI, focus and held release fixtures PASS\n";
