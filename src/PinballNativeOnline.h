@@ -22,20 +22,26 @@ public:
     const R::Snapshot& state()const{return host_.snapshot();}
     const C::View& nativeView()const{return native_.view();}
     unsigned queue()const{return waiting_;}
+    bool holdsRole(unsigned slot)const {
+        return R::maskContains(waiting_,slot) || (state().phase==R::Phase::Playing && R::maskContains(state().present,slot));
+    }
     bool joinAllowed(unsigned seat)const {
         return R::validCabinet(cabinet_) && seat<R::seats && !R::maskContains(waiting_,seat) && state().phase!=R::Phase::Playing;
     }
-    bool intent(unsigned slot,const R::Intent& i,bool joinPermitted,std::uint64_t ms) {
+    bool intent(unsigned slot,const R::Intent& i,bool permitted,std::uint64_t ms) {
         if(!R::validCabinet(cabinet_)||slot>=R::seats || !W::valid(i)) return false;
         if(lobbyIntent(i)){
             if(i.sequence<=lobbySequence_[slot]) return false;
             lobbySequence_[slot]=i.sequence;
             if(i.action==R::Action::Leave){removeWaiter(slot);host_.leave(slot);return true;}
-            if(!joinPermitted || !joinAllowed(slot)) return false;
+            if(!permitted || !joinAllowed(slot)) return false;
             if(!waiting_)startAt_=ms+joinWindow;
             waiting_|=static_cast<std::uint8_t>(1u<<slot);
             return true;
         }
+        // A previously admitted token is not a license after current host role/reach
+        // is lost. Leave and neutralization remain safe even while being revoked.
+        if(i.action==R::Action::Control && !permitted)return false;
         if(!host_.accept(slot,i))return false;
         if(i.action==R::Action::Neutralize) {
             native_.suspendInputs();lastControl_=0;

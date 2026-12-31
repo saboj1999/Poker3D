@@ -43,7 +43,8 @@ private:
         if(x.action!=CW::Action::Leave && !inScene_(peer))return;
         if(!x.stamp.key.valid() || (x.action==CW::Action::Claim && seat(peer))) return;
         authorities_[x.stamp.key.table]->consume(peer,x,now,allowed_,
-            x.action==CW::Action::Bet && cardBetBlockedByBlackjack(authorities_,peer,x.stamp.key));
+            x.action==CW::Action::Bet && cardBetBlockedByBlackjack(authorities_,peer,x.stamp.key),
+            baccaratGrossAcross(authorities_,peer,x.stamp.key.table));
     }
 public:
     SteamBinding(Net::SteamRoom& transport,Phase2::RoomPokerTables& ledger,Permit permit,
@@ -113,6 +114,10 @@ public:
         if(!transport_.isHost()||peer>=CG::roomCapacity)return false;
         return std::any_of(authorities_.begin(),authorities_.end(),[&](const auto* a){return a->blackjackWalletBusy(peer);});
     }
+    bool baccaratCashierAllows(unsigned peer,CashierRequest request) const {
+        if(!transport_.isHost() || peer>=CG::roomCapacity)return false;
+        return first_.baccaratCashierAllows(peer,request,baccaratGrossAcross(authorities_,peer));
+    }
     bool ownBlackjackWalletBusy() const {
         const auto p=transport_.slot();if(p>=CG::roomCapacity)return false;
         if(transport_.isHost())return blackjackWalletBusy(p);
@@ -150,7 +155,8 @@ public:
         if(move!=CW::Action::Leave && !inScene_(slot))return false;
         if(move==CW::Action::Claim && seat(slot))return false;
         return key.valid() && authorities_[key.table]->consume(slot,*x,now_(),allowed_,
-            move==CW::Action::Bet && cardBetBlockedByBlackjack(authorities_,slot,key))==CG::Result::Accepted;
+            move==CW::Action::Bet && cardBetBlockedByBlackjack(authorities_,slot,key),
+            baccaratGrossAcross(authorities_,slot,key.table))==CG::Result::Accepted;
     }
     // Call unconditionally while admitted, even if player is away, seated at
     // another game, HUD is closed, or simulation is presenting an exterior.

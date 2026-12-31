@@ -192,6 +192,7 @@ public:
     const Holdem& completedGame() const {return tables_[0].completedGame();}
     std::optional<bool> prizeWin(int peer,unsigned table=0) const {return valid(table)&&validPeer(peer)?(mixedAt(table)?mixed_->prizeWin(peer,generation_[peer]):tables_[table].prizeWin(peer)):std::nullopt;}
     std::optional<CashierWire::State> cashierState(int peer) const {return tables_[0].cashierState(peer);}
+    const CashierRules& cashierRules()const{return bankroll_.cashier.cashierRules();}
     bool setRouletteChips(unsigned peer,int chips) {
         if(peer>=capacity || !connected_[peer] || chips<0) return false;
         const int prior=bankroll_.chips[peer];

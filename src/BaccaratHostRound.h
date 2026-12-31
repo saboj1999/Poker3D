@@ -1,6 +1,7 @@
 #pragma once
 #include "BaccaratRules.h"
 #include "CasinoTableIntentGate.h"
+#include <optional>
 
 namespace Poker3D::Baccarat {
 using CasinoTable::Serial;
@@ -97,6 +98,24 @@ public:
     std::array<std::int64_t,3> returns(WalletOwner o)const{return ownReturns(o,false);}
     std::array<std::int64_t,3> confirmedReturns(WalletOwner o)const{return ownReturns(o,true);}
     bool walletBusy(WalletOwner o)const{return busy(o);}
+    // Reserve the maximum gross of the single mutually exclusive tableau
+    // outcomes, not the sum of all potential wins. Preserve paid receipts.
+    std::int64_t maximumGross(Stakes s)const {
+        return std::max({credit(s,Choice::Player,rules_),credit(s,Choice::Banker,rules_),credit(s,Choice::Tie,rules_)});
+    }
+    std::int64_t reservedGross(WalletOwner o)const {
+        const auto a=account(o);
+        if(!a || a->paid || !a->total())return 0;
+        return phase_==Stage::Result?a->returned:maximumGross(a->stakes);
+    }
+    std::optional<std::int64_t> proposedGross(WalletOwner o,Choice which,int amount)const {
+        if(!o.peerGeneration || o.slot>=accounts_.size() || idx(which)>=Stakes{}.size() ||
+           amount<=0 || phase_==Stage::Result)return {};
+        auto proposed=ownStakes(o);
+        if(std::int64_t(proposed[0])+proposed[1]+proposed[2]+amount>rules_.roundLimit)return {};
+        proposed[idx(which)]+=amount;
+        return maximumGross(proposed);
+    }
     Stakes npcStakes(NpcOwner o)const{return ownStakes(o);}
     std::array<std::int64_t,3> npcConfirmedReturns(NpcOwner o)const{return ownReturns(o,true);}
     bool npcBusy(NpcOwner o)const{return busy(o);}
