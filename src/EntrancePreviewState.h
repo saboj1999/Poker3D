@@ -17,7 +17,7 @@ struct Layout {
 inline constexpr Layout exterior{{5.f,0,5.f},{0,0,2.f},{{0,1.06f,-.35f},{.55f,.55f,.10f}},
     "Exterior placeholder",nullptr};
 inline constexpr Layout interior{{49.f,0,45.f},{0,0,15.3f},{{0,1.06f,16.60f},{.55f,.55f,.10f}},
-    "White House Grand Palace | Empty interior","assets/models/white-house-interior/white-house-interior-caldera.glb"};
+    "White House Casino | Interior","assets/models/white-house-interior/white-house-interior-caldera.glb"};
 constexpr const Layout& layout(Scene scene,const Layout& outdoors=exterior) {return scene==Scene::Exterior ? outdoors : interior;}
 
 class Transition {

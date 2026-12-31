@@ -28,6 +28,7 @@
 #include "CosmeticPropPreview.h"
 #include "CasinoDoorTravel.h"
 #include "CasinoArrival.h"
+#include "CasinoArrivalDirectory.h"
 #include "CasinoExteriorPresentation.h"
 #include "CasinoGameplayLayout.h"
 #include "CasinoBarStock.h"
@@ -535,7 +536,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
         Caldera::Core::Window window;
         Caldera::Core::Camera camera;
         auto engine = std::make_unique<Caldera::Engine::Engine>();
-        const std::string title=tableLab ? "Poker3D | Offline Table Lab: "+std::string(labGame) : casinoInterior ? "Poker3D | White House Grand Palace" : titleLaunch ? "Poker3D" : netMode ? "Poker3D | Steam 480 | Player "+std::to_string(localSlot+1) :
+        const std::string title=tableLab ? "Poker3D | Offline Table Lab: "+std::string(labGame) : casinoInterior ? "Poker3D | White House Casino" : titleLaunch ? "Poker3D" : netMode ? "Poker3D | Steam 480 | Player "+std::to_string(localSlot+1) :
                                         assetPreview ? "Poker3D | Cards and chips close-up" : "Poker3D | Momentum jump: Space, E sit, V camera";
         if(bubbleNativeSmoke || pinballNativeSmoke || crapsSoloSmoke || slotNativeSmoke || sealedShelfSmoke || waypointSmoke || avatarSpinSmoke || avatarFallSmoke || deathHudSmoke || crapsPhoto || rev03Photo || titleUiSmoke || pauseUiSmoke || chessWalkSmoke || chessSmoke || cardOnlineSmoke || blackjackNative || baccaratSmoke || cashierSmoke || stationMenuSmoke || partyFxSmoke || prizeOverflowSmoke || rightHandSmoke || holdemSmoke || catSmoke || crouchSmoke || casinoTravelSmoke || rouletteSmoke) {
             if(glfwInit()!=GLFW_TRUE) throw std::runtime_error("Could not initialize hidden smoke window");
@@ -4061,6 +4062,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             }
         };
         const auto clearRoomHud = [&] {
+            roomHud.remove(Poker3D::CasinoArrivalDirectory::key);
             partyFx.clear();
             inventory.hide(native);
             walletHud.suppress(false);
@@ -4848,7 +4850,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 walk.roomTravel=nullptr;
                 exteriorLook.hide();interiorLighting.setEnabled(true);
                 engine->setAmbientLightStrength(.42f);
-                window.setTitle("Poker3D | White House Grand Palace");
+                window.setTitle("Poker3D | White House Casino");
             }
             const float height=Door::eyeHeight;
             walk.eye=spawn.feet+glm::vec3(0,height,0);camera.position=walk.eye;
@@ -5595,6 +5597,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             }
 #endif
             if(!inRoom) {
+                roomHud.remove(Poker3D::CasinoArrivalDirectory::key); // title may draw without a room HUD draw
                 zoomInput.cancel();
                 if(casinoTravel) {
                     camera.position=Arrival::titleEye;
@@ -5706,7 +5709,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     exteriorLook.hide();
                     interiorLighting.setEnabled(true);
                     engine->setAmbientLightStrength(.42f);
-                    window.setTitle("Poker3D | White House Grand Palace");
+                    window.setTitle("Poker3D | White House Casino");
                 }
 #ifdef POKER3D_STEAM_PLAYTEST
                 sendDoorCheckpoint(outdoor);
@@ -5850,6 +5853,18 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     outdoor && doorInputAllowed ?
                         Entrance::doorWaypoint(Entrance::authoredExterior,walk.eye-Door::outsideOrigin,camera.forward) : "",
                     Caldera::Engine::HudAnchor::Center,0.f,100.f);
+#if defined(POKER3D_SCREEN_SPRITES)
+            // Noninteractive orientation; existing door prompt still owns E.
+            bool arrivalArcadeReady=false;
+#ifdef POKER3D_CASINO_ARCADE
+            arrivalArcadeReady=arcadeCabinet&&arcadeCabinet->ready();
+#endif
+            Poker3D::CasinoArrivalDirectory::draw(roomHud,Poker3D::HudViewport(native),
+                casinoTravel&&inside&&doorInputAllowed&&!lookAtDoor&&!doorLocksMovement&&
+                !seated&&!pendingSeat&&!death.active()&&jump.canSit()&&showWaypoints,
+                walk.eye-glm::vec3(0,Door::eyeHeight,0),camera.forward,
+                playerMapView&&playerMapView->ready(),arrivalArcadeReady);
+#endif
 #endif
 
 #ifdef POKER3D_STEAM_PLAYTEST

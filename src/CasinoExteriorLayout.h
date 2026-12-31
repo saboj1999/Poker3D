@@ -74,7 +74,7 @@ inline glm::vec3 exteriorMove(glm::vec3 feet,glm::vec3 delta) {
 }
 inline constexpr Layout authoredExterior{
     {9.f,0,9.6f}, {0,.955f,22.f}, {{0,3.35f,6.53f},{.65f,.85f,.16f}},
-    "White House Grand Palace | Front Plaza",
+    "White House Casino | Front Plaza",
     "assets/models/casino-exterior/white-house-25k-caldera.glb",
     {0,.955f,16.4f}, {0,0,-1}, exteriorGround
 };
