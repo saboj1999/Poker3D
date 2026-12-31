@@ -1,4 +1,5 @@
 #pragma once
+#include "CombinedInteriorV011.h"
 // Optional render-only gallery, exact Rev13 wall and prior artwork.
 #include <array>
 #include <glm/vec3.hpp>
@@ -39,7 +40,7 @@ inline bool filesPresent(const std::filesystem::path& root=".") {
         if(ec||!std::filesystem::is_regular_file(status))return false;
         return std::filesystem::file_size(file,ec)==pin.bytes&&!ec;
     };
-    if(!valid(reviewedShell))return false;
+    if(!valid(reviewedShell) && !CombinedInteriorV011::matches(reviewedShell.path,root))return false;
     for(const auto& pin:pins)if(!valid(pin))return false;
     return true;
 }

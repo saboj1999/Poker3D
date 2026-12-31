@@ -1,4 +1,5 @@
 #pragma once
+#include "CombinedInteriorV011.h"
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -73,7 +74,7 @@ inline constexpr std::array<Asset,56> required{{
 }};
 inline bool filesPresent() {
     const auto valid=[](const Asset& a){std::error_code ec;return std::filesystem::is_regular_file(a.path,ec)&&std::filesystem::file_size(a.path,ec)==a.bytes&&!ec;};
-    for(const auto& a:required)if(!valid(a))return false;
+    for(const auto& a:required)if(!valid(a) && !CombinedInteriorV011::matches(a.path))return false;
     return true;
 }
 }

@@ -1,0 +1,217 @@
+{
+  "base_commit": "98e807a916a61ce4db6ce97077b4c2cf943ebf8f",
+  "marker": "POKER3D_COMBINED_INTERIOR_FINISH_V011",
+  "required_markers": [
+    "POKER3D_BPLUS_MAIN_BAR_V004",
+    "POKER3D_EAST_RESERVE_PORTAL_V001",
+    "POKER3D_WEST_RESERVE_RETURN_BAR_V001",
+    "POKER3D_POKER2_WALL_REPAIR_V001_COMPATIBLE"
+  ],
+  "assets": [
+    {
+      "path": "assets/models/white-house-interior/white-house-ceiling-lower-central-caldera.glb",
+      "prior": {
+        "bytes": 55928,
+        "sha256": "f1481545e003fe011765fe7da4b1d7b661e2f6b611e425290d0546546c3c527e"
+      },
+      "candidate": {
+        "bytes": 58908,
+        "sha256": "4a29b6352243ee6d0f18c18ae8c44762c59120f274fb2de3ac41e3ae83164719"
+      }
+    },
+    {
+      "path": "assets/models/white-house-interior/white-house-ceiling-lower-east-caldera.glb",
+      "prior": {
+        "bytes": 130024,
+        "sha256": "7ee0b6e2d0bd93e479041ee7b04c25fe2250c191cabb39894195056a664c99c9"
+      },
+      "candidate": {
+        "bytes": 136524,
+        "sha256": "e22f2927132c15ddae23a81aa3b62f32004b45f74b8fbc9d8894bd3528511051"
+      }
+    },
+    {
+      "path": "assets/models/white-house-interior/white-house-ceiling-lower-west-caldera.glb",
+      "prior": {
+        "bytes": 178496,
+        "sha256": "d3ee95afb7e90214433414bf2f7c9682d09c7f876ab4ce790d148c3ef8b26112"
+      },
+      "candidate": {
+        "bytes": 182076,
+        "sha256": "6392a84d7dc54793e636fd5c9d36c3defc1bf045118c8110981dcfb8cef07b6a"
+      }
+    },
+    {
+      "path": "assets/models/white-house-interior/white-house-ceiling-upper-east-caldera.glb",
+      "prior": {
+        "bytes": 130040,
+        "sha256": "97f492ab5ac7e61972cec87de432d5034ee40d79b76e12bfb7aeff3ac745dd34"
+      },
+      "candidate": {
+        "bytes": 136540,
+        "sha256": "312709aaf5a9c9cf45a450819a5f6113b467fefcb1fad2d65c10763476192227"
+      }
+    },
+    {
+      "path": "assets/models/white-house-interior/white-house-ceiling-upper-west-caldera.glb",
+      "prior": {
+        "bytes": 178496,
+        "sha256": "c782481ca01c4b4016e958bbcb8e0bf0190738632f816ee662e2dafc0c956394"
+      },
+      "candidate": {
+        "bytes": 182076,
+        "sha256": "d9f1a9fa57dd883ad0bc759d66285f55f99352468ffa837b12d8ab40c6efab3a"
+      }
+    },
+    {
+      "path": "assets/models/white-house-interior/white-house-lower-shell-bar-niche-v004-caldera.glb",
+      "prior": {
+        "bytes": 905476,
+        "sha256": "a90e3060cd66d32cb4bca0aaa7871a60b73d6b07169e24ed6dc4a573a322e22c"
+      },
+      "candidate": {
+        "bytes": 513140,
+        "sha256": "a036342516eb4145c6280b41fbf229a7ab5eda5945728d359098a7923bf6c0cb"
+      }
+    },
+    {
+      "path": "assets/models/white-house-interior/white-house-upper-east-caldera.glb",
+      "prior": {
+        "bytes": 136816,
+        "sha256": "6c722277b9bc8f5b30c5501d407a856588f2ea453581fb7ba220effd8f945dea"
+      },
+      "candidate": {
+        "bytes": 63684,
+        "sha256": "a806abee8661615636498677fddaa2261d2bedaa1a519dfd999e1a415b921e3f"
+      }
+    },
+    {
+      "path": "assets/models/white-house-interior/white-house-upper-west-caldera.glb",
+      "prior": {
+        "bytes": 141656,
+        "sha256": "458c824871b34f969ed6a46608763e16112c2155db4796ba48fd017762b0d406"
+      },
+      "candidate": {
+        "bytes": 73460,
+        "sha256": "9dce05c47b9a3c368f8947401cf06fdbb06f1dee847f45643b55c75bc2724fc7"
+      }
+    }
+  ],
+  "dependencies": [
+    {
+      "path": "assets/models/white-house-interior/white-house-balcony-deck-caldera.glb",
+      "bytes": 9684,
+      "sha256": "608eb181b3e14131a37330c5e5f7714a90a3d5011abb67a9cc1b8a73e6c5295b"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-antique-brass-inlay.png",
+      "bytes": 82,
+      "sha256": "91272c1065215457d2c4c9c75777b352f152b24289bab5e71d6833b39a2fe27d"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-bordeaux-ivory-marble.png",
+      "bytes": 168325,
+      "sha256": "7da5952e535402595f9aa39f93bff911cf9abae1c7f9883c0cb2994eb3b61118"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-bordeaux-woven-carpet.png",
+      "bytes": 176116,
+      "sha256": "7bc9843d314c8b548c36fd7c56aa9a3ec0b2404303a5e02aa6cb73fa2c54e0ef"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-ceiling-aged-champagne-metal.png",
+      "bytes": 82,
+      "sha256": "0ab0b8a66ea7dbc14952124cd70b1fffc27c52cb5e7008d0d9de8d40a323b845"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-ceiling-carved-ivory.png",
+      "bytes": 83,
+      "sha256": "5f213c82f06541b70e30327b62cfc29ca1b44a9fa95d099f96e1a9f410b15e70"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-ceiling-dark-antique-bronze.png",
+      "bytes": 82,
+      "sha256": "d07a32c3e39765d598c92e3fa0b65f260c16147fa153acd4dfd13c977d01e19a"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-ceiling-limestone-relief.png",
+      "bytes": 83,
+      "sha256": "9f0957ffc31a953ea1162162bc0120b46fd8490fe3beadbff2b3896b56da104e"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-ceiling-muted-claret.png",
+      "bytes": 82,
+      "sha256": "6e918ccfa09ad0975a39473715f51d9e45aad193fd6837e71dfdbdc8d69b05cf"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-ceiling-muted-forest.png",
+      "bytes": 82,
+      "sha256": "8e4e195d437e17ebe535808cbe87e01b5910023ef0499def75697b7d5b81f71e"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-ceiling-satin-cream.png",
+      "bytes": 83,
+      "sha256": "2059b0c0d150669cd23b8adfdb53d4dd38c808fec86afcbfdf891d943d573aa6"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-ceiling-smoked-walnut.png",
+      "bytes": 82,
+      "sha256": "844eb672589d417e6510d4abb3c959ff476457d79a9d28672060e77c129f6a48"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-ceiling-soft-champagne.png",
+      "bytes": 83,
+      "sha256": "f41b74ee5de3cd57db07aff8c7270e3a2672b331a8ebf0dc1f7e6dd8b4f3d87c"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-ceiling-warm-pearl.png",
+      "bytes": 83,
+      "sha256": "7c2aded0028403954cda46a1df454a5788a5c323ff6b9db1deadda2f3254f689"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-dark-walnut-handrail.png",
+      "bytes": 82,
+      "sha256": "40eb1dd065c2294b25068fc13316039d7f5c12102ad9e3cac62966a9c98405df"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-dome-coffer-limestone.png",
+      "bytes": 83,
+      "sha256": "06152ee25904d7437404a638eaf86fafd79fafdf56a5ba5804e9a2f66a20278f"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-dome-exterior-deep-teal.png",
+      "bytes": 82,
+      "sha256": "6dfb2327731c3942648289d71ede24ed69a57ef30a18278f8f1b5b1f7f0d6cec"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-dome-ivory-plaster.png",
+      "bytes": 83,
+      "sha256": "185a802ac97134852af7e693711b05d9f848d1341f548789e311d55871283925"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-ivory-gold-flat-ceiling.png",
+      "bytes": 3677,
+      "sha256": "dc273949a6d963ded5f2108980ca74ae8bc50e1b27bea51151c9983a4167293e"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-staff-charcoal-stone.png",
+      "bytes": 182870,
+      "sha256": "3c401c0270d21c8ae07642972d7aabac35f8c8529ee7217b3c64df3b0c4d5804"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-walnut-art-deco-wainscot.png",
+      "bytes": 132141,
+      "sha256": "0df9a6bfedb80eb1ba8db30a2ffbb173c0dc6bced77cf9d4e03288190040d728"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-warm-brass-architectural-trim.png",
+      "bytes": 83,
+      "sha256": "225857ff7d6a8fcf2d0f5e53e5d99ff519d26607ebbd072712b90b56d9730fc4"
+    },
+    {
+      "path": "assets/textures/wh-v021-wh-warm-ivory-deco-wall.png",
+      "bytes": 17542,
+      "sha256": "a9249522f82b4cd2b7fa512b24192f54aef8993f7fc89f387f71f761b9d90341"
+    }
+  ]
+}
