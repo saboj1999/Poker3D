@@ -89,7 +89,8 @@ class View {
         const auto b=Layout::bounds(f);const bool usable=m.enabled(f);
         const auto tile=!usable?Tile::BtnDisabled:m.focus()==f?Tile::BtnFocus:active?Tile::BtnPressed:Tile::BtnNormal;
         frame(b,tile);
-        label({b.x+7,b.y,b.w-14,b.h},text,l_.compact()?1.9f:1.35f,usable?active||m.focus()==f?2u:0u:1u,true);
+        const float inset=l_.compact()?4.f:7.f;
+        label({b.x+inset,b.y,b.w-2*inset,b.h},text,l_.compact()?1.9f:1.35f,usable?active||m.focus()==f?2u:0u:1u,true);
     }
     void rule(float x,float y,float w) {raw(atlas_,{x,y,w,2},DecoHudArt::uv(Tile::Track));}
     void row(unsigned i,std::string_view title,std::string_view sub) {
@@ -99,8 +100,25 @@ class View {
         if(!l_.compact())label({402,y+49,780,28},sub,1.f,1);
     }
     void field(unsigned i,std::string_view value){
-        const auto b=Rect{1304.f,302+i*97.f,172.f,45.f};
-        frame(b,Tile::BtnDisabled);label({b.x+6,b.y,b.w-12,b.h},value,l_.compact()?1.8f:1.15f,1,true);
+        const auto b=l_.compact()?Rect{1248.f,302+i*97.f,228.f,45.f}:Rect{1304.f,302+i*97.f,172.f,45.f};
+        frame(b,Tile::BtnDisabled);label({b.x+6,b.y,b.w-12,b.h},value,l_.compact()?1.9f:1.15f,1,true);
+    }
+    void subheading(std::string_view text,float fullSize=1.1f) {
+        label({402,l_.compact()?238.f:240.f,1060,l_.compact()?34.f:30.f},text,l_.compact()?1.9f:fullSize,1);
+    }
+    static constexpr std::string_view focusName(Focus f) {
+        constexpr std::array<std::string_view,15> names{"Display","Audio","Controls","Access","Prev","Next","Volume","Mute","Back","Reset","Apply","Cancel","Discard","Apply back","None"};
+        return names[static_cast<unsigned>(f)];
+    }
+    void focusWitness(const Model& m) {
+        // A textual witness supplements the unchanged themed focus outline;
+        // selected category and keyboard focus can differ.
+        if(l_.compact()) {
+            label({124,460,225,34},"FOCUS",1.9f,2);
+            label({124,498,225,34},focusName(m.focus()),1.9f,0);
+        } else {
+            label({124,460,225,36},std::string("Focus: ")+std::string(focusName(m.focus())),1.2f,2);
+        }
     }
     void controls(){
         constexpr std::array<std::string_view,10> actions{"Move","Sprint","Jump","Crouch","Interact / sit","Inventory","Throw held item","Change camera","Pause / close menu","Remapping (future)"};
@@ -108,7 +126,8 @@ class View {
         for(unsigned i=0;i<actions.size();++i){
             const float x=402+552.f*float(i%2),y=278+78.f*float(i/2);
             rule(x,y,522);
-            label({x,y+7,321,47},actions[i],l_.compact()?1.9f:1.35f);
+            const auto action=l_.compact()&&i==8?std::string_view{"Pause / back"}:l_.compact()&&i==9?std::string_view{"Remap keys"}:actions[i];
+            label({x,y+7,321,47},action,l_.compact()?1.9f:1.35f);
             frame({x+339,y+14,183,40},i==9?Tile::BtnDisabled:Tile::BtnNormal);
             label({x+346,y+14,169,40},keys[i],l_.compact()?1.9f:1.3f,i==9?1u:0u,true);
         }
@@ -121,45 +140,50 @@ public:
         if(!ready()||!viewport.valid()){clear();return false;}
         l_=Layout::make(viewport.width,viewport.height);count_=0;
         frame({90,65,1420,770},Tile::Panel);
-        label({124,89,850,24},"WHITE HOUSE / POKER3D",1.1f,2);
+        label({124,l_.compact()?77.f:89.f,850,l_.compact()?34.f:24.f},"WHITE HOUSE / POKER3D",l_.compact()?1.9f:1.1f,2);
         label({124,114,920,49},"Settings",2.35f);
-        label({1144,115,332,40},"LOCAL SESSION",1.25f,2,false,true);
+        label({1144,115,332,40},"LOCAL SESSION",l_.compact()?1.9f:1.25f,2,false,true);
         rule(124,170,1352);
         button(m,Focus::Display,"Display",m.category()==Category::Display);
         button(m,Focus::Audio,"Audio",m.category()==Category::Audio);
         button(m,Focus::Controls,"Controls",m.category()==Category::Controls);
         button(m,Focus::Accessibility,l_.compact()?"Access":"Accessibility",m.category()==Category::Accessibility);
+        focusWitness(m);
         if(!l_.compact()){
             label({130,507,216,29},"Local settings",1.2f);
-            label({130,542,216,24},"Actual jukebox controls",.95f,1);
-            label({130,568,216,24},"Session only; no device",.95f,1);
-            label({130,594,216,24},"or host-state changes.",.95f,1);
+            label({130,542,216,24},"Jukebox controls",.95f,1);
+            label({130,568,216,24},"Local session only",.95f,1);
+            label({130,594,216,24},"No device changes",.95f,1);
+            label({130,620,216,24},"No host changes",.95f,1);
             label({130,646,216,24},"Other options: locked",.95f,2);
         }
         switch(m.category()){
         case Category::Audio:{
             label({402,194,1060,47},"Audio",2.f);
-            label({402,240,1060,30},"Only your current local jukebox session",l_.compact()?1.9f:1.15f,1);
-            row(0,"Jukebox cabinet",m.count()?std::to_string(m.station()+1)+" / "+std::to_string(m.count())+"  "+m.gain().name:"No cabinet available");
+            subheading(l_.compact()?"Local jukebox session":"Only your current local jukebox session",1.15f);
+            const auto station=m.count()?std::to_string(m.station()+1)+" / "+std::to_string(m.count())+"  "+m.gain().name:"No cabinet available";
+            row(0,"Jukebox cabinet",station);
+            // On small screens never hide which actual cabinet is being changed.
+            if(l_.compact())label({402,328,810,34},station,1.9f,1);
             button(m,Focus::Previous,"Prev");button(m,Focus::Next,"Next");
-            row(1,"Jukebox volume","25-100%, five-point steps; default 100%.");
+            row(1,l_.compact()?"Jukebox volume: "+std::to_string(m.gain().volume)+"%":"Jukebox volume","25-100%, five-point steps; default 100%.");
             const auto vb=Layout::bounds(Focus::Volume);
             if(m.focus()==Focus::Volume)frame(vb,Tile::BtnFocus);
             const float trackX=1209,trackW=176,cy=423,t=float(m.gain().volume-25)/75.f;
             raw(atlas_,{trackX,cy-4,trackW,8},DecoHudArt::uv(Tile::Track));
             if(t>0)raw(atlas_,{trackX,cy-4,trackW*t,8},DecoHudArt::uv(Tile::Fill));
             raw(atlas_,{trackX+trackW*t-11,cy-11,22,22},DecoHudArt::uv(Tile::Thumb));
-            label({1390,405,86,35},std::to_string(m.gain().volume)+"%",l_.compact()?1.9f:1.2f,0,true);
+            if(!l_.compact())label({1390,405,86,35},std::to_string(m.gain().volume)+"%",1.2f,0,true);
             row(2,"Mute jukebox","Mute retains the selected cabinet's saved session gain.");
-            button(m,Focus::Mute,m.gain().muted?"Muted":"Audible",m.gain().muted);
+            button(m,Focus::Mute,m.gain().muted?"Muted":l_.compact()?"On":"Audible",m.gain().muted);
             row(3,"Sound effects / turn cue","Existing launch mute flags only; live mixer not wired.");
             field(3,l_.compact()?"Launch":"Launch only");
-            label({402,682,1073,29},std::to_string(m.gain().muted?0:m.gain().volume)+"% effective. Online: local sound only.",l_.compact()?1.8f:1.1f,2);
+            label({402,l_.compact()?677.f:682.f,1073,l_.compact()?34.f:29.f},std::to_string(m.gain().muted?0:m.gain().volume)+(l_.compact()?"% effective. Local sound only.":"% effective. Online: local sound only."),l_.compact()?1.9f:1.1f,2);
             if(!l_.compact())label({402,713,1073,23},"Cabinet gain also changes range. Shared track selection is unchanged.",1.f,1);
             break;}
         case Category::Display:
             label({402,194,1060,47},"Display",2.f);
-            label({402,240,1060,30},"Reference only. Device settings not wired.",l_.compact()?1.8f:1.1f,1);
+            subheading(l_.compact()?"Reference only. Not wired.":"Reference only. Device settings not wired.");
             row(0,"Current window","Current framebuffer size, read from the actual window.");
             field(0,std::to_string(viewport.width)+"x"+std::to_string(viewport.height));
             row(1,"Display mode","Windowed / borderless / fullscreen requires matched engine support.");field(1,"Future");
@@ -168,22 +192,22 @@ public:
             label({402,693,1073,38},"No device settings are changed here.",l_.compact()?1.9f:1.2f,2);break;
         case Category::Controls:
             label({402,194,1060,47},"Controls",2.f);
-            label({402,240,1060,30},"Confirmed fixed bindings. Rebinding is not implemented.",l_.compact()?1.9f:1.1f,1);
+            subheading(l_.compact()?"Fixed keys. No rebinding.":"Confirmed fixed bindings. Rebinding is not implemented.");
             controls();
-            label({402,693,1073,38},"Table-specific prompts remain at each game.",l_.compact()?1.8f:1.15f,2);break;
+            label({402,693,1073,38},l_.compact()?"See each game for its controls.":"Table-specific prompts remain at each game.",l_.compact()?1.9f:1.15f,2);break;
         case Category::Accessibility:
             label({402,194,1060,47},"Accessibility",2.f);
-            label({402,240,1060,30},"Future features. Locked until implemented.",l_.compact()?1.9f:1.1f,1);
+            subheading(l_.compact()?"Future features. Not active.":"Future features. Locked until implemented.");
             row(0,"Interface scale","Proposed HUD / menu multiplier.");field(0,"Future");
             row(1,"Text size","Proposed readable labels.");field(1,"Future");
             row(2,"High contrast","Proposed color setting.");field(2,"Future");
             row(3,"Reduced motion","Decoration transitions only, not game timing.");field(3,"Future");
-            label({402,693,1073,38},"No accessibility toggles are active in this build.",l_.compact()?1.9f:1.15f,2);break;
+            label({402,693,1073,38},l_.compact()?"No accessibility toggles active.":"No accessibility toggles are active in this build.",l_.compact()?1.9f:1.15f,2);break;
         }
         rule(124,760,1352);
         label({134,778,884,43},l_.compact()?"TAB focus  ENTER select  ESC back":"TAB focus  ARROWS move/adjust  ENTER select  ESC back",l_.compact()?1.9f:1.1f,1);
         button(m,Focus::Back,"Back");button(m,Focus::Reset,l_.compact()?"Reset":"Reset Audio");button(m,Focus::Apply,"Apply");
-        if(m.dirty())label({820,729,656,31},"Changes staged",l_.compact()?1.8f:1.f,2,false,true);
+        if(m.dirty())label({820,l_.compact()?724.f:729.f,656,l_.compact()?34.f:31.f},"Changes staged",l_.compact()?1.9f:1.f,2,false,true);
         if(m.modal()){
             frame({520,320,560,260},Tile::Panel);
             label({550,339,500,49},"Unsaved changes",2.f);
