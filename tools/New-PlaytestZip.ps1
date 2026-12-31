@@ -9,6 +9,7 @@ param(
     [switch] $SkipRuntimeCheck,
     [switch] $InventoryOnly,
     [switch] $IncludeGalleryV002,
+    [switch] $IncludeJukeboxVisualV004,
     [string] $PrivateJukeboxWav,
     [switch] $IncludeSlotsV007,
     [switch] $IncludeDecisionPlaquesV001,
@@ -133,6 +134,42 @@ if ($arcadeBinary) {
     $playtestRuntimeNames += @($arcadeRows.path)
     $required += @($arcadeRows | ForEach-Object { $_.path.Replace('/','\') })
 }
+# Visual-only jukebox overlay is opt-in; exact approved source marker and
+# complete all-three runtime asset set plus original fallback must match.
+if ($IncludeJukeboxVisualV004) {
+    $jukeManifestPath = Join-Path $PSScriptRoot 'JukeboxVisualV004Runtime.json'
+    if ((Get-FileHash -LiteralPath $jukeManifestPath -Algorithm SHA256).Hash.ToLowerInvariant() -cne "ff23846fc7cce4a116ac7c62effa981d1f9ae407678e567e4553152a6ec614af") { throw 'Jukebox visual manifest differs from exact owner review.' }
+    $jukeManifest = Get-Content -LiteralPath $jukeManifestPath -Raw | ConvertFrom-Json
+    $jukeAssets = @($jukeManifest.required_assets)
+    $jukeBaseline = @($jukeManifest.required_baseline)
+    if ($jukeAssets.Count -ne 11 -or $jukeBaseline.Count -ne 13) { throw 'Incomplete jukebox visual or fallback catalogue.' }
+    if (!$InventoryOnly -and -not ([Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes((Join-Path $release 'Poker3D.exe'))).Contains($jukeManifest.marker))) { throw 'Build exact jukebox visual source before packaging.' }
+    $jukeExpected = @(
+        'assets/models/night-shift-jukebox-v003/WH-Night-Shift-A-Arch-v003-caldera.glb'
+        'assets/models/night-shift-jukebox-v003/WH-Record-Room-B-Step-v003-caldera.glb'
+        'assets/models/night-shift-jukebox-v004/WH-Concerto-C-Reserve-v004-caldera.glb'
+        'assets/textures/wh-jukebox-v003-cloth-atlas.png'
+        'assets/textures/wh-jukebox-v003-metal-atlas.png'
+        'assets/textures/wh-jukebox-v003-paint-atlas.png'
+        'assets/textures/wh-jukebox-v003-wood-atlas.png'
+        'assets/textures/wh-jukebox-v004-cloth-atlas.png'
+        'assets/textures/wh-jukebox-v004-metal-atlas.png'
+        'assets/textures/wh-jukebox-v004-paint-atlas.png'
+        'assets/textures/wh-jukebox-v004-wood-atlas.png'
+    )
+    $jukeSeen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($asset in (@($jukeAssets) + @($jukeBaseline))) {
+        if (!$jukeSeen.Add($asset.path) -or $asset.path -cnotmatch '^assets/(models|textures)/[a-zA-Z0-9_./-]+$' -or $asset.path -match '(^|/)\.{1,2}(/|$)') { throw 'Unexpected jukebox asset path.' }
+        $file = Get-Item -LiteralPath (Join-Path $release $asset.path)
+        if ($file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $file.Length -ne $asset.bytes -or (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne $asset.sha256) {
+            throw "Jukebox visual/fallback asset differs: $($asset.path)"
+        }
+    }
+    foreach ($asset in $jukeAssets) { if ($jukeExpected -cnotcontains $asset.path) { throw "Unexpected jukebox visual asset: $($asset.path)" } }
+    $playtestRuntimeNames += $jukeExpected
+    $required += @((@($jukeAssets) + @($jukeBaseline)) | ForEach-Object { $_.path.Replace('/','\') })
+}
+
 $prizeDetailManifest = Join-Path $PSScriptRoot 'PrizeDetailV007RuntimeAssets.json'
 if ((Get-FileHash -LiteralPath $prizeDetailManifest -Algorithm SHA256).Hash.ToLowerInvariant() -cne '47cfc5565a938b96066e71cdbfb4eea76482db1d18a37f7be7e22cb2013b14a3') {
     throw 'Prize detail manifest differs from approved texture catalogue.'
@@ -836,6 +873,22 @@ validation_layers = false
             if ($entries -notcontains ('Poker3D/'+$file.Replace('\','/'))) { throw "ZIP missing required file: $file" }
         }
 
+        if ($IncludeJukeboxVisualV004) {
+            foreach ($asset in (@($jukeAssets) + @($jukeBaseline))) {
+                $name = 'Poker3D/'+$asset.path
+                $matches = @($zip.Entries | Where-Object { $_.FullName.Replace('\','/') -ieq $name })
+                if ($matches.Count -ne 1 -or $matches[0].FullName.Replace('\','/') -cne $name -or $matches[0].Length -ne $asset.bytes) {
+                    throw "Jukebox ZIP entry missing, misnamed, duplicate or wrong size: $name"
+                }
+                $stream = $matches[0].Open()
+                try {
+                    $sha = [Security.Cryptography.SHA256]::Create()
+                    try { $hash = [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','').ToLowerInvariant() }
+                    finally { $sha.Dispose() }
+                } finally { $stream.Dispose() }
+                if ($hash -cne $asset.sha256) { throw "Jukebox ZIP entry hash mismatch: $name" }
+            }
+        }
         if ($IncludeSlotsV007) {
             foreach ($slot in $slots) {
                 $name = 'Poker3D/'+$slot.path
