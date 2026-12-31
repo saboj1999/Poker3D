@@ -158,3 +158,22 @@ if(WIN32)
   target_compile_features(RecordedTableFoley PRIVATE cxx_std_20)
   target_link_libraries(RecordedTableFoley PRIVATE Caldera::EngineSDK)
 endif()
+
+
+# Optional standalone developer lab. Default build and ordinary game unchanged.
+option(POKER3D_BUILD_SINK_BALL_LAB "Build isolated score-only Sink-a-Ball lab" OFF)
+if(POKER3D_BUILD_SINK_BALL_LAB)
+  set(SINK_BALL_PRIVATE_DATA "${CMAKE_CURRENT_SOURCE_DIR}/.private-sink-ball-v009")
+  foreach(required Geometry.h DecodedCupMesh.h assets/playfield.png assets/layout.py)
+    if(NOT EXISTS "${SINK_BALL_PRIVATE_DATA}/${required}")
+      message(FATAL_ERROR "SinkBallLab requires separately approved private V009 asset/mesh provision")
+    endif()
+  endforeach()
+  add_executable(SinkBallLab EXCLUDE_FROM_ALL
+    src/sink-ball-lab/SinkBallMain.cpp src/ArcadeHighScores.cpp)
+  target_include_directories(SinkBallLab PRIVATE src "${SINK_BALL_PRIVATE_DATA}")
+  target_compile_features(SinkBallLab PRIVATE cxx_std_20)
+  if(WIN32)
+    target_compile_definitions(SinkBallLab PRIVATE NOMINMAX)
+  endif()
+endif()
