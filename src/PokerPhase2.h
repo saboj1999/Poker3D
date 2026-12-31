@@ -282,7 +282,7 @@ public:
         return CashierWire::State{static_cast<unsigned>(peer),ledger().cashier.cash(peer),
                                   chips(peer),ledger().receipts[peer]};
     }
-    ExchangeResult submitCashier(int peer,CashierRequest request,bool reachedCounter) {
+    ExchangeResult submitCashier(int peer,CashierRequest request,bool reachedCounter,bool reservedInRoom=false) {
         using R=ExchangeResult;
         if(chipPort_||!validPeer(peer)||!connected_[peer]||!CashierWire::valid(request)||revision_==maxRevision)
             return R::InvalidRequest;
@@ -290,8 +290,13 @@ public:
         const auto handStool=handSeat_[peer];
         const int committed=active()&&handConnection_[peer]&&validPeer(handStool)?
             game_.players[handStool].committed:0;
+        // Wallet reservations are per player. An owner in a live hand,
+        // including one at another (mixed or ordinary) table, is locked even
+        // if their current pot contribution is zero. LocalWallet's existing
+        // nonzero committed argument is a lock predicate, not a debit.
+        const bool reserved=reservedInRoom||participates(peer);
         const auto result=ledger().cashier.exchange(peer,request,chips(peer),
-                                            reachedCounter&&standing&&!active(),committed);
+                                            reachedCounter&&standing&&!reserved,std::max(committed,reserved?1:0));
         auto& receipt=ledger().receipts[peer];
         if(request.sequence>receipt.sequence) receipt={request.sequence,result};
         // Only standing players can exchange; their off-table Chips are

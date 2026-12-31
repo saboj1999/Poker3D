@@ -53,8 +53,8 @@ private:
         switch(r) {
             case ExchangeResult::Applied:return "Exchange complete";
             case ExchangeResult::AlreadyApplied:return "Exchange already complete";
-            case ExchangeResult::ChipsCommitted:return "Chips committed - exchange between hands";
-            case ExchangeResult::Unavailable:return "Exchange unavailable - stand at cashier";
+            case ExchangeResult::ChipsCommitted:return "Game reserved - exchange between hands";
+            case ExchangeResult::Unavailable:return "Unavailable - check position or game";
             case ExchangeResult::InsufficientMoney:return "Not enough Money";
             case ExchangeResult::InsufficientChips:return "Not enough available Chips";
             case ExchangeResult::BalanceLimit:return "Receiving balance limit reached";

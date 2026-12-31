@@ -245,9 +245,10 @@ public:
     }
     ExchangeResult submitCashier(int peer,CashierRequest request,bool reachedCounter) {
         if(!validPeer(peer)) return ExchangeResult::InvalidRequest;
-        bool anyActive=false;
-        for(unsigned i=0;i<count_;++i) anyActive=anyActive || active(i);
-        return tables_[0].submitCashier(peer,request,reachedCounter && !physical_[peer] && !anyActive);
+        // A different table's hand cannot reserve this standing player's
+        // wallet. Own physical seats and unsettled own hands (including a
+        // mixed-table participant who has stood up) still deny exchanges.
+        return tables_[0].submitCashier(peer,request,reachedCounter && !physical_[peer],activeTable(peer).has_value());
     }
 };
 }
