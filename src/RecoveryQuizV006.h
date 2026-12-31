@@ -15,6 +15,7 @@
 #include <charconv>
 #include <cstdlib>
 #include <filesystem>
+#include "QuizProvisionHealth.h"
 namespace Poker3D::RecoveryQuiz {
 using Identity=std::uint64_t; using Tick=std::uint64_t; // host monotonic seconds
 inline constexpr int threshold=1000,giftAmount=100;
@@ -101,10 +102,14 @@ public:
  std::span<const FactMask> masks()const{return masks_;}
  unsigned notesCount()const{return static_cast<unsigned>(notes_.size());}
  std::string_view note(unsigned i)const{return i<notes_.size()?std::string_view(notes_[i]):std::string_view{};}
- static std::shared_ptr<const Bank> load(const std::filesystem::path& path){
-  std::error_code ec;auto size=std::filesystem::file_size(path,ec);if(ec||!size||size>512*1024)return {};
-  std::ifstream file(path,std::ios::binary);if(!file)return {};
+ static std::shared_ptr<const Bank> load(const std::filesystem::path& path,QuizProvisionHealth::Health* health=nullptr){
+  using namespace QuizProvisionHealth;
+  reset(health);
+  const auto accepted=bytes(path,1,512*1024,health);if(!accepted)return {};
+  std::istringstream file(*accepted);
+  set(health,Status::SchemaRejected);
   auto data=std::make_shared<Bank>();std::string line;if(!std::getline(file,line)||line!="P3D_RECOVERY_V006\t1")return {};
+  set(health,Status::ContentRejected);
   unsigned row=0;
   while(std::getline(file,line)){
    if(line.size()>8192)return {};auto parts=fields(line);if(parts.empty())return {};
@@ -122,17 +127,26 @@ public:
    }else return {};
   }
   if(!file.eof()||row!=150||data->notes_.empty()||!bankValid(data->questions_)||!factMaskValid(data->questions_,data->masks_))return {};
+  const auto archive=std::count_if(data->questions_.begin(),data->questions_.end(),[](const Question& q){return q.domain==Domain::Notes;});
+  validated(health,*accepted,row,data->notesCount(),row,0,static_cast<unsigned>(archive));
   return data;
  }
 };
-inline std::shared_ptr<const Bank> loadHostBank(){
+inline std::shared_ptr<const Bank> loadHostBank(QuizProvisionHealth::Health* health=nullptr){
+ using namespace QuizProvisionHealth;
+ reset(health);
  const char* p=std::getenv("POKER3D_RECOVERY_BANK");if(!p||!*p)return {};
- try{const std::filesystem::path path(p);if(!path.is_absolute()||std::filesystem::is_symlink(path)||!std::filesystem::is_regular_file(path))return {};
+ try{const std::filesystem::path path(p);
+  set(health,Status::PathRejected);
+  if(!path.is_absolute()||std::filesystem::is_symlink(path))return {};
+  if(!std::filesystem::exists(path)){set(health,Status::Missing);return {};}
+  if(!std::filesystem::is_regular_file(path))return {};
   const auto canonical=std::filesystem::canonical(path),cwd=std::filesystem::canonical(std::filesystem::current_path());
   const auto relative=canonical.lexically_relative(cwd);if(!relative.empty()&&*relative.begin()!="..")return {};
-  return Bank::load(canonical);
- }catch(...){return {};}
+  return Bank::load(canonical,health);
+ }catch(...){set(health,Status::ReadFailed);return {};}
 }
+
 struct Prompt {std::string_view text;std::array<std::string_view,4> choices;};
 enum class Phase:unsigned {Ready,Question,Completed,Locked,Expired};
 struct View {Phase phase=Phase::Locked; bool giftAvailable{}; unsigned remainingCooldown{}; unsigned question{},count{},correct{},reward{}; std::uint64_t token{}; Prompt prompt{};unsigned notesCount{},notesPage{};std::string_view note{};};

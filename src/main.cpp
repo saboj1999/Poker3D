@@ -1885,8 +1885,12 @@ int runRoom(int argc, char** argv,unsigned resets) {
         RI::LiveRoom impossibleRoom;
         RQW::SessionGate recoverySessions;
         bool recoveryProvisionAttempted=false;
-        const auto provisionRecoveryHost=[&]{if(!recoveryProvisionAttempted){recoveryProvisionAttempted=true;recoveryAuthority=RQ::Authority(RQ::loadHostBank());
-            std::cout<<(recoveryAuthority.available()?"Recovery V006 host provision ready.\n":"Recovery V006 host provision unavailable; quiz disabled.\n");}};
+        const auto provisionRecoveryHost=[&]{if(!recoveryProvisionAttempted){
+            recoveryProvisionAttempted=true;Poker3D::QuizProvisionHealth::Health health;
+            recoveryAuthority=RQ::Authority(RQ::loadHostBank(&health));
+            Poker3D::QuizProvisionHealth::authority(health,recoveryAuthority.available());
+            std::cout<<Poker3D::QuizProvisionHealth::receipt(Poker3D::QuizProvisionHealth::Kind::Regular,health)<<std::endl;
+        }};
         const auto recoveryClock=[] {return static_cast<RQ::Tick>(std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now().time_since_epoch()).count());};
         struct SoloBlackjackStation {
             Poker3D::BlackjackTableUi ui;
@@ -4209,11 +4213,15 @@ int runRoom(int argc, char** argv,unsigned resets) {
         };
         const auto setRoomPolicy = [&](Poker3D::Net::SteamRoom& room) {
             impossibleRoom.reset();
-            if(room.isHost())if(auto bank=RI::Provision::fromEnvironment()){
-                const bool ready=impossibleRoom.open(std::move(*bank),recoveryBalance,
-                   [&](unsigned peer,int amount){return RI::creditImpossible(hostTable,peer,amount);},
-                   [&](RI::Identity id){return recoveryAuthority.active(id);});
-                if(!ready)std::cerr<<"Impossible host provision unavailable.\n";
+            if(room.isHost()){
+                Poker3D::QuizProvisionHealth::Health health;
+                if(auto bank=RI::Provision::fromEnvironment(&health)){
+                    const bool ready=impossibleRoom.open(std::move(*bank),recoveryBalance,
+                       [&](unsigned peer,int amount){return RI::creditImpossible(hostTable,peer,amount);},
+                       [&](RI::Identity id){return recoveryAuthority.active(id);});
+                    Poker3D::QuizProvisionHealth::authority(health,ready);
+                }
+                std::cout<<Poker3D::QuizProvisionHealth::receipt(Poker3D::QuizProvisionHealth::Kind::Impossible,health)<<std::endl;
             }
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
             impossibleUi.resetConnection();impossibleNotesHandoff=false;
