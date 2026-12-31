@@ -45,12 +45,13 @@ public:
         const auto state=room_.cashierState(static_cast<int>(peer));
         return state ? std::optional{state->chips}:std::nullopt;
     }
+    const CashierRules& cashierRules()const{return room_.cashierRules();}
     WalletResult adjust(unsigned peer,Serial g,std::int64_t delta) {
         // A disconnected room-session wallet is retired by RoomPokerTables.
         if(!peers_.active(peer,g))return WalletResult::Retired;
         const auto before=read(peer,g);
         if(!before || delta < -std::int64_t(*before) ||
-           delta > (std::numeric_limits<int>::max)()-std::int64_t(*before)) return WalletResult::Retry;
+           delta > std::int64_t(sharedChipLimit)-*before) return WalletResult::Retry;
         if(!delta)return WalletResult::Applied;
         if(delta<0 && debitAllowed_ && !debitAllowed_(peer))return WalletResult::Retry;
         return room_.setRouletteChips(peer,static_cast<int>(*before+delta)) ?
@@ -344,6 +345,20 @@ public:
         if(p>=rows_.size())return false;const auto g=peers_.generation(p);if(!g)return false;
         return bac_.walletBusy({p,g}) || blackjackWalletBusy(p);
     }
+    std::int64_t baccaratReservedGross(unsigned p)const {
+        return p<rows_.size()?bac_.reservedGross({p,peers_.generation(p)}):0;
+    }
+    // Check only incremental chip purchases when Baccarat has unresolved
+    // gross liability. Selling chips only frees headroom. Other cashier
+    // eligibility and replay/receipt validation remain in the existing path.
+    bool baccaratCashierAllows(unsigned p,CashierRequest request,std::int64_t totalGross)const {
+        if(!totalGross || request.direction!=ExchangeDirection::BuyChips || !CashierWire::valid(request))return true;
+        if(totalGross<0 || totalGross>sharedChipLimit || p>=rows_.size())return false;
+        const auto before=wallet_.read(p,peers_.generation(p));
+        const auto& rules=wallet_.cashierRules();
+        return before && *before>=0 && rules.chipsPerLot>0 &&
+            std::int64_t(*before)+std::int64_t(request.lots)*rules.chipsPerLot+totalGross<=rules.maxBalance;
+    }
     bool blocksNewCardBetForBlackjack(unsigned p,CG::Key target) const {
         return target.game==CG::Game::Blackjack ? walletBusy(p):blackjackWalletBusy(p);
     }
@@ -372,7 +387,7 @@ public:
     // seat trigger, no held Hold'em/roulette physical seat, open room state.
     template<class Permit>
     CG::Result consume(unsigned authenticatedSlot,const CW::Intent& x,Time now,Permit&& eligible,
-                       bool otherCardEscrow=false) {
+                       bool otherCardEscrow=false,std::int64_t otherBaccaratGross=0) {
         using Result=CG::Result;
         const auto& st=x.stamp;
         if(st.key!=baccaratKey_ && st.key!=blackjackKey_) return CG::Result::WrongTable;
@@ -433,7 +448,13 @@ public:
                blocksNewCardBetForBlackjack(authenticatedSlot,st.key)))return false;
             if(st.key==baccaratKey_) {
                 if(x.action==CW::Action::Clear)return bac_.clear(authenticatedSlot,st.seat,now,bacAdjust());
-                return x.action==CW::Action::Bet && bac_.bet(authenticatedSlot,st.seat,choice(x.choiceOrChair),x.chips,now,bacAdjust());
+                if(x.action!=CW::Action::Bet)return false;
+                const auto before=wallet_.read(authenticatedSlot,st.seat.peerGeneration);
+                const auto proposed=bac_.proposedGross({authenticatedSlot,st.seat.peerGeneration},choice(x.choiceOrChair),x.chips);
+                if(!before || *before<x.chips || !proposed || otherBaccaratGross<0 ||
+                   otherBaccaratGross>sharedChipLimit || std::int64_t(*before)-x.chips+*proposed+otherBaccaratGross>sharedChipLimit)
+                    return false;
+                return bac_.bet(authenticatedSlot,st.seat,choice(x.choiceOrChair),x.chips,now,bacAdjust());
             }
             if(x.action==CW::Action::Bet) {
                 if(!peer.blackjackAccount) {
@@ -604,6 +625,14 @@ public:
         return s;
     }
 };
+
+template<class Authorities>
+std::int64_t baccaratGrossAcross(const Authorities& authorities,unsigned peer,unsigned skip=~0u){
+    std::int64_t gross=0;
+    for(unsigned table=0;table<authorities.size();++table)
+        if(table!=skip && authorities[table])gross+=authorities[table]->baccaratReservedGross(peer);
+    return gross;
+}
 
 template<class Authorities>
 bool cardBetBlockedByBlackjack(const Authorities& authorities,unsigned peer,CG::Key target){
