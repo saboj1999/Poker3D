@@ -73,11 +73,10 @@ int main(){
     for(int i=0;i<30;++i)v.update(.05f,true,false);
     assert(v.canPick(false));
     const auto view=v.composeFitted(seat,bet,wheel);assert(same(view,bet));
-    assert(view.pitch<-50.f&&view.pitch>-66.f&&view.fov<90.f);
-    const auto c=F::rouletteFeltBounds(origin);
-    auto side=spot-(c.lo+c.hi)*.5f;side.y=0;
-    auto visSide=view.position-(c.lo+c.hi)*.5f;visSide.y=0;
-    assert(glm::dot(side,visSide)>0);
+    assert(view.pitch<-89.f&&view.pitch>-90.f&&std::abs(view.yaw+90.f)<.002f&&view.fov<=110.f);
+    // Every stool uses the same upright modal view; normal chair camera remains seat-specific.
+    const auto canonical=F::roulette(origin,origin+RouletteSeatPose::anchors[0],fb.x,fb.y);
+    assert(same(view,{canonical.basis.eye,canonical.yaw,canonical.pitch,canonical.fov}));
     Camera cam;apply(cam,view);
     assert(glm::length(cam.forward-fitted.basis.forward)<.0001f);
     assert(!v.matchesDrawn(table,stool,logical,fb,view));
@@ -91,13 +90,22 @@ int main(){
     projection[1][1]*=-1.f;
     const auto matrix=projection*cam.view();
     const auto selector=RouletteSelector::Layout::make(fb.x,fb.y);
+        const auto outcome=RouletteHud::OutcomeLayout::make(fb.x,fb.y,4);
+        const float topHud=std::max({.12f*fb.y,181.f*selector.s,outcome.y+outcome.h});
+    for(const auto p:PlayView::corners(F::rouletteFeltBounds(origin))){
+        const auto clip=matrix*glm::vec4(p,1.f);assert(clip.w>.1f);
+        const auto ndc=glm::vec2(clip)/clip.w;
+        assert(std::abs(ndc.x)<.926f);
+        const auto pixel=(ndc+1.f)*glm::vec2(fb)*.5f;
+        assert(pixel.y>=topHud&&pixel.y<selector.band.y);
+    }
     const auto project=[&](glm::vec2 p){
        const auto clip=matrix*glm::vec4(R::localToWorld({p.x,P::feltHeight,p.y},table),1.f);
        assert(clip.w>.1f);
        const auto ndc=glm::vec2(clip)/clip.w;
        assert(std::abs(ndc.x)<.93f&&std::abs(ndc.y)<.93f);
        const auto framebuffer=(ndc+1.f)*glm::vec2(fb)*.5f;
-       assert(framebuffer.y<selector.band.y);
+       assert(framebuffer.y>=topHud&&framebuffer.y<selector.band.y);
        return (ndc+1.f)*glm::vec2(logical)*.5f;
     };
     const auto pick=[&](glm::vec2 pos){return P::pick(project(pos),logical,fb,cam.position,cam.forward,cam.right,cam.up,cam.fov,table);};
