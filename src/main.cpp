@@ -88,6 +88,12 @@
 #include "TableWaypoints.h"
 #include "CasinoDecisionPlaques.h"
 #include "WorldGameLabelPolicy.h"
+#ifdef POKER3D_STEAM_PLAYTEST
+#include "PublicTableObserver.h"
+#if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
+#include "PublicTableObserverHud.h"
+#endif
+#endif
 #include "ActiveCardGamesHud.h"
 #include "RouletteRefined.h"
 #include "RouletteFeltOutline.h"
@@ -1595,6 +1601,11 @@ int runRoom(int argc, char** argv,unsigned resets) {
             } else setOutdoorView(start,Entrance::authoredExterior.initialForward);
         }
         Poker3D::NeutralHud roomHud(*engine);
+        const auto clearTableObserver=[&]{
+#if defined(POKER3D_STEAM_PLAYTEST) && defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
+            Poker3D::PublicTableObserver::clear(roomHud);
+#endif
+        };
         Poker3D::BlackjackButtons::KeyboardFence bjKeyFence;
 #ifdef POKER3D_SCREEN_HUD
         if(bubbleMultiMode&&!roomHud.rulesPointerReady())throw std::runtime_error("Bubble multi requires a loaded sprite HUD atlas");
@@ -1787,7 +1798,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 bubbleVisual->update(bubbleSolo->view());
                 Poker3D::CrapsSoloHud::draw(roomHud,bubbleSolo->active(),false,bubbleSolo->busy(),bubbleSolo->text());
                 const Poker3D::HudViewport vp(native);
-                glfwPollEvents();engine->update(false);roomHud.draw(vp.width,vp.height,true);engine->draw();
+                glfwPollEvents();engine->update(false);clearTableObserver();roomHud.draw(vp.width,vp.height,true);engine->draw();
                 if(!engine->getLastValidDrawnFrameForCurrentSurface())throw std::runtime_error("Bubble native frame not drawn");
                 ++draws;
             };
@@ -3153,7 +3164,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     const Poker3D::HudViewport viewport(native);
                     roomHud.set("pinball.fixture","P1 SCORE "+std::to_string(received.scores[0])+
                         " | P"+std::to_string(received.active+1)+" UP",Caldera::Engine::HudAnchor::TopLeft,24.f,24.f);
-                    roomHud.draw(viewport.width,viewport.height,true);
+                    clearTableObserver();roomHud.draw(viewport.width,viewport.height,true);
                     const auto before=engine->getLastValidDrawnFrameForCurrentSurface();
                     engine->drawWithViewFieldOfView(Poker3D::PinballPlacement::fitFov(viewport.width,viewport.height));
                     const auto after=engine->getLastValidDrawnFrameForCurrentSurface();
@@ -4061,6 +4072,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             }
         };
         const auto clearRoomHud = [&] {
+            clearTableObserver();
             partyFx.clear();
             inventory.hide(native);
             walletHud.suppress(false);
@@ -5188,7 +5200,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         flyDown(GLFW_KEY_LEFT_SHIFT)||flyDown(GLFW_KEY_RIGHT_SHIFT),dt);
                 } else camera.position=before;
                 const Poker3D::HudViewport vp(native);
-                roomHud.draw(vp.width,vp.height,false);
+                clearTableObserver();roomHud.draw(vp.width,vp.height,false);
                 debugFlyHud.set("debug.fly",debugFly.active()?
                     "NOCLIP FLY (OFFLINE) | F3/Esc Return | WASD | Space/Ctrl | Shift Fast":
                     "Released fly camera - release controls",Caldera::Engine::HudAnchor::TopLeft,24.f,84.f,
@@ -5243,7 +5255,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     }
                     walk.velocity={};zoomInput.cancel();engine->update(false);
                     if(playing)avatars.maskLocalBodyInFirstPerson();
-                    const Poker3D::HudViewport vp(native);roomHud.draw(vp.width,vp.height,false);
+                    const Poker3D::HudViewport vp(native);clearTableObserver();roomHud.draw(vp.width,vp.height,false);
                     arcadeHud.set("arcade.controls",playing?(focus?"NEON DISPATCH | WASD / Arrows | Space Jam | P Pause | R Reset | Esc Leave":"PAUSED | Focus to resume"):"Release arcade controls",Caldera::Engine::HudAnchor::TopLeft,24.f,84.f);
                     arcadeHud.draw(vp.width,vp.height,true);
                     if(playing)engine->drawWithViewFieldOfView(CA::fitFov(vp.width,vp.height));else engine->draw();
@@ -5595,6 +5607,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             }
 #endif
             if(!inRoom) {
+                clearTableObserver();
                 zoomInput.cancel();
                 if(casinoTravel) {
                     camera.position=Arrival::titleEye;
@@ -6980,7 +6993,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     drawRemoteHeldItems(&peers);
                     updatePintAvatar();avatars.advance(std::clamp(dt,0.f,.05f),false,slotFeet,hostYaw,Poker3D::Motion::Idle,0.f,0.f,localSlot,&peers);renderBarPint();
                     avatars.maskLocalBodyInFirstPerson();
-                    const Poker3D::HudViewport viewport(native);roomHud.draw(viewport.width,viewport.height,true);
+                    const Poker3D::HudViewport viewport(native);clearTableObserver();roomHud.draw(viewport.width,viewport.height,true);
                     if(playing)engine->drawWithViewFieldOfView(PP::fitFov(viewport.width,viewport.height));else engine->draw();
                     ++frames;if(frameLimit && frames>=frameLimit)break;
                     paceGameplay(now);continue;
@@ -7069,7 +7082,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     auto peers=steamRoom->poses();for(auto& peer:peers)if(peer.scene!=Poker3D::Net::PoseScene::Interior)peer.active=false;
                     drawRemoteHeldItems(&peers);updatePintAvatar();avatars.advance(std::clamp(dt,0.f,.05f),false,slotFeet,hostYaw,Poker3D::Motion::Idle,0.f,0.f,localSlot,&peers);renderBarPint();
                     if(playing)avatars.maskLocalBodyInFirstPerson();
-                    const Poker3D::HudViewport vp(native);roomHud.draw(vp.width,vp.height,false);
+                    const Poker3D::HudViewport vp(native);clearTableObserver();roomHud.draw(vp.width,vp.height,false);
                     arcadeHud.set("arcade.controls",playing?(focus?"NEON DISPATCH (LOCAL) | WASD / Arrows | Space Jam | P Pause | R Reset | Esc Leave":"PAUSED | Focus to resume"):"Release arcade controls",Caldera::Engine::HudAnchor::TopLeft,24.f,84.f);
                     arcadeHud.draw(vp.width,vp.height,true);
                     if(playing)engine->drawWithViewFieldOfView(CA::fitFov(vp.width,vp.height));else engine->draw();
@@ -7219,7 +7232,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     walk.velocity={};zoomInput.cancel();engine->update(false);
                     updatePintAvatar();avatars.advance(step,false,slotFeet,hostYaw,Poker3D::Motion::Idle,0.f,0.f,localSlot,&holdem->roster());renderBarPint();
                     avatars.maskLocalBodyInFirstPerson();
-                    const Poker3D::HudViewport viewport(native);roomHud.draw(viewport.width,viewport.height,true);
+                    const Poker3D::HudViewport viewport(native);clearTableObserver();roomHud.draw(viewport.width,viewport.height,true);
                     if(playing)engine->drawWithViewFieldOfView(PP::fitFov(viewport.width,viewport.height));else engine->draw();
                     ++frames;if(frameLimit && frames>=frameLimit)break;
                     paceGameplay(now);continue;
@@ -7638,7 +7651,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
 #ifdef POKER3D_SCREEN_HUD
                 hideActiveGames();
 #endif
-                roomHud.draw(viewport.width,viewport.height,!rulesOpen);
+                clearTableObserver();roomHud.draw(viewport.width,viewport.height,!rulesOpen);
                 drawRules();
                 avatars.maskLocalBodyInFirstPerson();
                 if(slotOwn)engine->drawWithViewFieldOfView(slotFov);else engine->draw();
@@ -8362,7 +8375,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     refreshActiveGames();
 #endif
                     if(rulesOpen || menuBlocks || inventory.statsVisible())clearTrackerArt();
-                roomHud.draw(viewport.width,viewport.height,!rulesOpen && !menuBlocks && !inventory.statsVisible());
+                clearTableObserver();roomHud.draw(viewport.width,viewport.height,!rulesOpen && !menuBlocks && !inventory.statsVisible());
                 drawRules();
                     engine->drawWithViewFieldOfView(chessFov);
                     if(chessSmoke) {
@@ -8923,7 +8936,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     refreshActiveGames();
 #endif
                     if(rulesOpen || menuBlocks || inventory.statsVisible())clearTrackerArt();
-                roomHud.draw(viewport.width,viewport.height,!rulesOpen && !menuBlocks && !inventory.statsVisible());
+                clearTableObserver();roomHud.draw(viewport.width,viewport.height,!rulesOpen && !menuBlocks && !inventory.statsVisible());
                 drawRules();
                     if(!cardOnlineEngaged && peek==CardLook::Peek::None) avatars.maskLocalBodyInFirstPerson();
                     drawCardRoom(playFov);
@@ -9198,7 +9211,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 refreshActiveGames();
 #endif
                 if(rulesOpen || menuBlocks || inventory.statsVisible())clearTrackerArt();
-                roomHud.draw(hudWidth,hudHeight,!rulesOpen && !menuBlocks && !inventory.statsVisible());
+                clearTableObserver();roomHud.draw(hudWidth,hudHeight,!rulesOpen && !menuBlocks && !inventory.statsVisible());
                 drawRules();
                 if(blackjack.seated && !blackjackEngaged && peek==CardLook::Peek::None) avatars.maskLocalBodyInFirstPerson();
                 drawCardRoom(playFov);
@@ -9358,7 +9371,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         refreshActiveGames();
 #endif
                         if(rulesOpen || menuBlocks || inventory.active())clearTrackerArt();
-                roomHud.draw(bacViewport.width,bacViewport.height,!rulesOpen && !menuBlocks && !inventory.active());
+                clearTableObserver();roomHud.draw(bacViewport.width,bacViewport.height,!rulesOpen && !menuBlocks && !inventory.active());
                 drawRules();
                         if(!baccaratMenu) avatars.maskLocalBodyInFirstPerson();
                         drawCardRoom(playFov);
@@ -10004,7 +10017,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         refreshActiveGames();
 #endif
                         if(rulesOpen || inventory.statsVisible())clearTrackerArt();
-                roomHud.draw(hudViewport.width,hudViewport.height,!rulesOpen && !inventory.statsVisible());
+                clearTableObserver();roomHud.draw(hudViewport.width,hudViewport.height,!rulesOpen && !inventory.statsVisible());
                 drawRules();
                         // Focused felt/wheel cameras are local viewing modes; a
                         // local seated body must never obscure the betting cells.
@@ -10642,7 +10655,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 refreshActiveGames();
 #endif
                 if(rulesOpen || menuBlocks || inventory.statsVisible())clearTrackerArt();
-                roomHud.draw(hudWidth,hudHeight,!rulesOpen && !menuBlocks && !inventory.statsVisible());
+                clearTableObserver();roomHud.draw(hudWidth,hudHeight,!rulesOpen && !menuBlocks && !inventory.statsVisible());
                 drawRules();
                 if(const auto context=pokerContext())pokerResultOverlay.drawPokerResult(Poker3D::HudViewport(native),*context,seated&&!menuBlocks&&!inventory.active()&&!rulesOpen);
                 else pokerResultOverlay.clear();
@@ -11096,7 +11109,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             else drawTurnNotice(false,0);
 #endif
             vitalsHud.draw(hudWidth,hudHeight,vitals,!rulesOpen && !menuBlocks && !inventory.statsVisible() && !inventory.compactStatsVisible());
-            bool drawWaypoints=false;
+            bool drawWaypoints=false,observerShown=false;
 #if defined(POKER3D_SCREEN_HUD) && defined(POKER3D_SCREEN_SPRITES)
             if(waypointSmoke) {
                 // Genuinely project and draw the authored first table in the
@@ -11115,44 +11128,56 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 const Way::View view{camera.position,camera.forward,camera.right,camera.up,
                     renderedFov,float(hudWidth)/hudHeight};
                 const auto feet=walk.eye-glm::vec3(0.f,1.464f,0.f);
+#ifdef POKER3D_STEAM_PLAYTEST
+                namespace Obs=Poker3D::PublicTableObserver;
+                std::array<std::optional<Obs::View>,8> publicStations{};
+                if(steamRoom){
+                    for(unsigned t=0;t<tableCount;++t)if(const auto& state=onlineSnapshots[t]){
+                        std::array<int,4> physical{-1,-1,-1,-1};
+                        if(t==npcPokerTable&&onlineMixedView)physical=onlineMixedView->physicalStools;
+                        else for(unsigned p=0;p<physical.size();++p){
+                            const auto tag=steamRoom->seatTagFor(p);
+                            if(Poker3D::TableSeatWire::table(tag)==t)physical[p]=int(Poker3D::TableSeatWire::stool(tag));
+                        }
+                        publicStations[t]=Obs::poker(*state,physical,t==npcPokerTable&&bool(onlineMixedView));
+                    }
+                    if(onlineRoulette)for(unsigned t=0;t<rouletteNet.size();++t)
+                        publicStations[t+2]=Obs::roulette(rouletteNet[t].state);
+                    if(cardTableRoom)for(unsigned i=4;i<publicStations.size();++i){
+                        const bool bj=i>=6;
+                        if(const auto& state=cardTableRoom->view({bj?CW::Game::Blackjack:CW::Game::Baccarat,
+                                static_cast<std::uint16_t>(bj?i-6:i-4)}))publicStations[i]=Obs::cards(*state);
+                    }
+                }
+                // Read-only, camera-near public view. No new input or focus
+                // ownership. F9 also hides the observer overlay as expected.
+                std::optional<Obs::Nearby> watching;
+                if(steamRoom&&!rulesOpen&&!rulesCapture&&!pendingSeat&&!cardSeatFor(localSlot)&&!localCardPending&&
+                   rouletteSeat<0&&!chessOwn&&!chessPending&&!slotOwnSeat()&&!slotClaimPending&&!slotLeavePending&&
+                   !pinballOwnsModal&&!crapsCapture&&!arcadeCaptures&&!death.active()&&
+                   !(bubbleState&&bubbleState->stand!=BR::noStand)&&glfwGetWindowAttrib(native,GLFW_FOCUSED)){
+                    for(unsigned i=0;i<publicStations.size();++i)
+                        Obs::consider(watching,view,feet,Way::stations[i],publicStations[i]);
+                    if(bubbleOnline&&bubblePreview&&bubbleState)
+                        Obs::consider(watching,view,feet,{"","Bubble Craps",Poker3D::BubblePreview::origin},Obs::bubble(*bubbleState));
+                    if(watching)observerShown=Obs::draw(roomHud,*watching,hudWidth,hudHeight,minimapVisible);
+                }
+#endif
                 // Use public station state only. ActiveGamesHud's per-recipient
                 // cards, stakes and awards are never copied into a walking label.
                 const auto stationStatus=[&](unsigned i)->std::string {
                     using Poker3D::WorldGameLabels::status;
-                    if(i<2) {
 #ifdef POKER3D_STEAM_PLAYTEST
-                        if(steamRoom && onlineSnapshots[i]) {
-                            const auto& s=*onlineSnapshots[i];
-                            const bool active=s.street>=Poker3D::Street::Preflop&&s.street<=Poker3D::Street::River;
-                            if(active)return status(true);
-                            const auto used=i==npcPokerTable&&onlineMixedView?
-                                std::count_if(onlineMixedView->physicalStools.begin(),onlineMixedView->physicalStools.end(),[](int stool){return stool>=0;}):
-                                std::count_if(s.players.begin(),s.players.end(),[](const auto& p){return p.connected&&p.stool>=0&&p.stool<4;});
-                            return status(false,unsigned(4-used));
-                        }
+                    if(i<publicStations.size()&&publicStations[i])return Obs::availability(*publicStations[i]);
 #endif
-                        return i==0&&holdem&&holdem->handActive()?status(true):std::string{};
-                    }
+                    if(i<2)return i==0&&holdem&&holdem->handActive()?status(true):std::string{};
                     if(i<4) {
                         const auto t=i-2;
-#ifdef POKER3D_STEAM_PLAYTEST
-                        if(onlineRoulette && rouletteNet[t].state.serial) {
-                            const auto& s=rouletteNet[t].state;
-                            const auto used=std::count_if(s.seat.begin(),s.seat.end(),[](auto seat){return seat<RW::seats;});
-                            return status(s.phase==Round::Phase::Betting||s.phase==Round::Phase::Spinning,unsigned(RW::seats-used));
-                        }
-#endif
                         if(holdem){const auto p=rouletteAllViews[t].phase;return status(p==Round::Phase::Betting||p==Round::Phase::Spinning);}
                         return {};
                     }
                     if(i<8) {
                         const bool blackjack=i>=6;const unsigned t=blackjack?i-6:i-4;
-#ifdef POKER3D_STEAM_PLAYTEST
-                        if(cardTableRoom)if(const auto& s=cardTableRoom->view({blackjack?CW::Game::Blackjack:CW::Game::Baccarat,static_cast<std::uint16_t>(t)})){
-                            const auto used=std::count_if(s->occupant.begin(),s->occupant.end(),[](auto peer){return peer<Poker3D::Net::capacity;});
-                            return status(s->phase==CW::Phase::Playing||s->phase==CW::Phase::Betting,unsigned(4-used));
-                        }
-#endif
                         if(holdem&&blackjack && t<blackjackSolo.size()) {
                             const auto& ui=blackjackSolo[t].ui;
                             return status(ui.clock.pending()>0 || ui.round.phase()==Poker3D::BlackjackRound::Phase::Playing);
@@ -11174,6 +11199,9 @@ int runRoom(int argc, char** argv,unsigned resets) {
                 for(unsigned i=0;i<marks.size();++i) {
                     if(i+1==marks.size() && !hasChess) continue;
                     marks[i]=Way::locate(view,feet,Way::stations[i]);
+#ifdef POKER3D_STEAM_PLAYTEST
+                    if(observerShown&&watching&&watching->title==Way::stations[i].label)marks[i].reset();
+#endif
                     // Preserve F9 geometry/occlusion and only suppress a displayed
                     // label when its actual HUD bounds intersect the minimap.
                     if(minimapVisible && marks[i]) {
@@ -11234,6 +11262,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             if(bubbleMultiCapture)for(const auto* key:activeGameKeys)for(unsigned p=0;p<4;++p)
                 roomHud.remove(std::string(key)+(p?".continuation"+std::to_string(p):""));
 #endif
+            if(!observerShown)clearTableObserver();
             roomHud.draw(hudWidth,hudHeight,!rulesOpen && !menuBlocks && !inventory.statsVisible(),drawWaypoints);
                 drawRules();
 #ifdef POKER3D_SCREEN_HUD
