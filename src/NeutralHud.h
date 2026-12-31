@@ -317,7 +317,8 @@ public:
                 const float dw=2*paddingX+longest*font,dh=2*paddingY+(glyphHeight+lineAdvance*(rows-1))*font;
                 const float sc=std::min({1.f,width/1280.f,height/900.f,width/dw,height/dh});
                 float xx=line.x*sc,yy=line.y*sc;
-                if(line.anchor==HudAnchor::BottomLeft) yy+=height-dh*sc;
+                if(line.anchor==HudAnchor::BottomLeft||line.anchor==HudAnchor::BottomRight) yy+=height-dh*sc;
+                if(line.anchor==HudAnchor::TopRight||line.anchor==HudAnchor::BottomRight) xx+=width-dw*sc;
                 b={std::clamp(xx,0.f,std::max(0.f,width-dw*sc)),std::clamp(yy,0.f,std::max(0.f,height-dh*sc)),dw*sc,dh*sc,sc};
             }
             if(line.ruleBox)b=*line.ruleBox;

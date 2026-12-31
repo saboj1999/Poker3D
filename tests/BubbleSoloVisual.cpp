@@ -48,13 +48,32 @@ int main(int argc,char** argv){
  s.phase=BS::Phase::Result;s.point=6;s.settledDice=BS::Dice{3,3};s.line=BS::LineEvent::PointSet;visual.update(s);assert(liveDice()==2&&!liveRole());
  const auto a=BV::publicLines(s);s.point=0;s.line=BS::LineEvent::PointMade;visual.update(s);assert(BV::publicLines(s)!=a&&liveDice()==2);
  s.phase=BS::Phase::Waiting;s.settledDice={};visual.update(s);assert(!liveDice());
+ // Live-only parked/tumbling render branch: actual model transform witnesses.
+ visual.update(s,true,0);assert(liveDice()==2);
+ std::array<glm::mat4,2> before{};
+ for(unsigned k=0;k<90;++k){
+  s.phase=BS::Phase::Rolling;visual.update(s,true,k*10);
+  unsigned i=0;for(auto& o:e.objects)if(o->model.find("-die-")!=std::string::npos){
+   assert(o->matrix[3].y>1.f);
+   if(!k)before[i]=o->matrix;
+   if(k==45)assert(o->matrix!=before[i]||k*10==0);
+   for(unsigned n=0;n<8;++n){
+    auto p=o->matrix*glm::vec4(n&1?.0635f:-.0635f,n&2?.0635f:-.0635f,n&4?.0635f:-.0635f,1);
+    assert(p.y>=1.1645f-.001f&&p.y<=1.5664f+.001f);
+   }++i;
+  }assert(i==2&&liveDice()==2);
+ }
+ s.phase=BS::Phase::Result;s.settledDice=BS::Dice{2,5};visual.update(s,true,901);
+ unsigned i=0;for(auto& o:e.objects)if(o->model.find("-die-")!=std::string::npos){
+  auto top=o->matrix*glm::vec4(faces[(i?5:2)-1],0);assert(glm::length(glm::vec3(top)-glm::vec3(0,1,0))<1e-5f);++i;
+ }
  Wallet wallet;BS::Station<Wallet> station(wallet);unsigned draws=0;auto draw=[&]{++draws;return BS::Dice{3,3};};
  auto step=[&](BS::Tick t,CrapsSolo::Keys k={}){station.update(k,t,true,0,true,draw);};
  std::ofstream out;if(argc>1)out.open(argv[1]);
  auto record=[&](const char* label){if(out)for(auto line:BV::publicLines(station.view()))out<<label<<"\t"<<line<<"\n";};
  step(0,{.enter=true});record("waiting");step(1);step(2,{.pass=true});record("betting");assert(wallet.chips==995);step(3);step(4,{.rules=true});assert(station.rulePage()==1);
  step(15002);record("shooter");assert(station.view().phase==BS::Phase::Shooter&&station.rulePage()==1);
- step(20002);record("rolling");step(20902);record("result");assert(draws==1&&station.state().point()==6&&wallet.chips==995);
+ step(25002);record("rolling");step(25902);record("result");assert(draws==1&&station.state().point()==6&&wallet.chips==995);
  assert(station.text().status.find("BUBBLE CRAPS")!=std::string::npos);
  std::cout<<"Bubble source render fixture PASS: five bodies, 8 public display surfaces, 96 prepared glyph meshes, 4 authored Help/Roll picks, 6 die orientations, state-driven role and result visibility, rules view doesn't pause timer. Native SDK pending.\n";
 }
