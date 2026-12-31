@@ -115,8 +115,11 @@ public:
         };
         const auto ballPage=[&] {return selected_/tilesPerPage==PrizeBoothProducts::ballCard/tilesPerPage;};
         const auto canChooseSize=[&] {return prizes && ballPage() && !pending(*prizes);};
-        const auto cushionPage=[&] {return selected_/tilesPerPage==PrizeBoothProducts::cushionCard/tilesPerPage;};
-        const auto canChooseColor=[&] {return prizes && cushionPage() && !pending(*prizes);};
+        // The color chooser belongs to the selected grouped card, not its page
+        // or the hovered/focused tile. A neighboring product must retain its
+        // own purchase target and have no invisible color hit regions.
+        const auto cushionSelected=[&] {return PrizeBoothProducts::cushionGrouped(selected_);};
+        const auto canChooseColor=[&] {return prizes && cushionSelected() && !pending(*prizes);};
         const auto chipPage=[&] {return hasChipLooks && selected_>=lookBase;};
         const auto lookFor=[](std::size_t index) {return static_cast<ChipLook>(index-lookBase);};
         const auto canPage=[&](int direction) {
@@ -132,7 +135,7 @@ public:
             if(ballPage()) for(unsigned v=0;v<PrizeBoothProducts::ballVariants.size();++v)
                 if(StationV010::fit(vp,variant(PrizeBoothProducts::ballCard%tilesPerPage,v)).contains(*pointer))
                     extraHover=FirstSize+static_cast<int>(v);
-            if(cushionPage()) for(unsigned v=0;v<PrizeBoothProducts::cushionVariants.size();++v)
+            if(cushionSelected()) for(unsigned v=0;v<PrizeBoothProducts::cushionVariants.size();++v)
                 if(StationV010::fit(vp,colorVariant(PrizeBoothProducts::cushionCard%tilesPerPage,v)).contains(*pointer))
                     extraHover=FirstColor+static_cast<int>(v);
         }
@@ -142,7 +145,10 @@ public:
             ballSize_=sizeIndex;
             status_.clear();
         };
-        const auto chooseColor=[&](unsigned colorIndex) {selected_=PrizeBoothProducts::cushionCard;cushionColor_=colorIndex;status_.clear();};
+        const auto chooseColor=[&](unsigned colorIndex) {
+            if(!canChooseColor() || colorIndex>=PrizeBoothProducts::cushionVariants.size())return;
+            cushionColor_=colorIndex;status_.clear();
+        };
         const bool cancel=resized||!eligible||!focused||!active()||!prizes||input.back;
         if(cancel) {
             extraCapture_=None;
@@ -310,7 +316,7 @@ public:
                     skin_.label(cushionPanelRow?Rect{r.x+9.f,r.y+99.f,r.w-18.f,32.f}:Rect{r.x+9.f,r.y+64.f,r.w-18.f,22.f},"Whoopee Cushion",Tone::Ivory,1.12f,Align::Center);
                     const auto caption=std::string(PrizeBoothProducts::colorNames[cushionColor_])+" / "+std::to_string(entry.ticketCost)+" tickets";
                     skin_.label(cushionPanelRow?Rect{r.x+9.f,r.y+135.f,r.w-18.f,28.f}:Rect{r.x+9.f,r.y+86.f,r.w-18.f,19.f},caption,Tone::Gold,cushionPanelRow?.95f:.79f,Align::Center);
-                    if constexpr(!cushionPanelRow) for(unsigned v=0;v<PrizeBoothProducts::cushionVariants.size();++v){
+                    if constexpr(!cushionPanelRow) if(chosen) for(unsigned v=0;v<PrizeBoothProducts::cushionVariants.size();++v){
                         const auto slot=FirstColor+static_cast<int>(v);const auto b=colorVariant(i,v);const bool marked=v==cushionColor_,enabled=canChooseColor();
                         skin_.box(b,!enabled?Cell::Disabled:marked?Cell::Gold:(extraHover==slot||extraCapture_==slot)?Cell::Hover:Cell::Button);
                         skin_.label({b.x+2.f,b.y,b.w-4.f,b.h},PrizeBoothProducts::colorNames[v],!enabled?Tone::Muted:marked?Tone::Dark:Tone::Ivory,.88f,Align::Center);
@@ -321,7 +327,7 @@ public:
                         chosen?Tone::Gold:Tone::Muted,.9f,Align::Center);
                 }
             }
-            if constexpr(cushionPanelRow) if(cushionPage()){
+            if constexpr(cushionPanelRow) if(cushionSelected()){
                 skin_.box({-394.f,-27.f,788.f,133.f},Cell::Card);
                 skin_.label({-375.f,-18.f,750.f,31.f},"Choose cushion color",Tone::Ivory,1.18f,Align::Center);
                 for(unsigned v=0;v<PrizeBoothProducts::cushionVariants.size();++v){
