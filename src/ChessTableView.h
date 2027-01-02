@@ -1,6 +1,7 @@
 #pragma once
 
 #include "TableProps.h"
+#include "ChessTextureChoice.h"
 #include <GLFW/glfw3.h>
 #include <algorithm>
 #include <array>
@@ -75,10 +76,16 @@ public:
             for(auto& placed:furnishings_) remove(placed);
             return false;
         }
+        finishes_[0]=FinishModels{board,models_};
         engine_=&engine;
         return true;
     }
 
+    std::string_view finishLabel()const{return ChessTexture::label(choice_.active());}
+    bool cycleFinish() {
+        if(!loaded())return false;
+        return choice_.cycle([&](ChessTexture::Finish candidate){return applyFinish(candidate);});
+    }
     void update(const Board& board,int selected=-1,std::uint64_t legalMask=0,
                 int lastFrom=-1,int lastTo=-1,int checkSquare=-1,bool mate=false) {
         if(!loaded()) return;
@@ -91,7 +98,7 @@ public:
                     remove(piece);
                     continue;
                 }
-                const auto index=static_cast<unsigned>(signedPiece>0?signedPiece-1:5-signedPiece);
+                const auto index=ChessTexture::index(signedPiece);
                 const auto at=squareCenter(static_cast<int>(i));
                 if(piece) piece->setModel(models_[index]);
                 else piece.emplace(engine_->addModel(models_[index],at));
@@ -165,10 +172,52 @@ private:
     glm::vec3 origin_{};
     Board previous_{};
     std::array<std::uint32_t,12> models_{};
+    struct FinishModels {std::uint32_t board=INVALID_ID;std::array<std::uint32_t,12> pieces{};};
+    std::array<std::optional<FinishModels>,ChessTexture::count> finishes_{};
+    ChessTexture::Choice choice_{};
     std::array<std::uint32_t,Count> meshes_{};
     std::array<std::optional<Object>,4> furnishings_{};
     std::array<std::optional<Object>,64> pieces_{};
     std::array<std::array<std::optional<Object>,Count>,64> marks_{};
+
+    bool applyFinish(ChessTexture::Finish finish) {
+        if(!ChessTexture::valid(finish))return false;
+        const auto idx=static_cast<unsigned>(finish);
+        auto& cached=finishes_[idx];
+        if(!cached) {
+            if(!ChessTexture::filesPresent(finish))return false;
+            // All 13 exact same-geometry variants must exist before any swap.
+            // Installer verifies the complete GLB/texture SHA manifest.
+            const auto boardPath=ChessTexture::modelPath(finish,"board");
+            std::array<std::string,12> paths;
+            if(!std::filesystem::is_regular_file(boardPath))return false;
+            for(unsigned kind=0;kind<paths.size();++kind){
+                paths[kind]=ChessTexture::modelPath(finish,ChessTexture::pieces[kind]);
+                if(!std::filesystem::is_regular_file(paths[kind]))return false;
+            }
+            FinishModels staged;
+            staged.board=engine_->loadModel(boardPath);
+            if(staged.board==INVALID_ID)return false;
+            for(unsigned kind=0;kind<paths.size();++kind){
+                staged.pieces[kind]=engine_->loadModel(paths[kind]);
+                if(staged.pieces[kind]==INVALID_ID)return false;
+            }
+            cached=staged;
+        }
+        // Reuse every occupied scene object. No board coordinates or selected/
+        // legal/check markers change. Reassert transforms after setModel.
+        furnishings_[1]->setModel(cached->board);
+        furnishings_[1]->setPosition(origin_+boardOffset);
+        models_=cached->pieces;
+        for(unsigned i=0;i<previous_.size();++i){
+            const int value=previous_[i];
+            if(!pieces_[i]||ChessTexture::index(value)>=models_.size())continue;
+            pieces_[i]->setModel(models_[ChessTexture::index(value)]);
+            pieces_[i]->setPosition(squareCenter(static_cast<int>(i)));
+            pieces_[i]->setRotation({0,value<0?tableProps::pi:0.f,0});
+        }
+        return true;
+    }
 
     static void remove(std::optional<Object>& object) {
         if(!object) return;

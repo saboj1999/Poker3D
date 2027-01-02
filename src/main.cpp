@@ -3076,6 +3076,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
         std::optional<int> chessOwn;
         bool chessPending=false,chessEWas=false,chessMouseWas=false,chessViewKeysWas=false;
         bool chessBoardView=false;
+        Poker3D::ChessTexture::Edge chessFinishEdge;
+        bool chessFinishUnavailable=false;
         glm::vec2 chessRelaxLook{};
         int chessSelected=-1,chessPromotionTarget=-1;
         bool chessExportWasDown=false;
@@ -4082,7 +4084,7 @@ int runRoom(int argc, char** argv,unsigned resets) {
             trackerChessBoard.clear();trackerCards.clear();
 #endif
 #endif
-            for(const char* k:{"chess.turn","chess.status","chess.help","chess.prompt","chess.export","chess.export-notice"}) roomHud.remove(k);
+            for(const char* k:{"chess.turn","chess.status","chess.help","chess.prompt","chess.export","chess.export-notice","chess.finish"}) roomHud.remove(k);
             roomHud.remove("inventory.pickup");
             for(const char* k:{"slots.prompt","slots.title","slots.reels","slots.stake","slots.controls","slots.notice","slots.bonus.title","slots.bonus.0","slots.bonus.1","slots.bonus.2","slots.bonus.3","slots.bonus.4","slots.bonus.5",
                 "craps.prompt","craps.status","craps.selection","craps.controls","craps.away"}) roomHud.remove(k);
@@ -8179,6 +8181,13 @@ int runRoom(int argc, char** argv,unsigned resets) {
                     const auto root=current?chessSeatAt(*current):walk.eye-glm::vec3(0,1.464f,0);
                     const float heading=current?(*current==0?glm::pi<float>():0.f):hostYaw;
                     const bool release=current && ((remembered && controls && (chessEEdge || escapeEdge)) || !inside);
+                    // T only in an acknowledged, focused chess seat and after
+                    // release; menus/promotion/release/view edges own input first.
+                    const bool canFinish=current && remembered && controls && !release &&
+                        !toggleView && chessPromotionTarget<0 && !chessSmoke && !mouseEdge && !arcadeCaptures && !crapsCapture;
+                    const bool finishChange=chessFinishEdge.sampleAt(frames,glfwGetKey(native,GLFW_KEY_T)==GLFW_PRESS,canFinish);
+                    if(finishChange)chessFinishUnavailable=!chessVisual.cycleFinish();
+
                     if(release) {
 #ifdef POKER3D_STEAM_PLAYTEST
                         if(netChess) netChess->stand(); else
@@ -8355,6 +8364,10 @@ int runRoom(int argc, char** argv,unsigned resets) {
                         chessBoardView?"Play | Click: Move   B: Relax   I: Inventory":"Relax | B: Play   V: POV   I: Inventory   E: Stand";
                     roomHud.set("chess.status",caption,Mount::TopLeft,18.f,145.f);
                     roomHud.set("chess.help",current?help:"",Mount::Center,0.f,375.f);
+                    roomHud.set("chess.finish",current ? (std::string("T: Finish  |  ")+
+                        std::string(chessVisual.finishLabel())+(chessFinishUnavailable?"  (other finishes unavailable)":"  (local)")) : "",
+                        Mount::TopLeft,18.f,185.f);
+
                     roomHud.remove("casino.cards.prompt");
                     const Poker3D::HudViewport viewport(native);
                     pokerResultOverlay.clear();
@@ -8387,6 +8400,8 @@ int runRoom(int argc, char** argv,unsigned resets) {
                    state.checkSquare==60) chessSmokeChecks|=16u;
                 roomHud.remove("chess.status");
                 roomHud.remove("chess.help");
+                roomHud.remove("chess.finish");
+                chessFinishEdge.reset();chessFinishUnavailable=false;
             }
 #endif
 
